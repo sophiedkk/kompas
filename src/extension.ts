@@ -23,27 +23,34 @@ export default class KompasExtension extends Extension {
     }
 
     override enable(): void {
-        this.#apps = new AppSource();
-        this.#popup = new Popup(this.#apps);
-        // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
-        // close the open popup (js/ui/windowManager.js, tag 51.2).
-        const action = Main.wm.addKeybinding(
-            TOGGLE_KEY,
-            this.getSettings(),
-            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
-            () => {
-                this.#popup?.toggle();
-            },
-        );
-        // NOTE: addKeybinding returns the guint of meta_display_add_keybinding
-        // (src/core/keybindings.c, Mutter 51.2), typed as a plain number.
-        const none: number = Meta.KeyBindingAction.NONE;
-        this.#shortcutAdded = action !== none;
-        if (!this.#shortcutAdded)
-            console.warn(
-                logLine(`${TOGGLE_KEY} is already registered; running without a shortcut`),
+        // NOTE: _callExtensionEnable in js/ui/extensionSystem.js (tag 51.2) never calls
+        // disable() after enable() throws, so enable() releases its own partial work.
+        try {
+            this.#apps = new AppSource();
+            this.#popup = new Popup(this.#apps);
+            // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
+            // close the open popup (js/ui/windowManager.js, tag 51.2).
+            const action = Main.wm.addKeybinding(
+                TOGGLE_KEY,
+                this.getSettings(),
+                Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+                Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
+                () => {
+                    this.#popup?.toggle();
+                },
             );
+            // NOTE: addKeybinding returns the guint of meta_display_add_keybinding
+            // (src/core/keybindings.c, Mutter 51.2), typed as a plain number.
+            const none: number = Meta.KeyBindingAction.NONE;
+            this.#shortcutAdded = action !== none;
+            if (!this.#shortcutAdded)
+                console.warn(
+                    logLine(`${TOGGLE_KEY} is already registered; running without a shortcut`),
+                );
+        } catch (error) {
+            this.disable();
+            throw error;
+        }
     }
 
     override disable(): void {

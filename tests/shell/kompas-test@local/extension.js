@@ -142,6 +142,33 @@ async function disableWhileOpen() {
     assert(popup(), 'popup missing after re-enable');
 }
 
+// Calls enable() directly so the expected throw stays out of the shell's error log.
+async function enableFailure() {
+    assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
+    await waitFor('Kompas to become inactive', () => kompas().state === ExtensionState.INACTIVE);
+    const stateObj = kompas().stateObj;
+    stateObj.getSettings = () => {
+        throw new Error('kompas-test: getSettings refused');
+    };
+    try {
+        let thrown = null;
+        try {
+            stateObj.enable();
+        } catch (error) {
+            thrown = error;
+        }
+        assert(thrown?.message === 'kompas-test: getSettings refused', `enable() threw ${describe(thrown)}`);
+        assert(popup() === null, `popup is ${popup()} after a failed enable, expected null`);
+        const left = kompasActors();
+        assert(left.length === 0, `actors left on the stage after a failed enable: ${left.join(', ')}`);
+    } finally {
+        delete stateObj.getSettings;
+        Main.extensionManager.enableExtension(KOMPAS_UUID);
+        await waitFor('Kompas to become active again', () => kompas().state === ExtensionState.ACTIVE);
+    }
+    assert(popup(), 'popup missing after re-enable');
+}
+
 async function appSearch() {
     const target = requirePopup();
     target.open();
@@ -203,6 +230,7 @@ const CHECKS = [
     ['app-search', appSearch],
     ['launch-app', launchApp],
     ['hidden-app', hiddenApp],
+    ['enable-failure', enableFailure],
 ];
 
 async function runChecks() {

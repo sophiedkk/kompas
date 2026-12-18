@@ -99,7 +99,9 @@ Ground: No specification governs this: our own design.
 
 `enable()` creates every object, connects every signal and adds every main loop source. `disable()` undoes all of `enable()`: after it returns, nothing of Kompas runs. Module scope and the `Extension` constructor create no GObject (no `Gio.Settings`, no `St` widget) and connect no signal. Static data and built-in types such as `Map` are allowed, and anything they hold is cleared in `disable()`.
 
-Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines/review-guidelines.html> require that an extension creates nothing before `enable()` and that `disable()` destroys every object, disconnects every signal and removes every main loop source.
+When a step of `enable()` throws, `enable()` calls `disable()` and rethrows. The shell catches the error, logs it and sets the extension's state to ERROR without calling `disable()` itself, so partial work would otherwise stay connected.
+
+Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines/review-guidelines.html> require that an extension creates nothing before `enable()` and that `disable()` destroys every object, disconnects every signal and removes every main loop source. `_callExtensionEnable` in `js/ui/extensionSystem.js` (tag 51.2) shows the error path.
 
 ### 4.2 Resources that `disable()` releases
 
@@ -403,7 +405,8 @@ The test extension covers:
 - disable while open;
 - an app search;
 - launching an app from its result row, which closes the popup and runs the app's `Exec` line;
-- a `NoDisplay=true` app staying out of the results.
+- a `NoDisplay=true` app staying out of the results;
+- an `enable()` that throws, which leaves no popup and no actor behind.
 
 `make test` runs `scripts/test-shell.fish`. The script builds the zip, creates a `mktemp -d` tree and starts the shell under `dbus-run-session` in a clean `env -i` environment. Inside that session it installs Kompas from the zip with `gnome-extensions install --force`, copies the test extension (`tests/shell/kompas-test@local`, plain JavaScript, never shipped) the invented `tests/shell/kompas-test-app.desktop` and `kompas-hidden-app.desktop` into the throwaway `XDG_DATA_HOME`, writes a launch app whose `Exec` creates a marker file in the throwaway home, and sets `org.gnome.shell enabled-extensions` in the throwaway settings, Kompas first. The test extension waits for the shell's `startup-complete` signal, hides the overview, runs the checks and logs one `KOMPAS-TEST PASS <name>` or `KOMPAS-TEST FAIL <name>: <reason>` line per check, then `KOMPAS-TEST DONE`. Each check waits on a condition with a time limit. The script stops the shell it started when `DONE` appears or after 120 seconds, removes the tree (`--keep` keeps it) and exits non-zero on a failed check, a missing `DONE`, a `Clutter:ERROR`, `Bail out`, or a JavaScript error from an extension named `kompas*`. GNOME Shell loads an extension only when it is in that list and under `$XDG_DATA_HOME/gnome-shell/extensions/<uuid>/`.
 
