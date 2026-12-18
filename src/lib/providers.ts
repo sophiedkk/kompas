@@ -1,0 +1,155 @@
+import { parseKeyFile, readBoolean, readString } from './keyfile.js';
+
+/** A search provider as its `.ini` file declares it (docs/architecture.md section 6.3). */
+export interface ProviderFile {
+    readonly desktopId: string;
+    readonly busName: string;
+    readonly objectPath: string;
+    readonly autoStart: boolean;
+    readonly defaultEnabled: boolean;
+}
+
+/** Why a file gives no provider. Each reason is safe to log: it names no user data. */
+export type SkipReason =
+    | 'unreadable'
+    | 'not a search provider'
+    | 'missing DesktopId'
+    | 'missing BusName'
+    | 'missing ObjectPath'
+    | 'version 1';
+
+export type ProviderFileResult =
+    | { readonly kind: 'provider'; readonly provider: ProviderFile }
+    | { readonly kind: 'skipped'; readonly reason: SkipReason };
+
+const GROUP = 'Shell Search Provider';
+
+function skipped(reason: SkipReason): ProviderFileResult {
+    return { kind: 'skipped', reason };
+}
+
+// NOTE: loadRemoteSearchProviders in js/ui/remoteSearch.js (tag 51.2) reads these keys,
+// with Version 1 and AutoStart true by default, and compares `version >= 2` as a number.
+/** Reads one search provider `.ini` file. Kompas uses version 2 providers only. */
+export function parseProviderFile(text: string): ProviderFileResult {
+    const file = parseKeyFile(text);
+    if (file === null) return skipped('unreadable');
+    if (!file.has(GROUP)) return skipped('not a search provider');
+    const desktopId = readString(file, GROUP, 'DesktopId');
+    if (desktopId === null || desktopId === '') return skipped('missing DesktopId');
+    const busName = readString(file, GROUP, 'BusName');
+    if (busName === null || busName === '') return skipped('missing BusName');
+    const objectPath = readString(file, GROUP, 'ObjectPath');
+    if (objectPath === null || objectPath === '') return skipped('missing ObjectPath');
+    const version = Number(readString(file, GROUP, 'Version') ?? '1');
+    if (!(version >= 2)) return skipped('version 1');
+    return {
+        kind: 'provider',
+        provider: {
+            desktopId,
+            busName,
+            objectPath,
+            autoStart: readBoolean(file, GROUP, 'AutoStart') ?? true,
+            defaultEnabled: !(readBoolean(file, GROUP, 'DefaultDisabled') ?? false),
+        },
+    };
+}
+
+/** Keeps the first provider for each object path, so the first data directory wins. */
+export function uniqueByObjectPath<P extends { readonly objectPath: string }>(
+    providers: readonly P[],
+): P[] {
+    const seen = new Set<string>();
+    return providers.filter((provider) => {
+        if (seen.has(provider.objectPath)) return false;
+        seen.add(provider.objectPath);
+        return true;
+    });
+}
+
+/** The keys of the `org.gnome.desktop.search-providers` schema that Kompas reads. */
+export interface ProviderSettings {
+    readonly disableExternal: boolean;
+    readonly disabled: readonly string[];
+    readonly enabled: readonly string[];
+    readonly sortOrder: readonly string[];
+}
+
+// NOTE: loadRemoteSearchProviders in js/ui/remoteSearch.js (tag 51.2) applies these rules,
+// and sorts providers missing from sort-order by app name with GLib.utf8_collate.
+/** The providers to query, in the order their groups show (docs/architecture.md section 6.3). */
+export function chooseProviders<
+    P extends { readonly desktopId: string; readonly defaultEnabled: boolean; readonly name: string },
+>(providers: readonly P[], settings: ProviderSettings, collate: (a: string, b: string) => number): P[] {
+    if (settings.disableExternal) return [];
+    const on = providers.filter((provider) =>
+        provider.defaultEnabled
+            ? !settings.disabled.includes(provider.desktopId)
+            : settings.enabled.includes(provider.desktopId),
+    );
+    const rank = (provider: P): number => {
+        const index = settings.sortOrder.indexOf(provider.desktopId);
+        return index === -1 ? settings.sortOrder.length : index;
+    };
+    return on.sort((a, b) => rank(a) - rank(b) || collate(a.name, b.name));
+}
+
+// NOTE: getTermsForSearchString in js/ui/searchController.js (tag 51.2) trims the text
+// and splits it at whitespace.
+/** The search terms for a provider call; an empty list for blank text. */
+export function searchTerms(text: string): string[] {
+    const trimmed = text.trim();
+    return trimmed === '' ? [] : trimmed.split(/\s+/);
+}
+
+export function sameTerms(a: readonly string[], b: readonly string[]): boolean {
+    return a.join(' ') === b.join(' ');
+}
+
+// NOTE: setTerms in js/ui/search.js (tag 51.2): a search refines the previous one when its
+// terms, joined with spaces, start with the previous terms joined the same way.
+/** True when `terms` refine `previous`, so a provider may search only its previous results. */
+export function isSubsearch(previous: readonly string[], terms: readonly string[]): boolean {
+    return previous.length > 0 && terms.join(' ').startsWith(previous.join(' '));
+}
+
+const SPECIAL = 'special:';
+
+// NOTE: filterResults in js/ui/remoteSearch.js (tag 51.2) keeps `special:` ids apart from
+// the cut of regular ones; Kompas keeps them within the group's rows. Our own design.
+/** The result ids a group shows: at most `limit`, `special:` ids kept before regular ones. */
+export function shownIds(ids: readonly string[], limit: number): string[] {
+    if (ids.length <= limit) return [...ids];
+    const special = ids.filter((id) => id.startsWith(SPECIAL)).slice(0, limit);
+    const regular = ids.filter((id) => !id.startsWith(SPECIAL)).slice(0, limit - special.length);
+    return [...regular, ...special];
+}
+
+/** The meta keys Kompas reads from one `GetResultMetas` entry, each null when absent. */
+export interface RawMeta {
+    readonly id: string | null;
+    readonly name: string | null;
+    readonly description: string | null;
+    readonly clipboardText: string | null;
+}
+
+export interface ResultMeta {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string | null;
+    readonly clipboardText: string | null;
+}
+
+/**
+ * Pairs each id with its meta, in the order of `ids`. A meta without an `id` or a `name`
+ * (both required by `org.gnome.ShellSearchProvider2.xml`) is dropped, and so is an id
+ * whose meta did not come back.
+ */
+export function orderMetas(ids: readonly string[], metas: readonly RawMeta[]): ResultMeta[] {
+    const byId = new Map<string, ResultMeta>();
+    for (const meta of metas) {
+        if (meta.id === null || meta.id === '' || meta.name === null || meta.name === '') continue;
+        if (!byId.has(meta.id)) byId.set(meta.id, { ...meta, id: meta.id, name: meta.name });
+    }
+    return ids.flatMap((id) => byId.get(id) ?? []);
+}

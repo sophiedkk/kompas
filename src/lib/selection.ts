@@ -6,3 +6,20 @@ export function moveSelection(current: number, step: number, count: number): num
     if (count <= 0) return -1;
     return Math.min(Math.max(current + step, 0), count - 1);
 }
+
+/**
+ * The row to select after the list changed for the same query: the row of `selectedId`
+ * when it is still listed, else the first row, or -1 when the list is empty.
+ */
+export function keepSelection(selectedId: string | null, ids: readonly string[]): number {
+    if (ids.length === 0) return -1;
+    const index = selectedId === null ? -1 : ids.indexOf(selectedId);
+    return index === -1 ? 0 : index;
+}
+
+/** How many leading entries the two lists share, compared by identity. */
+export function sharedPrefix<T>(a: readonly T[], b: readonly T[]): number {
+    let count = 0;
+    while (count < a.length && count < b.length && a[count] === b[count]) count++;
+    return count;
+}

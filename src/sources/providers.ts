@@ -1,0 +1,359 @@
+import Gio from 'gi://Gio';
+import GioUnix from 'gi://GioUnix';
+import GLib from 'gi://GLib';
+import St from 'gi://St';
+
+import { logLine } from '../lib/log.js';
+import {
+    chooseProviders,
+    isSubsearch,
+    orderMetas,
+    type ProviderFile,
+    parseProviderFile,
+    type RawMeta,
+    type ResultMeta,
+    sameTerms,
+    searchTerms,
+    shownIds,
+    uniqueByObjectPath,
+} from '../lib/providers.js';
+import type { ResultItem } from '../popup.js';
+
+const INTERFACE = 'org.gnome.Shell.SearchProvider2';
+const SETTINGS_SCHEMA = 'org.gnome.desktop.search-providers';
+// NOTE: MAX_LIST_SEARCH_RESULTS_ROWS in js/ui/search.js (tag 51.2): the overview shows
+// 5 rows per list provider, and Kompas gives each provider group as many.
+const GROUP_ROWS = 5;
+// NOTE: docs/architecture.md section 6.3: js/ui/search.js (tag 51.2) waits 150 ms before
+// it calls providers; Kompas restarts the wait on each keystroke. Our own design.
+const DELAY_MS = 150;
+// NOTE: docs/architecture.md section 6.3: the shell waits the GDBus default of about 25 s
+// (g-default-timeout); Kompas gives up after 5 s. Our own design.
+const CALL_TIMEOUT_MS = 5000;
+
+interface Provider extends ProviderFile {
+    readonly name: string;
+    readonly icon: Gio.Icon | null;
+}
+
+interface Answer {
+    readonly terms: readonly string[];
+    readonly ids: readonly string[];
+}
+
+// TODO(#26): @girs types DesktopAppInfo.new as non-null, but it returns NULL for an
+// unknown desktop id (gio/gdesktopappinfo.c, GLib 2.90.2).
+function lookupDesktopApp(desktopId: string): GioUnix.DesktopAppInfo | null {
+    return GioUnix.DesktopAppInfo.new(desktopId);
+}
+
+function readDirectory(path: string): string[] {
+    const names: string[] = [];
+    let enumerator: Gio.FileEnumerator;
+    try {
+        enumerator = Gio.File.new_for_path(path).enumerate_children(
+            'standard::name',
+            Gio.FileQueryInfoFlags.NONE,
+            null,
+        );
+    } catch {
+        return names;
+    }
+    try {
+        for (let info = enumerator.next_file(null); info !== null; info = enumerator.next_file(null))
+            names.push(info.get_name());
+    } finally {
+        enumerator.close(null);
+    }
+    return names.sort().map((name) => GLib.build_filenamev([path, name]));
+}
+
+function readProviderFile(path: string): ProviderFile | null {
+    let text: string;
+    try {
+        const [, bytes] = GLib.file_get_contents(path);
+        text = new TextDecoder().decode(bytes);
+    } catch {
+        text = '';
+    }
+    const result = parseProviderFile(text);
+    switch (result.kind) {
+        case 'provider':
+            return result.provider;
+        case 'skipped':
+            if (result.reason !== 'not a search provider')
+                console.debug(logLine(`skipped search provider ${path}: ${result.reason}`));
+            return null;
+    }
+}
+
+// NOTE: loadRemoteSearchProviders in js/ui/remoteSearch.js and collectFromDatadirs in
+// js/misc/fileUtils.js (tag 51.2): system data directories only, and a provider whose
+// desktop file is missing or hidden is skipped. File names are sorted: our own design.
+function discover(settings: Gio.Settings): Provider[] {
+    const found: Provider[] = [];
+    for (const dir of GLib.get_system_data_dirs()) {
+        for (const path of readDirectory(GLib.build_filenamev([dir, 'gnome-shell', 'search-providers']))) {
+            const file = readProviderFile(path);
+            const app = file === null ? null : lookupDesktopApp(file.desktopId);
+            if (file === null || app === null || !app.should_show()) continue;
+            found.push({ ...file, name: app.get_name(), icon: app.get_icon() });
+        }
+    }
+    return chooseProviders(
+        uniqueByObjectPath(found),
+        {
+            disableExternal: settings.get_boolean('disable-external'),
+            disabled: settings.get_strv('disabled'),
+            enabled: settings.get_strv('enabled'),
+            sortOrder: settings.get_strv('sort-order'),
+        },
+        GLib.utf8_collate,
+    );
+}
+
+function isCancelled(error: unknown): boolean {
+    return error instanceof GLib.Error && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
+}
+
+// The D-Bus error name, or the GLib domain and code: never the message, which a provider
+// may build from the typed terms (docs/architecture.md section 4.6).
+function describeError(error: unknown): string {
+    if (!(error instanceof GLib.Error)) return 'unknown error';
+    return (
+        Gio.DBusError.get_remote_error(error) ??
+        `${GLib.quark_to_string(error.domain)} ${String(error.code)}`
+    );
+}
+
+// NOTE: an AutoStart=false provider that is not running has no owner, and the bus answers
+// NameHasNoOwner or ServiceUnknown (dbus-specification, "Message Bus Messages").
+function isNotRunning(provider: Provider, error: unknown): boolean {
+    return (
+        !provider.autoStart &&
+        error instanceof GLib.Error &&
+        (error.matches(Gio.DBusError, Gio.DBusError.NAME_HAS_NO_OWNER) ||
+            error.matches(Gio.DBusError, Gio.DBusError.SERVICE_UNKNOWN))
+    );
+}
+
+// NOTE: docs/architecture.md section 6.3: each call goes through the shell's session
+// connection, so Kompas holds no proxy. NO_AUTO_START matches the DO_NOT_AUTO_START proxy
+// flag that js/ui/remoteSearch.js (tag 51.2) sets for AutoStart=false.
+function call(
+    provider: Provider,
+    method: string,
+    parameters: GLib.Variant,
+    replyType: string,
+    cancellable: Gio.Cancellable,
+): Promise<GLib.Variant> {
+    const connection = Gio.DBus.session;
+    return new Promise((resolve, reject) => {
+        connection.call(
+            provider.busName,
+            provider.objectPath,
+            INTERFACE,
+            method,
+            parameters,
+            new GLib.VariantType(replyType),
+            provider.autoStart ? Gio.DBusCallFlags.NONE : Gio.DBusCallFlags.NO_AUTO_START,
+            CALL_TIMEOUT_MS,
+            cancellable,
+            (_source, result) => {
+                try {
+                    resolve(connection.call_finish(result));
+                } catch (error: unknown) {
+                    reject(error instanceof Error ? error : new Error(String(error)));
+                }
+            },
+        );
+    });
+}
+
+function readIds(reply: GLib.Variant): string[] {
+    return reply.get_child_value(0).get_strv();
+}
+
+function stringKey(meta: GLib.Variant, key: string): string | null {
+    const value = meta.lookup_value(key, new GLib.VariantType('s'));
+    return value === null ? null : value.get_string()[0];
+}
+
+function readMetas(reply: GLib.Variant): RawMeta[] {
+    const list = reply.get_child_value(0);
+    const metas: RawMeta[] = [];
+    for (let i = 0; i < list.n_children(); i++) {
+        const meta = list.get_child_value(i);
+        metas.push({
+            id: stringKey(meta, 'id'),
+            name: stringKey(meta, 'name'),
+            description: stringKey(meta, 'description'),
+            clipboardText: stringKey(meta, 'clipboardText'),
+        });
+    }
+    return metas;
+}
+
+// NOTE: createIcon in js/ui/remoteSearch.js (tag 51.2) reads `icon` (a serialized GIcon),
+// then `gicon` (a GIcon string). Kompas skips the deprecated `icon-data` and shows the
+// provider's app icon instead.
+function metaIcon(reply: GLib.Variant, id: string): Gio.Icon | null {
+    const list = reply.get_child_value(0);
+    for (let i = 0; i < list.n_children(); i++) {
+        const meta = list.get_child_value(i);
+        if (stringKey(meta, 'id') !== id) continue;
+        const icon = meta.lookup_value('icon', null);
+        if (icon !== null) return Gio.icon_deserialize(icon);
+        const name = stringKey(meta, 'gicon');
+        if (name === null) return null;
+        try {
+            return Gio.icon_new_for_string(name);
+        } catch {
+            return null;
+        }
+    }
+    return null;
+}
+
+/**
+ * Results from GNOME search providers over D-Bus (docs/architecture.md section 6.3), one
+ * group per provider. Results arrive after `search()` returns, through its listener.
+ */
+export class ProviderSource {
+    #settings: Gio.Settings | null = new Gio.Settings({ schema_id: SETTINGS_SCHEMA });
+    #lifetime = new Gio.Cancellable();
+    #query: Gio.Cancellable | null = null;
+    #delay = 0;
+    #providers: Provider[] | null = null;
+    #terms: readonly string[] = [];
+    #groups = new Map<Provider, ResultItem[]>();
+    #answers = new Map<Provider, Answer>();
+    #listener: ((groups: readonly ResultItem[]) => void) | null = null;
+
+    /**
+     * Returns the provider results known now for `text`. When the terms changed, that is
+     * none: providers are asked after a delay, and `listener` gets every group so far each
+     * time one arrives. Results for older terms never reach it.
+     */
+    search(text: string, listener: (groups: readonly ResultItem[]) => void): ResultItem[] {
+        this.#listener = listener;
+        const terms = searchTerms(text);
+        if (sameTerms(terms, this.#terms)) return this.#merged();
+        this.#cancel();
+        this.#terms = terms;
+        this.#groups.clear();
+        if (terms.length > 0)
+            this.#delay = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DELAY_MS, () => {
+                this.#delay = 0;
+                try {
+                    this.#start();
+                } catch (error: unknown) {
+                    console.error(logLine(`search provider query failed: ${describeError(error)}`));
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+        return [];
+    }
+
+    /** Drops the current query and its results; the next search discovers providers anew. */
+    stop(): void {
+        this.#cancel();
+        this.#listener = null;
+        this.#terms = [];
+        this.#groups.clear();
+        this.#answers.clear();
+        this.#providers = null;
+    }
+
+    destroy(): void {
+        this.stop();
+        this.#lifetime.cancel();
+        this.#settings = null;
+    }
+
+    #cancel(): void {
+        if (this.#delay !== 0) GLib.source_remove(this.#delay);
+        this.#delay = 0;
+        this.#query?.cancel();
+        this.#query = null;
+    }
+
+    #start(): void {
+        if (this.#settings === null) return;
+        this.#providers ??= discover(this.#settings);
+        const cancellable = new Gio.Cancellable();
+        this.#query = cancellable;
+        for (const provider of this.#providers)
+            this.#ask(provider, this.#terms, cancellable).catch((error: unknown) => {
+                console.error(logLine(`search provider ${provider.desktopId}: ${describeError(error)}`));
+            });
+    }
+
+    async #ask(provider: Provider, terms: readonly string[], cancellable: Gio.Cancellable): Promise<void> {
+        const previous = this.#answers.get(provider);
+        const subsearch = previous !== undefined && isSubsearch(previous.terms, terms);
+        const method = subsearch ? 'GetSubsearchResultSet' : 'GetInitialResultSet';
+        try {
+            const reply = await call(
+                provider,
+                method,
+                subsearch
+                    ? new GLib.Variant('(asas)', [previous.ids, terms])
+                    : new GLib.Variant('(as)', [terms]),
+                '(as)',
+                cancellable,
+            );
+            if (cancellable.is_cancelled()) return;
+            const ids = readIds(reply);
+            this.#answers.set(provider, { terms, ids });
+            const shown = shownIds(ids, GROUP_ROWS);
+            if (shown.length === 0) return;
+            const metas = await call(
+                provider,
+                'GetResultMetas',
+                new GLib.Variant('(as)', [shown]),
+                '(aa{sv})',
+                cancellable,
+            );
+            if (cancellable.is_cancelled()) return;
+            const items = orderMetas(shown, readMetas(metas)).map((meta) =>
+                this.#toItem(provider, meta, metaIcon(metas, meta.id) ?? provider.icon, terms),
+            );
+            this.#groups.set(provider, items);
+            this.#listener?.(this.#merged());
+        } catch (error: unknown) {
+            if (cancellable.is_cancelled() || isCancelled(error) || isNotRunning(provider, error)) return;
+            console.warn(
+                logLine(`search provider ${provider.desktopId}: ${method} failed: ${describeError(error)}`),
+            );
+        }
+    }
+
+    #merged(): ResultItem[] {
+        return (this.#providers ?? []).flatMap((provider) => this.#groups.get(provider) ?? []);
+    }
+
+    #toItem(provider: Provider, meta: ResultMeta, gicon: Gio.Icon | null, terms: readonly string[]): ResultItem {
+        const lifetime = this.#lifetime;
+        return {
+            // NOTE: provider ids are free-form, so the prefix keeps them apart from app and
+            // window ids. No specification governs this: our own design.
+            id: `provider:${provider.desktopId}:${meta.id}`,
+            name: meta.name,
+            gicon,
+            activate(): void {
+                // NOTE: SearchResult.activate in js/ui/search.js (tag 51.2) calls ActivateResult
+                // with the event time, then copies clipboardText (docs/architecture.md section 7.3).
+                const parameters = new GLib.Variant('(sasu)', [meta.id, terms, global.get_current_time()]);
+                call(provider, 'ActivateResult', parameters, '()', lifetime).catch((error: unknown) => {
+                    if (isCancelled(error)) return;
+                    console.warn(
+                        logLine(`search provider ${provider.desktopId}: ActivateResult failed: ${describeError(error)}`),
+                    );
+                });
+                if (meta.clipboardText !== null)
+                    St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, meta.clipboardText);
+            },
+        };
+    }
+}
