@@ -23,7 +23,7 @@ controller, and no overrides of `Main.overview` methods or
 ## Repo map
 
 - `scripts/checks/`: the guards CI runs (fish syntax, JSON, the hook
-  self-test), each a fish script you can run locally.
+  and harness log self-tests), each a fish script you can run locally.
 - `.github/workflows/ci.yml`: CI. Its `conclusion` job is the one required
   check on `main`; every new job joins its `needs`.
 - `.claude/`: rules, memory, hooks, agents and skills for Claude Code.

@@ -9,6 +9,7 @@
 set -g uuid kompas@sophiedkk.github.io
 set -g test_uuid kompas-test@local
 set -g root (path resolve (path dirname (status filename))/..)
+source $root/scripts/lib/shell-log.fish
 set -g time_limit 120
 if set -q KOMPAS_TEST_TIMEOUT
     set time_limit $KOMPAS_TEST_TIMEOUT
@@ -75,7 +76,7 @@ function problems
         echo "Clutter:ERROR or Bail out in the log" >&2
         set found 1
     end
-    if log_has 'JS ERROR.*kompas|Extension kompas[^:]*: '
+    if kompas_js_error $log
         echo "JS error from Kompas or the test extension in the log" >&2
         set found 1
     end
@@ -120,7 +121,7 @@ touch $log
 
 env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
     XDG_CACHE_HOME=$tree/cache XDG_RUNTIME_DIR=$tree/runtime \
-    PATH=$PATH LANG=C.UTF-8 \
+    PATH=(string join : $PATH) LANG=C.UTF-8 \
     dbus-run-session -- fish (status filename) --inner $tree >$log 2>&1 &
 set runner_pid $last_pid
 

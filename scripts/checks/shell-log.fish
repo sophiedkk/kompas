@@ -1,0 +1,51 @@
+#!/usr/bin/env fish
+# Self-test of the harness log reader: feeds kompas_js_error sample logs and
+# checks that it finds (exit 0) or ignores (exit 1) each error as expected.
+
+set -l root (git rev-parse --show-toplevel)
+source $root/scripts/lib/shell-log.fish
+set -l tmp (mktemp -d)
+set -l failed 0
+set -l ext file:///tmp/tree/data/gnome-shell/extensions
+
+function sample --argument-names file
+    printf '%s\n' $argv[2..] >$file
+end
+
+sample $tmp/stack-only.log \
+    '(gnome-shell:1): Gjs-CRITICAL **: 10:00:00.000: JS ERROR: TypeError: missing is null' \
+    "_onKey@$ext/kompas@sophiedkk.github.io/popup.js:12:5" \
+    '@resource:///org/gnome/shell/ui/init.js:20:20'
+sample $tmp/test-extension.log \
+    'JS ERROR: TypeError: missing is null' \
+    "probe@$ext/kompas-test@local/extension.js:1:1"
+sample $tmp/on-the-line.log \
+    'JS ERROR: Extension kompas@sophiedkk.github.io: Error: refused'
+sample $tmp/log-extension-error.log \
+    'Extension kompas@sophiedkk.github.io: Error: refused'
+sample $tmp/other-extension.log \
+    'JS ERROR: TypeError: missing is null' \
+    "_onKey@$ext/other@example.org/extension.js:12:5" \
+    'GNOME Shell-Message: KOMPAS-TEST PASS app-search'
+sample $tmp/stack-ended.log \
+    'JS ERROR: TypeError: missing is null' \
+    '@resource:///org/gnome/shell/ui/init.js:20:20' \
+    'GNOME Shell-Message: loaded /extensions/kompas@sophiedkk.github.io/x.js:1:1 later'
+sample $tmp/clean.log \
+    'GNOME Shell-Message: KOMPAS-TEST PASS app-search' \
+    'GNOME Shell-Message: KOMPAS-TEST DONE'
+
+for case in stack-only:0 test-extension:0 on-the-line:0 log-extension-error:0 other-extension:1 stack-ended:1 clean:1
+    set -l name (string split : $case)[1]
+    set -l expect (string split : $case)[2]
+    kompas_js_error $tmp/$name.log
+    set -l got $status
+    if test $got -ne $expect
+        echo "FAIL shell-log $name: expected exit $expect, got $got" >&2
+        set failed 1
+    end
+end
+
+rm -rf $tmp
+test $failed -eq 0; and echo "shell-log: all cases pass"
+exit $failed
