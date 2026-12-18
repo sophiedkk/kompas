@@ -1,0 +1,9 @@
+{
+  "uuid": "kompas@sophiedkk.github.io",
+  "name": "Kompas",
+  "description": "A keyboard launcher for apps, open windows and search provider results.",
+  "shell-version": ["51"],
+  "url": "https://github.com/sophiedkk/kompas",
+  "settings-schema": "org.gnome.shell.extensions.kompas",
+  "gettext-domain": "kompas@sophiedkk.github.io"
+}

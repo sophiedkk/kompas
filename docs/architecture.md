@@ -89,7 +89,7 @@ Ground: the file layout (`extension.js`, `prefs.js`, `metadata.json`, `schemas/`
 
 ### 3.3 Source layout
 
-Code that needs no GNOME import (matching, ranking, history arithmetic, query merging) lives in modules that Vitest can load. Code that imports `gi://` or `resource:///` modules stays in thin adapter modules that call the plain code. This split lets unit tests cover the logic without a shell (section 13).
+Code that needs no GNOME import (matching, ranking, history arithmetic, query merging) lives in modules that Vitest can load. Code that imports `gi://` or `resource:///` modules stays in thin adapter modules that call the plain code. Declaration files live in `types/`, outside `src/`, so the per-file transpile (section 12.2) does not turn them into empty modules. This split lets unit tests cover the logic without a shell (section 13).
 
 Ground: No specification governs this: our own design.
 
@@ -350,7 +350,7 @@ Ground: the review guidelines (<https://gjs.guide/extensions/review-guidelines/r
 - **knip:** reports unused files, exports and dependencies, and the check fails on any.
 - **Vitest:** runs the unit tests of code with no GNOME imports.
 
-Some `@girs` types are `any`, for example `Main.pushModal`, which the `no-unsafe-*` rules reject. `src/shell-types.d.ts` narrows each such gap to the type the shell source shows, with a `NOTE:` citing the source and a `TODO(#N)` for the upstream fix (#23).
+Some `@girs` types are `any`, for example `Main.pushModal`, which the `no-unsafe-*` rules reject. `types/shell-types.d.ts` narrows each such gap to the type the shell source shows, with a `NOTE:` citing the source and a `TODO(#N)` for the upstream fix (#23).
 
 `make check` runs all of these and exits non-zero when one fails. Versions are pinned in `package.json` and `package-lock.json`, and Dependabot proposes updates.
 

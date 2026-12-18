@@ -1,0 +1,29 @@
+{
+  "name": "kompas",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
+    "@eslint/js": "10.0.1",
+    "@girs/gjs": "5.6.0",
+    "@girs/gnome-shell": "51.0.1",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "knip": "6.56.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  },
+  "scripts": {
+    "build": "esbuild 'src/**/*.ts' --outdir=dist --format=esm --target=es2022 --log-level=warning",
+    "typecheck": "tsc -p .",
+    "lint": "eslint --max-warnings=0 .",
+    "format": "biome format --write",
+    "format:check": "biome format",
+    "knip": "knip",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run knip && npm run test"
+  }
+}

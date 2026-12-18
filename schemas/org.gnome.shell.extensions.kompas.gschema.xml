@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="kompas@sophiedkk.github.io">
+  <schema id="org.gnome.shell.extensions.kompas" path="/org/gnome/shell/extensions/kompas/">
+    <key name="kompas-toggle" type="as">
+      <default><![CDATA[['<Super>slash']]]></default>
+      <summary>Shortcut that opens and closes Kompas</summary>
+    </key>
+  </schema>
+</schemalist>
