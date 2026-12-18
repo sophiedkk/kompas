@@ -199,6 +199,53 @@ async function gnomeShortcutClash() {
     }
 }
 
+// An invented app's portal shortcuts, written where gnome-control-center stores the ones the
+// user approved (docs/architecture.md section 9.2), in the throwaway settings.
+const PORTAL_SCHEMA = 'org.gnome.settings-daemon.global-shortcuts';
+const PORTAL_APP = 'local.kompas.PortalApp';
+const PORTAL_PATH = `/org/gnome/settings-daemon/global-shortcuts/${PORTAL_APP}/`;
+const PORTAL_DESCRIPTION = 'Invented portal description';
+
+function portalShortcuts(entries) {
+    return new GLib.Variant(
+        'a(sa{sv})',
+        entries.map(([id, accelerator]) => [
+            id,
+            { description: new GLib.Variant('s', PORTAL_DESCRIPTION), shortcuts: new GLib.Variant('as', [accelerator]) },
+        ]),
+    );
+}
+
+async function portalShortcutClash() {
+    const list = new Gio.Settings({ schema_id: PORTAL_SCHEMA });
+    const app = new Gio.Settings({ schema_id: `${PORTAL_SCHEMA}.application`, path: PORTAL_PATH });
+    const apps = list.get_strv('applications');
+    const first = `app ${PORTAL_APP} shortcut kompas-first`;
+    const second = `app ${PORTAL_APP} shortcut kompas-second`;
+    const firstBefore = kompasLogLines(first);
+    const secondBefore = kompasLogLines(second);
+    try {
+        app.set_value('shortcuts', portalShortcuts([['kompas-first', '<Super>slash']]));
+        list.set_strv('applications', [...apps, PORTAL_APP]);
+        await waitFor(`a Kompas log line that names ${first}`, () => kompasLogLines(first) > firstBefore);
+        // A second shortcut on the keystroke proves the check ran again on changed::shortcuts.
+        app.set_value(
+            'shortcuts',
+            portalShortcuts([
+                ['kompas-first', '<Super>slash'],
+                ['kompas-second', '<Mod4>slash'],
+            ]),
+        );
+        await waitFor(`a Kompas log line that names ${second}`, () => kompasLogLines(second) > secondBefore);
+        const firstLines = kompasLogLines(first) - firstBefore;
+        assert(firstLines === 1, `Kompas logged ${first} ${firstLines} times, expected once`);
+        assert(kompasLogLines(PORTAL_DESCRIPTION) === 0, 'the log line carries the shortcut description');
+    } finally {
+        list.set_strv('applications', apps);
+        app.reset('shortcuts');
+    }
+}
+
 // scripts/test-shell.fish installs both fixtures disabled. kompas-clash@local holds Kompas's
 // keystroke in an `as` and an `s` key; kompas-unreadable@local has an uncompiled schema.
 const CLASH_UUID = 'kompas-clash@local';
@@ -1142,6 +1189,7 @@ const CHECKS = [
     ['enable-failure', enableFailure],
     ['gnome-shortcut-clash', gnomeShortcutClash],
     ['extension-shortcut-clash', extensionShortcutClash],
+    ['portal-shortcut-clash', portalShortcutClash],
     ['window-search', windowSearch],
     ['window-by-app-name', windowByAppName],
     ['row-layout', rowLayout],
