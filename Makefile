@@ -2,10 +2,10 @@
 # named volume so no package lands in the working tree on the host.
 UUID := kompas@sophiedkk.github.io
 IMAGE := localhost/kompas-build
-VOLUME := kompas-node-modules
+VOLUME ?= kompas-node-modules
 RUN := podman run --rm --userns=keep-id -v $(CURDIR):/src:Z -v $(VOLUME):/src/node_modules -w /src $(IMAGE)
 
-.PHONY: image deps build check format zip install clean
+.PHONY: image deps build check format test zip install clean
 
 image:
 	podman build --quiet --tag $(IMAGE) --file Containerfile . >/dev/null
@@ -24,6 +24,9 @@ check: deps
 
 format: deps
 	$(RUN) npm run --silent format
+
+test:
+	fish scripts/test-shell.fish
 
 zip: build
 	gnome-extensions pack dist --force --out-dir=. --schema=schemas/org.gnome.shell.extensions.kompas.gschema.xml --extra-source=lib

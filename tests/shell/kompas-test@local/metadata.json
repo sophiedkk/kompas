@@ -1,0 +1,6 @@
+{
+  "uuid": "kompas-test@local",
+  "name": "Kompas test driver",
+  "description": "Drives Kompas inside the headless shell harness. Never shipped.",
+  "shell-version": ["51"]
+}

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Kompas Test App
+Comment=Invented application for the headless shell test
+Exec=true
+Terminal=false

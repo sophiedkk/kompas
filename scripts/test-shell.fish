@@ -1,0 +1,140 @@
+#!/usr/bin/env fish
+# Runs Kompas inside a headless GNOME Shell with a throwaway home folder
+# (docs/architecture.md section 13.2). Usage: scripts/test-shell.fish [--keep]
+#
+# The script calls itself twice: the outer run builds the tree and watches the
+# log, and `--inner` runs inside `dbus-run-session` with the clean environment.
+
+set -g uuid kompas@sophiedkk.github.io
+set -g test_uuid kompas-test@local
+set -g root (path resolve (path dirname (status filename))/..)
+set -g time_limit 120
+if set -q KOMPAS_TEST_TIMEOUT
+    set time_limit $KOMPAS_TEST_TIMEOUT
+end
+
+function install_into_tree --argument-names tree
+    gnome-extensions install --force $root/$uuid.shell-extension.zip; or return 1
+    cp -r $root/tests/shell/$test_uuid $tree/data/gnome-shell/extensions/; or return 1
+    mkdir -p $tree/data/applications
+    cp $root/tests/shell/kompas-test-app.desktop $tree/data/applications/
+end
+
+function run_inner --argument-names tree
+    install_into_tree $tree; or return 1
+    # Kompas comes first, so disabling it re-enables the test extension afterwards.
+    gsettings set org.gnome.shell enabled-extensions "['$uuid', '$test_uuid']"; or return 1
+    gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 &
+    set -l shell_pid $last_pid
+    echo $shell_pid >$tree/shell.pid
+    wait $shell_pid
+end
+
+function build_zip
+    if set -q VOLUME
+        make -C $root zip VOLUME=$VOLUME
+    else
+        make -C $root zip
+    end
+end
+
+function stop_pid --argument-names pid
+    if test -n "$pid"; and test -d /proc/$pid
+        kill $pid
+        for i in (seq 50)
+            test -d /proc/$pid; or return 0
+            sleep 0.1
+        end
+        kill -KILL $pid
+    end
+end
+
+function log_has --argument-names pattern
+    string match --regex --ignore-case --quiet -- $pattern <$log
+end
+
+function problems
+    set -l found 0
+    if log_has 'KOMPAS-TEST FAIL'
+        echo "a check failed" >&2
+        set found 1
+    end
+    if not log_has 'KOMPAS-TEST DONE'
+        echo "no KOMPAS-TEST DONE line: the run ended early or hit the time limit" >&2
+        set found 1
+    end
+    if log_has 'Clutter:ERROR|Bail out'
+        echo "Clutter:ERROR or Bail out in the log" >&2
+        set found 1
+    end
+    if log_has 'JS ERROR.*kompas|Extension kompas[^:]*: '
+        echo "JS error from Kompas or the test extension in the log" >&2
+        set found 1
+    end
+    return $found
+end
+
+if test "$argv[1]" = --inner
+    run_inner $argv[2]
+    exit
+end
+
+argparse keep -- $argv; or exit 2
+set -g keep_tree (set -q _flag_keep; and echo 1)
+
+build_zip; or begin
+    echo "make zip failed" >&2
+    exit 1
+end
+
+set -g tree (mktemp -d -t kompas-test.XXXXXX)
+set -g log $tree/shell.log
+set -g shell_pid
+set -g runner_pid
+
+function cleanup --on-event fish_exit
+    stop_pid $shell_pid
+    stop_pid $runner_pid
+    if test -n "$keep_tree"
+        echo "kept $tree"
+    else
+        rm -rf $tree
+        # Session services still shutting down can recreate their cache folder.
+        sleep 1
+        rm -rf $tree
+    end
+end
+
+mkdir -p $tree/home $tree/config $tree/data/gnome-shell/extensions $tree/cache $tree/runtime
+chmod 700 $tree/runtime
+touch $log
+
+env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
+    XDG_CACHE_HOME=$tree/cache XDG_RUNTIME_DIR=$tree/runtime \
+    PATH=$PATH LANG=C.UTF-8 \
+    dbus-run-session -- fish (status filename) --inner $tree >$log 2>&1 &
+set runner_pid $last_pid
+
+set -l waited 0
+while test $waited -lt (math $time_limit x 2)
+    log_has 'KOMPAS-TEST DONE|Clutter:ERROR|Bail out|JS ERROR.*kompas|Extension kompas[^:]*: '; and break
+    test -d /proc/$runner_pid; or break
+    sleep 0.5
+    set waited (math $waited + 1)
+end
+if test -f $tree/shell.pid
+    set shell_pid (cat $tree/shell.pid)
+end
+stop_pid $shell_pid
+for i in (seq 100)
+    test -d /proc/$runner_pid; or break
+    sleep 0.1
+end
+
+string match --regex -- '^.*KOMPAS-TEST.*$' <$log
+if problems
+    exit 0
+end
+echo "--- last 40 log lines ---" >&2
+tail -n 40 $log >&2
+exit 1
