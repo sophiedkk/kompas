@@ -36,10 +36,17 @@ function install_into_tree --argument-names tree
     mkdir -p $providers; or return 1
     write_provider $providers/kompas-test-provider.ini kompas-test-app.desktop /local/kompas/TestProvider
     write_provider $providers/kompas-slow-provider.ini kompas-launch-app.desktop /local/kompas/SlowProvider
+    # The broken provider answers with a D-Bus error; nothing owns the absent provider's bus name.
+    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Provider App' Exec=true \
+        >$tree/data/applications/kompas-provider-app.desktop
+    write_provider $providers/kompas-broken-provider.ini kompas-provider-app.desktop /local/kompas/BrokenProvider
+    write_provider $providers/kompas-absent-provider.ini local.kompas.TestWindow.desktop /local/kompas/AbsentProvider \
+        local.kompas.AbsentProvider
 end
 
-function write_provider --argument-names file desktop_id object_path
-    printf '%s\n' '[Shell Search Provider]' DesktopId=$desktop_id BusName=local.kompas.TestProvider \
+function write_provider --argument-names file desktop_id object_path bus_name
+    test -n "$bus_name"; or set bus_name local.kompas.TestProvider
+    printf '%s\n' '[Shell Search Provider]' DesktopId=$desktop_id BusName=$bus_name \
         ObjectPath=$object_path Version=2 AutoStart=false >$file
 end
 

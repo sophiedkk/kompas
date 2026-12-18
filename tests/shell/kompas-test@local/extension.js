@@ -940,6 +940,8 @@ const CHECKS = [
     ['provider-subsearch', providerSubsearch],
     ['provider-activate', providerActivate],
     ['provider-disabled', providerDisabled],
+    ['provider-fails', providerFails],
+    ['provider-not-running', providerNotRunning],
 ];
 
 function saveScreenshot(actor, name) {
@@ -1078,14 +1080,38 @@ function makeProvider(ids, slow) {
     return state;
 }
 
+const BROKEN_TERM = 'kompasbroken';
+const BROKEN_ERROR = 'local.kompas.Error.Broken';
+const ABSENT_PROVIDER = 'local.kompas.TestWindow.desktop';
+const ABSENT_BUS_NAME = 'local.kompas.AbsentProvider';
+
+// Fails with a D-Bus error whose message must never reach the log.
+function makeBrokenProvider() {
+    const fail = (terms, invocation) => {
+        if (terms.join(' ').includes(BROKEN_TERM)) invocation.return_dbus_error(BROKEN_ERROR, `secret detail ${BROKEN_TERM}`);
+        else invocation.return_value(new GLib.Variant('(as)', [[]]));
+    };
+    const impl = {
+        GetInitialResultSetAsync([terms], invocation) {
+            fail(terms, invocation);
+        },
+        GetSubsearchResultSetAsync([, terms], invocation) {
+            fail(terms, invocation);
+        },
+    };
+    return Gio.DBusExportedObject.wrapJSObject(PROVIDER_XML, impl);
+}
+
 const testProviders = {
     fast: makeProvider(['probe-one', 'probe-two'], false),
     slow: makeProvider(['slow-one'], true),
 };
+const brokenProvider = makeBrokenProvider();
 
 async function startTestProviders() {
     testProviders.fast.exported.export(Gio.DBus.session, '/local/kompas/TestProvider');
     testProviders.slow.exported.export(Gio.DBus.session, '/local/kompas/SlowProvider');
+    brokenProvider.export(Gio.DBus.session, '/local/kompas/BrokenProvider');
     let owned = false;
     Gio.bus_own_name_on_connection(Gio.DBus.session, PROVIDER_BUS_NAME, Gio.BusNameOwnerFlags.NONE, () => {
         owned = true;
@@ -1162,6 +1188,41 @@ async function providerActivate() {
         const [{ id: activated, terms }] = testProviders.fast.activated;
         assert(activated === 'probe-one', `ActivateResult got ${activated}`);
         assert(terms.join(' ') === 'kompasprobe', `ActivateResult got the terms [${terms.join(', ')}]`);
+    });
+}
+
+async function providerFails() {
+    const before = kompasLogLines(BROKEN_ERROR);
+    await withProviderQuery(BROKEN_TERM, async () => {
+        await waitFor(`a Kompas log line that names ${BROKEN_ERROR}`, () => kompasLogLines(BROKEN_ERROR) > before);
+        assert(kompasLogLines('secret detail') === 0, 'the log line carries the D-Bus error message');
+    });
+}
+
+// Calls the absent provider the way Kompas does; the bus answers in order, so once this call
+// failed, Kompas's earlier call for the same query has failed too.
+function callAbsentProvider() {
+    return new Promise((resolve) => {
+        Gio.DBus.session.call(ABSENT_BUS_NAME, '/local/kompas/AbsentProvider', 'org.gnome.Shell.SearchProvider2', 'GetInitialResultSet',
+            new GLib.Variant('(as)', [['kompasprobe']]), null, Gio.DBusCallFlags.NO_AUTO_START, -1, null, (connection, result) => {
+                try {
+                    connection.call_finish(result);
+                    resolve('answered');
+                } catch (error) {
+                    resolve(error.matches(Gio.DBusError, Gio.DBusError.NAME_HAS_NO_OWNER) || error.matches(Gio.DBusError, Gio.DBusError.SERVICE_UNKNOWN) ? 'no owner' : describe(error));
+                }
+            });
+    });
+}
+
+async function providerNotRunning() {
+    const before = kompasLogLines(ABSENT_PROVIDER);
+    await withProviderQuery('kompasprobe', async (target) => {
+        await searchFor(target, 'kompasprobe', providerResultId(FAST_PROVIDER, 'probe-one'));
+        const answer = await callAbsentProvider();
+        assert(answer === 'no owner', `the absent provider's bus name answered: ${answer}`);
+        await idle();
+        assert(kompasLogLines(ABSENT_PROVIDER) === before, 'Kompas logged a provider that is not running');
     });
 }
 

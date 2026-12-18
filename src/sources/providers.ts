@@ -170,7 +170,12 @@ function call(
                 try {
                     resolve(connection.call_finish(result));
                 } catch (error: unknown) {
-                    reject(error instanceof Error ? error : new Error(String(error)));
+                    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- a GLib.Error is no JS Error in GJS, and callers match on it
+                    reject(
+                        error instanceof GLib.Error || error instanceof Error
+                            ? error
+                            : new Error(String(error)),
+                    );
                 }
             },
         );
