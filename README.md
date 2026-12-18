@@ -44,8 +44,9 @@ gnome-extensions enable kompas@sophiedkk.github.io
 
 ## Change the shortcut
 
-When a GNOME shortcut, a custom shortcut or another enabled extension uses the same key, Kompas
-writes a warning that names it to the journal (`journalctl --user -b | grep Kompas`). To set a
+When a GNOME shortcut, a custom shortcut, another enabled extension or a shortcut you approved for
+an app (through the desktop's global shortcuts dialog) uses the same key, Kompas writes a warning
+that names it to the journal (`journalctl --user -b | grep Kompas`). To set a
 different key:
 
 ```sh

@@ -6,6 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import type { Binding } from './lib/accelerator.js';
 import { type ExtensionEntry, extensionSource, schemasToScan } from './lib/extensions.js';
 import { logLine } from './lib/log.js';
+import { portalAppPath, portalBindings } from './lib/portal.js';
 
 // NOTE: docs/architecture.md section 9.2 lists these schemas; one that is not installed
 // (settings-daemon may be missing) is skipped.
@@ -118,6 +119,70 @@ export class GnomeShortcuts {
             this.#custom.push({ name, settings });
             settings.connectObject(
                 'changed',
+                () => {
+                    this.#onChange();
+                },
+                this.#tracker,
+            );
+        }
+    }
+}
+
+const PORTAL_SCHEMA = 'org.gnome.settings-daemon.global-shortcuts';
+const PORTAL_APP_SCHEMA = 'org.gnome.settings-daemon.global-shortcuts.application';
+
+/**
+ * The shortcuts the user approved for apps through the GlobalShortcuts portal, read only
+ * (docs/architecture.md sections 5.4 and 9.2).
+ */
+export class PortalShortcuts {
+    readonly #onChange: () => void;
+    // A plain object is the signal tracker (docs/architecture.md section 4.3).
+    readonly #tracker = {};
+    readonly #list: Gio.Settings | null;
+    #apps: Opened[] = [];
+
+    constructor(onChange: () => void) {
+        this.#onChange = onChange;
+        // NOTE: data/org.gnome.settings-daemon.global-shortcuts.gschema.xml.in (gnome-settings-
+        // daemon tag 51.1) defines these schemas; without settings-daemon they are skipped.
+        this.#list = open(PORTAL_SCHEMA);
+        this.#list?.connectObject(
+            'changed::applications',
+            () => {
+                this.#openApps();
+                this.#onChange();
+            },
+            this.#tracker,
+        );
+        this.#openApps();
+    }
+
+    bindings(): Binding[] {
+        // The description is app-written text, so the log names the app and shortcut ids only.
+        return this.#apps.flatMap(({ name, settings }) => {
+            const shortcuts: unknown = settings.get_value('shortcuts').recursiveUnpack();
+            return portalBindings(name, shortcuts);
+        });
+    }
+
+    destroy(): void {
+        this.#list?.disconnectObject(this.#tracker);
+        for (const { settings } of this.#apps) settings.disconnectObject(this.#tracker);
+        this.#apps = [];
+    }
+
+    #openApps(): void {
+        for (const { settings } of this.#apps) settings.disconnectObject(this.#tracker);
+        this.#apps = [];
+        if (this.#list === null) return;
+        for (const appId of new Set(this.#list.get_strv('applications'))) {
+            const path = portalAppPath(appId);
+            const settings = path === null ? null : open(PORTAL_APP_SCHEMA, path);
+            if (settings === null) continue;
+            this.#apps.push({ name: appId, settings });
+            settings.connectObject(
+                'changed::shortcuts',
                 () => {
                     this.#onChange();
                 },

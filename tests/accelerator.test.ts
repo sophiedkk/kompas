@@ -43,6 +43,18 @@ describe('normalizeAccelerator', () => {
         expect(normalizeAccelerator('super+slash')).not.toBe(normalizeAccelerator('<Super>slash'));
     });
 
+    it('reads the modifier names gtk_accelerator_name writes', () => {
+        expect(normalizeAccelerator('<Control><Alt>t')).toBe(normalizeAccelerator('<Alt><Ctrl>t'));
+        expect(normalizeAccelerator('<Shift><Control><Alt><Meta><Super><Hyper>slash')).toBe(
+            '<alt><control><hyper><meta><shift><super>slash',
+        );
+    });
+
+    it('reads the keycode form gtk_accelerator_name_with_keycode writes without a keyval', () => {
+        expect(normalizeAccelerator('<Super>0x3d')).toBe('<super>0x3d');
+        expect(normalizeAccelerator('<Super>0x3d')).not.toBe(normalizeAccelerator('<Super>slash'));
+    });
+
     it('trims the text', () => {
         expect(normalizeAccelerator(' <Super>slash ')).toBe(normalizeAccelerator('<Super>slash'));
     });

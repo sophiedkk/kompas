@@ -9,7 +9,7 @@ import type Gio from 'gi://Gio';
 import { findClashes } from './lib/accelerator.js';
 import { logLine } from './lib/log.js';
 import { Popup } from './popup.js';
-import { ExtensionShortcuts, GnomeShortcuts } from './shortcuts.js';
+import { ExtensionShortcuts, GnomeShortcuts, PortalShortcuts } from './shortcuts.js';
 import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
 import { ProviderSource } from './sources/providers.js';
@@ -27,6 +27,7 @@ export default class KompasExtension extends Extension {
     #settings: Gio.Settings | null = null;
     #gnomeShortcuts: GnomeShortcuts | null = null;
     #extensionShortcuts: ExtensionShortcuts | null = null;
+    #portalShortcuts: PortalShortcuts | null = null;
     // Each clash is logged once per enable: "<accelerator>\n<source>".
     readonly #loggedClashes = new Set<string>();
 
@@ -71,6 +72,9 @@ export default class KompasExtension extends Extension {
             this.#extensionShortcuts = new ExtensionShortcuts(this.uuid, () => {
                 this.#logClashes();
             });
+            this.#portalShortcuts = new PortalShortcuts(() => {
+                this.#logClashes();
+            });
             settings.connectObject(
                 `changed::${TOGGLE_KEY}`,
                 () => {
@@ -93,6 +97,7 @@ export default class KompasExtension extends Extension {
         const bindings = [
             ...this.#gnomeShortcuts.bindings(),
             ...(this.#extensionShortcuts?.bindings() ?? []),
+            ...(this.#portalShortcuts?.bindings() ?? []),
         ];
         for (const clash of findClashes(own, bindings)) {
             const id = `${clash.accelerator}\n${clash.source}`;
@@ -114,6 +119,8 @@ export default class KompasExtension extends Extension {
         this.#gnomeShortcuts = null;
         this.#extensionShortcuts?.destroy();
         this.#extensionShortcuts = null;
+        this.#portalShortcuts?.destroy();
+        this.#portalShortcuts = null;
         this.#loggedClashes.clear();
         this.#popup?.destroy();
         this.#popup = null;
