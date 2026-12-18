@@ -9,9 +9,6 @@ import type { EmptyStateSource } from './empty-state.js';
 import type { ProviderSource } from './providers.js';
 import type { WindowSource } from './windows.js';
 
-// TODO(#12): read the limit from the max-results setting.
-const MAX_RESULTS = 8;
-
 /** Where a pick is recorded, and the history that ranks the next search. */
 export interface PickRecorder {
     readonly history: History;
@@ -45,19 +42,23 @@ export class CombinedSource implements ResultSource {
     readonly #providers: ProviderSource;
     readonly #picks: PickRecorder;
     readonly #emptyState: EmptyStateSource;
+    readonly #maxResults: () => number;
 
+    /** `maxResults` returns the max-results setting, read on each search (section 9.1). */
     constructor(
         apps: AppSource,
         windows: WindowSource,
         providers: ProviderSource,
         picks: PickRecorder,
         emptyState: EmptyStateSource,
+        maxResults: () => number,
     ) {
         this.#apps = apps;
         this.#windows = windows;
         this.#providers = providers;
         this.#picks = picks;
         this.#emptyState = emptyState;
+        this.#maxResults = maxResults;
     }
 
     search(query: string, update: (items: readonly ResultItem[]) => void): readonly ResultItem[] {
@@ -98,7 +99,10 @@ export class CombinedSource implements ResultSource {
             [],
             report,
         );
-        return this.#rank(query, placeWindows(apps, windows, Infinity)).slice(0, MAX_RESULTS);
+        return this.#rank(query, placeWindows(apps, windows, Infinity)).slice(
+            0,
+            this.#maxResults(),
+        );
     }
 
     #rank(query: string, items: readonly ResultItem[]): ResultItem[] {

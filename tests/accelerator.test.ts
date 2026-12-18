@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { findClashes, normalizeAccelerator } from '../src/lib/accelerator.js';
+import { clashLabels, findClashes, normalizeAccelerator } from '../src/lib/accelerator.js';
 
 describe('normalizeAccelerator', () => {
     it('merges modifier aliases', () => {
@@ -101,5 +101,36 @@ describe('findClashes', () => {
         expect(
             findClashes(['<Super>slash'], [{ source: 'x', accelerators: ['', '<Bad>slash'] }]),
         ).toEqual([]);
+    });
+});
+
+describe('clashLabels', () => {
+    const overview = {
+        source: 'org.gnome.shell.keybindings toggle-overview',
+        accelerators: ['<Super>slash'],
+        label: 'Show the overview',
+    };
+    const close = {
+        source: 'org.gnome.desktop.wm.keybindings close',
+        accelerators: ['<Alt>F4'],
+        label: 'Close window',
+    };
+
+    it('returns the label of each clashing binding', () => {
+        expect(clashLabels(['<Mod4>slash'], [overview, close])).toEqual(['Show the overview']);
+    });
+
+    it('shows the source of a binding without a label', () => {
+        const bare = { source: 'extension tiles@example.invalid', accelerators: ['<Super>slash'] };
+        expect(clashLabels(['<Super>slash'], [bare])).toEqual([bare.source]);
+    });
+
+    it('lists a label once when two bindings share it', () => {
+        const again = { ...overview, source: 'org.example.other toggle' };
+        expect(clashLabels(['<Super>slash'], [overview, again])).toEqual(['Show the overview']);
+    });
+
+    it('returns nothing without a clash', () => {
+        expect(clashLabels(['<Super>k'], [overview, close])).toEqual([]);
     });
 });

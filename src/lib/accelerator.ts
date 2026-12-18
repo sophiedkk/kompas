@@ -43,6 +43,11 @@ export interface Binding {
     /** Names the holder for the log, such as `org.gnome.shell.keybindings toggle-overview`. */
     readonly source: string;
     readonly accelerators: readonly string[];
+    /**
+     * Names the holder for the preferences window, such as a schema key's summary. The shell
+     * leaves it out, because a label can carry the user's own text.
+     */
+    readonly label?: string;
 }
 
 export interface Clash {
@@ -64,4 +69,19 @@ export function findClashes(own: readonly string[], bindings: readonly Binding[]
         }
     }
     return clashes;
+}
+
+/**
+ * Returns the label of each binding that holds one of `own`, once each, in binding order. A
+ * binding without a label shows its source.
+ */
+export function clashLabels(own: readonly string[], bindings: readonly Binding[]): string[] {
+    const clashing = new Set(findClashes(own, bindings).map((clash) => clash.source));
+    const labels: string[] = [];
+    for (const binding of bindings) {
+        if (!clashing.has(binding.source)) continue;
+        const label = binding.label ?? binding.source;
+        if (!labels.includes(label)) labels.push(label);
+    }
+    return labels;
 }

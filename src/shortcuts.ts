@@ -1,49 +1,25 @@
-import Gio from 'gi://Gio';
-import type GLib from 'gi://GLib';
+import type Gio from 'gi://Gio';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type { Binding } from './lib/accelerator.js';
-import { type ExtensionEntry, extensionSource, schemasToScan } from './lib/extensions.js';
+import { type ExtensionEntry, schemasToScan } from './lib/extensions.js';
 import { logLine } from './lib/log.js';
-import { portalAppPath, portalBindings } from './lib/portal.js';
-
-// NOTE: docs/architecture.md section 9.2 lists these schemas; one that is not installed
-// (settings-daemon may be missing) is skipped.
-const SCHEMAS = [
-    'org.gnome.desktop.wm.keybindings',
-    'org.gnome.mutter.keybindings',
-    'org.gnome.mutter.wayland.keybindings',
-    'org.gnome.shell.keybindings',
-    'org.gnome.settings-daemon.plugins.media-keys',
-] as const;
-const MEDIA_KEYS = 'org.gnome.settings-daemon.plugins.media-keys';
-const CUSTOM_LIST_KEY = 'custom-keybindings';
-const CUSTOM_SCHEMA = 'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding';
-
-interface Opened {
-    readonly name: string;
-    readonly settings: Gio.Settings;
-}
-
-function open(id: string, path?: string): Gio.Settings | null {
-    const schema = Gio.SettingsSchemaSource.get_default()?.lookup(id, true) ?? null;
-    if (schema === null) return null;
-    return path === undefined
-        ? new Gio.Settings({ settings_schema: schema })
-        : new Gio.Settings({ settings_schema: schema, path });
-}
-
-function accelerators(value: GLib.Variant): string[] {
-    switch (value.get_type_string()) {
-        case 's':
-            return [value.get_string()[0]];
-        case 'as':
-            return value.get_strv();
-        default:
-            return [];
-    }
-}
+import {
+    CUSTOM_LIST_KEY,
+    customBinding,
+    extensionBinding,
+    MEDIA_KEYS,
+    type Opened,
+    openCustomShortcuts,
+    openExtensionSettings,
+    openGnomeSchemas,
+    openPortalApps,
+    openSchema,
+    PORTAL_SCHEMA,
+    portalAppBindings,
+    schemaBindings,
+} from './shortcut-sources.js';
 
 /** GNOME's own keybindings and custom shortcuts, read only (docs/architecture.md section 5.4). */
 export class GnomeShortcuts {
@@ -55,10 +31,9 @@ export class GnomeShortcuts {
 
     constructor(onChange: () => void) {
         this.#onChange = onChange;
-        for (const id of SCHEMAS) {
-            const settings = open(id);
-            if (settings === null) continue;
-            this.#schemas.push({ name: id, settings });
+        for (const opened of openGnomeSchemas()) {
+            const { name: id, settings } = opened;
+            this.#schemas.push(opened);
             settings.connectObject(
                 'changed',
                 (_settings: Gio.Settings, key: string) => {
@@ -71,24 +46,12 @@ export class GnomeShortcuts {
     }
 
     bindings(): Binding[] {
-        const found: Binding[] = [];
-        for (const { name, settings } of this.#schemas) {
-            for (const key of settings.settings_schema.list_keys()) {
-                if (name === MEDIA_KEYS && key === CUSTOM_LIST_KEY) continue;
-                found.push({
-                    source: `${name} ${key}`,
-                    accelerators: accelerators(settings.get_value(key)),
-                });
-            }
-        }
-        for (const { name, settings } of this.#custom) {
-            // The shortcut's own name and command are the user's text, so the log names its path.
-            found.push({
-                source: `custom shortcut ${name}`,
-                accelerators: [settings.get_string('binding')],
-            });
-        }
-        return found;
+        // A custom shortcut's name and command are the user's text, so the log names its path
+        // and the bindings carry no label.
+        return [
+            ...this.#schemas.flatMap((opened) => schemaBindings(opened, false)),
+            ...this.#custom.map((opened) => customBinding(opened, false)),
+        ];
     }
 
     destroy(): void {
@@ -108,15 +71,8 @@ export class GnomeShortcuts {
         this.#custom = [];
         const mediaKeys = this.#schemas.find((opened) => opened.name === MEDIA_KEYS)?.settings;
         if (mediaKeys === undefined) return;
-        for (const path of mediaKeys.get_strv(CUSTOM_LIST_KEY)) {
-            const settings = open(CUSTOM_SCHEMA, path);
-            if (settings === null) continue;
-            const name =
-                path
-                    .split('/')
-                    .filter((part) => part !== '')
-                    .pop() ?? path;
-            this.#custom.push({ name, settings });
+        this.#custom = openCustomShortcuts(mediaKeys);
+        for (const { settings } of this.#custom) {
             settings.connectObject(
                 'changed',
                 () => {
@@ -127,9 +83,6 @@ export class GnomeShortcuts {
         }
     }
 }
-
-const PORTAL_SCHEMA = 'org.gnome.settings-daemon.global-shortcuts';
-const PORTAL_APP_SCHEMA = 'org.gnome.settings-daemon.global-shortcuts.application';
 
 /**
  * The shortcuts the user approved for apps through the GlobalShortcuts portal, read only
@@ -144,9 +97,7 @@ export class PortalShortcuts {
 
     constructor(onChange: () => void) {
         this.#onChange = onChange;
-        // NOTE: data/org.gnome.settings-daemon.global-shortcuts.gschema.xml.in (gnome-settings-
-        // daemon tag 51.1) defines these schemas; without settings-daemon they are skipped.
-        this.#list = open(PORTAL_SCHEMA);
+        this.#list = openSchema(PORTAL_SCHEMA);
         this.#list?.connectObject(
             'changed::applications',
             () => {
@@ -159,11 +110,7 @@ export class PortalShortcuts {
     }
 
     bindings(): Binding[] {
-        // The description is app-written text, so the log names the app and shortcut ids only.
-        return this.#apps.flatMap(({ name, settings }) => {
-            const shortcuts: unknown = settings.get_value('shortcuts').recursiveUnpack();
-            return portalBindings(name, shortcuts);
-        });
+        return this.#apps.flatMap((opened) => portalAppBindings(opened, false));
     }
 
     destroy(): void {
@@ -176,11 +123,8 @@ export class PortalShortcuts {
         for (const { settings } of this.#apps) settings.disconnectObject(this.#tracker);
         this.#apps = [];
         if (this.#list === null) return;
-        for (const appId of new Set(this.#list.get_strv('applications'))) {
-            const path = portalAppPath(appId);
-            const settings = path === null ? null : open(PORTAL_APP_SCHEMA, path);
-            if (settings === null) continue;
-            this.#apps.push({ name: appId, settings });
+        this.#apps = openPortalApps(this.#list);
+        for (const { settings } of this.#apps) {
             settings.connectObject(
                 'changed::shortcuts',
                 () => {
@@ -190,20 +134,6 @@ export class PortalShortcuts {
             );
         }
     }
-}
-
-// NOTE: getSettings() in js/extensions/sharedInternals.js (GNOME Shell tag 51.2) reads a
-// user extension's schemas/ folder and falls back to the default source for a system one.
-function openExtensionSettings(dir: Gio.File, id: string): Gio.Settings | null {
-    const schemaDir = dir.get_child('schemas');
-    const defaultSource = Gio.SettingsSchemaSource.get_default();
-    const path = schemaDir.get_path();
-    const source =
-        path !== null && schemaDir.query_exists(null)
-            ? Gio.SettingsSchemaSource.new_from_directory(path, defaultSource, false)
-            : defaultSource;
-    const schema = source?.lookup(id, true) ?? null;
-    return schema === null ? null : new Gio.Settings({ settings_schema: schema });
 }
 
 /**
@@ -236,16 +166,7 @@ export class ExtensionShortcuts {
     }
 
     bindings(): Binding[] {
-        const found: Binding[] = [];
-        for (const [uuid, settings] of this.#opened) {
-            found.push({
-                source: extensionSource(uuid),
-                accelerators: settings.settings_schema
-                    .list_keys()
-                    .flatMap((key) => accelerators(settings.get_value(key))),
-            });
-        }
-        return found;
+        return [...this.#opened].map(([uuid, settings]) => extensionBinding(uuid, settings));
     }
 
     destroy(): void {

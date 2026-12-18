@@ -10,6 +10,7 @@ import { GioHistoryFile } from './history-file.js';
 import { findClashes } from './lib/accelerator.js';
 import { HistoryStore } from './lib/history.js';
 import { logLine } from './lib/log.js';
+import { MAX_RESULTS_KEY, POPUP_SCALE_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { Popup } from './popup.js';
 import { ExtensionShortcuts, GnomeShortcuts, PortalShortcuts } from './shortcuts.js';
 import { AppSource } from './sources/apps.js';
@@ -17,10 +18,6 @@ import { CombinedSource } from './sources/combined.js';
 import { EmptyStateSource } from './sources/empty-state.js';
 import { ProviderSource } from './sources/providers.js';
 import { WindowSource } from './sources/windows.js';
-
-// NOTE: docs/architecture.md section 9.1: the schema key and the binding name are one
-// string, because a key missing from the schema aborts the shell.
-const TOGGLE_KEY = 'kompas-toggle';
 
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
@@ -65,7 +62,15 @@ export default class KompasExtension extends Extension {
             const windows = new WindowSource();
             this.#emptyState = new EmptyStateSource(settings, this.#apps, windows, history);
             this.#popup = new Popup(
-                new CombinedSource(this.#apps, windows, this.#providers, history, this.#emptyState),
+                new CombinedSource(
+                    this.#apps,
+                    windows,
+                    this.#providers,
+                    history,
+                    this.#emptyState,
+                    () => settings.get_uint(MAX_RESULTS_KEY),
+                ),
+                () => settings.get_double(POPUP_SCALE_KEY),
             );
             // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
             // close the open popup (js/ui/windowManager.js, tag 51.2).

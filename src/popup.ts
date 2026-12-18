@@ -10,6 +10,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
+import { popupScaleStyle } from './lib/settings.js';
 import { keepSelection, moveSelection } from './lib/selection.js';
 
 /** How a result is activated: Enter or a click, or the same with Ctrl held. */
@@ -107,6 +108,7 @@ class SignalTracker {
 /** The Kompas popup: an entry with a result list below it (docs/architecture.md section 5). */
 export class Popup {
     readonly #source: ResultSource;
+    readonly #scale: () => number;
     readonly #signals = new SignalTracker();
     readonly #openSignals = new SignalTracker();
     readonly #root: St.Widget;
@@ -121,8 +123,10 @@ export class Popup {
     #selected = -1;
     #opening = 0;
 
-    constructor(source: ResultSource) {
+    /** `scale` returns the popup size, read each time the popup opens (section 5.2). */
+    constructor(source: ResultSource, scale: () => number) {
         this.#source = source;
+        this.#scale = scale;
 
         // NOTE: docs/architecture.md section 5.5: a reactive root over the whole
         // monitor catches the click outside, as js/ui/modalDialog.js does (tag 51.2).
@@ -203,6 +207,7 @@ export class Popup {
         // each one checks that this call still owns the open state.
         const current = (): boolean => this.#state === 'open' && this.#opening === opening;
 
+        this.#box.style = popupScaleStyle(this.#scale());
         Main.layoutManager.addTopChrome(this.#root);
         this.#place();
         // set_text('') emits text-changed, which searches, only when the text changes.
