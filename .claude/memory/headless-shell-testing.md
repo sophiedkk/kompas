@@ -37,4 +37,13 @@ Learned while building Kompas's harness (`scripts/test-shell.fish`):
   trigger the hot corner, which opens the overview.
 - The leak check finds Kompas actors by the `kompas-` name prefix, so every
   actor Kompas creates needs a `kompas-*` name.
+- Disposing a virtual pointer from `create_virtual_device()` while a button
+  event is still queued crashes Mutter 51.2 (SIGSEGV in
+  `notify_button_in_impl` on the input thread). Settle a device before
+  `run_dispose()`: send one last event and wait for its effect, as
+  `withDevice` in the test extension does.
+- GJS freezes `console`, so a test cannot wrap `console.warn`. The harness
+  passes the log path in `KOMPAS_TEST_LOG` for checks that read a warning.
+- The GJS `JS ERROR` line holds only the message; the file names are on
+  the stack lines after it (`scripts/lib/shell-log.fish`).
 - In a container, see [[ci-headless-container]].
