@@ -47,7 +47,7 @@ jobs:
       - name: Run the headless shell test in Fedora 45 (GNOME Shell 51)
         run: >-
           podman run --rm -v "$PWD:/src:Z" -w /src registry.fedoraproject.org/fedora:45
-          bash -euc 'dnf -y -q install gnome-shell fish make mesa-dri-drivers dbus-daemon >/dev/null;
+          bash -euc 'dnf -y -q install gnome-shell ptyxis fish make mesa-dri-drivers dbus-daemon >/dev/null;
           rm -rf /run/systemd/seats; mkdir -p /run/dbus; dbus-daemon --system --fork;
           fish scripts/test-shell.fish --no-build'
 

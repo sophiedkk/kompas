@@ -1034,6 +1034,145 @@ async function pickHistory() {
     }
 }
 
+// Paste back prototype (#42, docs/architecture.md section 7.2). scripts/test-shell.fish writes
+// both apps; each writes what it received to a file in the throwaway home.
+const PASTE_ENTRY_APP = 'local.kompas.PasteEntry.desktop';
+const PASTE_TERMINAL_APP = 'local.kompas.PasteTerminal.desktop';
+const PASTE_ENTRY_FILE = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-paste-entry']);
+const PASTE_TERMINAL_FILE = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-paste-terminal']);
+const PASTE_TEXT = '12.75';
+const FOCUS_LIMIT_MS = 1000;
+const CTRL_V = [[Clutter.KEY_Control_L], Clutter.KEY_v];
+const CTRL_SHIFT_V = [[Clutter.KEY_Control_L, Clutter.KEY_Shift_L], Clutter.KEY_v];
+
+function readText(path) {
+    if (!GLib.file_test(path, GLib.FileTest.EXISTS)) return '';
+    const [, bytes] = GLib.file_get_contents(path);
+    return new TextDecoder().decode(bytes);
+}
+
+// Resolves with the milliseconds until `window` has the focus again, or rejects at the limit.
+function waitForFocusWindow(window, limitMs) {
+    if (global.display.focus_window === window) return Promise.resolve(0);
+    const start = GLib.get_monotonic_time();
+    return new Promise((resolve, reject) => {
+        let timeoutId = 0;
+        const signalId = global.display.connect('notify::focus-window', () => {
+            if (global.display.focus_window !== window) return;
+            global.display.disconnect(signalId);
+            GLib.source_remove(timeoutId);
+            resolve((GLib.get_monotonic_time() - start) / 1000);
+        });
+        timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, limitMs, () => {
+            global.display.disconnect(signalId);
+            reject(new Error(`${windowResultId(window)} did not get the focus back within ${limitMs} ms`));
+            return GLib.SOURCE_REMOVE;
+        });
+    });
+}
+
+function pressCombo(keyboard, [modifiers, keyval]) {
+    for (const modifier of modifiers) sendKey(keyboard, modifier, Clutter.KeyState.PRESSED);
+    tapKey(keyboard, keyval);
+    for (const modifier of [...modifiers].reverse()) sendKey(keyboard, modifier, Clutter.KeyState.RELEASED);
+}
+
+function hasSeatKeyboard() {
+    const seat = global.stage.context.get_backend().get_default_seat();
+    return seat.list_devices().some((device) => device.get_device_type() === Clutter.InputDeviceType.KEYBOARD_DEVICE);
+}
+
+// NOTE: lookup_device_capabilities in src/wayland/meta-wayland-seat.c (Mutter 51.2) gives the
+// seat a keyboard only while a keyboard device exists. The headless shell has none, so a stand-in
+// plays the desktop's physical keyboard; without it a fresh device's keys never reach a client.
+async function withSeatKeyboard(body) {
+    await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async () => {
+        await waitFor('a keyboard on the seat', hasSeatKeyboard);
+        await body();
+    });
+}
+
+// Launches the app and returns its new window once it has the focus. The window is killed
+// afterwards: the terminal would ask before it closes with cat still running.
+async function withPasteTarget(appId, body) {
+    const app = Shell.AppSystem.get_default().lookup_app(appId);
+    assert(app, `${appId} is not installed`);
+    const before = new Set(global.display.list_all_windows());
+    const isNew = (window) => !before.has(window) && window.get_window_type() === Meta.WindowType.NORMAL;
+    app.activate();
+    let window = null;
+    try {
+        await waitFor(`a window of ${appId}`, () => {
+            window = global.display.list_all_windows().find(isNew) ?? null;
+            return window !== null;
+        }, CLIENT_LIMIT_MS);
+        await waitFor(`the ${appId} window to take the focus`, () => global.display.focus_window === window, CLIENT_LIMIT_MS);
+        await body(window);
+    } finally {
+        if (window !== null) {
+            window.kill();
+            await waitFor(`the ${appId} window to close`, () => !global.display.list_all_windows().includes(window), CLIENT_LIMIT_MS);
+        }
+    }
+}
+
+// The sequence of section 7.2: clipboard, close, focus back, then the keys from a new device.
+async function pasteBack(window, text, combo) {
+    await focusWindow(window);
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+    target.close();
+    // NOTE: pushModal in js/ui/main.js (tag 51.2) grabs the stage and leaves Mutter's focus
+    // window alone, so this resolves at once; the limit covers a window that lost the focus.
+    const ms = await waitForFocusWindow(window, FOCUS_LIMIT_MS);
+    say(`MEASURE paste focus back after ${ms.toFixed(1)} ms`);
+    await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+        pressCombo(keyboard, combo);
+    });
+}
+
+async function arrives(path, before, expected) {
+    try {
+        await waitFor(`${JSON.stringify(expected)} to arrive`, () => readText(path).slice(before.length) === expected);
+    } catch (error) {
+        throw new Error(`${describe(error)}; arrived ${JSON.stringify(readText(path).slice(before.length))}`);
+    }
+}
+
+async function pasteGtkEntry() {
+    await withSeatKeyboard(() =>
+        withPasteTarget(PASTE_ENTRY_APP, async (window) => {
+            assert(readText(PASTE_ENTRY_FILE) === '', 'the entry holds text before the paste');
+            await pasteBack(window, PASTE_TEXT, CTRL_V);
+            await arrives(PASTE_ENTRY_FILE, '', PASTE_TEXT);
+        }),
+    );
+}
+
+// Terminals bind paste to Ctrl+Shift+V.
+async function pasteTerminal() {
+    await withSeatKeyboard(() =>
+        withPasteTarget(PASTE_TERMINAL_APP, async (window) => {
+            const before = readText(PASTE_TERMINAL_FILE);
+            await pasteBack(window, PASTE_TEXT, CTRL_SHIFT_V);
+            await arrives(PASTE_TERMINAL_FILE, before, PASTE_TEXT);
+        }),
+    );
+}
+
+// Ctrl+V in a terminal sends the control character 0x16 to the program, never the clipboard.
+async function pasteTerminalCtrlV() {
+    await withSeatKeyboard(() =>
+        withPasteTarget(PASTE_TERMINAL_APP, async (window) => {
+            const before = readText(PASTE_TERMINAL_FILE);
+            await pasteBack(window, PASTE_TEXT, CTRL_V);
+            await arrives(PASTE_TERMINAL_FILE, before, '\u0016');
+        }),
+    );
+}
+
 const CHECKS = [
     ['rapid-toggles', rapidToggles],
     ['show-hide-same-tick', showHideSameTick],
@@ -1075,6 +1214,9 @@ const CHECKS = [
     ['source-throws', sourceThrows],
     ['activate-throws', activateThrows],
     ['pick-history', pickHistory],
+    ['paste-gtk-entry', pasteGtkEntry],
+    ['paste-terminal', pasteTerminal],
+    ['paste-terminal-ctrl-v', pasteTerminalCtrlV],
 ];
 
 function saveScreenshot(actor, name) {

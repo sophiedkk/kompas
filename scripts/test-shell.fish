@@ -36,6 +36,21 @@ function install_into_tree --argument-names tree
     printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Window App' SingleMainWindow=false \
         "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-test-window.js" \
         >$tree/data/applications/local.kompas.TestWindow.desktop
+    # The paste checks paste into a Gtk 4 text field and a terminal; each writes what it got to
+    # a file in the throwaway home. `stty raw` hands every byte to cat as it arrives.
+    cp $root/tests/shell/kompas-paste-entry.js $tree/data/; or return 1
+    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Paste Entry' \
+        "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-paste-entry.js $tree/home/kompas-paste-entry" \
+        >$tree/data/applications/local.kompas.PasteEntry.desktop
+    printf '%s\n' 'stty raw -echo' "exec cat >$tree/home/kompas-paste-terminal" >$tree/data/kompas-paste-terminal.sh
+    # NOTE: has_systemd in agent/ptyxis-run-context.c (Ptyxis tag 50.1) wraps each command in
+    # `systemd-run --user --scope` when `systemd-run --version` works. The throwaway session has
+    # no systemd user manager, so a stub that fails makes the agent spawn the command itself.
+    mkdir -p $tree/bin; or return 1
+    printf '%s\n' '#!/bin/sh' 'exit 1' >$tree/bin/systemd-run; and chmod +x $tree/bin/systemd-run; or return 1
+    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Paste Terminal' \
+        "Exec=env PATH=$tree/bin:"(string join : $PATH)" GSK_RENDERER=cairo GTK_A11Y=none ptyxis --standalone -- sh $tree/data/kompas-paste-terminal.sh" \
+        >$tree/data/applications/local.kompas.PasteTerminal.desktop
     # The test extension serves both providers; Kompas reads .ini files from system data dirs only.
     set -l providers $tree/system/gnome-shell/search-providers
     mkdir -p $providers; or return 1
