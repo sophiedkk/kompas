@@ -13,7 +13,7 @@ build and install it from this repository.
 The [milestones](https://github.com/sophiedkk/kompas/milestones) list what
 each release brings. Built so far:
 
-- Nothing you can use yet: the extension loads and logs.
+- **Popup and shortcut:** Super+/ opens a popup with a search entry, and Escape, Super+/ again or a click outside closes it.
 
 ## Build and install
 
