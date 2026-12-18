@@ -10,8 +10,13 @@ These come from what broke in Search Light
 - **`disable()` undoes all of `enable()`.** Every signal is connected with
   `connectObject(..., tracker)` and disconnected on disable; every actor
   Kompas adds is destroyed; every source (`GLib.timeout_add`,
-  `GLib.idle_add`) is removed; every grabbed accelerator is ungrabbed. After
-  `disable()` nothing of Kompas runs.
+  `GLib.idle_add`) is removed; every grabbed accelerator is ungrabbed;
+  every `Gio.Cancellable` is cancelled. After `disable()` nothing of Kompas
+  runs.
+- **`prefs.js` has no `connectObject`.** It runs in the preferences
+  process, which lacks the shell's signal tracker, so it uses plain
+  `connect()` on objects the window owns (`docs/architecture.md` section
+  4.3).
 - **Two trackers:** one for signals that live as long as the extension, one
   for signals that only live while the popup is open. Closing the popup
   disconnects only the second.

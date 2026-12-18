@@ -4,7 +4,7 @@
 # Exit 2 blocks the call and returns stderr to Claude.
 
 set -l command (jq -r '.tool_input.command // empty' | string collect)
-string match -qir '\bgit\s+(commit|push)\b|\bgh\s+(pr|issue)\s+(create|edit|comment|merge)\b' -- $command
+string match -qir '\bgit(\s+(-C|-c|--git-dir|--work-tree)(=|\s+)\S+|\s+(--no-pager|-P))*\s+(commit|push)\b|\bgh\s+(pr|issue)\s+(create|edit|comment|merge)\b' -- $command
 or exit 0
 
 set -l text $command

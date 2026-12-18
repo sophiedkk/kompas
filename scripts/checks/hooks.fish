@@ -43,7 +43,18 @@ set -l cases \
     "$B|0|gh pr merge 3 --auto --squash" \
     "$B|2|pkill -f gnome-shell" \
     "$B|0|kill 12345" \
-    "$B|2|git worktree remove --force .claude/worktrees/x"
+    "$B|2|git worktree remove --force .claude/worktrees/x" \
+    "$A|2|git -C /x commit -m 'feat: x' -m 'Co-Authored-By: Claude <noreply@anthropic.com>'" \
+    "$A|2|git -c user.name=x commit -m '🤖 x'" \
+    "$B|2|git -C /x push --force origin feat/x" \
+    "$B|2|git --git-dir=/x/.git push -f" \
+    "$B|2|git -C /x add -A" \
+    "$B|2|git -C /x -c core.x=y commit -am 'fix: y'" \
+    "$B|2|git -C /x worktree remove --force .claude/worktrees/x" \
+    "$B|0|git -C /x push -u origin feat/x" \
+    "$B|0|git commit -m 'docs: explain the -a flag'" \
+    "$B|0|git commit -m \"fix: use -va for verbose\"" \
+    "$B|2|git commit -m 'fix: y' -a"
 
 for case in $cases
     set -l parts (string split -m 2 '|' -- $case)

@@ -25,6 +25,8 @@ jobs:
         run: fish scripts/checks/json.fish
       - name: Claude Code hooks
         run: fish scripts/checks/hooks.fish
+      - name: Harness log reader
+        run: fish scripts/checks/shell-log.fish
 
   check:
     runs-on: ubuntu-24.04

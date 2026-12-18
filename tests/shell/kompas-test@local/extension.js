@@ -509,6 +509,8 @@ async function launchApp() {
     await waitFor('the launched app to create its marker file', () =>
         GLib.file_test(LAUNCH_MARKER, GLib.FileTest.EXISTS),
     );
+    // enter-activates launches the same app, so each check starts without the marker.
+    Gio.File.new_for_path(LAUNCH_MARKER).delete(null);
 }
 
 async function hiddenApp() {
