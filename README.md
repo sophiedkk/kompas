@@ -44,7 +44,9 @@ gnome-extensions enable kompas@sophiedkk.github.io
 
 ## Change the shortcut
 
-If another app or extension already uses Super+/, set a different key:
+When a GNOME shortcut, a custom shortcut or another enabled extension uses the same key, Kompas
+writes a warning that names it to the journal (`journalctl --user -b | grep Kompas`). To set a
+different key:
 
 ```sh
 gsettings --schemadir ~/.local/share/gnome-shell/extensions/kompas@sophiedkk.github.io/schemas \

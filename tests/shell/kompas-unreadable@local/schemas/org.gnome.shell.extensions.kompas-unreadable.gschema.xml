@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented fixture for the headless shell harness (docs/architecture.md section 13.2).
+     The harness never compiles it, so Kompas cannot load this schema. -->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.kompas-unreadable" path="/org/gnome/shell/extensions/kompas-unreadable/">
+    <key name="open-menu" type="as">
+      <default><![CDATA[['<Super>slash']]]></default>
+    </key>
+  </schema>
+</schemalist>

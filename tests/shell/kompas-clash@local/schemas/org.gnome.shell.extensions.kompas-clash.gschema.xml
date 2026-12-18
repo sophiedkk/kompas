@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented fixture for the headless shell harness (docs/architecture.md section 13.2).
+     Two keys hold Kompas's keystroke in two spellings, and Kompas logs the uuid once. -->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.kompas-clash" path="/org/gnome/shell/extensions/kompas-clash/">
+    <key name="open-menu" type="as">
+      <default><![CDATA[['<Super>slash']]]></default>
+    </key>
+    <key name="menu-key" type="s">
+      <default><![CDATA['<Mod4>slash']]></default>
+    </key>
+    <key name="label" type="s">
+      <default>'Invented label'</default>
+    </key>
+  </schema>
+</schemalist>
