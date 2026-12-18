@@ -50,7 +50,7 @@ export default class KompasExtension extends Extension {
         // A name Kompas failed to register belongs to someone else, so it stays.
         if (this.#shortcutAdded) Main.wm.removeKeybinding(TOGGLE_KEY);
         this.#shortcutAdded = false;
-        // deliberate leak to test CI
+        this.#popup?.destroy();
         this.#popup = null;
         this.#apps?.destroy();
         this.#apps = null;
