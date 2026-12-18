@@ -990,6 +990,50 @@ async function overviewHides() {
     }
 }
 
+const HISTORY_PATH = GLib.build_filenamev([GLib.get_user_data_dir(), 'kompas', 'history.json']);
+const HISTORY_QUERY = 'Kompas';
+
+function historyEntries() {
+    if (!GLib.file_test(HISTORY_PATH, GLib.FileTest.EXISTS)) return [];
+    const [, bytes] = GLib.file_get_contents(HISTORY_PATH);
+    return JSON.parse(new TextDecoder().decode(bytes)).entries;
+}
+
+// Picks the lowest listed test app once and checks that the next search lists it higher,
+// and that the file holds the pick with no more than the four fields of section 8.2.
+async function pickHistory() {
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    let before;
+    try {
+        await searchFor(target, HISTORY_QUERY, APP_ID);
+        before = target.resultIds.indexOf(APP_ID);
+        assert(before > 0, `${APP_ID} is already first: [${[...target.resultIds].join(', ')}]`);
+        const row = rowFor(target, APP_ID);
+        row.emit('clicked', 1);
+        assert(!target.isOpen, 'popup is still open after activating a result');
+    } finally {
+        target.close();
+    }
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await searchFor(target, HISTORY_QUERY, APP_ID);
+        const after = target.resultIds.indexOf(APP_ID);
+        assert(after < before, `${APP_ID} moved from row ${before} to row ${after}, expected higher`);
+    } finally {
+        target.close();
+    }
+    await waitFor('the history file to hold the pick', () =>
+        historyEntries().some((entry) => entry.id === APP_ID && entry.prefix === 'kompas'),
+    );
+    for (const entry of historyEntries()) {
+        const keys = Object.keys(entry).sort().join(',');
+        assert(keys === 'count,id,lastPick,prefix', `a history entry has the fields ${keys}`);
+    }
+}
+
 const CHECKS = [
     ['rapid-toggles', rapidToggles],
     ['show-hide-same-tick', showHideSameTick],
@@ -1030,6 +1074,7 @@ const CHECKS = [
     ['provider-not-running', providerNotRunning],
     ['source-throws', sourceThrows],
     ['activate-throws', activateThrows],
+    ['pick-history', pickHistory],
 ];
 
 function saveScreenshot(actor, name) {
