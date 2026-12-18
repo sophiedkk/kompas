@@ -8,6 +8,8 @@ import St from 'gi://St';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import { contained, loggableId } from './lib/contain.js';
+import { logLine } from './lib/log.js';
 import { keepSelection, moveSelection } from './lib/selection.js';
 
 /** How a result is activated: Enter or a click, or the same with Ctrl held. */
@@ -401,7 +403,18 @@ export class Popup {
         // NOTE: docs/architecture.md section 5.5: closing first lets the activated
         // window keep the focus that popModal would otherwise restore.
         this.close();
-        item.activate(mode);
+        // NOTE: docs/architecture.md section 4.7: a throwing activate() is logged here, so it
+        // never reaches the shell's key or button handling; the popup is already closed.
+        contained(
+            `activating ${loggableId(item.id)}`,
+            () => {
+                item.activate(mode);
+            },
+            undefined,
+            (message) => {
+                console.error(logLine(message));
+            },
+        );
         // NOTE: docs/architecture.md section 7.1: activateWindow in js/ui/main.js (tag 51.2)
         // hides the overview too; hide() returns at once when it is not shown.
         Main.overview.hide();

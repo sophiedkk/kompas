@@ -942,6 +942,8 @@ const CHECKS = [
     ['provider-disabled', providerDisabled],
     ['provider-fails', providerFails],
     ['provider-not-running', providerNotRunning],
+    ['source-throws', sourceThrows],
+    ['activate-throws', activateThrows],
 ];
 
 function saveScreenshot(actor, name) {
@@ -1241,6 +1243,83 @@ async function providerDisabled() {
     } finally {
         settings.set_strv('disabled', disabled);
     }
+}
+
+// The extension system imports extension.js by its file URI (_callExtensionInit in
+// js/ui/extensionSystem.js, tag 51.2), and GJS keeps one module per URI, so this is the
+// class Kompas uses. A check patches its prototype and restores it in `finally`.
+async function kompasAppSource() {
+    const { AppSource } = await import(`${kompas().dir.get_uri()}/sources/apps.js`);
+    return AppSource;
+}
+
+async function withPatchedAppSearch(search, body) {
+    const AppSource = await kompasAppSource();
+    const original = AppSource.prototype.search;
+    AppSource.prototype.search = function (query, limit) {
+        return search.call(this, original, query, limit);
+    };
+    try {
+        await body();
+    } finally {
+        AppSource.prototype.search = original;
+    }
+}
+
+const THROW_MARKER = 'kompas-test refused';
+
+// One source throws: Kompas logs it by name, without the typed text or the message, and the
+// provider results still show.
+async function sourceThrows() {
+    const before = kompasLogLines('apps search failed');
+    await withPatchedAppSearch(
+        () => {
+            throw new Error(`${THROW_MARKER}: kompasprobe`);
+        },
+        () =>
+            withProviderQuery('kompasprobe', async (target) => {
+                await searchFor(target, 'kompasprobe', providerResultId(FAST_PROVIDER, 'probe-one'));
+                await waitFor('a Kompas log line for the apps search', () => kompasLogLines('apps search failed') > before);
+                assert(kompasLogLines('kompasprobe') === 0, 'a Kompas log line carries the typed text');
+                assert(kompasLogLines(THROW_MARKER) === 0, 'a Kompas log line carries the error message');
+            }),
+    );
+}
+
+// Enter on a result whose activate() throws closes the popup and logs the result id.
+async function activateThrows() {
+    const failure = `activating ${APP_ID} failed`;
+    const before = kompasLogLines(failure);
+    await withPatchedAppSearch(
+        function (original, query, limit) {
+            return original.call(this, query, limit).map((item) => ({
+                ...item,
+                activate() {
+                    throw new Error(`${THROW_MARKER}: Kompas Test`);
+                },
+            }));
+        },
+        async () => {
+            const target = requirePopup();
+            target.open();
+            await waitFor('the popup to open', () => target.isOpen);
+            try {
+                await searchFor(target, 'Kompas Test', APP_ID);
+                await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+                    const index = target.resultIds.indexOf(APP_ID);
+                    for (let step = 0; step < index; step++) tapKey(keyboard, Clutter.KEY_Down);
+                    await waitFor(`row ${index} to be selected`, () => selectedRow() === index);
+                    tapKey(keyboard, Clutter.KEY_Return);
+                    await waitFor('Enter to close the popup', () => !target.isOpen);
+                });
+                await waitFor(`a Kompas log line for ${APP_ID}`, () => kompasLogLines(failure) > before);
+                assert(kompasLogLines('Kompas Test') === 0, 'a Kompas log line carries the typed text');
+                assert(kompasLogLines(THROW_MARKER) === 0, 'a Kompas log line carries the error message');
+            } finally {
+                target.close();
+            }
+        },
+    );
 }
 
 async function runChecks() {
