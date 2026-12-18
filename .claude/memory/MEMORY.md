@@ -7,3 +7,5 @@ them ([[memory-lives-in-repo]]). One file per fact, one line per file here.
 - [Owner work style](owner-work-style.md): plan design decisions together with a recommended option; issue first, then one PR at a time with auto-merge
 - [Search Light lessons](search-light-lessons.md): the four bugs found in Search Light and the rule each one gave Kompas
 - [Headless shell testing](headless-shell-testing.md): how to run GNOME Shell headless with its own home, settings and D-Bus, and drive it from a test extension
+- [CI headless container](ci-headless-container.md): the two steps GNOME Shell needs to run headless in a Fedora container on a GitHub runner
+- [Toolchain gotchas](toolchain-gotchas.md): the TypeScript pin, Biome and Markdown, @girs duplicate overloads, podman volume labels

@@ -25,3 +25,16 @@ This worked on GNOME Shell 51.2 for the Search Light fork:
   test extension, which starts a second run. Guard against that.
 - Check afterwards that no process from the run is left (look for the
   throwaway path in `/proc/*/environ`).
+
+Learned while building Kompas's harness (`scripts/test-shell.fish`):
+
+- An extension that throws while loading is logged as
+  `GNOME Shell-CRITICAL ... Extension <uuid>: Error: ...`, not `JS ERROR`.
+  Grep for both.
+- `Main.extensionManager.disableExtension()` and `enableExtension()` only
+  write GSettings, so the state changes later: wait for it.
+- The first absolute motion of a new virtual pointer lands at y 0 and can
+  trigger the hot corner, which opens the overview.
+- The leak check finds Kompas actors by the `kompas-` name prefix, so every
+  actor Kompas creates needs a `kompas-*` name.
+- In a container, see [[ci-headless-container]].
