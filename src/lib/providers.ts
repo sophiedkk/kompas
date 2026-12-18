@@ -79,8 +79,16 @@ export interface ProviderSettings {
 // and sorts providers missing from sort-order by app name with GLib.utf8_collate.
 /** The providers to query, in the order their groups show (docs/architecture.md section 6.3). */
 export function chooseProviders<
-    P extends { readonly desktopId: string; readonly defaultEnabled: boolean; readonly name: string },
->(providers: readonly P[], settings: ProviderSettings, collate: (a: string, b: string) => number): P[] {
+    P extends {
+        readonly desktopId: string;
+        readonly defaultEnabled: boolean;
+        readonly name: string;
+    },
+>(
+    providers: readonly P[],
+    settings: ProviderSettings,
+    collate: (a: string, b: string) => number,
+): P[] {
     if (settings.disableExternal) return [];
     const on = providers.filter((provider) =>
         provider.defaultEnabled
