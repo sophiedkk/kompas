@@ -286,7 +286,7 @@ Enter runs the default action of the selected result. Tab shows the other action
 | App | Open | New window, quit |
 | Window | Switch | Close |
 | Files result | Open | Show in Files, copy path |
-| Characters or calculator result | Paste back | Copy |
+| Provider result with `clipboardText` (Characters, Calculator) | Paste back | Copy |
 
 A Files result is a result of the provider whose `DesktopId` is `org.gnome.Nautilus.desktop`. Its two other actions depend on Nautilus using a URI as the result id. The interface promises nothing about ids: they "may be chosen freely by the provider" (`org.gnome.ShellSearchProvider2.xml`, GNOME Shell tag 51.2). Nautilus 51.2 returns the hit's URI for every result (`search_finished_cb` in `src/nautilus-shell-search-provider.c`). That is nearly always `file://`, but `trash:///`, the URI of a bookmark (which can be remote, such as `sftp://`) and the default location of a mount can appear too (`search_add_volumes_and_bookmarks`). Kompas offers the actions only when `GLib.Uri.peek_scheme(id)` finds a scheme, so a provider that changes its id format loses the two actions and keeps Open.
 
@@ -303,11 +303,26 @@ Ground: for Files results, `src/nautilus-shell-search-provider.c`, `data/freedes
 
 ### 7.2 Paste back
 
-A Characters or calculator result pastes into the window that had focus before the popup opened. Kompas puts the text on the clipboard and closes the popup. Closing pops the modal grab, and Mutter returns the focus to that window (section 5.5), so Kompas stores no window of its own. Once the focus is back, Kompas sends Ctrl+V through a virtual keyboard device from `Clutter.Seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE)`. The device then sends the key events with `notify_keyval`.
+A provider result whose metadata has a `clipboardText` (Calculator and Characters give one) pastes that text into the window that had focus before the popup opened. Paste back is the default action of such a result, and Copy is its other action (section 7.1). Calculator's "Open in Calculator" result has no `clipboardText` and keeps Open.
 
-Copy is the fallback when pasting turns out unreliable in an app. Whether every app accepts the synthetic Ctrl+V needs a prototype before this is built out (#42).
+Paste back does not call `ActivateResult`. In both apps that call only copies and shows a "copied" notification: Calculator copies the result itself, and Characters relies on the caller copying `clipboardText`. Kompas puts the text on the clipboard itself, so the call would add a second clipboard write and a notification for a text that already appears in place. Copy follows the shell instead, `ActivateResult` first, then the `clipboardText` copy, so the app's own "copied" notification confirms it.
 
-Ground: GNOME Shell's on-screen keyboard creates its virtual device the same way, `seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE)` followed by `notify_keyval(time, keyval, Clutter.KeyState.PRESSED)` (`js/ui/keyboard.js`, tag 51.2). No specification governs the paste sequence: our own design.
+The sequence:
+
+1. When the popup opens, Kompas stores `global.display.focus_window` and creates its virtual keyboard with `create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE)` on `global.stage.context.get_backend().get_default_seat()`, as the on-screen keyboard does.
+2. On Enter it sets the clipboard with `St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text)`. The order of clipboard and close does not matter; the prototype passed both ways, 5 of 5 in each target. Only the keys must come after the clipboard.
+3. It closes the popup, which pops the modal grab.
+4. It waits until `focus_window` is the stored window, on `notify::focus-window` with a limit of 250 ms. The prototype measured 0 ms in more than 60 runs: `pushModal` grabs the stage and moves only the stage key focus, so Mutter's focus window never leaves the previous window. The wait guards against a window that lost focus in the meantime.
+5. It sends the paste keys as PRESSED and RELEASED events with `notify_keyval`, the time in microseconds: Ctrl+Shift+V when the focus window's app lists `TerminalEmulator` in its desktop file's `Categories`, otherwise Ctrl+V. The prototype measured Ctrl+V in a GTK 4 entry and Ctrl+Shift+V in Ptyxis at 5 of 5 each. Ctrl+V in Ptyxis delivers only the byte 0x16, and Ctrl+Shift+V in the GTK entry delivers nothing.
+6. It disposes the device in an idle callback after the keys, or when the popup closes without a paste.
+
+Kompas creates the device when the popup opens, not when it pastes. Mutter gives the Wayland seat its keyboard capability only while a keyboard device exists, and the client binds `wl_keyboard` asynchronously after the capability appears. On a seat with no other keyboard, such as a tablet that uses the on-screen keyboard, keys from a device created just before the paste were lost in 2 of 3 prototype runs, even when Kompas waited for `device-added`. A desktop with a physical keyboard does not have this race.
+
+Fallback: when the focus window does not come back within the limit, or the device cannot be created, Kompas sends no keys. The text stays on the clipboard, so you can paste it yourself, and Kompas logs the reason without the text. Kompas cannot tell whether an app acted on the keys, so it cannot detect a paste that an app ignored.
+
+Paste back fits the review guidelines' rules on clipboard access. It runs only on Enter or a click on a result you chose in Kompas's own popup, which is explicit user interaction, and it ships no keyboard shortcut for clipboard data: Enter is a key of the popup, not a global shortcut. Kompas shares the clipboard with no third party. The guidelines require an extension that accesses the clipboard to say so in its description, so `metadata.json` says that Kompas copies and pastes the results you choose.
+
+Ground: `SearchResult.activate()` in `js/ui/search.js` and `activateResult` in `js/ui/remoteSearch.js` (GNOME Shell tag 51.2) call `ActivateResult` without waiting and then copy `clipboardText`; `pushModal` and `popModal` in `js/ui/main.js` and the virtual device in `js/ui/keyboard.js` (tag 51.2); `get_result_metas` and `activate_result` in `search-provider/search-provider.vala` (gnome-calculator tag 51.1); `GetResultMetas` and `ActivateResult` in `src/searchProvider.js` (gnome-characters tag 51.0); `lookup_device_capabilities` in `src/wayland/meta-wayland-seat.c` (Mutter 51.2); the `TerminalEmulator` category in the Desktop Menu Specification's additional category registry (<https://specifications.freedesktop.org/menu/latest/additional-category-registry.html>); "Clipboard Access must be declared" in <https://gjs.guide/extensions/review-guidelines/review-guidelines.html>. The measurements are the checks `paste-gtk-entry`, `paste-terminal` and `paste-terminal-ctrl-v` (section 13.2). No specification governs the sequence, the 250 ms limit, the terminal rule or skipping `ActivateResult`: our own design.
 
 ### 7.3 Provider results
 
