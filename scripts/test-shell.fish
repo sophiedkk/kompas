@@ -1,7 +1,9 @@
 #!/usr/bin/env fish
 # Runs Kompas inside a headless GNOME Shell with a throwaway home folder
-# (docs/architecture.md section 13.2). Usage: scripts/test-shell.fish [--keep] [--no-build]
+# (docs/architecture.md section 13.2).
+# Usage: scripts/test-shell.fish [--keep] [--no-build] [--screenshots <dir>]
 # --no-build packs an existing dist/ instead of building it, for CI's Fedora container.
+# --screenshots saves popup-dark.png and popup-light.png in <dir> after the checks.
 #
 # The script calls itself twice: the outer run builds the tree and watches the
 # log, and `--inner` runs inside `dbus-run-session` with the clean environment.
@@ -93,9 +95,16 @@ if test "$argv[1]" = --inner
     exit
 end
 
-argparse keep no-build -- $argv; or exit 2
+argparse keep no-build screenshots= -- $argv; or exit 2
 set -g keep_tree (set -q _flag_keep; and echo 1)
 set -g no_build (set -q _flag_no_build; and echo 1)
+# Passed through env -i only when given, so a plain run sees no such variable.
+set -g screenshot_env
+if set -q _flag_screenshots
+    set -l dir (path resolve -- $_flag_screenshots)
+    mkdir -p $dir; or exit 2
+    set screenshot_env KOMPAS_TEST_SCREENSHOTS=$dir
+end
 
 build_zip; or begin
     echo "make zip failed" >&2
@@ -126,7 +135,7 @@ touch $log
 
 env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
     XDG_CACHE_HOME=$tree/cache XDG_RUNTIME_DIR=$tree/runtime \
-    PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log \
+    PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env \
     dbus-run-session -- fish (status filename) --inner $tree >$log 2>&1 &
 set runner_pid $last_pid
 

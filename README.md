@@ -30,6 +30,10 @@ make install   # build the zip and install it with gnome-extensions
 make test      # run Kompas in a throwaway headless GNOME Shell (needs fish)
 ```
 
+To see the popup without installing it, `fish scripts/test-shell.fish
+--screenshots <dir>` runs the same test and then saves `popup-dark.png` and
+`popup-light.png` in `<dir>`.
+
 GNOME Shell loads an extension's code once per session. After you install or
 reinstall Kompas, log out and back in, then turn it on:
 
