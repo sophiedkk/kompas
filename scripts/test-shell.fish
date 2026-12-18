@@ -1,6 +1,7 @@
 #!/usr/bin/env fish
 # Runs Kompas inside a headless GNOME Shell with a throwaway home folder
-# (docs/architecture.md section 13.2). Usage: scripts/test-shell.fish [--keep]
+# (docs/architecture.md section 13.2). Usage: scripts/test-shell.fish [--keep] [--no-build]
+# --no-build packs an existing dist/ instead of building it, for CI's Fedora container.
 #
 # The script calls itself twice: the outer run builds the tree and watches the
 # log, and `--inner` runs inside `dbus-run-session` with the clean environment.
@@ -34,6 +35,10 @@ function run_inner --argument-names tree
 end
 
 function build_zip
+    if test -n "$no_build"
+        make -C $root pack
+        return
+    end
     if set -q VOLUME
         make -C $root zip VOLUME=$VOLUME
     else
@@ -82,8 +87,9 @@ if test "$argv[1]" = --inner
     exit
 end
 
-argparse keep -- $argv; or exit 2
+argparse keep no-build -- $argv; or exit 2
 set -g keep_tree (set -q _flag_keep; and echo 1)
+set -g no_build (set -q _flag_no_build; and echo 1)
 
 build_zip; or begin
     echo "make zip failed" >&2

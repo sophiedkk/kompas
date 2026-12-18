@@ -5,7 +5,7 @@ IMAGE := localhost/kompas-build
 VOLUME ?= kompas-node-modules
 RUN := podman run --rm --userns=keep-id -v $(CURDIR):/src:Z -v $(VOLUME):/src/node_modules -w /src $(IMAGE)
 
-.PHONY: image deps build check format test zip install clean
+.PHONY: image deps build check format test pack zip install clean
 
 image:
 	podman build --quiet --tag $(IMAGE) --file Containerfile . >/dev/null
@@ -28,8 +28,11 @@ format: deps
 test:
 	fish scripts/test-shell.fish
 
-zip: build
+# pack zips an existing dist/ without rebuilding it, for CI's shell test.
+pack:
 	gnome-extensions pack dist --force --out-dir=. --schema=schemas/org.gnome.shell.extensions.kompas.gschema.xml --extra-source=lib --extra-source=popup.js --extra-source=sources
+
+zip: build pack
 
 install: zip
 	gnome-extensions install --force $(UUID).shell-extension.zip

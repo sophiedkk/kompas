@@ -26,10 +26,33 @@ jobs:
       - name: Claude Code hooks
         run: fish scripts/checks/hooks.fish
 
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Type check, lint, format check, knip and unit tests
+        run: make check
+
+  shell:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build dist/ in the Node container
+        run: make build
+      # NOTE: loginManager.js (GNOME Shell 51.2) picks logind when /run/systemd/seats
+      # exists; the image has that folder without systemd, so it is removed, and the
+      # shell's system-bus clients get a bus of their own.
+      - name: Run the headless shell test in Fedora 45 (GNOME Shell 51)
+        run: >-
+          podman run --rm -v "$PWD:/src:Z" -w /src registry.fedoraproject.org/fedora:45
+          bash -euc 'dnf -y -q install gnome-shell fish make mesa-dri-drivers dbus-daemon >/dev/null;
+          rm -rf /run/systemd/seats; mkdir -p /run/dbus; dbus-daemon --system --fork;
+          fish scripts/test-shell.fish --no-build'
+
   # NOTE: the one required check on main; add every new job to `needs`.
   conclusion:
     if: always()
-    needs: [guards]
+    needs: [guards, check, shell]
     runs-on: ubuntu-24.04
     steps:
       - name: Fail when a job failed or was cancelled
