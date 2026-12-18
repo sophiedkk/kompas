@@ -1,8 +1,8 @@
 # Kompas
 
 Kompas is a keyboard launcher for GNOME Shell. You press a shortcut, type a
-few letters and pick an app from the popup. It draws its own popup and leaves
-the overview alone. The design is recorded in
+few letters and pick an app or an open window from the popup. It draws its own
+popup and leaves the overview alone. The design is recorded in
 [`docs/architecture.md`](docs/architecture.md).
 
 Kompas targets GNOME Shell 51 only. It is not on extensions.gnome.org; you
@@ -15,6 +15,7 @@ each release brings. Built so far:
 
 - **Popup and shortcut:** Super+/ opens a popup with a search entry, and Escape, Super+/ again or a click outside closes it.
 - **App results:** type part of an app's name, a keyword or its program name, move with Up and Down, and press Enter or click to open it.
+- **Window results:** type part of an open window's title, and press Enter or click to switch to that window, on any workspace. A matching window sits right above its app.
 
 ## Build and install
 

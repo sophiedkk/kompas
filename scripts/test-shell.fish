@@ -23,6 +23,11 @@ function install_into_tree --argument-names tree
     # The launch app's Exec line needs the tree's absolute path, so it is written here.
     printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Launch App' \
         "Exec=touch $tree/home/kompas-launched" >$tree/data/applications/kompas-launch-app.desktop
+    # The window app runs a Gtk 4 client from the tree; cairo rendering needs no GPU.
+    cp $root/tests/shell/kompas-test-window.js $tree/data/; or return 1
+    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Window App' \
+        "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-test-window.js" \
+        >$tree/data/applications/local.kompas.TestWindow.desktop
 end
 
 function run_inner --argument-names tree

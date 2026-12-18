@@ -4,9 +4,7 @@ import Shell from 'gi://Shell';
 
 import { type AppCandidate, matchApps } from '../lib/match.js';
 import { programName } from '../lib/program.js';
-import type { ResultItem, ResultSource } from '../popup.js';
-
-const MAX_RESULTS = 8;
+import type { ResultItem } from '../popup.js';
 
 interface Entry {
     readonly candidate: AppCandidate;
@@ -34,7 +32,7 @@ function lookupApp(system: Shell.AppSystem, id: string): Shell.App | null {
 }
 
 /** Installed apps from `Shell.AppSystem`, filtered by `should_show()` (docs/architecture.md section 6.1). */
-export class AppSource implements ResultSource {
+export class AppSource {
     private readonly system = Shell.AppSystem.get_default();
     // A plain object is the signal tracker (docs/architecture.md section 4.3).
     private readonly tracker = {};
@@ -51,9 +49,9 @@ export class AppSource implements ResultSource {
         );
     }
 
-    search(query: string): readonly ResultItem[] {
+    search(query: string, limit: number): ResultItem[] {
         const candidates = Array.from(this.entries.values(), (entry) => entry.candidate);
-        return matchApps(query, candidates, MAX_RESULTS).map((candidate) => this.toItem(candidate));
+        return matchApps(query, candidates, limit).map((candidate) => this.toItem(candidate));
     }
 
     destroy(): void {

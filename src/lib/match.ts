@@ -21,7 +21,7 @@ interface Ranked {
 }
 
 /** Lowercases and strips accents, so "Café" and "cafe" compare equal. */
-function fold(text: string): string {
+export function fold(text: string): string {
     return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
@@ -29,7 +29,8 @@ function isWordChar(char: string): boolean {
     return /[\p{L}\p{N}]/u.test(char);
 }
 
-function startsAtWord(text: string, query: string): boolean {
+/** True when `query` occurs in `text` at the start of a word. Both are folded already. */
+export function startsAtWord(text: string, query: string): boolean {
     let from = text.indexOf(query);
     while (from !== -1) {
         if (from === 0 || !isWordChar(text.charAt(from - 1))) {

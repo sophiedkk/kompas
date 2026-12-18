@@ -7,6 +7,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { logLine } from './lib/log.js';
 import { Popup } from './popup.js';
 import { AppSource } from './sources/apps.js';
+import { CombinedSource } from './sources/combined.js';
+import { WindowSource } from './sources/windows.js';
 
 // NOTE: docs/architecture.md section 9.1: the schema key and the binding name are one
 // string, because a key missing from the schema aborts the shell.
@@ -27,7 +29,7 @@ export default class KompasExtension extends Extension {
         // disable() after enable() throws, so enable() releases its own partial work.
         try {
             this.#apps = new AppSource();
-            this.#popup = new Popup(this.#apps);
+            this.#popup = new Popup(new CombinedSource(this.#apps, new WindowSource()));
             // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
             // close the open popup (js/ui/windowManager.js, tag 51.2).
             const action = Main.wm.addKeybinding(

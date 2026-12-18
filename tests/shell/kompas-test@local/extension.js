@@ -17,6 +17,12 @@ const TOGGLE_KEY = 'kompas-toggle';
 const APP_ID = 'kompas-test-app.desktop';
 const LAUNCH_ID = 'kompas-launch-app.desktop';
 const HIDDEN_ID = 'kompas-hidden-app.desktop';
+// tests/shell/kompas-test-window.js opens these two windows for this app.
+const WINDOW_APP_ID = 'local.kompas.TestWindow.desktop';
+const ALPHA_TITLE = 'Kompas Window Alpha';
+const BETA_TITLE = 'Kompas Window Beta';
+// The client starts gjs and Gtk, which takes longer than a shell-side change.
+const CLIENT_LIMIT_MS = 30000;
 // The harness writes the launch app's Exec line to create this file.
 const LAUNCH_MARKER = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-launched']);
 const WAIT_LIMIT_MS = 5000;
@@ -526,6 +532,193 @@ async function hiddenApp() {
     }
 }
 
+function windowResultId(window) {
+    return `window:${window.get_id()}`;
+}
+
+function testWindow(title) {
+    return global.display.list_all_windows().find((window) => window.get_title() === title) ?? null;
+}
+
+function windowApp(window) {
+    return Shell.WindowTracker.get_default().get_window_app(window)?.get_id() ?? null;
+}
+
+// Launches the client once and returns its two windows, each tracked as the window app's.
+async function requireTestWindows() {
+    const launch = testWindow(ALPHA_TITLE) === null && testWindow(BETA_TITLE) === null;
+    if (launch) {
+        const app = Shell.AppSystem.get_default().lookup_app(WINDOW_APP_ID);
+        assert(app, `${WINDOW_APP_ID} is not installed`);
+        app.activate();
+    }
+    const ready = (title) => {
+        const window = testWindow(title);
+        return window !== null && windowApp(window) === WINDOW_APP_ID;
+    };
+    await waitFor('both test windows to open', () => ready(ALPHA_TITLE) && ready(BETA_TITLE), CLIENT_LIMIT_MS);
+    const windows = { alpha: testWindow(ALPHA_TITLE), beta: testWindow(BETA_TITLE) };
+    // Mutter focuses a new window once it is shown. A popup grab defers that focus to after the
+    // grab, where it would undo a check's own focus, so the first popup waits for it.
+    if (launch) {
+        await waitFor('a test window to take the focus', () =>
+            [windows.alpha, windows.beta].includes(global.display.focus_window),
+        );
+    }
+    return windows;
+}
+
+async function focusWindow(window) {
+    window.activate(global.get_current_time());
+    await waitFor(`${windowResultId(window)} to have focus`, () => global.display.focus_window === window);
+    await idle();
+    assert(global.display.focus_window === window, `${windowResultId(window)} lost the focus right after it took it`);
+}
+
+async function searchFor(target, query, expectedId) {
+    target.setQuery(query);
+    try {
+        await waitFor(`${expectedId} in the results`, () => target.resultIds.includes(expectedId));
+    } catch (error) {
+        throw new Error(`${describe(error)}; results: [${[...target.resultIds].join(', ')}]`);
+    }
+}
+
+async function windowSearch() {
+    const { beta } = await requireTestWindows();
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await searchFor(target, 'window bet', windowResultId(beta));
+    } finally {
+        target.close();
+    }
+}
+
+async function windowAboveApp() {
+    const { alpha, beta } = await requireTestWindows();
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await searchFor(target, 'Kompas Window', WINDOW_APP_ID);
+        const ids = [...target.resultIds];
+        const app = ids.indexOf(WINDOW_APP_ID);
+        const above = ids.slice(Math.max(0, app - 2), app).sort();
+        const expected = [windowResultId(alpha), windowResultId(beta)].sort();
+        assert(above.join() === expected.join(), `the rows right above ${WINDOW_APP_ID} are not its windows: [${ids.join(', ')}]`);
+    } finally {
+        target.close();
+    }
+}
+
+async function windowEnter() {
+    const { alpha, beta } = await requireTestWindows();
+    await focusWindow(alpha);
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await searchFor(target, 'Window Beta', windowResultId(beta));
+            assert(target.resultIds[0] === windowResultId(beta), `results: [${[...target.resultIds].join(', ')}]`);
+            tapKey(keyboard, Clutter.KEY_Return);
+            await waitFor('Enter to close the popup', () => !target.isOpen);
+            await waitFor('the Beta window to have focus', () => global.display.focus_window === beta);
+        });
+    } finally {
+        target.close();
+    }
+}
+
+async function windowClick() {
+    const { alpha, beta } = await requireTestWindows();
+    await focusWindow(beta);
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await withDevice(Clutter.InputDeviceType.POINTER_DEVICE, async (pointer) => {
+            await searchFor(target, 'Window Alpha', windowResultId(alpha));
+            const index = target.resultIds.indexOf(windowResultId(alpha));
+            const row = findActors('kompas-row')[index];
+            assert(row, `no kompas-row actor for result ${index}`);
+            await waitFor('the row to be allocated', () => row.has_allocation());
+            const extents = row.get_transformed_extents();
+            await movePointer(pointer, Math.floor(extents.get_x() + extents.get_width() / 2), Math.floor(extents.get_y() + extents.get_height() / 2));
+            sendButton(pointer, Clutter.ButtonState.PRESSED);
+            sendButton(pointer, Clutter.ButtonState.RELEASED);
+            await waitFor('the click to close the popup', () => !target.isOpen);
+            await waitFor('the Alpha window to have focus', () => global.display.focus_window === alpha);
+        });
+    } finally {
+        target.close();
+    }
+}
+
+// NOTE: js/ui/windowManager.js (tag 51.2) keeps one empty workspace last, so after the move
+// the shell may add another; the check only reads the window's and the active index.
+async function windowWorkspace() {
+    const { alpha, beta } = await requireTestWindows();
+    const manager = global.workspace_manager;
+    await focusWindow(beta);
+    if (manager.get_n_workspaces() < 2) manager.append_new_workspace(false, global.get_current_time());
+    alpha.change_workspace_by_index(1, false);
+    const target = requirePopup();
+    try {
+        await waitFor('the Alpha window to move to workspace 1', () => alpha.get_workspace()?.index() === 1);
+        assert(manager.get_active_workspace_index() === 0, `workspace ${manager.get_active_workspace_index()} is active, expected 0`);
+        target.open();
+        await waitFor('the popup to open', () => target.isOpen);
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await searchFor(target, 'Window Alpha', windowResultId(alpha));
+            assert(target.resultIds[0] === windowResultId(alpha), `results: [${[...target.resultIds].join(', ')}]`);
+            tapKey(keyboard, Clutter.KEY_Return);
+            await waitFor('workspace 1 to become active', () => manager.get_active_workspace_index() === 1);
+            await waitFor('the Alpha window to have focus', () => global.display.focus_window === alpha);
+        });
+    } finally {
+        target.close();
+        alpha.change_workspace_by_index(0, false);
+        manager.get_workspace_by_index(0).activate_with_focus(beta, global.get_current_time());
+        await waitFor('workspace 0 to become active again', () => manager.get_active_workspace_index() === 0);
+    }
+}
+
+function logLinesWith(text) {
+    const [, bytes] = GLib.file_get_contents(GLib.getenv('KOMPAS_TEST_LOG'));
+    return new TextDecoder().decode(bytes).split('\n').filter((line) => line.includes(text)).length;
+}
+
+// A result whose window closed after the search does nothing; Mutter warns on an unmanaged window.
+async function windowClosed() {
+    const { alpha, beta } = await requireTestWindows();
+    await focusWindow(alpha);
+    const warnings = logLinesWith('unmanaged window');
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await searchFor(target, 'Window Beta', windowResultId(beta));
+            assert(target.resultIds[0] === windowResultId(beta), `results: [${[...target.resultIds].join(', ')}]`);
+            beta.delete(global.get_current_time());
+            await waitFor('the Beta window to close', () => testWindow(BETA_TITLE) === null);
+            tapKey(keyboard, Clutter.KEY_Return);
+            await waitFor('Enter to close the popup', () => !target.isOpen);
+        });
+        assert(logLinesWith('unmanaged window') === warnings, 'Kompas activated the closed window');
+    } finally {
+        target.close();
+    }
+}
+
+async function windowCleanup() {
+    for (const title of [ALPHA_TITLE, BETA_TITLE]) testWindow(title)?.delete(global.get_current_time());
+    await waitFor('the test windows to close', () => testWindow(ALPHA_TITLE) === null && testWindow(BETA_TITLE) === null);
+}
+
 const CHECKS = [
     ['rapid-toggles', rapidToggles],
     ['show-hide-same-tick', showHideSameTick],
@@ -541,6 +734,13 @@ const CHECKS = [
     ['monitors-changed', monitorsChanged],
     ['shortcut-taken', shortcutTaken],
     ['enable-failure', enableFailure],
+    ['window-search', windowSearch],
+    ['window-above-app', windowAboveApp],
+    ['window-enter', windowEnter],
+    ['window-click', windowClick],
+    ['window-workspace', windowWorkspace],
+    ['window-closed', windowClosed],
+    ['window-cleanup', windowCleanup],
 ];
 
 async function runChecks() {
