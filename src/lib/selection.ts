@@ -16,10 +16,3 @@ export function keepSelection(selectedId: string | null, ids: readonly string[])
     const index = selectedId === null ? -1 : ids.indexOf(selectedId);
     return index === -1 ? 0 : index;
 }
-
-/** How many leading entries the two lists share, compared by identity. */
-export function sharedPrefix<T>(a: readonly T[], b: readonly T[]): number {
-    let count = 0;
-    while (count < a.length && count < b.length && a[count] === b[count]) count++;
-    return count;
-}

@@ -8,13 +8,13 @@ import St from 'gi://St';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { moveSelection } from './lib/selection.js';
+import { keepSelection, moveSelection } from './lib/selection.js';
 
 /** How a result is activated: Enter or a click, or the same with Ctrl held. */
 export type ActivationMode = 'default' | 'new-window';
 
 /** What a result stands for; each kind has its own symbolic icon on the row. */
-export type ResultKind = 'app' | 'window';
+export type ResultKind = 'app' | 'window' | 'provider';
 
 export interface ResultItem {
     readonly id: string;
@@ -33,11 +33,19 @@ function kindIconName(kind: ResultKind): string {
             return 'window-new-symbolic';
         case 'window':
             return 'focus-windows-symbolic';
+        case 'provider':
+            return 'system-search-symbolic';
     }
 }
 
 export interface ResultSource {
-    search(query: string): readonly ResultItem[];
+    /**
+     * Returns the results known now for `query`. Results that arrive later reach `update`
+     * as the full new list, until the next search or `stop()`.
+     */
+    search(query: string, update: (items: readonly ResultItem[]) => void): readonly ResultItem[];
+    /** The popup closed: drop pending work. */
+    stop(): void;
 }
 
 type State = 'closed' | 'open' | 'closing';
@@ -235,6 +243,7 @@ export class Popup {
         if (grab !== null) Popup.#popIfHeld(grab);
 
         Main.layoutManager.removeChrome(this.#root);
+        this.#source.stop();
         this.#state = 'closed';
     }
 
@@ -267,7 +276,28 @@ export class Popup {
     }
 
     #search(): void {
-        this.#render(this.#source.search(this.#entry.get_text()));
+        const items = this.#source.search(this.#entry.get_text(), (update) => {
+            this.#update(update);
+        });
+        this.#render(items);
+        this.#scroll.vadjustment.value = 0;
+        this.#select(moveSelection(-1, 1, this.#rows.length));
+    }
+
+    // NOTE: docs/architecture.md section 8.1: late results keep the selected result and the
+    // scroll position, so a row does not move away under the keyboard.
+    #update(items: readonly ResultItem[]): void {
+        if (this.#state !== 'open') return;
+        const selectedId = this.#items[this.#selected]?.id ?? null;
+        const scrolled = this.#scroll.vadjustment.value;
+        this.#render(items);
+        this.#scroll.vadjustment.value = scrolled;
+        this.#select(
+            keepSelection(
+                selectedId,
+                items.map((item) => item.id),
+            ),
+        );
     }
 
     #render(items: readonly ResultItem[]): void {
@@ -276,9 +306,7 @@ export class Popup {
         this.#rows = items.map((item, index) => this.#makeRow(item, index));
         for (const row of this.#rows) this.#list.add_child(row);
         this.#scroll.visible = this.#rows.length > 0;
-        this.#scroll.vadjustment.value = 0;
         this.#selected = -1;
-        this.#select(moveSelection(-1, 1, this.#rows.length));
     }
 
     #makeRow(item: ResultItem, index: number): St.Button {

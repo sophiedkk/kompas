@@ -60,7 +60,11 @@ function readDirectory(path: string): string[] {
         return names;
     }
     try {
-        for (let info = enumerator.next_file(null); info !== null; info = enumerator.next_file(null))
+        for (
+            let info = enumerator.next_file(null);
+            info !== null;
+            info = enumerator.next_file(null)
+        )
             names.push(info.get_name());
     } finally {
         enumerator.close(null);
@@ -93,10 +97,13 @@ function readProviderFile(path: string): ProviderFile | null {
 function discover(settings: Gio.Settings): Provider[] {
     const found: Provider[] = [];
     for (const dir of GLib.get_system_data_dirs()) {
-        for (const path of readDirectory(GLib.build_filenamev([dir, 'gnome-shell', 'search-providers']))) {
+        for (const path of readDirectory(
+            GLib.build_filenamev([dir, 'gnome-shell', 'search-providers']),
+        )) {
             const file = readProviderFile(path);
-            const app = file === null ? null : lookupDesktopApp(file.desktopId);
-            if (file === null || app === null || !app.should_show()) continue;
+            if (file === null) continue;
+            const app = lookupDesktopApp(file.desktopId);
+            if (!app?.should_show()) continue;
             found.push({ ...file, name: app.get_name(), icon: app.get_icon() });
         }
     }
@@ -174,8 +181,14 @@ function readIds(reply: GLib.Variant): string[] {
     return reply.get_child_value(0).get_strv();
 }
 
+// TODO(#26): @girs types lookup_value as non-null, but it returns NULL for a missing key
+// or a value of another type (glib/gvariant.c, GLib 2.90.2).
+function lookupValue(dict: GLib.Variant, key: string, type: string | null): GLib.Variant | null {
+    return dict.lookup_value(key, type === null ? null : new GLib.VariantType(type));
+}
+
 function stringKey(meta: GLib.Variant, key: string): string | null {
-    const value = meta.lookup_value(key, new GLib.VariantType('s'));
+    const value = lookupValue(meta, key, 's');
     return value === null ? null : value.get_string()[0];
 }
 
@@ -202,7 +215,7 @@ function metaIcon(reply: GLib.Variant, id: string): Gio.Icon | null {
     for (let i = 0; i < list.n_children(); i++) {
         const meta = list.get_child_value(i);
         if (stringKey(meta, 'id') !== id) continue;
-        const icon = meta.lookup_value('icon', null);
+        const icon = lookupValue(meta, 'icon', null);
         if (icon !== null) return Gio.icon_deserialize(icon);
         const name = stringKey(meta, 'gicon');
         if (name === null) return null;
@@ -285,11 +298,17 @@ export class ProviderSource {
         this.#query = cancellable;
         for (const provider of this.#providers)
             this.#ask(provider, this.#terms, cancellable).catch((error: unknown) => {
-                console.error(logLine(`search provider ${provider.desktopId}: ${describeError(error)}`));
+                console.error(
+                    logLine(`search provider ${provider.desktopId}: ${describeError(error)}`),
+                );
             });
     }
 
-    async #ask(provider: Provider, terms: readonly string[], cancellable: Gio.Cancellable): Promise<void> {
+    async #ask(
+        provider: Provider,
+        terms: readonly string[],
+        cancellable: Gio.Cancellable,
+    ): Promise<void> {
         const previous = this.#answers.get(provider);
         const subsearch = previous !== undefined && isSubsearch(previous.terms, terms);
         const method = subsearch ? 'GetSubsearchResultSet' : 'GetInitialResultSet';
@@ -298,8 +317,8 @@ export class ProviderSource {
                 provider,
                 method,
                 subsearch
-                    ? new GLib.Variant('(asas)', [previous.ids, terms])
-                    : new GLib.Variant('(as)', [terms]),
+                    ? new GLib.Variant('(asas)', [[...previous.ids], [...terms]])
+                    : new GLib.Variant('(as)', [[...terms]]),
                 '(as)',
                 cancellable,
             );
@@ -322,9 +341,12 @@ export class ProviderSource {
             this.#groups.set(provider, items);
             this.#listener?.(this.#merged());
         } catch (error: unknown) {
-            if (cancellable.is_cancelled() || isCancelled(error) || isNotRunning(provider, error)) return;
+            if (cancellable.is_cancelled() || isCancelled(error) || isNotRunning(provider, error))
+                return;
             console.warn(
-                logLine(`search provider ${provider.desktopId}: ${method} failed: ${describeError(error)}`),
+                logLine(
+                    `search provider ${provider.desktopId}: ${method} failed: ${describeError(error)}`,
+                ),
             );
         }
     }
@@ -333,26 +355,45 @@ export class ProviderSource {
         return (this.#providers ?? []).flatMap((provider) => this.#groups.get(provider) ?? []);
     }
 
-    #toItem(provider: Provider, meta: ResultMeta, gicon: Gio.Icon | null, terms: readonly string[]): ResultItem {
+    #toItem(
+        provider: Provider,
+        meta: ResultMeta,
+        gicon: Gio.Icon | null,
+        terms: readonly string[],
+    ): ResultItem {
         const lifetime = this.#lifetime;
         return {
             // NOTE: provider ids are free-form, so the prefix keeps them apart from app and
             // window ids. No specification governs this: our own design.
             id: `provider:${provider.desktopId}:${meta.id}`,
+            kind: 'provider',
             name: meta.name,
+            description: meta.description,
             gicon,
+            // A provider has one way to open a result, so Ctrl changes nothing.
             activate(): void {
                 // NOTE: SearchResult.activate in js/ui/search.js (tag 51.2) calls ActivateResult
                 // with the event time, then copies clipboardText (docs/architecture.md section 7.3).
-                const parameters = new GLib.Variant('(sasu)', [meta.id, terms, global.get_current_time()]);
-                call(provider, 'ActivateResult', parameters, '()', lifetime).catch((error: unknown) => {
-                    if (isCancelled(error)) return;
-                    console.warn(
-                        logLine(`search provider ${provider.desktopId}: ActivateResult failed: ${describeError(error)}`),
-                    );
-                });
+                const parameters = new GLib.Variant('(sasu)', [
+                    meta.id,
+                    [...terms],
+                    global.get_current_time(),
+                ]);
+                call(provider, 'ActivateResult', parameters, '()', lifetime).catch(
+                    (error: unknown) => {
+                        if (isCancelled(error)) return;
+                        console.warn(
+                            logLine(
+                                `search provider ${provider.desktopId}: ActivateResult failed: ${describeError(error)}`,
+                            ),
+                        );
+                    },
+                );
                 if (meta.clipboardText !== null)
-                    St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, meta.clipboardText);
+                    St.Clipboard.get_default().set_text(
+                        St.ClipboardType.CLIPBOARD,
+                        meta.clipboardText,
+                    );
             },
         };
     }

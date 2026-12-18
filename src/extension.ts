@@ -12,6 +12,7 @@ import { Popup } from './popup.js';
 import { GnomeShortcuts } from './shortcuts.js';
 import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
+import { ProviderSource } from './sources/providers.js';
 import { WindowSource } from './sources/windows.js';
 
 // NOTE: docs/architecture.md section 9.1: the schema key and the binding name are one
@@ -21,6 +22,7 @@ const TOGGLE_KEY = 'kompas-toggle';
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
     #apps: AppSource | null = null;
+    #providers: ProviderSource | null = null;
     #shortcutAdded = false;
     #settings: Gio.Settings | null = null;
     #gnomeShortcuts: GnomeShortcuts | null = null;
@@ -37,7 +39,10 @@ export default class KompasExtension extends Extension {
         // disable() after enable() throws, so enable() releases its own partial work.
         try {
             this.#apps = new AppSource();
-            this.#popup = new Popup(new CombinedSource(this.#apps, new WindowSource()));
+            this.#providers = new ProviderSource();
+            this.#popup = new Popup(
+                new CombinedSource(this.#apps, new WindowSource(), this.#providers),
+            );
             // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
             // close the open popup (js/ui/windowManager.js, tag 51.2).
             const settings = this.getSettings();
@@ -102,6 +107,8 @@ export default class KompasExtension extends Extension {
         this.#loggedClashes.clear();
         this.#popup?.destroy();
         this.#popup = null;
+        this.#providers?.destroy();
+        this.#providers = null;
         this.#apps?.destroy();
         this.#apps = null;
     }
