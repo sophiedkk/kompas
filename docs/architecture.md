@@ -1,0 +1,382 @@
+# Kompas architecture
+
+Kompas is a keyboard launcher for GNOME Shell 51. You press a shortcut, type, and pick an app, an open window, a search provider result or a command. This document is the design record: it describes the design as it stands, and code and issues cite its section numbers. Each decision names its ground. Where nothing outside the project governs a decision, the text says "No specification governs this: our own design."
+
+## 1. Purpose and scope
+
+### 1.1 Purpose
+
+Kompas gives GNOME Shell one popup for launching apps, switching windows, using the search providers you already have, and running commands. The extension is named Kompas (`kompas` in identifiers) and has these fixed identifiers:
+
+- **UUID:** `kompas@sophiedkk.github.io`
+- **GSettings schema:** `org.gnome.shell.extensions.kompas`
+- **License:** GPL-3.0-or-later
+- **Target:** GNOME Shell 51 only (`"shell-version": ["51"]` in `metadata.json`)
+- **Session mode:** the user session only. `metadata.json` has no `session-modes` key, so Kompas is disabled while the screen is locked.
+
+Ground: the `uuid`, `shell-version` and `session-modes` fields, and `user` as the default session mode, are defined in the extension anatomy at <https://gjs.guide/extensions/overview/anatomy.html>. The name, license and single target version are our own design.
+
+### 1.2 Why Kompas exists
+
+Kompas replaces a fork of Search Light. Search Light borrows the overview's search entry and result list. It reparents `Main.overview.searchEntry` and `Main.overview.searchController`, and it overrides `Main.overview.toggle`, `Main.overview.hide` and `SearchResult.prototype.activate`. That borrowing caused three failures:
+
+- a shell abort when the popup closed, because a focus handler re-entered `hide()` while Clutter unrealized a still-mapped actor;
+- a paste bug, because the override of `activate` kept the popup open after a result ran;
+- broken overview search after the extension was disabled.
+
+Kompas never touches overview actors and draws its own popup (section 5). The overview exposes the actors as the getters `searchController` and `searchEntry`, and `SearchResult.activate()` calls `Main.overview.toggle()` to close the overview. Both facts are in GNOME Shell 51.2, `js/ui/overview.js` and `js/ui/search.js`. Kompas does not depend on either.
+
+### 1.3 Non-goals
+
+- Publishing on extensions.gnome.org. Kompas is installed from a zip for now.
+- Web search, or anything that sends data off the machine. The optional language mode (section 11) talks to localhost only.
+- GNOME Shell versions before 51.
+
+Ground: No specification governs this: our own design.
+
+## 2. Sources
+
+Decisions cite one of these grounds, or say that no specification governs them.
+
+- **GNOME Shell source at tag 51.2** (<https://gitlab.gnome.org/GNOME/gnome-shell>), cited by path, for example `js/ui/overview.js`. Tag 51.2 matches the installed `gnome-shell-51.2` package.
+- **GJS guide for extensions** (<https://gjs.guide/extensions/>): anatomy, the review guidelines, translations and preferences.
+- **Desktop Entry Specification** (<https://specifications.freedesktop.org/desktop-entry-spec/latest/>).
+- **SearchProvider2 interface XML** in GNOME Shell: `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml`.
+
+The record cites no internal document or other extension as an authority.
+
+## 3. Overview
+
+### 3.1 Components
+
+```mermaid
+flowchart TD
+    Shortcut["Shortcut (GSettings, IGNORE_AUTOREPEAT)"] --> Popup
+    Popup["Popup UI (St widgets, keyboard, preview pane later)"] -->|typed text| Engine
+    Engine["Query engine (ask, merge, rank)"] --> Popup
+    Engine --> Apps["Apps (Shell.AppSystem)"]
+    Engine --> Windows["Windows (Meta.Display)"]
+    Engine --> Providers["Search provider client (D-Bus)"]
+    Engine --> Commands["Command modules (v0.3.0)"]
+    Engine <--> History["Pick history (JSON file)"]
+    Popup -->|chosen result and action| Runner["Action runner (open, copy, paste back)"]
+    Runner --> History
+    Runner --> Apps
+    Runner --> Windows
+    Runner --> Providers
+    Runner --> Commands
+    Lang["Language mode (Ollama on localhost, optional)"] -.->|picks a Kompas command| Commands
+    Popup -.-> Lang
+    Prefs["Preferences window (prefs.js)"] --> Settings[("GSettings")]
+    Settings --> Popup
+    Settings --> Engine
+```
+
+### 3.2 Component roles
+
+- **Popup UI:** draws the entry and the result list with Kompas's own `St` widgets and handles the keyboard. A preview pane is added later.
+- **Query engine:** sends the typed text to each source, merges the answers, ranks them and hands the list to the popup.
+- **Pick history:** one JSON file that records what you picked for which prefix (section 8).
+- **Action runner:** runs the default or chosen action of a result: open, copy, or paste back into the previous window (section 7).
+- **Command modules:** results that run a built-in command, from v0.3.0 (section 10).
+- **Language mode:** an optional local model that maps a sentence to one of Kompas's own commands (section 11). It is off by default.
+- **Preferences window:** a libadwaita window that edits the settings (section 9).
+
+Ground: the file layout (`extension.js`, `prefs.js`, `metadata.json`, `schemas/`) comes from <https://gjs.guide/extensions/overview/anatomy.html>. No specification governs the split into these components: our own design.
+
+### 3.3 Source layout
+
+Code that needs no GNOME import (matching, ranking, history arithmetic, query merging) lives in modules that Vitest can load. Code that imports `gi://` or `resource:///` modules stays in thin adapter modules that call the plain code. This split lets unit tests cover the logic without a shell (section 13).
+
+Ground: No specification governs this: our own design.
+
+## 4. Extension lifecycle
+
+### 4.1 Enable and disable
+
+`enable()` creates every object, connects every signal and adds every main loop source. `disable()` undoes all of `enable()`: after it returns, nothing of Kompas runs. Module scope and the `Extension` constructor create nothing.
+
+Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines/review-guidelines.html> require that an extension creates nothing before `enable()` and that `disable()` destroys every object, disconnects every signal and removes every main loop source.
+
+### 4.2 Resources that `disable()` releases
+
+- Every signal connects with `connectObject(..., tracker)` and disconnects through the tracker.
+- Every actor Kompas adds is destroyed.
+- Every `GLib.timeout_add` and `GLib.idle_add` source is removed.
+- The shortcut is removed with `Main.wm.removeKeybinding(name)`.
+
+Ground: `Main.wm.addKeybinding` and `removeKeybinding` are in `js/ui/windowManager.js` (tag 51.2). `removeKeybinding` calls `allowKeybinding(name, Shell.ActionMode.NONE)` when the display removes the binding, so Kompas does not call `allowKeybinding` itself for a binding it added this way.
+
+### 4.3 Two signal trackers
+
+One tracker holds signals that live as long as the extension. A second holds signals that live only while the popup is open. Closing the popup disconnects only the second.
+
+Ground: No specification governs this: our own design. A single shared tracker disconnected the extension's long-lived signals on every close in the Search Light fork.
+
+### 4.4 Re-entrant handlers and state
+
+- A handler for input or key focus changes no actors when the change can re-enter the same handler. It marks the state first, disconnects the handler, and then changes the actors, or it defers the change to an idle callback.
+- `show()` and `hide()` are safe in any order, including both in the same tick.
+- `hide()` commits the "hidden" state before it animates, so a second call returns at once.
+
+Ground: No specification governs this: our own design. The rules come from the shell abort recorded in section 1.2.
+
+### 4.5 Timers
+
+A timer callback that throws is logged and dropped. It never stops the timer or leaves a source behind.
+
+Ground: No specification governs this: our own design.
+
+### 4.6 Signal names and logging
+
+- Check every GNOME Shell signal name in the source before you connect to it. A wrong name fails without an error. The `Overview` class emits `showing`, `shown`, `hiding` and `hidden` (`js/ui/overview.js`, tag 51.2), not `overview-showing` or `overview-hidden`.
+- Logs carry result ids and counts. They never carry typed text or clipboard contents.
+
+Ground: for signal names, `js/ui/overview.js` (tag 51.2). For logging, no specification governs this: our own design.
+
+## 5. Popup and keyboard
+
+### 5.1 Own widgets, no overview actors
+
+The popup is a tree of Kompas's own `St` widgets in `Main.uiGroup`. Kompas never reparents `Main.overview.searchEntry` or the search controller, and never overrides a `Main.overview` method or `SearchResult.prototype`.
+
+Ground: the failures in section 1.2. No specification governs this: our own design.
+
+### 5.2 Look
+
+The popup follows the shell theme in plain GNOME style. It has no blur.
+
+Ground: No specification governs this: our own design.
+
+### 5.3 Position
+
+The popup sits horizontally centred in the upper third of the primary monitor, read from `Main.layoutManager.primaryMonitor` (`js/ui/layout.js`, tag 51.2). The entry keeps its position and the results grow downward.
+
+Ground: No specification governs this: our own design.
+
+### 5.4 Shortcut
+
+The shortcut is the GSettings key `toggle-shortcut` with the default `<Super>slash`. Kompas registers it with `Main.wm.addKeybinding(name, settings, flags, modes, handler)` and the flag `Meta.KeyBindingFlags.IGNORE_AUTOREPEAT`, so holding the key toggles the popup once.
+
+Only one of Kompas and Search Light can be enabled at a time, because both default to `<Super>slash`.
+
+Ground: the `addKeybinding` signature is in `js/ui/windowManager.js` (tag 51.2), and the same file registers the shell's own keybindings with `IGNORE_AUTOREPEAT`. No specification governs the default key or the single-extension rule: our own design.
+
+### 5.5 Opening and closing
+
+The popup closes on Escape, on the shortcut pressed again, and on a click outside it. After it closes, focus returns to the window that had focus before it opened. Kompas stores that window when the popup opens.
+
+While open, the popup holds a modal grab through `Main.pushModal` and releases it with `Main.popModal` (`js/ui/main.js`, tag 51.2). Open, close and the grab follow the rules in section 4.4.
+
+Ground: `pushModal` and `popModal` exist in `js/ui/main.js` (tag 51.2). No specification governs the closing behaviour or focus return: our own design.
+
+### 5.6 Keyboard and mouse
+
+Up and Down move the selection. Enter runs the default action of the selected result and Tab shows the other actions (section 7). The list shows at most 8 results by default and scrolls. A click on a result runs its default action, and the scroll wheel scrolls the list. Actions and the preview pane are keyboard-first.
+
+Ground: No specification governs this: our own design.
+
+### 5.7 Empty state
+
+The setting `empty-state` controls what the popup shows before you type. It has three values: `recent` (the last 5 picks, the default), `nothing` (only the entry) and `favourites` (the apps pinned in the dash).
+
+Ground: No specification governs this: our own design.
+
+### 5.8 Translations
+
+Kompas is in English. Every user-visible string goes through gettext, using the `gettext`, `ngettext` and `pgettext` functions that the `Extension` class provides and the `gettext-domain` key in `metadata.json`.
+
+Ground: <https://gjs.guide/extensions/development/translations.html>, and the `gettext` exports in `js/extensions/extension.js` (tag 51.2).
+
+## 6. Query engine and result sources
+
+### 6.1 Apps
+
+App results come from `Shell.AppSystem` and the apps' `Gio.DesktopAppInfo`. Typed text matches the app name, the keywords and the executable. Matching and ordering are plain TypeScript with no GNOME imports.
+
+Ground: the keys `Name`, `Keywords` and `Exec` are defined in the Desktop Entry Specification, section 6 (recognized keys) and section 7 (the Exec key). `NoDisplay` apps are not shown, as the same section defines it. No specification governs the matching rules: our own design.
+
+### 6.2 Windows
+
+Open windows are results, so part of a window title switches to that window. A window whose title matches ranks above the app that owns it. Activating a window on another workspace moves to that workspace.
+
+Ground: windows come from `global.display` and `Meta.Window` as the shell itself uses them (`window.activate(time)` and `workspace.activate(time)` appear in the 51 shell source). No specification governs the ranking rule: our own design.
+
+### 6.3 Search providers
+
+Kompas has its own D-Bus client for `org.gnome.Shell.SearchProvider2`. It does not import GNOME Shell's `js/ui/remoteSearch.js`, because internal modules can change between releases without notice.
+
+The client works in four steps:
+
+1. **Discover:** read the `.ini` files in the `gnome-shell/search-providers` folder of each directory in `XDG_DATA_DIRS`. Each file has the group `Shell Search Provider` with the keys `DesktopId`, `BusName`, `ObjectPath`, and optionally `Version`, `AutoStart` and `DefaultDisabled`. Kompas uses version 2 providers and skips a provider whose desktop file is hidden.
+2. **Filter and order:** honour the `org.gnome.desktop.search-providers` settings: `disable-external` turns all external providers off, `disabled` and `enabled` select providers, and `sort-order` orders them, with the remaining providers in alphabetical order by app name.
+3. **Query:** call `GetInitialResultSet` for the first query and `GetSubsearchResultSet` when the new terms refine the previous ones. Then call `GetResultMetas` for the ids to show.
+4. **Activate:** call `ActivateResult(identifier, terms, timestamp)` for the chosen result.
+
+A slow provider does not block the others. Kompas shows the results that have arrived and adds the rest as they come in. A cancelled call is dropped without a log line, and a failed call logs the provider id and the error.
+
+Ground: the interface and its four methods are defined in `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml` (tag 51.2). The `.ini` keys, the data-directory lookup, the settings keys and the sort rule are in `js/ui/remoteSearch.js` (tag 51.2), which Kompas reads as a reference for the file format and does not import. The directory scan uses system data directories only, as `collectFromDatadirs('search-providers', false)` does in that file. No specification governs the non-blocking merge: our own design.
+
+## 7. Actions
+
+### 7.1 Default and other actions
+
+Enter runs the default action of the selected result. Tab shows the other actions.
+
+| Result | Default | Other actions |
+| --- | --- | --- |
+| App | Open | New window, quit |
+| Window | Switch | Close |
+| Files result | Open | Show in Files, copy path |
+| Characters or calculator result | Paste back | Copy |
+
+Opening an app, or running any action, closes the popup.
+
+Ground: No specification governs this: our own design. App actions follow the `Actions` key of the Desktop Entry Specification, section 11 (additional applications actions), where an app declares them.
+
+### 7.2 Paste back
+
+A Characters or calculator result pastes into the window that had focus before the popup opened. Kompas puts the text on the clipboard, closes the popup, focuses that window and sends Ctrl+V through a virtual keyboard device from `Clutter.Seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE)`. The device then sends the key events with `notify_keyval`.
+
+Copy is the fallback when pasting turns out unreliable in an app. Whether every app accepts the synthetic Ctrl+V needs a prototype before this is built out.
+
+Ground: GNOME Shell's on-screen keyboard creates its virtual device the same way, `seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE)` followed by `notify_keyval(time, keyval, Clutter.KeyState.PRESSED)` (`js/ui/keyboard.js`, tag 51.2). No specification governs the paste sequence: our own design.
+
+### 7.3 Provider results
+
+The action runner calls `ActivateResult` for a provider result (section 6.3). When a provider result carries `clipboardText` in its meta, Kompas copies that text, as the shell does in `SearchResult.activate()` (`js/ui/search.js`, tag 51.2). Kompas does so in its own runner and leaves the shell's class alone.
+
+Ground: `js/ui/search.js` (tag 51.2).
+
+## 8. Ranking and pick history
+
+### 8.1 Ranking
+
+Results are merged in the order that each source returns them, with provider order from section 6.3. The pick history is applied on top. A result you picked more often for the same typed prefix ranks higher, and so does a result you picked more recently.
+
+Ground: No specification governs this: our own design.
+
+### 8.2 Pick history file
+
+History is one JSON file in the extension's data folder under `~/.local/share`. Each entry stores the typed prefix, the chosen result id, a pick count and the time of the last pick. Kompas stores no other typed text. The extension's data folder is built from `GLib.get_user_data_dir()`, the same call the shell uses for its data directories (`js/misc/fileUtils.js`, tag 51.2).
+
+Ground: No specification governs this: our own design. The location follows the XDG data directory that `GLib.get_user_data_dir()` returns.
+
+### 8.3 Decay
+
+Older picks count for less, so an old habit fades out over a few weeks. The score of a pick falls with the time since the last pick, and the ranking code is plain TypeScript with unit tests.
+
+Ground: No specification governs this: our own design.
+
+### 8.4 Recent picks
+
+The empty state `recent` (section 5.7) reads the five most recent picks from the same file.
+
+Ground: No specification governs this: our own design.
+
+## 9. Settings
+
+### 9.1 Keys
+
+The schema `org.gnome.shell.extensions.kompas` holds the shortcut (`toggle-shortcut`), the empty state (`empty-state`) and the maximum number of results (`max-results`). The settings are read with `Extension.getSettings()`, which loads the schema from the extension's `schemas/` folder.
+
+Ground: `getSettings(schema)` is in `js/extensions/sharedInternals.js` (tag 51.2), and the schema layout follows <https://gjs.guide/extensions/development/preferences.html>.
+
+### 9.2 Preferences window
+
+`prefs.js` opens a libadwaita window. It sets the shortcut, the empty state and the maximum number of results. When GNOME or another extension already uses the chosen key, the window says so.
+
+Ground: <https://gjs.guide/extensions/development/preferences.html>. No specification governs the conflict check: our own design.
+
+## 10. Commands
+
+Command modules arrive in v0.3.0. Each module is a source for the query engine and an action for the runner. The planned routes are:
+
+| Command | Route |
+| --- | --- |
+| Caffeine | session inhibit |
+| Dark or light style | the `color-scheme` key of `org.gnome.desktop.interface` |
+| Clipboard | not yet chosen |
+| Send to phone | GSConnect D-Bus |
+| Terminal | ddterm D-Bus |
+| Wi-Fi and Bluetooth | not yet chosen |
+
+These routes are not yet checked against the services they call. Each command is checked against its service before it is built.
+
+Ground: No specification governs this: our own design.
+
+## 11. Language mode
+
+Language mode lets you type a sentence and have a local model pick one of Kompas's own commands. It runs against Ollama on localhost, is off by default and arrives after v0.3.0. It confirms before it acts. It chooses only from the command modules in section 10 and cannot run an arbitrary command or shell string. It sends nothing off the machine, consistent with the non-goals in section 1.3.
+
+Ground: No specification governs this: our own design.
+
+## 12. Build and toolchain
+
+### 12.1 Language
+
+Kompas is written in TypeScript only. GNOME Shell loads extensions as JavaScript (ES modules) in GJS, so the popup, the shortcut, the window list and paste back must be JavaScript or TypeScript. Rust was considered and declined: a Rust helper would be a second program to build, package and run beside the extension.
+
+Ground: extensions are JavaScript modules, as described at <https://gjs.guide/extensions/overview/anatomy.html>. No specification governs the choice of TypeScript: our own design.
+
+### 12.2 Compile and types
+
+esbuild compiles the TypeScript to ES modules that GNOME Shell loads. Type definitions come from the `@girs` packages, starting with `@girs/gnome-shell`.
+
+Ground: No specification governs this: our own design.
+
+### 12.3 Quality tools
+
+- **tsconfig:** `strict` plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noPropertyAccessFromIndexSignature`, `useUnknownInCatchVariables` and `verbatimModuleSyntax`.
+- **ESLint (flat config):** typescript-eslint's type-aware `strictTypeChecked` and `stylisticTypeChecked` sets, with `no-explicit-any`, the `no-unsafe-*` rules, `no-floating-promises` and `switch-exhaustiveness-check` as errors. `@ts-ignore` and `@ts-nocheck` are refused, `@ts-expect-error` needs a description and an `eslint-disable` needs a reason.
+- **Biome:** formats the code, and the check fails on an unformatted file.
+- **knip:** reports unused files, exports and dependencies, and the check fails on any.
+- **Vitest:** runs the unit tests of code with no GNOME imports.
+
+`make check` runs all of these and exits non-zero when one fails. Versions are pinned in `package.json` and `package-lock.json`, and Dependabot proposes updates.
+
+Ground: No specification governs this: our own design.
+
+### 12.4 Container
+
+All Node tooling runs in a Podman container whose `Containerfile` pins the Node version. No Node or npm package is installed on the host. The `Makefile` has the targets `build`, `check`, `zip`, `install` and `test`. `make install` installs the zip with `gnome-extensions install --force`.
+
+Ground: No specification governs this: our own design.
+
+## 13. Testing
+
+### 13.1 Unit tests
+
+Vitest covers the code with no GNOME imports: app matching, ranking, history decay and query merging (section 3.3).
+
+### 13.2 Headless shell harness
+
+A test runs `gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800` under `dbus-run-session`, with its own `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` and `XDG_RUNTIME_DIR`, so the developer's session is untouched. A small test extension drives Kompas and logs results. The script fails on a failed check, on a `Clutter:ERROR` abort and on any JavaScript error from Kompas.
+
+The test extension covers:
+
+- rapid open and close toggles;
+- show and hide in one tick;
+- close on focus loss;
+- disable while open;
+- an app search.
+
+Ground: the shell has a headless backend (`global.backend.is_headless()` in `js/ui/main.js`, tag 51.2). No specification governs the harness layout: our own design.
+
+### 13.3 Continuous integration
+
+GitHub Actions runs `make check` in the build container and the headless test in a Fedora container with GNOME Shell 51. One required job named `conclusion` depends on all other jobs, so a failure in any of them fails the required check.
+
+Ground: No specification governs this: our own design.
+
+## 14. Releases
+
+| Release | Results and features |
+| --- | --- |
+| v0.1.0 | Apps |
+| v0.2.0 | Open windows, search providers, actions (section 7), pick history ranking (section 8), configurable empty state, preferences window |
+| v0.3.0 | Commands (section 10) |
+
+Language mode (section 11) follows v0.3.0 and has no release number yet.
+
+Ground: No specification governs this: our own design.

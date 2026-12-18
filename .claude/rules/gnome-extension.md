@@ -21,9 +21,10 @@ These come from what broke in Search Light
   must be safe in any order, including in the same tick.
 - **State is committed first:** `hide()` sets "hidden" before it animates,
   so a second call is a no-op.
-- **Accelerators** are grabbed with `Meta.KeyBindingFlags.IGNORE_AUTOREPEAT`
-  and released with `ungrab_accelerator(<number>)` and
-  `Main.wm.allowKeybinding(name, Shell.ActionMode.NONE)`.
+- **The shortcut** is a GSettings key registered with
+  `Main.wm.addKeybinding(..., Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, ...)`
+  and removed with `Main.wm.removeKeybinding(name)` (`docs/architecture.md`
+  section 4.2). No raw `grab_accelerator` calls.
 - **Timers survive a failing callback.** A callback that throws is logged
   and dropped, never left to stop the timer.
 - **Signal names come from the source.** Check a GNOME Shell signal name in
