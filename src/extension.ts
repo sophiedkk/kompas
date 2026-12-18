@@ -6,7 +6,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type Gio from 'gi://Gio';
 
+import { GioHistoryFile } from './history-file.js';
 import { findClashes } from './lib/accelerator.js';
+import { HistoryStore } from './lib/history.js';
 import { logLine } from './lib/log.js';
 import { Popup } from './popup.js';
 import { GnomeShortcuts } from './shortcuts.js';
@@ -23,6 +25,7 @@ export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
     #apps: AppSource | null = null;
     #providers: ProviderSource | null = null;
+    #history: HistoryStore | null = null;
     #shortcutAdded = false;
     #settings: Gio.Settings | null = null;
     #gnomeShortcuts: GnomeShortcuts | null = null;
@@ -40,8 +43,21 @@ export default class KompasExtension extends Extension {
         try {
             this.#apps = new AppSource();
             this.#providers = new ProviderSource();
+            const history = new HistoryStore(new GioHistoryFile(), {
+                warn: (message) => {
+                    console.warn(logLine(message));
+                },
+                error: (message) => {
+                    console.error(logLine(message));
+                },
+            });
+            this.#history = history;
+            // load() handles its own failures; this catch only keeps the promise handled.
+            history.load().catch(() => {
+                console.error(logLine('pick history: loading failed'));
+            });
             this.#popup = new Popup(
-                new CombinedSource(this.#apps, new WindowSource(), this.#providers),
+                new CombinedSource(this.#apps, new WindowSource(), this.#providers, history),
             );
             // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
             // close the open popup (js/ui/windowManager.js, tag 51.2).
@@ -109,6 +125,10 @@ export default class KompasExtension extends Extension {
         this.#popup = null;
         this.#providers?.destroy();
         this.#providers = null;
+        // NOTE: docs/architecture.md section 8.2: closing cancels a pending write, which
+        // leaves the old file in place.
+        this.#history?.close();
+        this.#history = null;
         this.#apps?.destroy();
         this.#apps = null;
     }
