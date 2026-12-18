@@ -26,7 +26,7 @@ format: deps
 	$(RUN) npm run --silent format
 
 zip: build
-	gnome-extensions pack dist --force --out-dir=. --schema=schemas/org.gnome.shell.extensions.kompas.gschema.xml --extra-source=lib --extra-source=popup.js
+	gnome-extensions pack dist --force --out-dir=. --schema=schemas/org.gnome.shell.extensions.kompas.gschema.xml --extra-source=lib --extra-source=popup.js --extra-source=sources
 
 install: zip
 	gnome-extensions install --force $(UUID).shell-extension.zip

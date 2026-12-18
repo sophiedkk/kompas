@@ -14,6 +14,7 @@ The [milestones](https://github.com/sophiedkk/kompas/milestones) list what
 each release brings. Built so far:
 
 - **Popup and shortcut:** Super+/ opens a popup with a search entry, and Escape, Super+/ again or a click outside closes it.
+- **App results:** type part of an app's name, a keyword or its program name, move with Up and Down, and press Enter or click to open it.
 
 ## Build and install
 

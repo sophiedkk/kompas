@@ -5,17 +5,16 @@ import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { logLine } from './lib/log.js';
-import { Popup, type ResultSource } from './popup.js';
+import { Popup } from './popup.js';
+import { AppSource } from './sources/apps.js';
 
 // NOTE: docs/architecture.md section 9.1: the schema key and the binding name are one
 // string, because a key missing from the schema aborts the shell.
 const TOGGLE_KEY = 'kompas-toggle';
 
-// TODO(#3): replace the empty source with app results.
-const EMPTY_SOURCE: ResultSource = { search: () => [] };
-
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
+    #apps: AppSource | null = null;
     #shortcutAdded = false;
 
     /** Test hook: the headless harness reads it through `Main.extensionManager.lookup(uuid).stateObj.popup`. */
@@ -24,7 +23,8 @@ export default class KompasExtension extends Extension {
     }
 
     override enable(): void {
-        this.#popup = new Popup(EMPTY_SOURCE);
+        this.#apps = new AppSource();
+        this.#popup = new Popup(this.#apps);
         // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
         // close the open popup (js/ui/windowManager.js, tag 51.2).
         const action = Main.wm.addKeybinding(
@@ -52,5 +52,7 @@ export default class KompasExtension extends Extension {
         this.#shortcutAdded = false;
         this.#popup?.destroy();
         this.#popup = null;
+        this.#apps?.destroy();
+        this.#apps = null;
     }
 }
