@@ -91,32 +91,50 @@ function activateWindow(window: Meta.Window): void {
     }
 }
 
+function toItem(entry: Entry): WindowItem {
+    const { candidate } = entry;
+    return {
+        id: candidate.id,
+        kind: 'window',
+        name: candidate.title,
+        description: candidate.appName,
+        appId: candidate.appId,
+        gicon: entry.icon,
+        // A window has no second way to open, so Ctrl changes nothing.
+        activate(): void {
+            // The window may have closed since the search, so it is looked up again.
+            const window = listWindows().find((open) => resultId(open) === candidate.id);
+            if (window !== undefined) {
+                activateWindow(window);
+            }
+        },
+    };
+}
+
+function listEntries(): Map<string, Entry> {
+    const entries = new Map<string, Entry>();
+    listWindows().forEach((window, mru) => {
+        const entry = toEntry(window, mru);
+        if (entry !== null) {
+            entries.set(entry.candidate.id, entry);
+        }
+    });
+    return entries;
+}
+
 /** Open windows from `Meta.Display`, listed anew on each search (docs/architecture.md section 6.2). */
 export class WindowSource {
     search(query: string, limit: number): WindowItem[] {
-        const entries = new Map<string, Entry>();
-        listWindows().forEach((window, mru) => {
-            const entry = toEntry(window, mru);
-            if (entry !== null) {
-                entries.set(entry.candidate.id, entry);
-            }
-        });
+        const entries = listEntries();
         const candidates = Array.from(entries.values(), (entry) => entry.candidate);
-        return matchWindows(query, candidates, limit).map((candidate) => ({
-            id: candidate.id,
-            kind: 'window',
-            name: candidate.title,
-            description: candidate.appName,
-            appId: candidate.appId,
-            gicon: entries.get(candidate.id)?.icon ?? null,
-            // A window has no second way to open, so Ctrl changes nothing.
-            activate(): void {
-                // The window may have closed since the search, so it is looked up again.
-                const window = listWindows().find((open) => resultId(open) === candidate.id);
-                if (window !== undefined) {
-                    activateWindow(window);
-                }
-            },
-        }));
+        return matchWindows(query, candidates, limit).flatMap((candidate) => {
+            const entry = entries.get(candidate.id);
+            return entry === undefined ? [] : [toItem(entry)];
+        });
+    }
+
+    /** Every open window a search could list, by result id. */
+    open(): Map<string, WindowItem> {
+        return new Map(Array.from(listEntries(), ([id, entry]) => [id, toItem(entry)]));
     }
 }

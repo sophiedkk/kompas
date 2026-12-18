@@ -74,6 +74,16 @@ export class AppSource {
         return matchApps(query, candidates, limit).map((candidate) => this.toItem(candidate));
     }
 
+    /**
+     * The result for the app with desktop id `id`, or null when the app system does not know
+     * the id or `should_show()` hides the app (docs/architecture.md section 5.7).
+     */
+    itemFor(id: string): ResultItem | null {
+        if (lookupApp(this.system, id) === null) return null;
+        const entry = this.entries.get(id);
+        return entry === undefined ? null : this.toItem(entry.candidate);
+    }
+
     destroy(): void {
         this.system.disconnectObject(this.tracker);
     }

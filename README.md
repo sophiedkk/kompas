@@ -18,6 +18,7 @@ each release brings. Built so far:
 - **Window results:** type part of an open window's title or its app's name, and press Enter or click to switch to that window, on any workspace. A matching window sits right above its app.
 - **Search provider results:** results from GNOME search providers (Files, Characters, Calculator, Settings and any app that installs one) appear in their own groups below the apps, as they arrive, honouring the providers you turned off or reordered in Settings.
 - **Pick history:** a result you picked moves up the next time you type the same letters, within its own group. The more often and the more recently you picked it, the higher it ranks, and an old pick loses half its weight every two weeks. Kompas keeps the picks in `~/.local/share/kompas/history.json`: the letters you typed, the result's id, a count and the time of the last pick.
+- **Empty state:** before you type, the popup shows the last 5 results you opened from Kompas (apps and windows that are still open). You can switch it to show nothing or the apps pinned in the dash (see below).
 - **Result rows:** a small icon at the start of each row tells a window from an app, and a second line shows the window's app or the app's description.
 
 ## Build and install
@@ -53,6 +54,16 @@ different key:
 ```sh
 gsettings --schemadir ~/.local/share/gnome-shell/extensions/kompas@sophiedkk.github.io/schemas \
   set org.gnome.shell.extensions.kompas kompas-toggle "['<Super>space']"
+```
+
+## Change what shows before you type
+
+The `empty-state` setting takes `recent` (the default), `nothing` or
+`favourites`. The change applies the next time you open the popup:
+
+```sh
+gsettings --schemadir ~/.local/share/gnome-shell/extensions/kompas@sophiedkk.github.io/schemas \
+  set org.gnome.shell.extensions.kompas empty-state favourites
 ```
 
 ## License

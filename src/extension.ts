@@ -14,6 +14,7 @@ import { Popup } from './popup.js';
 import { ExtensionShortcuts, GnomeShortcuts, PortalShortcuts } from './shortcuts.js';
 import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
+import { EmptyStateSource } from './sources/empty-state.js';
 import { ProviderSource } from './sources/providers.js';
 import { WindowSource } from './sources/windows.js';
 
@@ -26,6 +27,7 @@ export default class KompasExtension extends Extension {
     #apps: AppSource | null = null;
     #providers: ProviderSource | null = null;
     #history: HistoryStore | null = null;
+    #emptyState: EmptyStateSource | null = null;
     #shortcutAdded = false;
     #settings: Gio.Settings | null = null;
     #gnomeShortcuts: GnomeShortcuts | null = null;
@@ -58,13 +60,15 @@ export default class KompasExtension extends Extension {
             history.load().catch(() => {
                 console.error(logLine('pick history: loading failed'));
             });
+            const settings = this.getSettings();
+            this.#settings = settings;
+            const windows = new WindowSource();
+            this.#emptyState = new EmptyStateSource(settings, this.#apps, windows, history);
             this.#popup = new Popup(
-                new CombinedSource(this.#apps, new WindowSource(), this.#providers, history),
+                new CombinedSource(this.#apps, windows, this.#providers, history, this.#emptyState),
             );
             // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
             // close the open popup (js/ui/windowManager.js, tag 51.2).
-            const settings = this.getSettings();
-            this.#settings = settings;
             const action = Main.wm.addKeybinding(
                 TOGGLE_KEY,
                 settings,
@@ -140,6 +144,8 @@ export default class KompasExtension extends Extension {
         this.#loggedClashes.clear();
         this.#popup?.destroy();
         this.#popup = null;
+        this.#emptyState?.destroy();
+        this.#emptyState = null;
         this.#providers?.destroy();
         this.#providers = null;
         // NOTE: docs/architecture.md section 8.2: closing cancels a pending write, which
