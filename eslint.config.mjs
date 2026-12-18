@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
     // NOTE: tests/shell holds plain-JS test tooling that is never shipped (docs/architecture.md 13.2).
-    { ignores: ['dist/', 'node_modules/', '*.config.mjs', 'tests/shell/'] },
+    { ignores: ['dist/', 'node_modules/', '*.config.mjs', 'tests/shell/', '.claude/'] },
     eslint.configs.recommended,
     tseslint.configs.strictTypeChecked,
     tseslint.configs.stylisticTypeChecked,

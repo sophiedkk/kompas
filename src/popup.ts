@@ -157,8 +157,9 @@ export class Popup {
 
         Main.layoutManager.addTopChrome(this.#root);
         this.#place();
-        this.#entry.set_text('');
-        this.#search();
+        // set_text('') emits text-changed, which searches, only when the text changes.
+        if (this.#entry.get_text() === '') this.#search();
+        else this.#entry.set_text('');
         if (!current()) return;
 
         // NOTE: docs/architecture.md section 5.5: POPUP keeps the toggle shortcut

@@ -376,7 +376,7 @@ Ground: extensions are JavaScript modules, as described at <https://gjs.guide/ex
 
 ### 12.2 Compile and types
 
-esbuild transpiles each TypeScript file to one JavaScript file with the same path under `dist/`: no bundling, no minification, no renaming. The zip keeps the source layout, and its code is readable and unminified: esbuild only removes the types and most comments. `gi://`, `resource://` and the GJS built-in modules stay as imports. `extension.js` and `prefs.js` are separate entry points, and a module that `prefs.js` imports never imports `St`, `Clutter`, `Meta` or `Shell`. `gnome-extensions pack` takes `extension.js`, `metadata.json`, `prefs.js`, the stylesheet and the schemas by default, so every other file is listed with `--extra-source`.
+esbuild transpiles each TypeScript file to one JavaScript file with the same path under `dist/`: no bundling, no minification, no renaming. The zip keeps the source layout, and its code is readable and unminified: esbuild only removes the types and most comments. `gi://`, `resource://` and the GJS built-in modules stay as imports. `extension.js` and `prefs.js` are separate entry points, and a module that `prefs.js` imports never imports `St`, `Clutter`, `Meta` or `Shell`. `gnome-extensions pack` takes `extension.js`, `metadata.json`, `prefs.js`, the stylesheet and the schemas by default, so `make pack` passes every other top-level entry of `dist/` with `--extra-source`, read from `dist/` when the target runs.
 
 Type definitions come from the `@girs` packages, starting with `@girs/gnome-shell`. TypeScript is pinned to the newest release that typescript-eslint supports.
 
@@ -435,9 +435,9 @@ Ground: `--headless` selects Mutter's headless native backend (`src/core/meta-co
 
 ### 13.3 Continuous integration
 
-GitHub Actions runs the fish guards of `scripts/checks/` on the runner (job `guards`) and `make check` in the build container (job `check`). Job `shell` builds `dist/` in the same container, then runs `scripts/test-shell.fish --no-build` in a `fedora:45` container, which packs the zip with `make pack`. The container installs the `gnome-shell` package Fedora 45 ships on the day of the run, which can move past 51.2 with a point release. Mutter renders in software there, with no GPU. The container gets two things a desktop has: `/run/systemd/seats` is removed, because the image has that folder without a running systemd and `js/misc/loginManager.js` (tag 51.2) would then pick logind; and a system D-Bus is started for the shell's system-bus clients. Both steps live in the workflow, never in the harness, which must not start a system bus on a developer's machine. One required job named `conclusion` depends on all other jobs, so a failure in any of them fails the required check.
+GitHub Actions runs the fish guards of `scripts/checks/` on the runner (job `guards`) and `make check` in the build container (job `check`). Job `shell` builds `dist/` in the same container, then runs `scripts/test-shell.fish --no-build` in a `fedora:45` container, which packs the zip with `make pack`. The container installs the `gnome-shell` package Fedora 45 ships on the day of the run, which can move past 51.2 with a point release. Mutter renders in software there, with no GPU. The container gets two things a desktop has: `/run/systemd/seats` is removed, because the image has that folder without a running systemd and `js/misc/loginManager.js` (tag 51.2) would then pick logind; and a system D-Bus is started for the shell's system-bus clients. Both steps live in the workflow, never in the harness, which must not start a system bus on a developer's machine. One required job named `conclusion` depends on all other jobs and fails unless each of them succeeded, so a failed, cancelled or skipped job fails the required check.
 
-Ground: No specification governs this: our own design.
+Ground: the `needs` context and its `result` values in <https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#needs-context>. No specification governs the job layout: our own design.
 
 ## 14. Releases
 

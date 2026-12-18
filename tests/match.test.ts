@@ -45,10 +45,14 @@ describe('matchApps ranking', () => {
         expect(names('earc', apps)).toEqual(['Kompas Test App']);
     });
 
-    it('matches the executable by its program name, not its directory', () => {
+    it('matches the executable by its program name', () => {
+        const apps = [app('Alpha', { executable: '/opt/notekit/bin/alpha-run' })];
+        expect(names('alpha-r', apps)).toEqual(['Alpha']);
+    });
+
+    it('does not match the directory of the executable', () => {
         const apps = [app('Alpha', { executable: '/opt/notekit/bin/alpha-run' })];
         expect(names('notekit', apps)).toEqual([]);
-        expect(names('alpha-r', apps)).toEqual(['Alpha']);
     });
 
     it('returns no app that matches nowhere', () => {
@@ -128,10 +132,14 @@ describe('matchApps limit and ties', () => {
 });
 
 describe('matchApps sparse candidates', () => {
-    it('handles an app with no keywords and no executable', () => {
+    it('matches the name of an app with no keywords and no executable', () => {
+        const apps = [app('Notebook Pro', { keywords: [], executable: null })];
+        expect(names('note', apps)).toEqual(['Notebook Pro']);
+    });
+
+    it('returns no app with no keywords and no executable for a query outside its name', () => {
         const apps = [app('Notebook Pro', { keywords: [], executable: null })];
         expect(names('zzz', apps)).toEqual([]);
-        expect(names('note', apps)).toEqual(['Notebook Pro']);
     });
 
     it('handles an app with an executable and no keywords', () => {

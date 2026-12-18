@@ -1,7 +1,15 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["**", "!dist", "!node_modules", "!package-lock.json", "!tests/shell", "!**/*.md"]
+    "includes": [
+      "**",
+      "!dist",
+      "!node_modules",
+      "!package-lock.json",
+      "!tests/shell",
+      "!**/*.md",
+      "!!.claude/worktrees"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

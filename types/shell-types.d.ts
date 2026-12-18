@@ -10,5 +10,5 @@ declare module 'resource:///org/gnome/shell/ui/main.js' {
         actor: Clutter.Actor,
         params?: { actionMode?: Shell.ActionMode },
     ): Clutter.Grab;
-    export function popModal(grab: Clutter.Grab, timestamp?: number): void;
+    export function popModal(grab: Clutter.Grab): void;
 }

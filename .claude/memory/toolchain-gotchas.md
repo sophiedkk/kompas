@@ -20,5 +20,8 @@ metadata:
 - **Podman volume labels:** mounting the shared `node_modules` volume with
   `:Z` from a one-off `podman run` relabels it privately, and the
   Makefile's mounts then fail with EACCES. Use `:z` for one-off mounts of a
-  shared volume. Parallel workers each pass their own `VOLUME=...` to make,
+  shared volume. The Makefile mounts the working tree with `:z` too, since a
+  worktree under `.claude/worktrees/` sits inside it. A worktree also needs
+  every tool to skip `.claude/worktrees/` (Biome `!!`, ESLint `ignores`,
+  Vitest `--dir tests`), or Biome stops on the nested `biome.json`. Parallel workers each pass their own `VOLUME=...` to make,
   so their `npm ci` runs don't collide.
