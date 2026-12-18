@@ -52,15 +52,29 @@ function resultId(window: Meta.Window): string {
     return `window:${String(window.get_id())}`;
 }
 
+// NOTE: shell-app.c (tag 51.2): a window-backed app has no app info and takes its name from
+// the WM_CLASS, and its id is one no app result carries, so it counts as no app.
+function ownerOf(
+    app: Shell.App | null,
+): Pick<WindowCandidate, 'appId' | 'appName' | 'appKeywords'> {
+    if (app === null || app.is_window_backed()) {
+        return { appId: null, appName: null, appKeywords: [] };
+    }
+    const info = app.get_app_info();
+    return {
+        appId: app.get_id(),
+        appName: info.get_name(),
+        appKeywords: info.get_keywords() ?? [],
+    };
+}
+
 function toEntry(window: Meta.Window, mru: number): Entry | null {
     const title = titleOf(window);
     if (title === null || title === '') {
         return null;
     }
     const app = appOf(window);
-    // A window-backed app has an id of its own that no app result carries.
-    const appId = app === null || app.is_window_backed() ? null : app.get_id();
-    const candidate = { id: resultId(window), title, appId, mru };
+    const candidate = { id: resultId(window), title, mru, ...ownerOf(app) };
     return { candidate, icon: app === null ? null : iconOf(app) };
 }
 

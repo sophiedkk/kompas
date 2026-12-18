@@ -596,6 +596,20 @@ async function windowSearch() {
     }
 }
 
+async function windowByAppName() {
+    const { alpha, beta } = await requireTestWindows();
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        // The app is "Kompas Window App"; neither window title contains "window app".
+        await searchFor(target, 'window app', windowResultId(alpha));
+        await searchFor(target, 'window app', windowResultId(beta));
+    } finally {
+        target.close();
+    }
+}
+
 async function windowAboveApp() {
     const { alpha, beta } = await requireTestWindows();
     const target = requirePopup();
@@ -757,6 +771,7 @@ const CHECKS = [
     ['shortcut-taken', shortcutTaken],
     ['enable-failure', enableFailure],
     ['window-search', windowSearch],
+    ['window-by-app-name', windowByAppName],
     ['window-above-app', windowAboveApp],
     ['window-enter', windowEnter],
     ['window-click', windowClick],
