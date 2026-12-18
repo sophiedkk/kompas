@@ -1,0 +1,28 @@
+.kompas-box {
+    width: 36em;
+    spacing: 6px;
+}
+
+.kompas-box .kompas-entry {
+    margin: 0;
+}
+
+/* 8 rows of 2.5em each; rows carry no vertical padding or margin. */
+.kompas-results {
+    max-height: 20em;
+}
+
+.kompas-row {
+    height: 2.5em;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin: 0;
+}
+
+.kompas-row-content {
+    spacing: 12px;
+}
+
+.kompas-row-icon {
+    icon-size: 24px;
+}

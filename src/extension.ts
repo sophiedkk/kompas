@@ -1,13 +1,56 @@
+import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
+
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { logLine } from './lib/log.js';
+import { Popup, type ResultSource } from './popup.js';
+
+// NOTE: docs/architecture.md section 9.1: the schema key and the binding name are one
+// string, because a key missing from the schema aborts the shell.
+const TOGGLE_KEY = 'kompas-toggle';
+
+// TODO(#3): replace the empty source with app results.
+const EMPTY_SOURCE: ResultSource = { search: () => [] };
 
 export default class KompasExtension extends Extension {
+    #popup: Popup | null = null;
+    #shortcutAdded = false;
+
+    /** Test hook: the headless harness reads it through `Main.extensionManager.lookup(uuid).stateObj.popup`. */
+    get popup(): Popup | null {
+        return this.#popup;
+    }
+
     override enable(): void {
-        console.log(logLine('enabled'));
+        this.#popup = new Popup(EMPTY_SOURCE);
+        // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
+        // close the open popup (js/ui/windowManager.js, tag 51.2).
+        const action = Main.wm.addKeybinding(
+            TOGGLE_KEY,
+            this.getSettings(),
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
+            () => {
+                this.#popup?.toggle();
+            },
+        );
+        // NOTE: addKeybinding returns the guint of meta_display_add_keybinding
+        // (src/core/keybindings.c, Mutter 51.2), typed as a plain number.
+        const none: number = Meta.KeyBindingAction.NONE;
+        this.#shortcutAdded = action !== none;
+        if (!this.#shortcutAdded)
+            console.warn(
+                logLine(`${TOGGLE_KEY} is already registered; running without a shortcut`),
+            );
     }
 
     override disable(): void {
-        console.log(logLine('disabled'));
+        // A name Kompas failed to register belongs to someone else, so it stays.
+        if (this.#shortcutAdded) Main.wm.removeKeybinding(TOGGLE_KEY);
+        this.#shortcutAdded = false;
+        this.#popup?.destroy();
+        this.#popup = null;
     }
 }

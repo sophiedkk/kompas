@@ -157,7 +157,7 @@ Ground: No specification governs this: our own design.
 
 ### 5.3 Position
 
-The popup sits horizontally centred in the upper third of the primary monitor, read from `Main.layoutManager.primaryMonitor` (`js/ui/layout.js`, tag 51.2) each time it opens. That property is null when there is no monitor, and then the popup does not open. While it is open, the popup tracker listens to `monitors-changed` on the layout manager and moves the popup. The entry keeps its position and the results grow downward.
+The popup sits horizontally centred in the upper third of the primary monitor, read from `Main.layoutManager.primaryMonitor` (`js/ui/layout.js`, tag 51.2) each time it opens. That property is null when there is no monitor, and then the popup does not open. While it is open, the popup tracker listens to `monitors-changed` on the layout manager and moves the popup. The top edge of the box with the entry sits at one sixth of the monitor height, set as a fixed position because St resets margins from the theme. The entry keeps its position and the results grow downward.
 
 Ground: No specification governs this: our own design.
 
@@ -175,7 +175,7 @@ Ground: the `addKeybinding` signature and `_filterKeybinding` are in `js/ui/wind
 
 ### 5.5 Opening and closing
 
-The popup closes on Escape, on the shortcut pressed again, and on a click outside it. The popup's root is a reactive actor that covers the primary monitor, and a button press on it outside the visible box closes the popup.
+The popup closes on Escape, on the shortcut pressed again, and on a click outside it. The popup's root is a reactive actor that covers the primary monitor, and a button press on it outside the visible box closes the popup: Kompas compares the press coordinates with the box's transformed extents, so a press on the entry or the box padding keeps it open. Losing key focus to an actor outside the popup also closes it.
 
 While open, the popup holds a modal grab: `Main.pushModal(root, {actionMode: Shell.ActionMode.POPUP})`. The default action mode `NONE` would block every global keybinding, the toggle shortcut included. `pushModal` returns a `Clutter.Grab`, and Kompas passes it to `Main.popModal(grab)`. `popModal` throws on a grab that is already popped, and `pushModal` pops the grab itself when the actor is destroyed, so Kompas clears its grab field before it pops and pops only when the field is set. `pushModal` focuses the actor it gets, so the entry calls `grab_key_focus()` after the push. Open, close and the grab follow the rules in section 4.4.
 
