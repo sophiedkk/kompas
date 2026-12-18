@@ -31,11 +31,20 @@ sample $tmp/stack-ended.log \
     'JS ERROR: TypeError: missing is null' \
     '@resource:///org/gnome/shell/ui/init.js:20:20' \
     'GNOME Shell-Message: loaded /extensions/kompas@sophiedkk.github.io/x.js:1:1 later'
+sample $tmp/critical-in-kompas.log \
+    '(gnome-shell:1): Gjs-CRITICAL **: 10:00:00.000: Object MetaInputDeviceNative (0x1), has been already disposed' \
+    '== Stack trace for context 0x2 ==' \
+    "#0   3 i   $ext/kompas-test@local/extension.js:270 (4 @ 3)"
+sample $tmp/critical-in-shell.log \
+    '(gnome-shell:1): Gjs-CRITICAL **: 10:00:00.000: Object MetaInputDeviceNative (0x1), has been already disposed' \
+    '== Stack trace for context 0x2 ==' \
+    '#0   3 i   resource:///org/gnome/shell/ui/keyboard.js:936 (4 @ 3)' \
+    '#1   5 i   resource:///org/gnome/shell/ui/init.js:20 (6 @ 48)'
 sample $tmp/clean.log \
     'GNOME Shell-Message: KOMPAS-TEST PASS app-search' \
     'GNOME Shell-Message: KOMPAS-TEST DONE'
 
-for case in stack-only:0 test-extension:0 on-the-line:0 log-extension-error:0 other-extension:1 stack-ended:1 clean:1
+for case in stack-only:0 test-extension:0 on-the-line:0 log-extension-error:0 other-extension:1 stack-ended:1 critical-in-kompas:0 critical-in-shell:1 clean:1
     set -l name (string split : $case)[1]
     set -l expect (string split : $case)[2]
     kompas_js_error $tmp/$name.log
