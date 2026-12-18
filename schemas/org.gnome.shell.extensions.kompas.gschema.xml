@@ -1,9 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist gettext-domain="kompas@sophiedkk.github.io">
+  <enum id="org.gnome.shell.extensions.kompas.EmptyState">
+    <value nick="recent" value="0"/>
+    <value nick="nothing" value="1"/>
+    <value nick="favourites" value="2"/>
+  </enum>
   <schema id="org.gnome.shell.extensions.kompas" path="/org/gnome/shell/extensions/kompas/">
     <key name="kompas-toggle" type="as">
       <default><![CDATA[['<Super>slash']]]></default>
       <summary>Shortcut that opens and closes Kompas</summary>
+    </key>
+    <key name="empty-state" enum="org.gnome.shell.extensions.kompas.EmptyState">
+      <default>'recent'</default>
+      <summary>What Kompas shows before you type</summary>
+      <description>recent: the last 5 results you opened from Kompas. nothing: only the entry. favourites: the apps pinned in the dash.</description>
     </key>
   </schema>
 </schemalist>

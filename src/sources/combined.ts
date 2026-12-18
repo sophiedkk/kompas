@@ -1,10 +1,11 @@
 import { contained } from '../lib/contain.js';
 import type { History } from '../lib/history.js';
-import { promote } from '../lib/history.js';
+import { foldQuery, promote } from '../lib/history.js';
 import { logLine } from '../lib/log.js';
 import { placeWindows } from '../lib/windows.js';
 import type { ActivationMode, ResultItem, ResultSource } from '../popup.js';
 import type { AppSource } from './apps.js';
+import type { EmptyStateSource } from './empty-state.js';
 import type { ProviderSource } from './providers.js';
 import type { WindowSource } from './windows.js';
 
@@ -36,40 +37,32 @@ function report(message: string): void {
 /**
  * Apps with each matching window placed next to its app, then one group per search
  * provider, each group promoted by the pick history (docs/architecture.md section 8.1).
+ * Before you type, the empty state instead (section 5.7).
  */
 export class CombinedSource implements ResultSource {
     readonly #apps: AppSource;
     readonly #windows: WindowSource;
     readonly #providers: ProviderSource;
     readonly #picks: PickRecorder;
+    readonly #emptyState: EmptyStateSource;
 
     constructor(
         apps: AppSource,
         windows: WindowSource,
         providers: ProviderSource,
         picks: PickRecorder,
+        emptyState: EmptyStateSource,
     ) {
         this.#apps = apps;
         this.#windows = windows;
         this.#providers = providers;
         this.#picks = picks;
+        this.#emptyState = emptyState;
     }
 
     search(query: string, update: (items: readonly ResultItem[]) => void): readonly ResultItem[] {
-        // NOTE: docs/architecture.md section 4.7: a source that throws is logged by name and
-        // adds no results, so the other sources still fill the list. Section 8.1: history
-        // promotes before the cut, so a picked result can rise from beyond the last row.
-        const apps = contained('apps search', () => this.#apps.search(query, Infinity), [], report);
-        const windows = contained(
-            'windows search',
-            () => this.#windows.search(query, Infinity),
-            [],
-            report,
-        );
-        const local = this.#rank(query, placeWindows(apps, windows, Infinity)).slice(
-            0,
-            MAX_RESULTS,
-        );
+        const local = foldQuery(query) === '' ? this.#empty() : this.#searchLocal(query);
+        // The providers are asked for an empty query too: that cancels a query for older terms.
         const groups = contained(
             'providers search',
             () =>
@@ -84,6 +77,28 @@ export class CombinedSource implements ResultSource {
 
     stop(): void {
         this.#providers.stop();
+    }
+
+    // NOTE: docs/architecture.md section 8.4: a pick from the empty state is recorded under
+    // the empty prefix, which moves it up the recent picks and applies to no typed query.
+    #empty(): ResultItem[] {
+        return contained('empty state', () => this.#emptyState.items(), [], report).map((item) =>
+            this.#recording('', item),
+        );
+    }
+
+    #searchLocal(query: string): ResultItem[] {
+        // NOTE: docs/architecture.md section 4.7: a source that throws is logged by name and
+        // adds no results, so the other sources still fill the list. Section 8.1: history
+        // promotes before the cut, so a picked result can rise from beyond the last row.
+        const apps = contained('apps search', () => this.#apps.search(query, Infinity), [], report);
+        const windows = contained(
+            'windows search',
+            () => this.#windows.search(query, Infinity),
+            [],
+            report,
+        );
+        return this.#rank(query, placeWindows(apps, windows, Infinity)).slice(0, MAX_RESULTS);
     }
 
     #rank(query: string, items: readonly ResultItem[]): ResultItem[] {

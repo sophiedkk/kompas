@@ -443,7 +443,12 @@ async function shortcutToggles() {
     }
 }
 
+// The press inside lands below the entry, where the recent picks would put a row.
 async function clickOutside() {
+    await withEmptyState('nothing', clickOutsideBox);
+}
+
+async function clickOutsideBox() {
     const target = requirePopup();
     target.open();
     await waitFor('the popup to open', () => target.isOpen);
@@ -987,6 +992,139 @@ async function pickHistory() {
     }
 }
 
+// The empty state (docs/architecture.md sections 5.7 and 8.4). Each check sets the setting
+// it tests and restores the old value, and Kompas reads it when the popup opens.
+const EMPTY_STATE_KEY = 'empty-state';
+const SHELL_SCHEMA = 'org.gnome.shell';
+const FAVOURITES_KEY = 'favorite-apps';
+const UNKNOWN_APP_ID = 'kompas-unknown-app.desktop';
+
+async function withEmptyState(value, body) {
+    const settings = kompas().stateObj.getSettings();
+    const old = settings.get_string(EMPTY_STATE_KEY);
+    settings.set_string(EMPTY_STATE_KEY, value);
+    try {
+        await body();
+    } finally {
+        settings.set_string(EMPTY_STATE_KEY, old);
+    }
+}
+
+async function openEmpty(target) {
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    return [...target.resultIds];
+}
+
+async function pickBySearch(target, query, id) {
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await searchFor(target, query, id);
+        rowFor(target, id).emit('clicked', 1);
+        assert(!target.isOpen, 'popup is still open after activating a result');
+    } finally {
+        target.close();
+    }
+}
+
+// Earlier checks picked a provider result and windows that have closed since; neither shows.
+async function emptyStateRecent() {
+    const settings = kompas().stateObj.getSettings();
+    const fallback = settings.get_default_value(EMPTY_STATE_KEY).unpack();
+    assert(fallback === 'recent', `${EMPTY_STATE_KEY} defaults to ${fallback}, expected recent`);
+    const open = new Set(global.display.list_all_windows().map(windowResultId));
+    const picked = historyEntries().map((entry) => entry.id);
+    assert(picked.some((id) => id.startsWith('provider:')), 'no provider pick in the history');
+    assert(picked.some((id) => id.startsWith('window:') && !open.has(id)), 'no closed window in the history');
+    await withEmptyState('recent', async () => {
+        const target = requirePopup();
+        await pickBySearch(target, 'Kompas Launch', LAUNCH_ID);
+        await pickBySearch(target, 'Kompas Test', APP_ID);
+        let ids;
+        try {
+            ids = await openEmpty(target);
+            const listed = `the empty state lists [${ids.join(', ')}]`;
+            assert(ids[0] === APP_ID && ids[1] === LAUNCH_ID, `${listed}, expected ${APP_ID} then ${LAUNCH_ID}`);
+            assert(ids.length <= 5, `${listed}, more than 5`);
+            assert(new Set(ids).size === ids.length, `${listed}, with a result twice`);
+            assert(!ids.some((id) => id.startsWith('provider:')), `${listed}, with a provider result`);
+            assert(!ids.some((id) => id.startsWith('window:') && !open.has(id)), `${listed}, with a closed window`);
+            rowFor(target, LAUNCH_ID).emit('clicked', 1);
+            assert(!target.isOpen, 'popup is still open after activating an empty state row');
+        } finally {
+            target.close();
+        }
+        await waitFor('the history file to hold the empty state pick under the empty prefix', () =>
+            historyEntries().some((entry) => entry.id === LAUNCH_ID && entry.prefix === ''),
+        );
+        try {
+            ids = await openEmpty(target);
+            assert(ids[0] === LAUNCH_ID, `the empty state lists [${ids.join(', ')}], expected ${LAUNCH_ID} first`);
+        } finally {
+            target.close();
+        }
+    });
+    // Both launches of the launch app create the marker; later checks start without it.
+    await waitFor('the launched app to create its marker file', () => GLib.file_test(LAUNCH_MARKER, GLib.FileTest.EXISTS));
+    Gio.File.new_for_path(LAUNCH_MARKER).delete(null);
+}
+
+async function emptyStateNothing() {
+    await withEmptyState('nothing', async () => {
+        const target = requirePopup();
+        try {
+            const ids = await openEmpty(target);
+            assert(ids.length === 0, `the empty state lists [${ids.join(', ')}], expected nothing`);
+            assert(findActors('kompas-row').length === 0, 'a kompas-row actor is on the stage');
+            assert(!findActor('kompas-results').visible, 'the result list is visible');
+        } finally {
+            target.close();
+        }
+    });
+}
+
+// An unknown id and a NoDisplay app are dropped, and an id given twice shows once.
+async function emptyStateFavourites() {
+    const shell = new Gio.Settings({ schema_id: SHELL_SCHEMA });
+    const old = shell.get_strv(FAVOURITES_KEY);
+    shell.set_strv(FAVOURITES_KEY, [APP_ID, UNKNOWN_APP_ID, HIDDEN_ID, LAUNCH_ID, APP_ID]);
+    try {
+        await withEmptyState('favourites', async () => {
+            const target = requirePopup();
+            try {
+                const ids = await openEmpty(target);
+                assert(ids.join(',') === `${APP_ID},${LAUNCH_ID}`, `the empty state lists [${ids.join(', ')}], expected ${APP_ID} and ${LAUNCH_ID}`);
+            } finally {
+                target.close();
+            }
+        });
+    } finally {
+        shell.set_strv(FAVOURITES_KEY, old);
+    }
+}
+
+// An empty state that throws is logged by name and leaves the list empty; typing still searches.
+async function emptyStateThrows() {
+    const { EmptyStateSource } = await import(`${kompas().dir.get_uri()}/sources/empty-state.js`);
+    const original = EmptyStateSource.prototype.items;
+    EmptyStateSource.prototype.items = () => {
+        throw new Error(`${THROW_MARKER}: empty state`);
+    };
+    const before = kompasLogLines('empty state failed');
+    const target = requirePopup();
+    try {
+        const ids = await openEmpty(target);
+        assert(ids.length === 0, `the empty state lists [${ids.join(', ')}] after it threw`);
+        await waitFor('a Kompas log line for the empty state', () => kompasLogLines('empty state failed') > before);
+        assert(kompasLogLines(THROW_MARKER) === 0, 'a Kompas log line carries the error message');
+        await searchFor(target, 'Kompas Test', APP_ID);
+    } finally {
+        target.close();
+        EmptyStateSource.prototype.items = original;
+    }
+}
+
 const CHECKS = [
     ['rapid-toggles', rapidToggles],
     ['show-hide-same-tick', showHideSameTick],
@@ -1027,6 +1165,10 @@ const CHECKS = [
     ['source-throws', sourceThrows],
     ['activate-throws', activateThrows],
     ['pick-history', pickHistory],
+    ['empty-state-recent', emptyStateRecent],
+    ['empty-state-nothing', emptyStateNothing],
+    ['empty-state-favourites', emptyStateFavourites],
+    ['empty-state-throws', emptyStateThrows],
 ];
 
 function saveScreenshot(actor, name) {
