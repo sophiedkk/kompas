@@ -29,7 +29,13 @@ export function normalizeAccelerator(text: string): string | null {
     }
     if (rest === '' || /[<>\s]/.test(rest)) return null;
     const key = rest.length === 1 ? rest.toLowerCase() : rest;
-    return [...[...modifiers].sort(), key].join('+');
+    // The key holds no `<` or `>`, so a plain string can never spell a keystroke with modifiers.
+    return (
+        [...modifiers]
+            .sort()
+            .map((modifier) => `<${modifier}>`)
+            .join('') + key
+    );
 }
 
 /** A set of accelerators that some schema key or custom shortcut holds. */

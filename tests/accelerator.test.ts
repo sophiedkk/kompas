@@ -39,6 +39,10 @@ describe('normalizeAccelerator', () => {
         expect(normalizeAccelerator('slash')).not.toBe(normalizeAccelerator('<Super>slash'));
     });
 
+    it('tells a key name with a plus sign apart from a keystroke with modifiers', () => {
+        expect(normalizeAccelerator('super+slash')).not.toBe(normalizeAccelerator('<Super>slash'));
+    });
+
     it('trims the text', () => {
         expect(normalizeAccelerator(' <Super>slash ')).toBe(normalizeAccelerator('<Super>slash'));
     });

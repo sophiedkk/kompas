@@ -176,7 +176,6 @@ async function disableWhileOpen() {
     assert(popup(), 'popup missing after re-enable');
 }
 
-// Calls enable() directly so the expected throw stays out of the shell's error log.
 const MEDIA_KEYS = 'org.gnome.settings-daemon.plugins.media-keys';
 const CUSTOM_PATH = `/${MEDIA_KEYS.replaceAll('.', '/')}/custom-keybindings/kompas-test/`;
 
@@ -200,6 +199,44 @@ async function gnomeShortcutClash() {
     }
 }
 
+// scripts/test-shell.fish installs both fixtures disabled. kompas-clash@local holds Kompas's
+// keystroke in an `as` and an `s` key; kompas-unreadable@local has an uncompiled schema.
+const CLASH_UUID = 'kompas-clash@local';
+const UNREADABLE_UUID = 'kompas-unreadable@local';
+
+async function setFixtureState(uuid, enabled) {
+    const manager = Main.extensionManager;
+    assert(enabled ? manager.enableExtension(uuid) : manager.disableExtension(uuid), `the shell refused ${uuid}`);
+    const state = enabled ? ExtensionState.ACTIVE : ExtensionState.INACTIVE;
+    await waitFor(`${uuid} to reach state ${state}`, () => manager.lookup(uuid)?.state === state);
+}
+
+async function extensionShortcutClash() {
+    const clashBefore = kompasLogLines(CLASH_UUID);
+    const unreadableBefore = kompasLogLines(UNREADABLE_UUID);
+    try {
+        await setFixtureState(UNREADABLE_UUID, true);
+        await setFixtureState(CLASH_UUID, true);
+        await waitFor(`a Kompas log line that names ${CLASH_UUID}`, () => kompasLogLines(CLASH_UUID) > clashBefore);
+        await waitFor(`a Kompas log line that names ${UNREADABLE_UUID}`, () => kompasLogLines(UNREADABLE_UUID) > unreadableBefore);
+        // Each state change scans again; the uuids stay logged once.
+        await setFixtureState(CLASH_UUID, false);
+        await setFixtureState(CLASH_UUID, true);
+        await idle();
+        const clashLines = kompasLogLines(CLASH_UUID) - clashBefore;
+        assert(clashLines === 1, `Kompas logged ${CLASH_UUID} ${clashLines} times, expected once`);
+        const unreadableLines = kompasLogLines(UNREADABLE_UUID) - unreadableBefore;
+        assert(unreadableLines === 1, `Kompas logged ${UNREADABLE_UUID} ${unreadableLines} times, expected once`);
+        assert(kompasLogLines(`extension ${KOMPAS_UUID}`) === 0, 'Kompas logged a clash with its own setting');
+        assert(kompasLogLines('Invented label') === 0, 'the log line carries a setting value');
+    } finally {
+        for (const uuid of [CLASH_UUID, UNREADABLE_UUID]) {
+            if (Main.extensionManager.lookup(uuid)?.state === ExtensionState.ACTIVE) await setFixtureState(uuid, false);
+        }
+    }
+}
+
+// Calls enable() directly so the expected throw stays out of the shell's error log.
 async function enableFailure() {
     assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
     await waitFor('Kompas to become inactive', () => kompas().state === ExtensionState.INACTIVE);
@@ -922,6 +959,7 @@ const CHECKS = [
     ['shortcut-taken', shortcutTaken],
     ['enable-failure', enableFailure],
     ['gnome-shortcut-clash', gnomeShortcutClash],
+    ['extension-shortcut-clash', extensionShortcutClash],
     ['window-search', windowSearch],
     ['window-by-app-name', windowByAppName],
     ['row-layout', rowLayout],

@@ -20,6 +20,11 @@ end
 function install_into_tree --argument-names tree
     gnome-extensions install --force $root/$uuid.shell-extension.zip; or return 1
     cp -r $root/tests/shell/$test_uuid $tree/data/gnome-shell/extensions/; or return 1
+    # Two fixtures the clash check enables: one holds Kompas's keystroke in its settings, and
+    # one keeps its schema uncompiled, so Kompas cannot read it.
+    set -l extensions $tree/data/gnome-shell/extensions
+    cp -r $root/tests/shell/kompas-clash@local $root/tests/shell/kompas-unreadable@local $extensions/; or return 1
+    glib-compile-schemas --strict $extensions/kompas-clash@local/schemas; or return 1
     mkdir -p $tree/data/applications
     cp $root/tests/shell/kompas-test-app.desktop $root/tests/shell/kompas-hidden-app.desktop $tree/data/applications/
     # The launch app's Exec line needs the tree's absolute path, so it is written here.
