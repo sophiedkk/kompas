@@ -193,7 +193,9 @@ Ground: No specification governs this: our own design.
 
 The setting `empty-state` controls what the popup shows before you type. It has three values: `recent` (the last 5 picks, the default), `nothing` (only the entry) and `favourites` (the apps pinned in the dash).
 
-Ground: No specification governs this: our own design.
+The dash's apps are the `favorite-apps` key (type `as`) of the `org.gnome.shell` schema. Kompas reads that key with its own `Gio.Settings`, looks each id up with `Shell.AppSystem.lookup_app` and drops ids that return null, as the shell does. It does not import `js/ui/appFavorites.js`, which is internal.
+
+Ground: `reload()` in `js/ui/appFavorites.js` (tag 51.2) reads `favorite-apps` and drops unknown ids. No specification governs the three values: our own design.
 
 ### 5.8 Translations
 
@@ -211,13 +213,15 @@ Typed text matches the app name, the keywords and the program name. The program 
 
 Ranking: names, keywords, program names and the query are lowercased and stripped of accents (Unicode NFD without combining marks), and the query is trimmed. An empty query returns nothing. An app ranks by its best match, from first to last: the name starts with the query, a word of the name starts with it, the name contains it, a keyword contains it, the program name (the basename of `get_executable()`) contains it. Apps of the same rank sort by folded name, then by id, so the order is deterministic. The popup shows at most 8 results. The adapter activates an app with `Shell.App.activate()`, which launches a stopped app and raises the newest window of a running one, and it rebuilds its list on the `installed-changed` signal of `Shell.AppSystem`.
 
-Ground: `src/shell-app-system.c` (GNOME Shell 51.2) for `get_installed()`, `lookup_app` and `installed-changed`, and `src/shell-app.c` for `shell_app_activate`; `g_desktop_app_info_should_show` in `gio/gdesktopappinfo.c` (GLib 2.86); the keys `Name`, `Keywords`, `NoDisplay`, `Hidden`, `OnlyShowIn` and `NotShowIn` in the Desktop Entry Specification, section 6, and the field codes in section 7. No specification governs the matching rules, the ranking or skipping parental controls: our own design.
+Ground: `src/shell-app-system.c` (GNOME Shell 51.2) for `get_installed()`, `lookup_app` and `installed-changed`, and `src/shell-app.c` for `shell_app_activate`; `g_desktop_app_info_should_show` in `gio/gdesktopappinfo.c` (GLib 2.90); the keys `Name`, `Keywords`, `NoDisplay`, `Hidden`, `OnlyShowIn` and `NotShowIn` in the Desktop Entry Specification, section 6, and the field codes in section 7. No specification governs the matching rules, the ranking or skipping parental controls: our own design.
 
 ### 6.2 Windows
 
 Open windows are results, so part of a window title switches to that window. A window whose title matches ranks above the app that owns it. Activating a window on another workspace moves to that workspace.
 
-Ground: windows come from `global.display` and `Meta.Window` as the shell itself uses them (`window.activate(time)` and `workspace.activate(time)` appear in the 51 shell source). No specification governs the ranking rule: our own design.
+The adapter lists windows with `global.display.get_tab_list(Meta.TabList.NORMAL_ALL, null)`, which returns the windows of every workspace in most-recently-used order. As the window switcher does, it replaces an attached dialog with its parent, drops windows with `skip_taskbar` set and drops duplicates. `Shell.WindowTracker.get_default().get_window_app(window)` gives the owning app. To activate, Kompas calls `workspace.activate_with_focus(window, time)` when the window is on another workspace and `window.activate(time)` otherwise. It calls these Meta methods itself; `Main.activateWindow` does the same but also hides the overview. Close is `window.delete(time)`.
+
+Ground: `activateWindow` in `js/ui/main.js` and the window list in `js/ui/altTab.js` (tag 51.2); <https://mutter.gnome.org/meta/method.Display.get_tab_list.html> for the null workspace. No specification governs the ranking rule: our own design.
 
 ### 6.3 Search providers
 
@@ -225,14 +229,16 @@ Kompas has its own D-Bus client for `org.gnome.Shell.SearchProvider2`. It does n
 
 The client works in four steps:
 
-1. **Discover:** read the `.ini` files in the `gnome-shell/search-providers` folder of each directory in `XDG_DATA_DIRS`. Each file has the group `Shell Search Provider` with the keys `DesktopId`, `BusName`, `ObjectPath`, and optionally `Version`, `AutoStart` and `DefaultDisabled`. Kompas uses version 2 providers and skips a provider whose desktop file is hidden.
-2. **Filter and order:** honour the `org.gnome.desktop.search-providers` settings: `disable-external` turns all external providers off, `disabled` and `enabled` select providers, and `sort-order` orders them, with the remaining providers in alphabetical order by app name.
-3. **Query:** call `GetInitialResultSet` for the first query and `GetSubsearchResultSet` when the new terms refine the previous ones. Then call `GetResultMetas` for the ids to show.
-4. **Activate:** call `ActivateResult(identifier, terms, timestamp)` for the chosen result.
+1. **Discover:** read every file in the `gnome-shell/search-providers` folder of each directory that `GLib.get_system_data_dirs()` returns, and keep the files that have the group `Shell Search Provider`. The user data directory is not scanned, so a provider installed under `~/.local/share` is not found, as in the shell. The group has the keys `DesktopId`, `BusName`, `ObjectPath`, and optionally `Version` (default 1), `AutoStart` and `DefaultDisabled`. Kompas skips a provider when `GioUnix.DesktopAppInfo.new(DesktopId)` returns null or its `should_show()` is false, and skips a second provider with an `ObjectPath` already seen, so the first data directory wins. It uses version 2 providers only. `AutoStart=false` creates the proxy with `Gio.DBusProxyFlags.DO_NOT_AUTO_START`; otherwise the proxy uses `DO_NOT_AUTO_START_AT_CONSTRUCTION`, so the provider starts on the first call.
+2. **Filter and order:** honour the `org.gnome.desktop.search-providers` settings. `disable-external` turns all external providers off. A provider is on unless its desktop id is in `disabled`, and a provider with `DefaultDisabled=true` is on only when its desktop id is in `enabled`. Providers listed in `sort-order` come first, in that order, and the rest follow, sorted by app name with `GLib.utf8_collate`.
+3. **Query:** call `GetInitialResultSet` for the first query and `GetSubsearchResultSet` when the new terms refine the previous ones: the terms joined with spaces start with the previous terms joined the same way, and the provider returned results for those. Then call `GetResultMetas` for the ids to show.
+4. **Activate:** call `ActivateResult(identifier, terms, timestamp)` for the chosen result. Kompas does not call `LaunchSearch`, which opens the provider's app on the terms.
 
 A slow provider does not block the others. Kompas shows the results that have arrived and adds the rest as they come in. A cancelled call is dropped without a log line, and a failed call logs the provider id and the error.
 
-Ground: the interface and its four methods are defined in `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml` (tag 51.2). The `.ini` keys, the data-directory lookup, the settings keys and the sort rule are in `js/ui/remoteSearch.js` (tag 51.2), which Kompas reads as a reference for the file format and does not import. The directory scan uses system data directories only, as `collectFromDatadirs('search-providers', false)` does in that file. No specification governs the non-blocking merge: our own design.
+The shell waits 150 ms after the last keystroke before it searches, cancels the previous search through a `Gio.Cancellable`, and sets no call timeout, so the GDBus default of about 25 seconds applies.
+
+Ground: the interface and its five methods (`GetInitialResultSet`, `GetSubsearchResultSet`, `GetResultMetas`, `ActivateResult` and `LaunchSearch`) are defined in `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml` (tag 51.2). The file keys, the desktop-file check, the duplicate rule, the proxy flags, the settings keys and the sort rule are in `js/ui/remoteSearch.js` (tag 51.2), which Kompas reads as a reference and does not import. The directory scan matches `collectFromDatadirs('search-providers', false)` in that file and `js/misc/fileUtils.js`. The subsearch test, the 150 ms delay and the cancellation are in `js/ui/search.js` (tag 51.2); the default timeout is <https://docs.gtk.org/gio/property.DBusProxy.g-default-timeout.html>. Using version 2 providers only is our own design, and so is the non-blocking merge.
 
 ## 7. Actions
 
@@ -253,17 +259,17 @@ Ground: No specification governs this: our own design. App actions follow the `A
 
 ### 7.2 Paste back
 
-A Characters or calculator result pastes into the window that had focus before the popup opened. Kompas puts the text on the clipboard, closes the popup, focuses that window and sends Ctrl+V through a virtual keyboard device from `Clutter.Seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE)`. The device then sends the key events with `notify_keyval`.
+A Characters or calculator result pastes into the window that had focus before the popup opened. Kompas puts the text on the clipboard and closes the popup. Closing pops the modal grab, and Mutter returns the focus to that window (section 5.5), so Kompas stores no window of its own. Once the focus is back, Kompas sends Ctrl+V through a virtual keyboard device from `Clutter.Seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE)`. The device then sends the key events with `notify_keyval`.
 
-Copy is the fallback when pasting turns out unreliable in an app. Whether every app accepts the synthetic Ctrl+V needs a prototype before this is built out.
+Copy is the fallback when pasting turns out unreliable in an app. Whether every app accepts the synthetic Ctrl+V needs a prototype before this is built out (#42).
 
 Ground: GNOME Shell's on-screen keyboard creates its virtual device the same way, `seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE)` followed by `notify_keyval(time, keyval, Clutter.KeyState.PRESSED)` (`js/ui/keyboard.js`, tag 51.2). No specification governs the paste sequence: our own design.
 
 ### 7.3 Provider results
 
-The action runner calls `ActivateResult` for a provider result (section 6.3). When a provider result carries `clipboardText` in its meta, Kompas copies that text, as the shell does in `SearchResult.activate()` (`js/ui/search.js`, tag 51.2). Kompas does so in its own runner and leaves the shell's class alone.
+The action runner calls `ActivateResult` for a provider result (section 6.3). When a provider result carries `clipboardText` in its meta, Kompas copies that text after the call, as the shell does in `SearchResult.activate()` (`js/ui/search.js`, tag 51.2). Kompas does so in its own runner and leaves the shell's class alone. `clipboardText` is a shell convention: the interface XML documents only the meta keys `id`, `name`, `icon`, `gicon`, `icon-data` and `description`, so a provider may leave it out.
 
-Ground: `js/ui/search.js` (tag 51.2).
+Ground: `SearchResult.activate()` in `js/ui/search.js` and `getResultMetas` in `js/ui/remoteSearch.js` (tag 51.2); `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml` for the documented keys.
 
 ## 8. Ranking and pick history
 
@@ -275,9 +281,9 @@ Ground: No specification governs this: our own design.
 
 ### 8.2 Pick history file
 
-History is one JSON file in the extension's data folder under `~/.local/share`. Each entry stores the typed prefix, the chosen result id, a pick count and the time of the last pick. Kompas stores no other typed text. The extension's data folder is built from `GLib.get_user_data_dir()`, the same call the shell uses for its data directories (`js/misc/fileUtils.js`, tag 51.2).
+History is one JSON file in Kompas's own folder under the user data directory that `GLib.get_user_data_dir()` returns: `$XDG_DATA_HOME`, or `~/.local/share` when that is unset. Each entry stores the typed prefix, the chosen result id, a pick count and the time of the last pick. Kompas stores no other typed text. The shell gives an extension no data folder of its own (`ExtensionBase` in `js/extensions/sharedInternals.js`, tag 51.2, offers `uuid`, `dir`, `path`, `getSettings` and `initTranslations`), so Kompas builds the path itself.
 
-Ground: No specification governs this: our own design. The location follows the XDG data directory that `GLib.get_user_data_dir()` returns.
+Ground: <https://specifications.freedesktop.org/basedir-spec/latest/> for `XDG_DATA_HOME`; `GLib.get_user_data_dir()` as the shell uses it in `js/misc/fileUtils.js` (tag 51.2). No specification governs the file format: our own design.
 
 ### 8.3 Decay
 
@@ -301,9 +307,11 @@ Ground: `getSettings()` reads the schema id from `settings-schema` in `metadata.
 
 ### 9.2 Preferences window
 
-`prefs.js` opens a libadwaita window. It sets the shortcut, the empty state and the maximum number of results. When GNOME or another extension already uses the chosen key, the window says so.
+`prefs.js` fills the libadwaita window that GNOME Shell's preferences host creates: the host is an `Adw.PreferencesWindow` and calls `fillPreferencesWindow(window)` on the extension's `ExtensionPreferences` subclass. It sets the shortcut, the empty state and the maximum number of results. When GNOME or another extension already uses the chosen key, the window says so.
 
-Ground: <https://gjs.guide/extensions/development/preferences.html>. No specification governs the conflict check: our own design.
+Preferences run in a separate process without the shell's code, and must not import Clutter, Meta, St or Shell, so the conflict check reads GSettings and D-Bus only. libadwaita has no widget that captures a shortcut (`Adw.ShortcutLabel` only shows one), so the window captures it with a `Gtk.EventControllerKey` and checks it with `Gtk.accelerator_valid()` before it saves `Gtk.accelerator_name()`.
+
+Ground: <https://gjs.guide/extensions/development/preferences.html>; <https://gjs.guide/extensions/review-guidelines/review-guidelines.html> for the import rule; `js/ui/extensionPrefsDialog.js` and `js/extensions/prefs.js` in the extensions app (tag 51.2). No specification governs the conflict check: our own design.
 
 ## 10. Commands
 

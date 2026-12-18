@@ -12,7 +12,7 @@ extension does it:
    (<https://gjs-docs.gnome.org/>), the extensions guide
    (<https://gjs.guide/extensions/>) and the GNOME developer documentation.
 3. **D-Bus interfaces** from their XML in the GNOME Shell source, for
-   example `data/dbus-interfaces/org.gnome.Shell.SearchProvider2.xml`.
+   example `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml`.
 4. **freedesktop specifications**, for example the Desktop Entry
    Specification for `.desktop` files.
 
