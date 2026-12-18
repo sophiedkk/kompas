@@ -177,6 +177,29 @@ async function disableWhileOpen() {
 }
 
 // Calls enable() directly so the expected throw stays out of the shell's error log.
+const MEDIA_KEYS = 'org.gnome.settings-daemon.plugins.media-keys';
+const CUSTOM_PATH = `/${MEDIA_KEYS.replaceAll('.', '/')}/custom-keybindings/kompas-test/`;
+
+// Sets an invented custom shortcut on Kompas's key in the throwaway settings.
+async function gnomeShortcutClash() {
+    const mediaKeys = new Gio.Settings({ schema_id: MEDIA_KEYS });
+    const custom = new Gio.Settings({ schema_id: `${MEDIA_KEYS}.custom-keybinding`, path: CUSTOM_PATH });
+    const list = mediaKeys.get_strv('custom-keybindings');
+    const source = 'custom shortcut kompas-test';
+    const before = kompasLogLines(source);
+    try {
+        custom.set_string('name', 'Invented test shortcut');
+        custom.set_string('command', 'true');
+        custom.set_string('binding', '<Mod4>slash');
+        mediaKeys.set_strv('custom-keybindings', [...list, CUSTOM_PATH]);
+        await waitFor(`a Kompas log line that names the ${source}`, () => kompasLogLines(source) > before);
+        assert(kompasLogLines('Invented test shortcut') === 0, 'the log line carries the custom shortcut name');
+    } finally {
+        mediaKeys.set_strv('custom-keybindings', list);
+        for (const key of ['name', 'command', 'binding']) custom.reset(key);
+    }
+}
+
 async function enableFailure() {
     assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
     await waitFor('Kompas to become inactive', () => kompas().state === ExtensionState.INACTIVE);
@@ -898,6 +921,7 @@ const CHECKS = [
     ['monitors-changed', monitorsChanged],
     ['shortcut-taken', shortcutTaken],
     ['enable-failure', enableFailure],
+    ['gnome-shortcut-clash', gnomeShortcutClash],
     ['window-search', windowSearch],
     ['window-by-app-name', windowByAppName],
     ['row-layout', rowLayout],

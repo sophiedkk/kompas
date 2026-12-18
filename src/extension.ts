@@ -4,8 +4,12 @@ import Shell from 'gi://Shell';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import type Gio from 'gi://Gio';
+
+import { findClashes } from './lib/accelerator.js';
 import { logLine } from './lib/log.js';
 import { Popup } from './popup.js';
+import { GnomeShortcuts } from './shortcuts.js';
 import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
 import { WindowSource } from './sources/windows.js';
@@ -18,6 +22,10 @@ export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
     #apps: AppSource | null = null;
     #shortcutAdded = false;
+    #settings: Gio.Settings | null = null;
+    #gnomeShortcuts: GnomeShortcuts | null = null;
+    // Each clash is logged once per enable: "<accelerator>\n<source>".
+    readonly #loggedClashes = new Set<string>();
 
     /** Test hook: the headless harness reads it through `Main.extensionManager.lookup(uuid).stateObj.popup`. */
     get popup(): Popup | null {
@@ -32,9 +40,11 @@ export default class KompasExtension extends Extension {
             this.#popup = new Popup(new CombinedSource(this.#apps, new WindowSource()));
             // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
             // close the open popup (js/ui/windowManager.js, tag 51.2).
+            const settings = this.getSettings();
+            this.#settings = settings;
             const action = Main.wm.addKeybinding(
                 TOGGLE_KEY,
-                this.getSettings(),
+                settings,
                 Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
                 Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
                 () => {
@@ -49,9 +59,35 @@ export default class KompasExtension extends Extension {
                 console.warn(
                     logLine(`${TOGGLE_KEY} is already registered; running without a shortcut`),
                 );
+            this.#gnomeShortcuts = new GnomeShortcuts(() => {
+                this.#logClashes();
+            });
+            settings.connectObject(
+                `changed::${TOGGLE_KEY}`,
+                () => {
+                    this.#logClashes();
+                },
+                this,
+            );
+            this.#logClashes();
         } catch (error) {
             this.disable();
             throw error;
+        }
+    }
+
+    // NOTE: docs/architecture.md section 5.4: meta_display_grab_accelerator (keybindings.c,
+    // Mutter 51.2) refuses a keystroke Kompas holds, so a clashing GNOME shortcut goes silent.
+    #logClashes(): void {
+        if (this.#settings === null || this.#gnomeShortcuts === null) return;
+        const own = this.#settings.get_strv(TOGGLE_KEY);
+        for (const clash of findClashes(own, this.#gnomeShortcuts.bindings())) {
+            const id = `${clash.accelerator}\n${clash.source}`;
+            if (this.#loggedClashes.has(id)) continue;
+            this.#loggedClashes.add(id);
+            console.warn(
+                logLine(`${clash.accelerator} of ${TOGGLE_KEY} is also bound by ${clash.source}`),
+            );
         }
     }
 
@@ -59,6 +95,11 @@ export default class KompasExtension extends Extension {
         // A name Kompas failed to register belongs to someone else, so it stays.
         if (this.#shortcutAdded) Main.wm.removeKeybinding(TOGGLE_KEY);
         this.#shortcutAdded = false;
+        this.#settings?.disconnectObject(this);
+        this.#settings = null;
+        this.#gnomeShortcuts?.destroy();
+        this.#gnomeShortcuts = null;
+        this.#loggedClashes.clear();
         this.#popup?.destroy();
         this.#popup = null;
         this.#apps?.destroy();
