@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(git status)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh issue list:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(fish scripts/checks/*)"
+    ],
+    "deny": [
+      "Bash(sudo:*)",
+      "Bash(gh pr merge * --admin*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "fish \"$CLAUDE_PROJECT_DIR/.claude/hooks/no_attribution_guard.fish\"" },
+          { "type": "command", "command": "fish \"$CLAUDE_PROJECT_DIR/.claude/hooks/block_dangerous.fish\"" }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "fish \"$CLAUDE_PROJECT_DIR/.claude/hooks/session_start.fish\"" }
+        ]
+      }
+    ]
+  }
+}

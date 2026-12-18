@@ -1,0 +1,32 @@
+# GNOME Shell extension rules
+
+These come from what broke in Search Light
+(`.claude/memory/search-light-lessons.md`).
+
+- **Never touch the overview's actors.** No reparenting of
+  `Main.overview.searchEntry` or the search controller, and no overrides of
+  `Main.overview` methods or `SearchResult.prototype`. Kompas draws its own
+  popup.
+- **`disable()` undoes all of `enable()`.** Every signal is connected with
+  `connectObject(..., tracker)` and disconnected on disable; every actor
+  Kompas adds is destroyed; every source (`GLib.timeout_add`,
+  `GLib.idle_add`) is removed; every grabbed accelerator is ungrabbed. After
+  `disable()` nothing of Kompas runs.
+- **Two trackers:** one for signals that live as long as the extension, one
+  for signals that only live while the popup is open. Closing the popup
+  disconnects only the second.
+- **No actor changes inside an input or focus handler** when they can
+  re-enter the same handler: mark the state first, disconnect the handler,
+  then change actors, or defer the change to an idle callback. Show and hide
+  must be safe in any order, including in the same tick.
+- **State is committed first:** `hide()` sets "hidden" before it animates,
+  so a second call is a no-op.
+- **Accelerators** are grabbed with `Meta.KeyBindingFlags.IGNORE_AUTOREPEAT`
+  and released with `ungrab_accelerator(<number>)` and
+  `Main.wm.allowKeybinding(name, Shell.ActionMode.NONE)`.
+- **Timers survive a failing callback.** A callback that throws is logged
+  and dropped, never left to stop the timer.
+- **Signal names come from the source.** Check a GNOME Shell signal name in
+  the pinned source before connecting to it; a wrong name fails silently.
+- **No user data in logs.** Log result ids and counts, never typed text or
+  clipboard contents.

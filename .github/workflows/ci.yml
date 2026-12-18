@@ -23,6 +23,8 @@ jobs:
         run: fish scripts/checks/fish-syntax.fish
       - name: JSON files parse
         run: fish scripts/checks/json.fish
+      - name: Claude Code hooks
+        run: fish scripts/checks/hooks.fish
 
   # NOTE: the one required check on main; add every new job to `needs`.
   conclusion:

@@ -1,0 +1,8 @@
+# Claude Code
+.claude/worktrees/
+.claude/settings.local.json
+
+# Build output
+node_modules/
+dist/
+*.zip

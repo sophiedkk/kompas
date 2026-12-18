@@ -1,0 +1,50 @@
+name: Bug report
+description: Report something Kompas does wrong.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe the problem in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact steps that show the problem.
+      placeholder: |
+        1. Press the shortcut.
+        2. Type ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What you expected to happen.
+    validations:
+      required: true
+  - type: input
+    id: shell-version
+    attributes:
+      label: GNOME Shell version
+      description: Output of `gnome-shell --version`.
+    validations:
+      required: true
+  - type: input
+    id: kompas-version
+    attributes:
+      label: Kompas version
+      description: The release tag, or the commit if you built it yourself.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: >
+        Output of `journalctl --user -b | grep -i kompas`. Remove personal
+        data first, such as names, file paths and anything you typed.
+      render: text
