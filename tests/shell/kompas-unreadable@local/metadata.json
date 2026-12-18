@@ -1,0 +1,7 @@
+{
+  "uuid": "kompas-unreadable@local",
+  "name": "Kompas unreadable fixture",
+  "description": "Has a schemas folder without compiled schemas, for the headless shell harness. Never shipped.",
+  "shell-version": ["51"],
+  "settings-schema": "org.gnome.shell.extensions.kompas-unreadable"
+}

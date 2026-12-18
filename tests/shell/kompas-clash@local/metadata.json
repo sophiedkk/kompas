@@ -1,0 +1,7 @@
+{
+  "uuid": "kompas-clash@local",
+  "name": "Kompas clash fixture",
+  "description": "Holds Kompas's keystroke in its settings for the headless shell harness. Never shipped.",
+  "shell-version": ["51"],
+  "settings-schema": "org.gnome.shell.extensions.kompas-clash"
+}

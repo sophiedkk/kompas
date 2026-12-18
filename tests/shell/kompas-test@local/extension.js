@@ -176,7 +176,6 @@ async function disableWhileOpen() {
     assert(popup(), 'popup missing after re-enable');
 }
 
-// Calls enable() directly so the expected throw stays out of the shell's error log.
 const MEDIA_KEYS = 'org.gnome.settings-daemon.plugins.media-keys';
 const CUSTOM_PATH = `/${MEDIA_KEYS.replaceAll('.', '/')}/custom-keybindings/kompas-test/`;
 
@@ -200,6 +199,44 @@ async function gnomeShortcutClash() {
     }
 }
 
+// scripts/test-shell.fish installs both fixtures disabled. kompas-clash@local holds Kompas's
+// keystroke in an `as` and an `s` key; kompas-unreadable@local has an uncompiled schema.
+const CLASH_UUID = 'kompas-clash@local';
+const UNREADABLE_UUID = 'kompas-unreadable@local';
+
+async function setFixtureState(uuid, enabled) {
+    const manager = Main.extensionManager;
+    assert(enabled ? manager.enableExtension(uuid) : manager.disableExtension(uuid), `the shell refused ${uuid}`);
+    const state = enabled ? ExtensionState.ACTIVE : ExtensionState.INACTIVE;
+    await waitFor(`${uuid} to reach state ${state}`, () => manager.lookup(uuid)?.state === state);
+}
+
+async function extensionShortcutClash() {
+    const clashBefore = kompasLogLines(CLASH_UUID);
+    const unreadableBefore = kompasLogLines(UNREADABLE_UUID);
+    try {
+        await setFixtureState(UNREADABLE_UUID, true);
+        await setFixtureState(CLASH_UUID, true);
+        await waitFor(`a Kompas log line that names ${CLASH_UUID}`, () => kompasLogLines(CLASH_UUID) > clashBefore);
+        await waitFor(`a Kompas log line that names ${UNREADABLE_UUID}`, () => kompasLogLines(UNREADABLE_UUID) > unreadableBefore);
+        // Each state change scans again; the uuids stay logged once.
+        await setFixtureState(CLASH_UUID, false);
+        await setFixtureState(CLASH_UUID, true);
+        await idle();
+        const clashLines = kompasLogLines(CLASH_UUID) - clashBefore;
+        assert(clashLines === 1, `Kompas logged ${CLASH_UUID} ${clashLines} times, expected once`);
+        const unreadableLines = kompasLogLines(UNREADABLE_UUID) - unreadableBefore;
+        assert(unreadableLines === 1, `Kompas logged ${UNREADABLE_UUID} ${unreadableLines} times, expected once`);
+        assert(kompasLogLines(`extension ${KOMPAS_UUID}`) === 0, 'Kompas logged a clash with its own setting');
+        assert(kompasLogLines('Invented label') === 0, 'the log line carries a setting value');
+    } finally {
+        for (const uuid of [CLASH_UUID, UNREADABLE_UUID]) {
+            if (Main.extensionManager.lookup(uuid)?.state === ExtensionState.ACTIVE) await setFixtureState(uuid, false);
+        }
+    }
+}
+
+// Calls enable() directly so the expected throw stays out of the shell's error log.
 async function enableFailure() {
     assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
     await waitFor('Kompas to become inactive', () => kompas().state === ExtensionState.INACTIVE);
@@ -966,6 +1003,7 @@ const CHECKS = [
     ['shortcut-taken', shortcutTaken],
     ['enable-failure', enableFailure],
     ['gnome-shortcut-clash', gnomeShortcutClash],
+    ['extension-shortcut-clash', extensionShortcutClash],
     ['window-search', windowSearch],
     ['window-by-app-name', windowByAppName],
     ['row-layout', rowLayout],
@@ -986,6 +1024,8 @@ const CHECKS = [
     ['provider-disabled', providerDisabled],
     ['provider-fails', providerFails],
     ['provider-not-running', providerNotRunning],
+    ['source-throws', sourceThrows],
+    ['activate-throws', activateThrows],
     ['pick-history', pickHistory],
 ];
 
@@ -1286,6 +1326,83 @@ async function providerDisabled() {
     } finally {
         settings.set_strv('disabled', disabled);
     }
+}
+
+// The extension system imports extension.js by its file URI (_callExtensionInit in
+// js/ui/extensionSystem.js, tag 51.2), and GJS keeps one module per URI, so this is the
+// class Kompas uses. A check patches its prototype and restores it in `finally`.
+async function kompasAppSource() {
+    const { AppSource } = await import(`${kompas().dir.get_uri()}/sources/apps.js`);
+    return AppSource;
+}
+
+async function withPatchedAppSearch(search, body) {
+    const AppSource = await kompasAppSource();
+    const original = AppSource.prototype.search;
+    AppSource.prototype.search = function (query, limit) {
+        return search.call(this, original, query, limit);
+    };
+    try {
+        await body();
+    } finally {
+        AppSource.prototype.search = original;
+    }
+}
+
+const THROW_MARKER = 'kompas-test refused';
+
+// One source throws: Kompas logs it by name, without the typed text or the message, and the
+// provider results still show.
+async function sourceThrows() {
+    const before = kompasLogLines('apps search failed');
+    await withPatchedAppSearch(
+        () => {
+            throw new Error(`${THROW_MARKER}: kompasprobe`);
+        },
+        () =>
+            withProviderQuery('kompasprobe', async (target) => {
+                await searchFor(target, 'kompasprobe', providerResultId(FAST_PROVIDER, 'probe-one'));
+                await waitFor('a Kompas log line for the apps search', () => kompasLogLines('apps search failed') > before);
+                assert(kompasLogLines('kompasprobe') === 0, 'a Kompas log line carries the typed text');
+                assert(kompasLogLines(THROW_MARKER) === 0, 'a Kompas log line carries the error message');
+            }),
+    );
+}
+
+// Enter on a result whose activate() throws closes the popup and logs the result id.
+async function activateThrows() {
+    const failure = `activating ${APP_ID} failed`;
+    const before = kompasLogLines(failure);
+    await withPatchedAppSearch(
+        function (original, query, limit) {
+            return original.call(this, query, limit).map((item) => ({
+                ...item,
+                activate() {
+                    throw new Error(`${THROW_MARKER}: Kompas Test`);
+                },
+            }));
+        },
+        async () => {
+            const target = requirePopup();
+            target.open();
+            await waitFor('the popup to open', () => target.isOpen);
+            try {
+                await searchFor(target, 'Kompas Test', APP_ID);
+                await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+                    const index = target.resultIds.indexOf(APP_ID);
+                    for (let step = 0; step < index; step++) tapKey(keyboard, Clutter.KEY_Down);
+                    await waitFor(`row ${index} to be selected`, () => selectedRow() === index);
+                    tapKey(keyboard, Clutter.KEY_Return);
+                    await waitFor('Enter to close the popup', () => !target.isOpen);
+                });
+                await waitFor(`a Kompas log line for ${APP_ID}`, () => kompasLogLines(failure) > before);
+                assert(kompasLogLines('Kompas Test') === 0, 'a Kompas log line carries the typed text');
+                assert(kompasLogLines(THROW_MARKER) === 0, 'a Kompas log line carries the error message');
+            } finally {
+                target.close();
+            }
+        },
+    );
 }
 
 async function runChecks() {

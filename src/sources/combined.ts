@@ -1,5 +1,7 @@
+import { contained } from '../lib/contain.js';
 import type { History } from '../lib/history.js';
 import { promote } from '../lib/history.js';
+import { logLine } from '../lib/log.js';
 import { placeWindows } from '../lib/windows.js';
 import type { ActivationMode, ResultItem, ResultSource } from '../popup.js';
 import type { AppSource } from './apps.js';
@@ -27,6 +29,10 @@ function groupOf(item: ResultItem): string {
     }
 }
 
+function report(message: string): void {
+    console.error(logLine(message));
+}
+
 /**
  * Apps with each matching window placed next to its app, then one group per search
  * provider, each group promoted by the pick history (docs/architecture.md section 8.1).
@@ -50,17 +56,29 @@ export class CombinedSource implements ResultSource {
     }
 
     search(query: string, update: (items: readonly ResultItem[]) => void): readonly ResultItem[] {
-        // NOTE: docs/architecture.md section 8.1: history promotes before the cut, so a
-        // picked result can rise from beyond the last row. Our own design.
-        const apps = this.#apps.search(query, Infinity);
-        const windows = this.#windows.search(query, Infinity);
+        // NOTE: docs/architecture.md section 4.7: a source that throws is logged by name and
+        // adds no results, so the other sources still fill the list. Section 8.1: history
+        // promotes before the cut, so a picked result can rise from beyond the last row.
+        const apps = contained('apps search', () => this.#apps.search(query, Infinity), [], report);
+        const windows = contained(
+            'windows search',
+            () => this.#windows.search(query, Infinity),
+            [],
+            report,
+        );
         const local = this.#rank(query, placeWindows(apps, windows, Infinity)).slice(
             0,
             MAX_RESULTS,
         );
-        const groups = this.#providers.search(query, (late) => {
-            update([...local, ...this.#rank(query, late)]);
-        });
+        const groups = contained(
+            'providers search',
+            () =>
+                this.#providers.search(query, (late) => {
+                    update([...local, ...this.#rank(query, late)]);
+                }),
+            [],
+            report,
+        );
         return [...local, ...this.#rank(query, groups)];
     }
 

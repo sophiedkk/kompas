@@ -11,7 +11,7 @@ import { findClashes } from './lib/accelerator.js';
 import { HistoryStore } from './lib/history.js';
 import { logLine } from './lib/log.js';
 import { Popup } from './popup.js';
-import { GnomeShortcuts } from './shortcuts.js';
+import { ExtensionShortcuts, GnomeShortcuts } from './shortcuts.js';
 import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
 import { ProviderSource } from './sources/providers.js';
@@ -29,6 +29,7 @@ export default class KompasExtension extends Extension {
     #shortcutAdded = false;
     #settings: Gio.Settings | null = null;
     #gnomeShortcuts: GnomeShortcuts | null = null;
+    #extensionShortcuts: ExtensionShortcuts | null = null;
     // Each clash is logged once per enable: "<accelerator>\n<source>".
     readonly #loggedClashes = new Set<string>();
 
@@ -83,6 +84,9 @@ export default class KompasExtension extends Extension {
             this.#gnomeShortcuts = new GnomeShortcuts(() => {
                 this.#logClashes();
             });
+            this.#extensionShortcuts = new ExtensionShortcuts(this.uuid, () => {
+                this.#logClashes();
+            });
             settings.connectObject(
                 `changed::${TOGGLE_KEY}`,
                 () => {
@@ -102,7 +106,11 @@ export default class KompasExtension extends Extension {
     #logClashes(): void {
         if (this.#settings === null || this.#gnomeShortcuts === null) return;
         const own = this.#settings.get_strv(TOGGLE_KEY);
-        for (const clash of findClashes(own, this.#gnomeShortcuts.bindings())) {
+        const bindings = [
+            ...this.#gnomeShortcuts.bindings(),
+            ...(this.#extensionShortcuts?.bindings() ?? []),
+        ];
+        for (const clash of findClashes(own, bindings)) {
             const id = `${clash.accelerator}\n${clash.source}`;
             if (this.#loggedClashes.has(id)) continue;
             this.#loggedClashes.add(id);
@@ -120,6 +128,8 @@ export default class KompasExtension extends Extension {
         this.#settings = null;
         this.#gnomeShortcuts?.destroy();
         this.#gnomeShortcuts = null;
+        this.#extensionShortcuts?.destroy();
+        this.#extensionShortcuts = null;
         this.#loggedClashes.clear();
         this.#popup?.destroy();
         this.#popup = null;
