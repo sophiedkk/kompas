@@ -10,6 +10,10 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const KOMPAS_UUID = 'kompas@sophiedkk.github.io';
 const APP_ID = 'kompas-test-app.desktop';
+const LAUNCH_ID = 'kompas-launch-app.desktop';
+const HIDDEN_ID = 'kompas-hidden-app.desktop';
+// The harness writes the launch app's Exec line to create this file.
+const LAUNCH_MARKER = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-launched']);
 const WAIT_LIMIT_MS = 5000;
 const POLL_MS = 20;
 const TOGGLE_COUNT = 20;
@@ -152,12 +156,53 @@ async function appSearch() {
     }
 }
 
+function firstRow() {
+    const rows = [];
+    const visit = (actor) => {
+        if (actor.name === 'kompas-row') rows.push(actor);
+        for (const child of actor.get_children()) visit(child);
+    };
+    visit(global.stage);
+    return rows[0];
+}
+
+async function launchApp() {
+    const target = requirePopup();
+    assert(!GLib.file_test(LAUNCH_MARKER, GLib.FileTest.EXISTS), 'the launch marker exists before the launch');
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    target.setQuery('Kompas Launch');
+    await waitFor(`${LAUNCH_ID} first in the results`, () => target.resultIds[0] === LAUNCH_ID);
+    const row = firstRow();
+    assert(row, 'no kompas-row actor for the first result');
+    row.emit('clicked', 1);
+    assert(!target.isOpen, 'popup is still open after activating a result');
+    await waitFor('the launched app to create its marker file', () =>
+        GLib.file_test(LAUNCH_MARKER, GLib.FileTest.EXISTS),
+    );
+}
+
+async function hiddenApp() {
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        target.setQuery('Kompas');
+        await waitFor(`${APP_ID} in the results`, () => target.resultIds.includes(APP_ID));
+        assert(!target.resultIds.includes(HIDDEN_ID), `${HIDDEN_ID} (NoDisplay=true) is in the results`);
+    } finally {
+        target.close();
+    }
+}
+
 const CHECKS = [
     ['rapid-toggles', rapidToggles],
     ['show-hide-same-tick', showHideSameTick],
     ['close-on-focus-loss', closeOnFocusLoss],
     ['disable-while-open', disableWhileOpen],
     ['app-search', appSearch],
+    ['launch-app', launchApp],
+    ['hidden-app', hiddenApp],
 ];
 
 async function runChecks() {
@@ -169,7 +214,7 @@ async function runChecks() {
             });
         });
     }
-    // The shell starts in the overview, and Kompas never works from inside it.
+    // The shell starts in the overview; the checks start from the desktop.
     Main.overview.hide();
     await waitFor('the overview to hide', () => !Main.overview.visible && !Main.overview.animationInProgress);
     await waitFor('Kompas to be active', () => kompas()?.state === ExtensionState.ACTIVE);

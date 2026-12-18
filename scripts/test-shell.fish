@@ -17,7 +17,10 @@ function install_into_tree --argument-names tree
     gnome-extensions install --force $root/$uuid.shell-extension.zip; or return 1
     cp -r $root/tests/shell/$test_uuid $tree/data/gnome-shell/extensions/; or return 1
     mkdir -p $tree/data/applications
-    cp $root/tests/shell/kompas-test-app.desktop $tree/data/applications/
+    cp $root/tests/shell/kompas-test-app.desktop $root/tests/shell/kompas-hidden-app.desktop $tree/data/applications/
+    # The launch app's Exec line needs the tree's absolute path, so it is written here.
+    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Launch App' \
+        "Exec=touch $tree/home/kompas-launched" >$tree/data/applications/kompas-launch-app.desktop
 end
 
 function run_inner --argument-names tree
