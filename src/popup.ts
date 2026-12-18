@@ -307,6 +307,9 @@ export class Popup {
         // window keep the focus that popModal would otherwise restore.
         this.close();
         item.activate();
+        // NOTE: docs/architecture.md section 7.1: activateWindow in js/ui/main.js (tag 51.2)
+        // hides the overview too; hide() returns at once when it is not shown.
+        Main.overview.hide();
     }
 
     #onKeyPress(keys: Clutter.KeyController): boolean {

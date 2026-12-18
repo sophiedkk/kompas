@@ -719,6 +719,28 @@ async function windowCleanup() {
     await waitFor('the test windows to close', () => testWindow(ALPHA_TITLE) === null && testWindow(BETA_TITLE) === null);
 }
 
+async function overviewHides() {
+    const { alpha, beta } = await requireTestWindows();
+    await focusWindow(alpha);
+    Main.overview.show();
+    await waitFor('the overview to show', () => Main.overview.visible && !Main.overview.animationInProgress);
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open over the overview', () => target.isOpen);
+    try {
+        await searchFor(target, 'Window Beta', windowResultId(beta));
+        const row = firstRow();
+        assert(row, 'no kompas-row actor for the first result');
+        row.emit('clicked', 1);
+        await waitFor('the overview to hide after an activation', () => !Main.overview.visible);
+        await waitFor('the Beta window to have focus', () => global.display.focus_window === beta);
+    } finally {
+        target.close();
+        Main.overview.hide();
+        await waitFor('the overview to finish hiding', () => !Main.overview.visible && !Main.overview.animationInProgress);
+    }
+}
+
 const CHECKS = [
     ['rapid-toggles', rapidToggles],
     ['show-hide-same-tick', showHideSameTick],
@@ -739,6 +761,7 @@ const CHECKS = [
     ['window-enter', windowEnter],
     ['window-click', windowClick],
     ['window-workspace', windowWorkspace],
+    ['overview-hides', overviewHides],
     ['window-closed', windowClosed],
     ['window-cleanup', windowCleanup],
 ];
