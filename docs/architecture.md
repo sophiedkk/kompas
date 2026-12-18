@@ -205,11 +205,13 @@ Ground: <https://gjs.guide/extensions/development/translations.html>, and the `g
 
 ### 6.1 Apps
 
-App results come from `Shell.AppSystem` and the apps' `Gio.DesktopAppInfo`. `get_installed()` returns every app without filtering, so the adapter keeps an app only when `appInfo.should_show()` is true. For a desktop file that excludes `NoDisplay=true` and applies `OnlyShowIn` and `NotShowIn` against `XDG_CURRENT_DESKTOP`. GIO skips `Hidden=true` files when it loads them. Parental controls are not applied.
+App results come from `Shell.AppSystem` and the apps' `Gio.AppInfo`, which for a desktop file is a `GioUnix.DesktopAppInfo` (the keywords come from there). `get_installed()` returns every app without filtering, so the adapter keeps an app only when `appInfo.should_show()` is true. For a desktop file that excludes `NoDisplay=true` and applies `OnlyShowIn` and `NotShowIn` against `XDG_CURRENT_DESKTOP`. GIO skips `Hidden=true` files when it loads them. Parental controls are not applied.
 
 Typed text matches the app name, the keywords and the program name. The program name comes from `get_executable()`, not the raw `Exec` string, which carries field codes such as `%u`. Matching and ordering are plain TypeScript with no GNOME imports, and they get the filtered list from the adapter.
 
-Ground: `src/shell-app-system.c` (GNOME Shell 51.2) for `get_installed()`; `g_desktop_app_info_should_show` in `gio/gdesktopappinfo.c` (GLib 2.86); the keys `Name`, `Keywords`, `NoDisplay`, `Hidden`, `OnlyShowIn` and `NotShowIn` in the Desktop Entry Specification, section 6, and the field codes in section 7. No specification governs the matching rules or skipping parental controls: our own design.
+Ranking: names, keywords, program names and the query are lowercased and stripped of accents (Unicode NFD without combining marks), and the query is trimmed. An empty query returns nothing. An app ranks by its best match, from first to last: the name starts with the query, a word of the name starts with it, the name contains it, a keyword contains it, the program name (the basename of `get_executable()`) contains it. Apps of the same rank sort by folded name, then by id, so the order is deterministic. The popup shows at most 8 results. The adapter activates an app with `Shell.App.activate()`, which launches a stopped app and raises the newest window of a running one, and it rebuilds its list on the `installed-changed` signal of `Shell.AppSystem`.
+
+Ground: `src/shell-app-system.c` (GNOME Shell 51.2) for `get_installed()`, `lookup_app` and `installed-changed`, and `src/shell-app.c` for `shell_app_activate`; `g_desktop_app_info_should_show` in `gio/gdesktopappinfo.c` (GLib 2.86); the keys `Name`, `Keywords`, `NoDisplay`, `Hidden`, `OnlyShowIn` and `NotShowIn` in the Desktop Entry Specification, section 6, and the field codes in section 7. No specification governs the matching rules, the ranking or skipping parental controls: our own design.
 
 ### 6.2 Windows
 
