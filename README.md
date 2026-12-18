@@ -1,0 +1,43 @@
+# Kompas
+
+Kompas is a keyboard launcher for GNOME Shell. You press a shortcut, type a
+few letters and pick an app from the popup. It draws its own popup and leaves
+the overview alone. The design is recorded in
+[`docs/architecture.md`](docs/architecture.md).
+
+Kompas targets GNOME Shell 51 only. It is not on extensions.gnome.org; you
+build and install it from this repository.
+
+## What works
+
+The [milestones](https://github.com/sophiedkk/kompas/milestones) list what
+each release brings. Built so far:
+
+- Nothing you can use yet: the extension loads and logs.
+
+## Build and install
+
+You need GNOME Shell 51, Podman, `make` and `gnome-extensions`. Node and npm
+run only inside the build container, so you don't install them on your
+computer.
+
+```sh
+make check     # type check, lint, format check, dead-code check, unit tests
+make install   # build the zip and install it with gnome-extensions
+```
+
+GNOME Shell loads an extension's code once per session. After you install or
+reinstall Kompas, log out and back in, then turn it on:
+
+```sh
+gnome-extensions enable kompas@sophiedkk.github.io
+```
+
+## Search Light
+
+Kompas and Search Light both use Super+/ by default, so turn only one of them
+on at a time.
+
+## License
+
+GPL-3.0-or-later. See [`LICENSE`](LICENSE).
