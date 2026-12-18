@@ -41,10 +41,13 @@ Ground: No specification governs this: our own design.
 Decisions cite one of these grounds, or say that no specification governs them.
 
 - **GNOME Shell source at tag 51.2** (<https://gitlab.gnome.org/GNOME/gnome-shell>), cited by path, for example `js/ui/overview.js`. Tag 51.2 matches the installed `gnome-shell-51.2` package.
-- **Mutter source at tag 51.2** (<https://gitlab.gnome.org/GNOME/mutter>) for keybindings, grabs and the headless backend, and **GLib** (<https://gitlab.gnome.org/GNOME/glib>) for `GDesktopAppInfo`.
+- **Mutter source at tag 51.2** (<https://gitlab.gnome.org/GNOME/mutter>) for keybindings, grabs and the headless backend, and **GLib at tag 2.90.2** (<https://gitlab.gnome.org/GNOME/glib>), the version GNOME 51 ships, for `GDesktopAppInfo`.
 - **GJS guide for extensions** (<https://gjs.guide/extensions/>): anatomy, the review guidelines, translations and preferences.
-- **Desktop Entry Specification** (<https://specifications.freedesktop.org/desktop-entry/latest/>).
-- **SearchProvider2 interface XML** in GNOME Shell: `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml`.
+- **GLib, GIO and GTK API documentation** (<https://docs.gtk.org/>) and the **Mutter API documentation** (<https://mutter.gnome.org/>). These pages document the newest release, which can be past 51, so a claim from them is also checked against the installed 51.2 typelib.
+- **freedesktop specifications:** the Desktop Entry Specification 1.5 (<https://specifications.freedesktop.org/desktop-entry/1.5/>) and the XDG Base Directory Specification 0.8 (<https://specifications.freedesktop.org/basedir/0.8/>).
+- **D-Bus interface XML** in GNOME Shell under `data/dbus-interfaces/`, for example `org.gnome.ShellSearchProvider2.xml` and `org.gnome.Shell.Extensions.xml`.
+- **GSettings schemas** that GNOME Shell, Mutter and gnome-settings-daemon 51 install, for schema ids and key types.
+- **The extensions tool** in GNOME Shell (`subprojects/extensions-tool/`, tag 51.2), for what `gnome-extensions pack` and `install` do.
 
 The record cites no internal document or other extension as an authority.
 
@@ -110,6 +113,8 @@ Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines
 - Every `GLib.timeout_add` and `GLib.idle_add` source is removed.
 - The shortcut is removed with `Main.wm.removeKeybinding(name)`.
 - The popup's modal grab is released, and the popup is removed from the chrome before it is destroyed (section 5.5).
+- Every `Gio.Cancellable` is cancelled: the provider calls of section 6.3 (also on close) and the history write of section 8.2.
+- Every D-Bus proxy (section 6.3), virtual input device (section 7.2) and extra `Gio.Settings` object (`org.gnome.shell` in section 5.7, `org.gnome.desktop.search-providers` in section 6.3) is dropped and its field set to null, after its signals are disconnected.
 
 Ground: `Main.wm.addKeybinding` and `removeKeybinding` are in `js/ui/windowManager.js` (tag 51.2). `removeKeybinding` calls `allowKeybinding(name, Shell.ActionMode.NONE)` when the display removes the binding, so Kompas does not call `allowKeybinding` itself for a binding it added this way.
 
@@ -117,9 +122,11 @@ Ground: `Main.wm.addKeybinding` and `removeKeybinding` are in `js/ui/windowManag
 
 One tracker holds signals that live as long as the extension. A second holds signals that live only while the popup is open. Closing the popup disconnects only the second.
 
-A tracker is a plain object. The shell's `connectObject` and `disconnectObject` work per emitter: `emitter.disconnectObject(tracker)` disconnects that emitter's signals for the tracker, and there is no call that disconnects every emitter at once. So each module that connects a signal also keeps the list of emitters it connected and disconnects each one. Kompas does not use the shell's `TransientSignalHolder`, because it lives in the internal module `js/misc/signalTracker.js`.
+A tracker is a plain object. The shell's `connectObject` and `disconnectObject` work per emitter: `emitter.disconnectObject(tracker)` disconnects that emitter's signals for the tracker, and there is no call that disconnects every emitter at once. So each module that connects a signal also keeps the list of emitters it connected and disconnects each one. Kompas uses `connectObject` because the shell installs it on `GObject.Object.prototype` for all code in the shell process (`js/ui/environment.js`), so it is part of the environment every extension runs in. `TransientSignalHolder` is a class that only the internal module `js/misc/signalTracker.js` exports, so Kompas does not import it.
 
-Ground: `connectObject` and `disconnectObject` in `js/misc/signalTracker.js` (tag 51.2). No specification governs the two trackers or the plain object: our own design. A single shared tracker disconnected the extension's long-lived signals on every close in the Search Light fork.
+`prefs.js` runs in the separate preferences process (section 9.2), where `connectObject` does not exist. There it connects with plain `connect()` on widgets and settings that the window owns, and the handlers end with the window.
+
+Ground: `connectObject` and `disconnectObject` in `js/misc/signalTracker.js`, installed by `js/ui/environment.js` (tag 51.2); the preferences host in `org.gnome.Shell.Extensions.src.gresource` (51.2) has no signal tracker. No specification governs the two trackers or the plain object: our own design. A single shared tracker disconnected the extension's long-lived signals on every close in the Search Light fork.
 
 ### 4.4 Re-entrant handlers and state
 
@@ -149,7 +156,7 @@ Ground: for signal names, `js/ui/overview.js` (tag 51.2). For logging, no specif
 
 The popup is a tree of Kompas's own `St` widgets. It is added with `Main.layoutManager.addTopChrome(actor)` and removed with `Main.layoutManager.removeChrome(actor)` before it is destroyed, so the input region follows its size and visibility. Kompas never reparents `Main.overview.searchEntry` or the search controller, and never overrides a `Main.overview` method or `SearchResult.prototype`.
 
-Ground: `addTopChrome` and `removeChrome` in `js/ui/layout.js` (tag 51.2); `Main.uiGroup` is only an alias that older code still uses (`js/ui/main.js`). No specification governs the rule against overview actors: our own design, from the failures in section 1.2.
+Ground: `addTopChrome` and `removeChrome` in `js/ui/layout.js` (tag 51.2); `Main.uiGroup` is an alias of `Main.layoutManager.uiGroup` (`js/ui/main.js`). No specification governs the rule against overview actors: our own design, from the failures in section 1.2.
 
 ### 5.2 Look
 
@@ -187,7 +194,7 @@ Ground: `pushModal` and `popModal` in `js/ui/main.js` (tag 51.2); the full-monit
 
 ### 5.6 Keyboard and mouse
 
-Up and Down move the selection. Enter runs the default action of the selected result and Tab shows the other actions (section 7). The list shows at most 8 results by default and scrolls. A click on a result runs its default action, and the scroll wheel scrolls the list. Actions and the preview pane are keyboard-first.
+Up and Down move the selection. Enter runs the default action of the selected result and Tab shows the other actions (section 7). The list shows at most `max-results` results (section 9.1) and scrolls. A click on a result runs its default action, and the scroll wheel scrolls the list. Actions and the preview pane are keyboard-first.
 
 Ground: No specification governs this: our own design.
 
@@ -201,7 +208,7 @@ Ground: `reload()` in `js/ui/appFavorites.js` (tag 51.2) reads `favorite-apps` a
 
 ### 5.8 Translations
 
-Kompas is in English. Every user-visible string goes through gettext with the `gettext-domain` key in `metadata.json`. Strings are marked in adapter modules only: the shell's `gettext`, `ngettext` and `pgettext` find the calling extension from the call stack and throw outside an extension, so the plain modules of section 3.3 return values and the adapters turn them into text. The extension imports the functions from `resource:///org/gnome/shell/extensions/extension.js`, and `prefs.js` from `resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js`.
+Kompas is in English. Every user-visible string goes through gettext with the `gettext-domain` key in `metadata.json`. Strings are marked in adapter modules only: the shell's `gettext`, `ngettext` and `pgettext` find the calling extension from the call stack and throw outside an extension, so the plain modules of section 3.3 return values and the adapters turn them into text. The extension imports the functions from `resource:///org/gnome/shell/extensions/extension.js`, and `prefs.js` from `resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js`. No translation catalogue ships yet: the repository has no `po/` folder and `make pack` passes no `--podir` (#58).
 
 Ground: <https://gjs.guide/extensions/development/translations.html>, and the `gettext` exports in `js/extensions/extension.js` and `js/extensions/sharedInternals.js` (tag 51.2).
 
@@ -209,13 +216,13 @@ Ground: <https://gjs.guide/extensions/development/translations.html>, and the `g
 
 ### 6.1 Apps
 
-App results come from `Shell.AppSystem` and the apps' `Gio.AppInfo`, which for a desktop file is a `GioUnix.DesktopAppInfo` (the keywords come from there). `get_installed()` returns every app without filtering, so the adapter keeps an app only when `appInfo.should_show()` is true. For a desktop file that excludes `NoDisplay=true` and applies `OnlyShowIn` and `NotShowIn` against `XDG_CURRENT_DESKTOP`. GIO skips `Hidden=true` files when it loads them. Parental controls are not applied.
+App results come from `Shell.AppSystem` and the apps' `Gio.AppInfo`, which for a desktop file is a `GioUnix.DesktopAppInfo` (the keywords come from there). `get_installed()` returns every app without filtering, so the adapter keeps an app only when `appInfo.should_show()` is true. For a desktop file that excludes `NoDisplay=true` and applies `OnlyShowIn` and `NotShowIn` against `XDG_CURRENT_DESKTOP`. A `Hidden=true` file counts as deleted, and `g_app_info_get_all()` omits it. Parental controls are not applied.
 
 Typed text matches the app name, the keywords and the program name. The program name comes from `get_executable()`, not the raw `Exec` string, which carries field codes such as `%u`. Matching and ordering are plain TypeScript with no GNOME imports, and they get the filtered list from the adapter.
 
-Ranking: names, keywords, program names and the query are lowercased and stripped of accents (Unicode NFD without combining marks), and the query is trimmed. An empty query returns nothing. An app ranks by its best match, from first to last: the name starts with the query, a word of the name starts with it, the name contains it, a keyword contains it, the program name (the basename of `get_executable()`) contains it. Apps of the same rank sort by folded name, then by id, so the order is deterministic. The popup shows at most 8 results. The adapter activates an app with `Shell.App.activate()`, which launches a stopped app and raises the newest window of a running one, and it rebuilds its list on the `installed-changed` signal of `Shell.AppSystem`.
+Ranking: names, keywords, program names and the query are lowercased and stripped of accents (Unicode NFD without combining marks), and the query is trimmed. An empty query returns nothing. An app ranks by its best match, from first to last: the name starts with the query, a word of the name starts with it, the name contains it, a keyword contains it, the program name (the basename of `get_executable()`) contains it. Apps of the same rank sort by folded name, then by id, so the order is deterministic. The popup shows at most `max-results` results (section 9.1). The adapter activates an app with `Shell.App.activate()`, which launches a stopped app and raises the newest window of a running one, and it rebuilds its list on the `installed-changed` signal of `Shell.AppSystem`.
 
-Ground: `src/shell-app-system.c` (GNOME Shell 51.2) for `get_installed()`, `lookup_app` and `installed-changed`, and `src/shell-app.c` for `shell_app_activate`; `g_desktop_app_info_should_show` in `gio/gdesktopappinfo.c` (GLib 2.90); the keys `Name`, `Keywords`, `NoDisplay`, `Hidden`, `OnlyShowIn` and `NotShowIn` in the Desktop Entry Specification, section 6, and the field codes in section 7. No specification governs the matching rules, the ranking or skipping parental controls: our own design.
+Ground: `src/shell-app-system.c` (GNOME Shell 51.2) for `get_installed()`, `lookup_app` and `installed-changed`, and `src/shell-app.c` for `shell_app_activate`; `g_desktop_app_info_should_show` in `gio/gdesktopappinfo.c` (GLib tag 2.90.2); the keys `Name`, `Keywords`, `NoDisplay`, `Hidden`, `OnlyShowIn` and `NotShowIn` in the Desktop Entry Specification, section 6, and <https://docs.gtk.org/gio/type_func.AppInfo.get_all.html> for `Hidden`, and the field codes in section 7. No specification governs the matching rules, the ranking or skipping parental controls: our own design.
 
 ### 6.2 Windows
 
@@ -291,7 +298,7 @@ The file is `kompas/history.json` in that directory. It carries a format version
 
 When the file cannot be read (permissions or an I/O error), Kompas runs with an empty history in memory and never writes over the file. When the file parses badly or has an unknown version, Kompas renames it once to `history.json.corrupt`, starts with an empty history and logs one error without the file's contents (section 4.6).
 
-Ground: <https://specifications.freedesktop.org/basedir-spec/latest/> for `XDG_DATA_HOME`; `GLib.get_user_data_dir()` as the shell uses it in `js/misc/fileUtils.js` (tag 51.2); <https://docs.gtk.org/gio/method.File.replace_contents.html> for the atomic replace. No specification governs the file format, the cap or the recovery: our own design.
+Ground: <https://specifications.freedesktop.org/basedir/0.8/> for `XDG_DATA_HOME`; `GLib.get_user_data_dir()` as the shell uses it in `js/misc/fileUtils.js` (tag 51.2); <https://docs.gtk.org/gio/method.File.replace_contents.html> for the atomic replace. No specification governs the file format, the cap or the recovery: our own design.
 
 ### 8.3 Decay
 
@@ -309,7 +316,15 @@ Ground: No specification governs this: our own design.
 
 ### 9.1 Keys
 
-The schema `org.gnome.shell.extensions.kompas` has the path `/org/gnome/shell/extensions/kompas/` and lives in `schemas/org.gnome.shell.extensions.kompas.gschema.xml`. It holds the shortcut (`kompas-toggle`, type `as`), the empty state (`empty-state`) and the maximum number of results (`max-results`). Mutter requires a keybinding key to be a string array, and a key missing from the schema aborts the shell, so the schema and the code use one constant for the name. The settings are read with `Extension.getSettings()`, which loads the schema from the extension's `schemas/` folder.
+The schema `org.gnome.shell.extensions.kompas` has the path `/org/gnome/shell/extensions/kompas/` and lives in `schemas/org.gnome.shell.extensions.kompas.gschema.xml`. It holds three keys:
+
+| Key | Type | Default | Values |
+| --- | --- | --- | --- |
+| `kompas-toggle` | `as` | `['<Super>slash']` | one accelerator |
+| `empty-state` | enum | `'recent'` | `recent`, `nothing`, `favourites` (section 5.7) |
+| `max-results` | `u` | `8` | 1 to 20 |
+
+#11 adds `empty-state` and #12 adds `max-results` to the schema; until #12 merges, the limit is the constant `MAX_RESULTS` in `src/sources/apps.ts`. `empty-state` is a schema `<enum>`, so GSettings rejects any other value. Mutter requires a keybinding key to be a string array, and a key missing from the schema aborts the shell, so the schema and the code use one constant for the name. The settings are read with `Extension.getSettings()`, which loads the schema from the extension's `schemas/` folder.
 
 Ground: `getSettings()` reads the schema id from `settings-schema` in `metadata.json` (`js/extensions/sharedInternals.js`, tag 51.2); `meta_display_add_keybinding` in `src/core/keybindings.c` (Mutter 51.2) requires the string array; the schema id, path and file name follow <https://gjs.guide/extensions/review-guidelines/review-guidelines.html> and <https://gjs.guide/extensions/development/preferences.html>.
 
@@ -322,7 +337,7 @@ Preferences run in a separate process without the shell's code, and must not imp
 The conflict check compares the chosen key with two sets of bindings, read only:
 
 1. **GNOME:** the keys of `org.gnome.desktop.wm.keybindings`, `org.gnome.mutter.keybindings`, `org.gnome.mutter.wayland.keybindings`, `org.gnome.shell.keybindings` and `org.gnome.settings-daemon.plugins.media-keys`, plus the custom shortcuts at the paths in the media-keys key `custom-keybindings` (relocatable schema `org.gnome.settings-daemon.plugins.media-keys.custom-keybinding`, key `binding`). A schema is opened only when `Gio.SettingsSchemaSource.get_default().lookup(id, true)` finds it, because settings-daemon may be missing.
-2. **Other extensions:** each enabled extension other than Kompas, from `ListExtensions()` on `org.gnome.Shell.Extensions` at `/org/gnome/Shell`. Kompas loads the schema named in the entry's `settings-schema` from its `schemas/` folder with `Gio.SettingsSchemaSource.new_from_directory()` and reads its `as` and `s` keys. This is a heuristic: a key that holds an accelerator string is not always a keybinding.
+2. **Other extensions:** each enabled extension other than Kompas, from `ListExtensions()` on `org.gnome.Shell.Extensions` at `/org/gnome/Shell`. Kompas loads the schema named in the entry's `settings-schema` from its `schemas/` folder with `Gio.SettingsSchemaSource.new_from_directory()`, or from `Gio.SettingsSchemaSource.get_default()` when the extension has no `schemas/` folder (a system-wide install), as `getSettings()` does, and reads its `as` and `s` keys. This is a heuristic: a key that holds an accelerator string is not always a keybinding.
 
 Both sides are compared after normalising them in a plain TypeScript module with no GNOME imports, so the shell's log check (section 5.4) uses the same rules: modifier aliases merge (`<Super>` and `<Mod4>`, `<Primary>`, `<Control>` and `<Ctrl>`), modifiers compare as a set, and a single-letter key compares in lowercase. On a clash the shortcut row shows the other binding's schema summary (`Gio.SettingsSchemaKey.get_summary()`) or the other extension's name. The shell's check lists extensions with `Main.extensionManager.getUuids()` and `lookup(uuid)` instead of D-Bus.
 
@@ -341,7 +356,7 @@ Command modules arrive in v0.3.0. Each module is a source for the query engine a
 | Terminal | ddterm D-Bus |
 | Wi-Fi and Bluetooth | not yet chosen |
 
-These routes are not yet checked against the services they call. Each command is checked against its service before it is built.
+These routes are not yet checked against the services they call. #19 checks each route against its service and names the D-Bus interface or setting it uses, pinned to a release; GSConnect and ddterm are other extensions, so their interfaces are pinned at a release tag of each. Session inhibit and the routes not yet chosen are decided there.
 
 Ground: No specification governs this: our own design.
 
@@ -361,7 +376,7 @@ Ground: extensions are JavaScript modules, as described at <https://gjs.guide/ex
 
 ### 12.2 Compile and types
 
-esbuild transpiles each TypeScript file to one JavaScript file with the same path under `dist/`: no bundling, no minification, no renaming. The zip keeps the source layout, so the code you read in the zip is the code in the repository. `gi://`, `resource://` and the GJS built-in modules stay as imports. `extension.js` and `prefs.js` are separate entry points, and a module that `prefs.js` imports never imports `St`, `Clutter`, `Meta` or `Shell`. `gnome-extensions pack` takes `extension.js`, `metadata.json`, `prefs.js`, the stylesheet and the schemas by default, so every other file is listed with `--extra-source`.
+esbuild transpiles each TypeScript file to one JavaScript file with the same path under `dist/`: no bundling, no minification, no renaming. The zip keeps the source layout, and its code is readable and unminified: esbuild only removes the types and most comments. `gi://`, `resource://` and the GJS built-in modules stay as imports. `extension.js` and `prefs.js` are separate entry points, and a module that `prefs.js` imports never imports `St`, `Clutter`, `Meta` or `Shell`. `gnome-extensions pack` takes `extension.js`, `metadata.json`, `prefs.js`, the stylesheet and the schemas by default, so every other file is listed with `--extra-source`.
 
 Type definitions come from the `@girs` packages, starting with `@girs/gnome-shell`. TypeScript is pinned to the newest release that typescript-eslint supports.
 
@@ -375,7 +390,7 @@ Ground: the review guidelines (<https://gjs.guide/extensions/review-guidelines/r
 - **knip:** reports unused files, exports and dependencies, and the check fails on any.
 - **Vitest:** runs the unit tests of code with no GNOME imports.
 
-Some `@girs` types are `any`, for example `Main.pushModal`, which the `no-unsafe-*` rules reject. `types/shell-types.d.ts` narrows each such gap to the type the shell source shows, with a `NOTE:` citing the source and a `TODO(#N)` for the upstream fix (#23).
+Some `@girs` types are `any`, for example `Main.pushModal`, which the `no-unsafe-*` rules reject. `types/shell-types.d.ts` narrows each such gap to the type the shell source shows, with a `NOTE:` citing the source and a `TODO(#26)` for the upstream fix.
 
 `make check` runs all of these and exits non-zero when one fails. Versions are pinned in `package.json` and `package-lock.json`, and Dependabot proposes updates.
 
@@ -383,7 +398,7 @@ Ground: No specification governs this: our own design.
 
 ### 12.4 Container
 
-All Node tooling runs in a Podman container whose `Containerfile` pins the Node version. No Node or npm package is installed on the host. The `Makefile` has the targets `build`, `check`, `zip`, `install` and `test`. `make install` installs the zip with `gnome-extensions install --force`, which also compiles the schemas. The running shell keeps the old code, because it imports an extension module once per process: you see a change after you log out and back in, or in the headless harness (section 13.2). Any step that copies extension files by hand also runs `glib-compile-schemas --strict` on `schemas/`.
+All Node tooling runs in a Podman container whose `Containerfile` pins the Node version. No Node or npm package is installed on the host. The `Makefile` targets are `image` and `deps` (the container and its packages), `build`, `check`, `format`, `pack` (the zip from an existing `dist/`), `zip` (build, then pack), `install`, `test` and `clean`. `make install` installs the zip with `gnome-extensions install --force`, which also compiles the schemas. The running shell keeps the old code, because it imports an extension module once per process: you see a change after you log out and back in, or in the headless harness (section 13.2). Any step that copies extension files by hand also runs `glib-compile-schemas --strict` on `schemas/`.
 
 Ground: `subprojects/extensions-tool/src/command-install.c` and `js/ui/extensionSystem.js` (tag 51.2). No specification governs the container: our own design.
 
@@ -408,13 +423,13 @@ The test extension covers:
 - a `NoDisplay=true` app staying out of the results;
 - an `enable()` that throws, which leaves no popup and no actor behind.
 
-`make test` runs `scripts/test-shell.fish`. The script builds the zip, creates a `mktemp -d` tree and starts the shell under `dbus-run-session` in a clean `env -i` environment. Inside that session it installs Kompas from the zip with `gnome-extensions install --force`, copies the test extension (`tests/shell/kompas-test@local`, plain JavaScript, never shipped) the invented `tests/shell/kompas-test-app.desktop` and `kompas-hidden-app.desktop` into the throwaway `XDG_DATA_HOME`, writes a launch app whose `Exec` creates a marker file in the throwaway home, and sets `org.gnome.shell enabled-extensions` in the throwaway settings, Kompas first. The test extension waits for the shell's `startup-complete` signal, hides the overview, runs the checks and logs one `KOMPAS-TEST PASS <name>` or `KOMPAS-TEST FAIL <name>: <reason>` line per check, then `KOMPAS-TEST DONE`. Each check waits on a condition with a time limit. The script stops the shell it started when `DONE` appears or after 120 seconds, removes the tree (`--keep` keeps it) and exits non-zero on a failed check, a missing `DONE`, a `Clutter:ERROR`, `Bail out`, or a JavaScript error from an extension named `kompas*`. GJS writes the message on the `JS ERROR` line and the stack on the lines after it, so the script looks for the extension's path in both (`scripts/lib/shell-log.fish`, checked by `scripts/checks/shell-log.fish`). GNOME Shell loads an extension only when it is in that list and under `$XDG_DATA_HOME/gnome-shell/extensions/<uuid>/`.
+`make test` runs `scripts/test-shell.fish`. The script builds the zip, creates a `mktemp -d` tree and starts the shell under `dbus-run-session` in a clean `env -i` environment. Inside that session it installs Kompas from the zip with `gnome-extensions install --force`, copies the test extension (`tests/shell/kompas-test@local`, plain JavaScript, never shipped) and the invented `tests/shell/kompas-test-app.desktop` and `kompas-hidden-app.desktop` into the throwaway `XDG_DATA_HOME`, writes a launch app whose `Exec` creates a marker file in the throwaway home, and sets `org.gnome.shell enabled-extensions` in the throwaway settings, Kompas first. The test extension waits for the shell's `startup-complete` signal, hides the overview, runs the checks and logs one `KOMPAS-TEST PASS <name>` or `KOMPAS-TEST FAIL <name>: <reason>` line per check, then `KOMPAS-TEST DONE`. Each check waits on a condition with a time limit. The script stops the shell it started when `DONE` appears or after 120 seconds, removes the tree (`--keep` keeps it) and exits non-zero on a failed check, a missing `DONE`, a `Clutter:ERROR`, `Bail out`, or a JavaScript error from an extension named `kompas*`. GJS writes the message on the `JS ERROR` line and the stack on the lines after it, so the script looks for the extension's path in both (`scripts/lib/shell-log.fish`, checked by `scripts/checks/shell-log.fish`). GNOME Shell loads an extension only when it is in that list and under `gnome-shell/extensions/<uuid>/` in the user data directory or a system data directory.
 
-Ground: `--headless` selects Mutter's headless native backend (`src/core/meta-context-main.c`, Mutter 51.2), and `gnome-shell --help` on 51.2 lists every flag used; extension loading is in `js/ui/extensionSystem.js` (tag 51.2). No specification governs the harness layout: our own design.
+Ground: `--headless` selects Mutter's headless native backend (`src/core/meta-context-main.c`, Mutter 51.2), and `gnome-shell --help` on 51.2 lists every flag used; extension loading is in `js/ui/extensionSystem.js` and `collectFromDatadirs` in `js/misc/fileUtils.js` (tag 51.2). No specification governs the harness layout: our own design.
 
 ### 13.3 Continuous integration
 
-GitHub Actions runs `make check` in the build container (job `check`). Job `shell` builds `dist/` in the same container, then runs `scripts/test-shell.fish --no-build` in a `fedora:45` container with GNOME Shell 51, which packs the zip with `make pack`. Mutter renders in software there, with no GPU. The container gets two things a desktop has: `/run/systemd/seats` is removed, because the image has that folder without a running systemd and `js/misc/loginManager.js` (tag 51.2) would then pick logind; and a system D-Bus is started for the shell's system-bus clients. Both steps live in the workflow, never in the harness, which must not start a system bus on a developer's machine. One required job named `conclusion` depends on all other jobs, so a failure in any of them fails the required check.
+GitHub Actions runs the fish guards of `scripts/checks/` on the runner (job `guards`) and `make check` in the build container (job `check`). Job `shell` builds `dist/` in the same container, then runs `scripts/test-shell.fish --no-build` in a `fedora:45` container, which packs the zip with `make pack`. The container installs the `gnome-shell` package Fedora 45 ships on the day of the run, which can move past 51.2 with a point release. Mutter renders in software there, with no GPU. The container gets two things a desktop has: `/run/systemd/seats` is removed, because the image has that folder without a running systemd and `js/misc/loginManager.js` (tag 51.2) would then pick logind; and a system D-Bus is started for the shell's system-bus clients. Both steps live in the workflow, never in the harness, which must not start a system bus on a developer's machine. One required job named `conclusion` depends on all other jobs, so a failure in any of them fails the required check.
 
 Ground: No specification governs this: our own design.
 
