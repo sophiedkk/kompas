@@ -14,8 +14,9 @@ The [milestones](https://github.com/sophiedkk/kompas/milestones) list what
 each release brings. Built so far:
 
 - **Popup and shortcut:** Super+/ opens a popup with a search entry, and Escape, Super+/ again or a click outside closes it.
-- **App results:** type part of an app's name, a keyword or its program name, move with Up and Down, and press Enter or click to open it.
-- **Window results:** type part of an open window's title, and press Enter or click to switch to that window, on any workspace. A matching window sits right above its app.
+- **App results:** type part of an app's name, a keyword or its program name, move with Up and Down, and press Enter or click to open it. If the app is already running, Enter switches to it, and Ctrl+Enter or Ctrl+click opens a new window.
+- **Window results:** type part of an open window's title or its app's name, and press Enter or click to switch to that window, on any workspace. A matching window sits right above its app.
+- **Result rows:** a small icon at the start of each row tells a window from an app, and a second line shows the window's app or the app's description.
 
 ## Build and install
 
@@ -28,6 +29,10 @@ make check     # type check, lint, format check, dead-code check, unit tests
 make install   # build the zip and install it with gnome-extensions
 make test      # run Kompas in a throwaway headless GNOME Shell (needs fish)
 ```
+
+To see the popup without installing it, `fish scripts/test-shell.fish
+--screenshots <dir>` runs the same test and then saves `popup-dark.png` and
+`popup-light.png` in `<dir>`.
 
 GNOME Shell loads an extension's code once per session. After you install or
 reinstall Kompas, log out and back in, then turn it on:

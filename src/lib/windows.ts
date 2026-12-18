@@ -5,6 +5,10 @@ export interface WindowCandidate {
     readonly title: string;
     /** The desktop id of the app that owns the window, or null when no app is known. */
     readonly appId: string | null;
+    /** The name of the app that owns the window, or null when no app is known. */
+    readonly appName: string | null;
+    /** The keywords of the app that owns the window, empty when no app is known. */
+    readonly appKeywords: readonly string[];
     /** Position in the most-recently-used list, 0 for the most recent window. */
     readonly mru: number;
 }
@@ -14,6 +18,8 @@ const enum Tier {
     TitlePrefix,
     TitleWordStart,
     TitleSubstring,
+    AppName,
+    AppKeyword,
 }
 
 interface Ranked<W extends WindowCandidate> {
@@ -21,7 +27,7 @@ interface Ranked<W extends WindowCandidate> {
     readonly tier: Tier;
 }
 
-function tierOf(query: string, title: string): Tier | null {
+function tierOf(query: string, title: string, window: WindowCandidate): Tier | null {
     if (title.startsWith(query)) {
         return Tier.TitlePrefix;
     }
@@ -30,6 +36,12 @@ function tierOf(query: string, title: string): Tier | null {
     }
     if (title.includes(query)) {
         return Tier.TitleSubstring;
+    }
+    if (window.appName !== null && fold(window.appName).includes(query)) {
+        return Tier.AppName;
+    }
+    if (window.appKeywords.some((keyword) => fold(keyword).includes(query))) {
+        return Tier.AppKeyword;
     }
     return null;
 }
@@ -47,7 +59,10 @@ function compare<W extends WindowCandidate>(a: Ranked<W>, b: Ranked<W>): number 
     return a.window.id < b.window.id ? -1 : 1;
 }
 
-/** Returns the windows whose title matches `query`, best first, at most `limit` of them. */
+/**
+ * Returns the windows whose title, app name or app keywords match `query`, best first,
+ * at most `limit` of them.
+ */
 export function matchWindows<W extends WindowCandidate>(
     query: string,
     windows: readonly W[],
@@ -59,7 +74,7 @@ export function matchWindows<W extends WindowCandidate>(
     }
     const ranked: Ranked<W>[] = [];
     for (const window of windows) {
-        const tier = tierOf(folded, fold(window.title));
+        const tier = tierOf(folded, fold(window.title), window);
         if (tier !== null) {
             ranked.push({ window, tier });
         }

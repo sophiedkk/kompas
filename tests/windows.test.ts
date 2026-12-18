@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { matchWindows, placeWindows, type WindowCandidate } from '../src/lib/windows.js';
 
 function win(title: string, mru: number, extra: Partial<WindowCandidate> = {}): WindowCandidate {
-    return { id: `window:${String(mru + 100)}`, title, appId: null, mru, ...extra };
+    return {
+        id: `window:${String(mru + 100)}`,
+        title,
+        appId: null,
+        appName: null,
+        appKeywords: [],
+        mru,
+        ...extra,
+    };
 }
 
 function titles(query: string, windows: readonly WindowCandidate[], limit = 8): string[] {
@@ -62,6 +70,54 @@ describe('matchWindows ranking', () => {
 
     it('does not match the app id', () => {
         expect(titles('editor', [win('Café menu', 0, { appId: 'editor.desktop' })])).toEqual([]);
+    });
+
+    it('lists a window whose app name matches when its title does not', () => {
+        const windows = [win('user@host: ~', 0, { appId: 'console.desktop', appName: 'Console' })];
+        expect(titles('console', windows)).toEqual(['user@host: ~']);
+    });
+
+    it('lists a window whose app keyword matches when its title and app name do not', () => {
+        const owner = {
+            appId: 'console.desktop',
+            appName: 'Console',
+            appKeywords: ['shell', 'terminal'],
+        };
+        expect(titles('termin', [win('user@host: ~', 0, owner)])).toEqual(['user@host: ~']);
+    });
+
+    it('ranks a title substring above an app-name match', () => {
+        const windows = [
+            win('user@host: ~', 0, { appName: 'Console' }),
+            win('Console tips', 1, { appName: 'Browser' }),
+        ];
+        expect(titles('console', windows)).toEqual(['Console tips', 'user@host: ~']);
+    });
+
+    it('ranks an app-name match above an app-keyword match', () => {
+        const windows = [
+            win('Draft', 0, { appName: 'Writer', appKeywords: ['console'] }),
+            win('user@host: ~', 1, { appName: 'Console' }),
+        ];
+        expect(titles('console', windows)).toEqual(['user@host: ~', 'Draft']);
+    });
+
+    it('orders app-name matches by most recent use', () => {
+        const windows = [
+            win('Second', 1, { appName: 'Console' }),
+            win('First', 0, { appName: 'Console' }),
+        ];
+        expect(titles('console', windows)).toEqual(['First', 'Second']);
+    });
+
+    it('ignores case and accents in the app name and keywords', () => {
+        expect(titles('cafe', [win('Menu', 0, { appName: 'CAFÉ' })])).toEqual(['Menu']);
+        expect(titles('CAFE', [win('Menu', 0, { appKeywords: ['café'] })])).toEqual(['Menu']);
+    });
+
+    it('matches a window without an app on its title only', () => {
+        expect(titles('console', [win('user@host: ~', 0)])).toEqual([]);
+        expect(titles('host', [win('user@host: ~', 0)])).toEqual(['user@host: ~']);
     });
 
     it('keeps at most limit windows, best first', () => {

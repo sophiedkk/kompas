@@ -8,6 +8,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -26,6 +27,9 @@ const CLIENT_LIMIT_MS = 30000;
 // The harness writes the launch app's Exec line to create this file.
 const LAUNCH_MARKER = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-launched']);
 const WAIT_LIMIT_MS = 5000;
+// scripts/test-shell.fish --screenshots sets this to an absolute folder.
+const SCREENSHOT_DIR = GLib.getenv('KOMPAS_TEST_SCREENSHOTS');
+const SCREENSHOT_MARGIN = 24;
 const POLL_MS = 20;
 const TOGGLE_COUNT = 20;
 
@@ -173,6 +177,29 @@ async function disableWhileOpen() {
 }
 
 // Calls enable() directly so the expected throw stays out of the shell's error log.
+const MEDIA_KEYS = 'org.gnome.settings-daemon.plugins.media-keys';
+const CUSTOM_PATH = `/${MEDIA_KEYS.replaceAll('.', '/')}/custom-keybindings/kompas-test/`;
+
+// Sets an invented custom shortcut on Kompas's key in the throwaway settings.
+async function gnomeShortcutClash() {
+    const mediaKeys = new Gio.Settings({ schema_id: MEDIA_KEYS });
+    const custom = new Gio.Settings({ schema_id: `${MEDIA_KEYS}.custom-keybinding`, path: CUSTOM_PATH });
+    const list = mediaKeys.get_strv('custom-keybindings');
+    const source = 'custom shortcut kompas-test';
+    const before = kompasLogLines(source);
+    try {
+        custom.set_string('name', 'Invented test shortcut');
+        custom.set_string('command', 'true');
+        custom.set_string('binding', '<Mod4>slash');
+        mediaKeys.set_strv('custom-keybindings', [...list, CUSTOM_PATH]);
+        await waitFor(`a Kompas log line that names the ${source}`, () => kompasLogLines(source) > before);
+        assert(kompasLogLines('Invented test shortcut') === 0, 'the log line carries the custom shortcut name');
+    } finally {
+        mediaKeys.set_strv('custom-keybindings', list);
+        for (const key of ['name', 'command', 'binding']) custom.reset(key);
+    }
+}
+
 async function enableFailure() {
     assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
     await waitFor('Kompas to become inactive', () => kompas().state === ExtensionState.INACTIVE);
@@ -596,6 +623,144 @@ async function windowSearch() {
     }
 }
 
+async function windowByAppName() {
+    const { alpha, beta } = await requireTestWindows();
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        // The app is "Kompas Window App"; neither window title contains "window app".
+        await searchFor(target, 'window app', windowResultId(alpha));
+        await searchFor(target, 'window app', windowResultId(beta));
+    } finally {
+        target.close();
+    }
+}
+
+function rowFor(target, id) {
+    const index = target.resultIds.indexOf(id);
+    const row = findActors('kompas-row')[index];
+    assert(row, `no kompas-row actor for ${id}`);
+    return row;
+}
+
+function childNamed(actor, name) {
+    if (actor.name === name) return actor;
+    for (const child of actor.get_children()) {
+        const found = childNamed(child, name);
+        if (found) return found;
+    }
+    return null;
+}
+
+function rowParts(target, id) {
+    const row = rowFor(target, id);
+    return {
+        kind: childNamed(row, 'kompas-row-kind')?.icon_name ?? null,
+        description: childNamed(row, 'kompas-row-description')?.text ?? null,
+    };
+}
+
+async function rowLayout() {
+    const { alpha } = await requireTestWindows();
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await searchFor(target, 'Kompas Window', windowResultId(alpha));
+        await searchFor(target, 'Kompas Window', WINDOW_APP_ID);
+        const window = rowParts(target, windowResultId(alpha));
+        const app = rowParts(target, WINDOW_APP_ID);
+        assert(window.kind !== null && app.kind !== null, `kind icons: window ${window.kind}, app ${app.kind}`);
+        assert(window.kind !== app.kind, `window and app rows share the kind icon ${window.kind}`);
+        assert(window.description === 'Kompas Window App', `window row line 2: ${window.description}`);
+        // The window app's desktop file has no Comment, so its row has one line.
+        assert(app.description === null, `app row without a comment has line 2: ${app.description}`);
+
+        await searchFor(target, 'Kompas Test App', APP_ID);
+        const described = rowParts(target, APP_ID);
+        const comment = 'Invented application for the headless shell test';
+        assert(described.description === comment, `app row line 2: ${described.description}`);
+    } finally {
+        target.close();
+    }
+}
+
+// The popup shows at most 8 results (MAX_RESULTS in src/sources/combined.ts).
+const MAX_ROWS = 8;
+
+async function eightRowsFit() {
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await searchFor(target, 'Kompas Test', APP_ID);
+        const row = rowFor(target, APP_ID);
+        await waitFor('the row to be laid out', () => row.has_allocation());
+        const maxHeight = findActor('kompas-results').get_theme_node().get_max_height();
+        assert(maxHeight > 0, `kompas-results has no max-height: ${maxHeight}`);
+        assert(MAX_ROWS * row.height <= maxHeight + 0.5, `${MAX_ROWS} rows of ${row.height} px exceed the list's max-height of ${maxHeight} px`);
+    } finally {
+        target.close();
+    }
+}
+
+function ctrlEnter(keyboard) {
+    sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
+    tapKey(keyboard, Clutter.KEY_Return);
+    sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
+}
+
+function windowAppWindows() {
+    return Shell.AppSystem.get_default().lookup_app(WINDOW_APP_ID)?.get_windows() ?? [];
+}
+
+async function ctrlEnterNewWindow() {
+    const { alpha, beta } = await requireTestWindows();
+    const before = windowAppWindows();
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await searchFor(target, 'Kompas Window App', WINDOW_APP_ID);
+            const index = target.resultIds.indexOf(WINDOW_APP_ID);
+            for (let step = 0; step < index; step++) tapKey(keyboard, Clutter.KEY_Down);
+            await waitFor(`row ${index} to be selected`, () => selectedRow() === index);
+            ctrlEnter(keyboard);
+            await waitFor('Ctrl+Enter to close the popup', () => !target.isOpen);
+            await waitFor('the running app to open another window', () => windowAppWindows().length > before.length, CLIENT_LIMIT_MS);
+        });
+    } finally {
+        target.close();
+        // The client opens its two titled windows again; the later checks expect one of each.
+        const extra = windowAppWindows().filter((window) => window !== alpha && window !== beta);
+        for (const window of extra) window.delete(global.get_current_time());
+        await waitFor('the extra windows to close', () => windowAppWindows().every((window) => window === alpha || window === beta), CLIENT_LIMIT_MS);
+    }
+}
+
+async function ctrlEnterWindow() {
+    const { alpha, beta } = await requireTestWindows();
+    await focusWindow(alpha);
+    const before = windowAppWindows().length;
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await searchFor(target, 'Window Beta', windowResultId(beta));
+            assert(target.resultIds[0] === windowResultId(beta), `results: [${[...target.resultIds].join(', ')}]`);
+            ctrlEnter(keyboard);
+            await waitFor('Ctrl+Enter to close the popup', () => !target.isOpen);
+            await waitFor('the Beta window to have focus', () => global.display.focus_window === beta);
+            assert(windowAppWindows().length === before, 'Ctrl+Enter on a window result opened a window');
+        });
+    } finally {
+        target.close();
+    }
+}
+
 async function windowAboveApp() {
     const { alpha, beta } = await requireTestWindows();
     const target = requirePopup();
@@ -756,15 +921,98 @@ const CHECKS = [
     ['monitors-changed', monitorsChanged],
     ['shortcut-taken', shortcutTaken],
     ['enable-failure', enableFailure],
+    ['gnome-shortcut-clash', gnomeShortcutClash],
     ['window-search', windowSearch],
+    ['window-by-app-name', windowByAppName],
+    ['row-layout', rowLayout],
+    ['eight-rows-fit', eightRowsFit],
     ['window-above-app', windowAboveApp],
     ['window-enter', windowEnter],
+    ['ctrl-enter-window', ctrlEnterWindow],
+    ['ctrl-enter-new-window', ctrlEnterNewWindow],
     ['window-click', windowClick],
     ['window-workspace', windowWorkspace],
     ['overview-hides', overviewHides],
     ['window-closed', windowClosed],
     ['window-cleanup', windowCleanup],
 ];
+
+function saveScreenshot(actor, name) {
+    const [x, y] = actor.get_transformed_position();
+    const [width, height] = actor.get_transformed_size();
+    const left = Math.max(0, Math.floor(x) - SCREENSHOT_MARGIN);
+    const top = Math.max(0, Math.floor(y) - SCREENSHOT_MARGIN);
+    const right = Math.min(global.stage.width, Math.ceil(x + width) + SCREENSHOT_MARGIN);
+    const bottom = Math.min(global.stage.height, Math.ceil(y + height) + SCREENSHOT_MARGIN);
+    const file = Gio.File.new_for_path(GLib.build_filenamev([SCREENSHOT_DIR, `${name}.png`]));
+    const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
+    return new Promise((resolve, reject) => {
+        // NOTE: shell-screenshot.c (tag 51.2) paints the stage to a buffer on demand, so the
+        // popup only has to be laid out, not painted to the virtual monitor.
+        new Shell.Screenshot().screenshot_area(left, top, right - left, bottom - top, stream, (shooter, result) => {
+            try {
+                shooter.screenshot_area_finish(result);
+                stream.close(null);
+                resolve();
+            } catch (error) {
+                reject(error);
+            }
+        });
+    });
+}
+
+// The user session mode prefers dark; prefer-light gives the light style
+// (getStyleVariant in js/ui/main.js, tag 51.2).
+async function setColorScheme(scheme) {
+    const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+    if (settings.get_string('color-scheme') === scheme) return;
+    const context = St.ThemeContext.get_for_stage(global.stage);
+    let reloaded = false;
+    const id = context.connect('changed', () => {
+        reloaded = true;
+    });
+    try {
+        settings.set_string('color-scheme', scheme);
+        await waitFor(`the theme to reload for ${scheme}`, () => reloaded);
+    } finally {
+        context.disconnect(id);
+    }
+}
+
+// NOTE: st_widget_recompute_style (st-widget.c, tag 51.2) animates a style change, such as
+// the selected row's background, only while animations are on.
+async function setAnimations(enabled) {
+    const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+    settings.set_boolean('enable-animations', enabled);
+    await waitFor(`animations to be ${enabled ? 'on' : 'off'}`, () => St.Settings.get().enable_animations === enabled);
+}
+
+async function screenshots() {
+    await requireTestWindows();
+    await setAnimations(false);
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        // "Kompas" lists both test windows and the test apps, with and without a comment.
+        await searchFor(target, 'Kompas', APP_ID);
+        await searchFor(target, 'Kompas', WINDOW_APP_ID);
+        const box = findActor('kompas-box');
+        for (const [scheme, name] of [
+            ['default', 'popup-dark'],
+            ['prefer-light', 'popup-light'],
+        ]) {
+            await setColorScheme(scheme);
+            await waitFor('the popup to be laid out', () => box.has_allocation());
+            await saveScreenshot(box, name);
+        }
+    } finally {
+        target.close();
+        await setColorScheme('default');
+        await setAnimations(true);
+        await windowCleanup();
+    }
+}
 
 async function runChecks() {
     if (Main.layoutManager._startingUp) {
@@ -786,6 +1034,14 @@ async function runChecks() {
             say(`PASS ${name}`);
         } catch (error) {
             say(`FAIL ${name}: ${describe(error)}`);
+        }
+    }
+    if (SCREENSHOT_DIR) {
+        try {
+            await screenshots();
+            say('PASS screenshots');
+        } catch (error) {
+            say(`FAIL screenshots: ${describe(error)}`);
         }
     }
     say('DONE');

@@ -10,11 +10,30 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { moveSelection } from './lib/selection.js';
 
+/** How a result is activated: Enter or a click, or the same with Ctrl held. */
+export type ActivationMode = 'default' | 'new-window';
+
+/** What a result stands for; each kind has its own symbolic icon on the row. */
+export type ResultKind = 'app' | 'window';
+
 export interface ResultItem {
     readonly id: string;
+    readonly kind: ResultKind;
     readonly name: string;
+    /** The second line of the row, or null for a one-line row. */
+    readonly description: string | null;
     readonly gicon: Gio.Icon | null;
-    activate(): void;
+    activate(mode: ActivationMode): void;
+}
+
+// NOTE: both names ship in adwaita-icon-theme 51.0, the theme the shell falls back to.
+function kindIconName(kind: ResultKind): string {
+    switch (kind) {
+        case 'app':
+            return 'window-new-symbolic';
+        case 'window':
+            return 'focus-windows-symbolic';
+    }
 }
 
 export interface ResultSource {
@@ -22,6 +41,23 @@ export interface ResultSource {
 }
 
 type State = 'closed' | 'open' | 'closing';
+
+// 70% of full opacity; no specification governs this: our own design.
+const DESCRIPTION_OPACITY = 178;
+
+// TODO(#26): @girs types get_current_event as non-null, but it returns NULL when no event
+// is being handled (clutter-event.c, Mutter 51.2).
+function currentEvent(): Clutter.Event | null {
+    return Clutter.get_current_event();
+}
+
+// NOTE: AppIcon.activate in js/ui/appDisplay.js (tag 51.2) reads Ctrl from the current
+// event the same way, for a key press and a click alike.
+function activationMode(): ActivationMode {
+    const event = currentEvent();
+    const ctrl = event !== null && (event.get_state() & Clutter.ModifierType.CONTROL_MASK) !== 0;
+    return ctrl ? 'new-window' : 'default';
+}
 
 const ENTER_KEYS: readonly number[] = [
     Clutter.KEY_Return,
@@ -98,7 +134,9 @@ export class Popup {
         });
         this.#entry = new St.Entry({
             name: 'kompas-entry',
-            style_class: 'search-entry kompas-entry',
+            // NOTE: the shell's search-entry class is always dark (%system_entry in
+            // gnome-shell-sass/_drawing.scss, tag 51.2); a plain StEntry follows the style.
+            style_class: 'kompas-entry',
             hint_text: _('Type to search'),
             can_focus: true,
             x_expand: true,
@@ -251,6 +289,14 @@ export class Popup {
         });
         content.add_child(
             new St.Icon({
+                icon_name: kindIconName(item.kind),
+                name: 'kompas-row-kind',
+                style_class: 'kompas-row-kind',
+                y_align: Clutter.ActorAlign.CENTER,
+            }),
+        );
+        content.add_child(
+            new St.Icon({
                 gicon: item.gicon,
                 fallback_icon_name: 'application-x-executable',
                 name: 'kompas-row-icon',
@@ -258,14 +304,35 @@ export class Popup {
                 y_align: Clutter.ActorAlign.CENTER,
             }),
         );
-        content.add_child(
+        const text = new St.BoxLayout({
+            name: 'kompas-row-text',
+            style_class: 'kompas-row-text',
+            orientation: Clutter.Orientation.VERTICAL,
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        // NOTE: an St.Label ellipsizes at the end and does not wrap (st-label.c, tag 51.2),
+        // so each line stays one line.
+        text.add_child(
             new St.Label({
                 text: item.name,
                 name: 'kompas-row-name',
                 style_class: 'kompas-row-name',
-                y_align: Clutter.ActorAlign.CENTER,
             }),
         );
+        if (item.description !== null && item.description !== '') {
+            text.add_child(
+                new St.Label({
+                    text: item.description,
+                    name: 'kompas-row-description',
+                    style_class: 'kompas-row-description',
+                    // NOTE: St CSS has no opacity property (st-theme-node.c, tag 51.2), and a
+                    // fixed colour would ignore the theme, so the line is dimmed here.
+                    opacity: DESCRIPTION_OPACITY,
+                }),
+            );
+        }
+        content.add_child(text);
         const row = new St.Button({
             name: 'kompas-row',
             style_class: 'popup-menu-item kompas-row',
@@ -277,7 +344,7 @@ export class Popup {
         // NOTE: js/ui/environment.js (tag 51.2) registers Clutter.Actor as destroyable,
         // so destroying a row on the next render disconnects its handler.
         this.#signals.connectToOwned(row, 'clicked', () => {
-            this.#activate(index);
+            this.#activate(index, activationMode());
         });
         return row;
     }
@@ -300,13 +367,13 @@ export class Popup {
         else if (box.y2 > top + page) adjustment.value = box.y2 - page;
     }
 
-    #activate(index: number): void {
+    #activate(index: number, mode: ActivationMode): void {
         const item = this.#items[index];
         if (item === undefined) return;
         // NOTE: docs/architecture.md section 5.5: closing first lets the activated
         // window keep the focus that popModal would otherwise restore.
         this.close();
-        item.activate();
+        item.activate(mode);
         // NOTE: docs/architecture.md section 7.1: activateWindow in js/ui/main.js (tag 51.2)
         // hides the overview too; hide() returns at once when it is not shown.
         Main.overview.hide();
@@ -324,7 +391,7 @@ export class Popup {
             return Clutter.EVENT_STOP;
         }
         if (ENTER_KEYS.includes(symbol)) {
-            this.#activate(this.#selected);
+            this.#activate(this.#selected, activationMode());
             return Clutter.EVENT_STOP;
         }
         return Clutter.EVENT_PROPAGATE;
