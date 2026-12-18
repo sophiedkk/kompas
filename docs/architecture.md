@@ -169,9 +169,9 @@ The shortcut is the GSettings key `kompas-toggle` with the default `['<Super>sla
 
 The binding name is global to the compositor, so it carries the `kompas-` prefix. `addKeybinding` returns `Meta.KeyBindingAction.NONE` when the name is already registered; Kompas then logs the failure and runs without a shortcut.
 
-Only one of Kompas and Search Light can be enabled at a time, because both default to `<Super>slash`.
+Only one of Kompas and Search Light can be enabled at a time, because both default to `<Super>slash`. Mutter accepts two bindings with different names on the same keystroke and reports nothing, so Kompas checks for a clash itself. On `enable()` and on each `extension-state-changed` signal of `Main.extensionManager` (through the long-lived tracker), Kompas reads the keybindings of every active extension with the scan of section 9.2 and logs the uuid of an extension that holds the same keystroke, once per uuid. The shell shows no notification; the preferences window shows the clash.
 
-Ground: the `addKeybinding` signature and `_filterKeybinding` are in `js/ui/windowManager.js` (tag 51.2), and the same file registers the shell's own keybindings with `IGNORE_AUTOREPEAT`. Mutter rejects a name that is already registered (`meta_prefs_add_keybinding`, `src/core/prefs.c`, Mutter 51.2). No specification governs the default key or the single-extension rule: our own design.
+Ground: the `addKeybinding` signature and `_filterKeybinding` are in `js/ui/windowManager.js` (tag 51.2), and the same file registers the shell's own keybindings with `IGNORE_AUTOREPEAT`. Mutter rejects a name that is already registered (`meta_prefs_add_keybinding`, `src/core/prefs.c`, Mutter 51.2). `Main.extensionManager` emits `extension-state-changed` in `js/ui/extensionSystem.js` (tag 51.2). No specification governs the default key, the single-extension rule or the clash log: our own design.
 
 ### 5.5 Opening and closing
 
@@ -236,7 +236,7 @@ The client works in four steps:
 
 A slow provider does not block the others. Kompas shows the results that have arrived and adds the rest as they come in. A cancelled call is dropped without a log line, and a failed call logs the provider id and the error.
 
-The shell waits 150 ms after the last keystroke before it searches, cancels the previous search through a `Gio.Cancellable`, and sets no call timeout, so the GDBus default of about 25 seconds applies.
+Kompas calls providers 150 ms after the last keystroke, as the shell does, and a new query cancels the calls of the previous one through a `Gio.Cancellable`. The delay is a GLib source, released on close and on `disable()` (section 4.2). Each call has a 5 second timeout. The shell sets no call timeout, so it waits the GDBus default of about 25 seconds; Kompas gives up sooner so a hung provider does not keep a call open long after the popup closed.
 
 Ground: the interface and its five methods (`GetInitialResultSet`, `GetSubsearchResultSet`, `GetResultMetas`, `ActivateResult` and `LaunchSearch`) are defined in `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml` (tag 51.2). The file keys, the desktop-file check, the duplicate rule, the proxy flags, the settings keys and the sort rule are in `js/ui/remoteSearch.js` (tag 51.2), which Kompas reads as a reference and does not import. The directory scan matches `collectFromDatadirs('search-providers', false)` in that file and `js/misc/fileUtils.js`. The subsearch test, the 150 ms delay and the cancellation are in `js/ui/search.js` (tag 51.2); the default timeout is <https://docs.gtk.org/gio/property.DBusProxy.g-default-timeout.html>. Using version 2 providers only is our own design, and so is the non-blocking merge.
 
@@ -275,7 +275,9 @@ Ground: `SearchResult.activate()` in `js/ui/search.js` and `getResultMetas` in `
 
 ### 8.1 Ranking
 
-Results are merged in the order that each source returns them, with provider order from section 6.3. The pick history is applied on top. A result you picked more often for the same typed prefix ranks higher, and so does a result you picked more recently.
+Results appear in groups: apps first in their order from section 6.1, each matching window next to the app that owns it (section 6.2), then the results of each provider as one group, in provider order from section 6.3 and in the order the provider returned them.
+
+The pick history only promotes. Within a group, results with a history score come first, highest score first, and the rest keep their order. A history entry applies when its stored prefix starts with the typed query, after both are folded as in section 6.1. A result you picked more often for the same typed prefix ranks higher, and so does a result you picked more recently.
 
 Ground: No specification governs this: our own design.
 
@@ -283,17 +285,21 @@ Ground: No specification governs this: our own design.
 
 History is one JSON file in Kompas's own folder under the user data directory that `GLib.get_user_data_dir()` returns: `$XDG_DATA_HOME`, or `~/.local/share` when that is unset. Each entry stores the typed prefix, the chosen result id, a pick count and the time of the last pick. Kompas stores no other typed text. The shell gives an extension no data folder of its own (`ExtensionBase` in `js/extensions/sharedInternals.js`, tag 51.2, offers `uuid`, `dir`, `path`, `getSettings` and `initTranslations`), so Kompas builds the path itself.
 
-Ground: <https://specifications.freedesktop.org/basedir-spec/latest/> for `XDG_DATA_HOME`; `GLib.get_user_data_dir()` as the shell uses it in `js/misc/fileUtils.js` (tag 51.2). No specification governs the file format: our own design.
+The file is `kompas/history.json` in that directory. It carries a format version and at most 500 entries; when a write would exceed that, the entries with the lowest score (section 8.3) are dropped. Kompas writes the file after each pick with `Gio.File.replace_contents_async`, which replaces a local file atomically, and `disable()` cancels a pending write, which leaves the old file in place.
+
+When the file cannot be read (permissions or an I/O error), Kompas runs with an empty history in memory and never writes over the file. When the file parses badly or has an unknown version, Kompas renames it once to `history.json.corrupt`, starts with an empty history and logs one error without the file's contents (section 4.6).
+
+Ground: <https://specifications.freedesktop.org/basedir-spec/latest/> for `XDG_DATA_HOME`; `GLib.get_user_data_dir()` as the shell uses it in `js/misc/fileUtils.js` (tag 51.2); <https://docs.gtk.org/gio/method.File.replace_contents.html> for the atomic replace. No specification governs the file format, the cap or the recovery: our own design.
 
 ### 8.3 Decay
 
-Older picks count for less, so an old habit fades out over a few weeks. The score of a pick falls with the time since the last pick, and the ranking code is plain TypeScript with unit tests.
+Older picks count for less, so an old habit fades out over a few weeks. An entry's score is `count × 0.5^(age / 14 days)`, where the age is the time since its last pick: a pick from 4 weeks ago weighs a quarter and one from 8 weeks ago about 6 percent. The ranking code is plain TypeScript with unit tests.
 
 Ground: No specification governs this: our own design.
 
 ### 8.4 Recent picks
 
-The empty state `recent` (section 5.7) reads the five most recent picks from the same file.
+The empty state `recent` (section 5.7) reads the five most recent picks from the same file, merged by result id, so a result picked under several prefixes shows once. It shows apps, and windows that are still open. A provider result is left out: its id is only valid for `GetResultMetas` when a result set returned it (`org.gnome.ShellSearchProvider2.xml`), and storing its name would put more user data on disk. Provider picks still count in ranking.
 
 Ground: No specification governs this: our own design.
 
@@ -311,7 +317,14 @@ Ground: `getSettings()` reads the schema id from `settings-schema` in `metadata.
 
 Preferences run in a separate process without the shell's code, and must not import Clutter, Meta, St or Shell, so the conflict check reads GSettings and D-Bus only. libadwaita has no widget that captures a shortcut (`Adw.ShortcutLabel` only shows one), so the window captures it with a `Gtk.EventControllerKey` and checks it with `Gtk.accelerator_valid()` before it saves `Gtk.accelerator_name()`.
 
-Ground: <https://gjs.guide/extensions/development/preferences.html>; <https://gjs.guide/extensions/review-guidelines/review-guidelines.html> for the import rule; `js/ui/extensionPrefsDialog.js` and `js/extensions/prefs.js` in the extensions app (tag 51.2). No specification governs the conflict check: our own design.
+The conflict check compares the chosen key with two sets of bindings, read only:
+
+1. **GNOME:** the keys of `org.gnome.desktop.wm.keybindings`, `org.gnome.mutter.keybindings`, `org.gnome.mutter.wayland.keybindings`, `org.gnome.shell.keybindings` and `org.gnome.settings-daemon.plugins.media-keys`, plus the custom shortcuts at the paths in the media-keys key `custom-keybindings` (relocatable schema `org.gnome.settings-daemon.plugins.media-keys.custom-keybinding`, key `binding`). A schema is opened only when `Gio.SettingsSchemaSource.get_default().lookup(id, true)` finds it, because settings-daemon may be missing.
+2. **Other extensions:** each enabled extension other than Kompas, from `ListExtensions()` on `org.gnome.Shell.Extensions` at `/org/gnome/Shell`. Kompas loads the schema named in the entry's `settings-schema` from its `schemas/` folder with `Gio.SettingsSchemaSource.new_from_directory()` and reads its `as` and `s` keys. This is a heuristic: a key that holds an accelerator string is not always a keybinding.
+
+Both sides are compared after normalising them in a plain TypeScript module with no GNOME imports, so the shell's log check (section 5.4) uses the same rules: modifier aliases merge (`<Super>` and `<Mod4>`, `<Primary>`, `<Control>` and `<Ctrl>`), modifiers compare as a set, and a single-letter key compares in lowercase. On a clash the shortcut row shows the other binding's schema summary (`Gio.SettingsSchemaKey.get_summary()`) or the other extension's name. The shell's check lists extensions with `Main.extensionManager.getUuids()` and `lookup(uuid)` instead of D-Bus.
+
+Ground: <https://gjs.guide/extensions/development/preferences.html>; <https://gjs.guide/extensions/review-guidelines/review-guidelines.html> for the import rule; `js/ui/extensionPrefsDialog.js` and `js/extensions/prefs.js` in the extensions app (tag 51.2); `org.gnome.Shell.Extensions.xml` for `ListExtensions`, and `js/ui/extensionSystem.js` (tag 51.2) for `getUuids`, `lookup` and `extension-state-changed`; the installed schema files of GNOME Shell, Mutter and settings-daemon 51 for the schema ids. No specification governs the conflict check or the normalisation: our own design.
 
 ## 10. Commands
 
