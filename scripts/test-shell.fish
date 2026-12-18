@@ -31,12 +31,34 @@ function install_into_tree --argument-names tree
     printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Window App' SingleMainWindow=false \
         "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-test-window.js" \
         >$tree/data/applications/local.kompas.TestWindow.desktop
+    # The test extension serves both providers; Kompas reads .ini files from system data dirs only.
+    set -l providers $tree/system/gnome-shell/search-providers
+    mkdir -p $providers; or return 1
+    write_provider $providers/kompas-test-provider.ini kompas-test-app.desktop /local/kompas/TestProvider
+    write_provider $providers/kompas-slow-provider.ini kompas-launch-app.desktop /local/kompas/SlowProvider
+end
+
+function write_provider --argument-names file desktop_id object_path
+    printf '%s\n' '[Shell Search Provider]' DesktopId=$desktop_id BusName=local.kompas.TestProvider \
+        ObjectPath=$object_path Version=2 AutoStart=false >$file
+end
+
+# The host's providers would start host apps in the throwaway session, so they are disabled.
+function disable_host_providers
+    set -l ids
+    for file in /usr/local/share/gnome-shell/search-providers/*.ini /usr/share/gnome-shell/search-providers/*.ini
+        set -a ids (string replace --regex --filter '^DesktopId=(.*)$' '$1' <$file)
+    end
+    test (count $ids) -gt 0; or return 0
+    set -l list (printf "'%s'," $ids | string trim --right --chars ,)
+    gsettings set org.gnome.desktop.search-providers disabled "[$list]"
 end
 
 function run_inner --argument-names tree
     install_into_tree $tree; or return 1
     # Kompas comes first, so disabling it re-enables the test extension afterwards.
     gsettings set org.gnome.shell enabled-extensions "['$uuid', '$test_uuid']"; or return 1
+    disable_host_providers; or return 1
     gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 &
     set -l shell_pid $last_pid
     echo $shell_pid >$tree/shell.pid
@@ -130,12 +152,13 @@ function cleanup --on-event fish_exit
     end
 end
 
-mkdir -p $tree/home $tree/config $tree/data/gnome-shell/extensions $tree/cache $tree/runtime
+mkdir -p $tree/home $tree/config $tree/data/gnome-shell/extensions $tree/cache $tree/runtime $tree/system
 chmod 700 $tree/runtime
 touch $log
 
 env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
     XDG_CACHE_HOME=$tree/cache XDG_RUNTIME_DIR=$tree/runtime \
+    XDG_DATA_DIRS=$tree/system:/usr/local/share:/usr/share \
     PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env \
     dbus-run-session -- fish (status filename) --inner $tree >$log 2>&1 &
 set runner_pid $last_pid
