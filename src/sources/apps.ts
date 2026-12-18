@@ -3,6 +3,7 @@ import GioUnix from 'gi://GioUnix';
 import Shell from 'gi://Shell';
 
 import { type AppCandidate, matchApps } from '../lib/match.js';
+import { programName } from '../lib/program.js';
 import type { ResultItem, ResultSource } from '../popup.js';
 
 const MAX_RESULTS = 8;
@@ -18,7 +19,12 @@ function toEntry(info: Gio.AppInfo): Entry | null {
         return null;
     }
     const keywords = info instanceof GioUnix.DesktopAppInfo ? (info.get_keywords() ?? []) : [];
-    const candidate = { id, name: info.get_name(), keywords, executable: info.get_executable() };
+    const candidate = {
+        id,
+        name: info.get_name(),
+        keywords,
+        executable: programName(info.get_commandline()),
+    };
     return { candidate, icon: info.get_icon() };
 }
 
