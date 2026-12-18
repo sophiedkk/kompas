@@ -1,0 +1,82 @@
+import type Gio from 'gi://Gio';
+import GioUnix from 'gi://GioUnix';
+import Shell from 'gi://Shell';
+
+import { type AppCandidate, matchApps } from '../lib/match.js';
+import type { ResultItem, ResultSource } from '../popup.js';
+
+const MAX_RESULTS = 8;
+
+interface Entry {
+    readonly candidate: AppCandidate;
+    readonly icon: Gio.Icon | null;
+}
+
+function toEntry(info: Gio.AppInfo): Entry | null {
+    const id = info.get_id();
+    if (id === null || !info.should_show()) {
+        return null;
+    }
+    const keywords = info instanceof GioUnix.DesktopAppInfo ? (info.get_keywords() ?? []) : [];
+    const candidate = { id, name: info.get_name(), keywords, executable: info.get_executable() };
+    return { candidate, icon: info.get_icon() };
+}
+
+// TODO(#26): @girs types lookup_app as non-null, but it returns NULL for an unknown id.
+function lookupApp(system: Shell.AppSystem, id: string): Shell.App | null {
+    return system.lookup_app(id);
+}
+
+/** Installed apps from `Shell.AppSystem`, filtered by `should_show()` (docs/architecture.md section 6.1). */
+export class AppSource implements ResultSource {
+    private readonly system = Shell.AppSystem.get_default();
+    // A plain object is the signal tracker (docs/architecture.md section 4.3).
+    private readonly tracker = {};
+    private entries = new Map<string, Entry>();
+
+    constructor() {
+        this.refresh();
+        this.system.connectObject(
+            'installed-changed',
+            () => {
+                this.refresh();
+            },
+            this.tracker,
+        );
+    }
+
+    search(query: string): readonly ResultItem[] {
+        const candidates = Array.from(this.entries.values(), (entry) => entry.candidate);
+        return matchApps(query, candidates, MAX_RESULTS).map((candidate) => this.toItem(candidate));
+    }
+
+    destroy(): void {
+        this.system.disconnectObject(this.tracker);
+    }
+
+    private refresh(): void {
+        const entries = new Map<string, Entry>();
+        for (const info of this.system.get_installed()) {
+            const entry = toEntry(info);
+            if (entry !== null) {
+                entries.set(entry.candidate.id, entry);
+            }
+        }
+        this.entries = entries;
+    }
+
+    private toItem(candidate: AppCandidate): ResultItem {
+        const system = this.system;
+        const { id, name } = candidate;
+        return {
+            id,
+            name,
+            gicon: this.entries.get(id)?.icon ?? null,
+            activate(): void {
+                // NOTE: shell-app.c (51.2) shell_app_activate launches a stopped app and raises
+                // the newest window of a running one; lookup_app returns NULL for an unknown id.
+                lookupApp(system, id)?.activate();
+            },
+        };
+    }
+}

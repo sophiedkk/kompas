@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+
+import { type AppCandidate, matchApps } from '../src/lib/match.js';
+
+function app(name: string, extra: Partial<AppCandidate> = {}): AppCandidate {
+    return {
+        id: `${name.toLowerCase().replaceAll(' ', '-')}.desktop`,
+        name,
+        keywords: [],
+        executable: null,
+        ...extra,
+    };
+}
+
+function names(query: string, apps: readonly AppCandidate[], limit = 8): string[] {
+    return matchApps(query, apps, limit).map((candidate) => candidate.name);
+}
+
+describe('matchApps ranking', () => {
+    it('ranks a name prefix above a word start in the name', () => {
+        const apps = [app('Pro Notebook'), app('Notebook Pro')];
+        expect(names('note', apps)).toEqual(['Notebook Pro', 'Pro Notebook']);
+    });
+
+    it('ranks a word start in the name above a substring of the name', () => {
+        const apps = [app('Subnote'), app('Pro Notebook')];
+        expect(names('note', apps)).toEqual(['Pro Notebook', 'Subnote']);
+    });
+
+    it('ranks a substring of the name above a keyword match', () => {
+        const apps = [app('Alpha', { keywords: ['notes'] }), app('Subnote')];
+        expect(names('note', apps)).toEqual(['Subnote', 'Alpha']);
+    });
+
+    it('ranks a keyword match above an executable match', () => {
+        const apps = [
+            app('Alpha', { executable: 'notetool' }),
+            app('Beta', { keywords: ['notes'] }),
+        ];
+        expect(names('note', apps)).toEqual(['Beta', 'Alpha']);
+    });
+
+    it('matches a keyword that contains the query', () => {
+        const apps = [app('Kompas Test App', { keywords: ['launcher', 'search'] })];
+        expect(names('earc', apps)).toEqual(['Kompas Test App']);
+    });
+
+    it('matches the executable by its program name, not its directory', () => {
+        const apps = [app('Alpha', { executable: '/opt/notekit/bin/alpha-run' })];
+        expect(names('notekit', apps)).toEqual([]);
+        expect(names('alpha-r', apps)).toEqual(['Alpha']);
+    });
+
+    it('returns no app that matches nowhere', () => {
+        expect(names('zzz', [app('Notebook Pro')])).toEqual([]);
+    });
+});
+
+describe('matchApps folding', () => {
+    it('ignores case in the query and the name', () => {
+        expect(names('NOTEBOOK', [app('notebook pro')])).toEqual(['notebook pro']);
+    });
+
+    it('ignores accents in the name', () => {
+        expect(names('cafe', [app('Café Planner')])).toEqual(['Café Planner']);
+    });
+
+    it('ignores accents in the query', () => {
+        expect(names('café', [app('Cafe Planner')])).toEqual(['Cafe Planner']);
+    });
+
+    it('ignores accents and case in keywords', () => {
+        expect(names('resume', [app('Alpha', { keywords: ['Résumé'] })])).toEqual(['Alpha']);
+    });
+});
+
+describe('matchApps query handling', () => {
+    it('returns nothing for an empty query', () => {
+        expect(names('', [app('Notebook Pro')])).toEqual([]);
+    });
+
+    it('returns nothing for a whitespace query', () => {
+        expect(names('   ', [app('Notebook Pro')])).toEqual([]);
+    });
+
+    it('trims whitespace around the query', () => {
+        expect(names('  note  ', [app('Notebook Pro')])).toEqual(['Notebook Pro']);
+    });
+
+    it('matches a query that spans two words of the name', () => {
+        expect(names('book p', [app('Notebook Pro')])).toEqual(['Notebook Pro']);
+    });
+});
+
+describe('matchApps limit and ties', () => {
+    it('returns at most the limit', () => {
+        const apps = [app('Note A'), app('Note B'), app('Note C')];
+        expect(names('note', apps, 2)).toEqual(['Note A', 'Note B']);
+    });
+
+    it('returns nothing for a limit of zero', () => {
+        expect(names('note', [app('Note A')], 0)).toEqual([]);
+    });
+
+    it('orders equal tiers by name', () => {
+        const apps = [app('Note C'), app('Note A'), app('Note B')];
+        expect(names('note', apps)).toEqual(['Note A', 'Note B', 'Note C']);
+    });
+
+    it('orders equal tiers by name without regard to accents or case', () => {
+        const apps = [app('Note b'), app('Note Á')];
+        expect(names('note', apps)).toEqual(['Note Á', 'Note b']);
+    });
+
+    it('orders apps with the same name by id', () => {
+        const apps = [app('Note', { id: 'b.desktop' }), app('Note', { id: 'a.desktop' })];
+        expect(matchApps('note', apps, 8).map((candidate) => candidate.id)).toEqual([
+            'a.desktop',
+            'b.desktop',
+        ]);
+    });
+
+    it('does not change the input order', () => {
+        const apps = [app('Note B'), app('Note A')];
+        matchApps('note', apps, 8);
+        expect(apps.map((candidate) => candidate.name)).toEqual(['Note B', 'Note A']);
+    });
+});
+
+describe('matchApps sparse candidates', () => {
+    it('handles an app with no keywords and no executable', () => {
+        const apps = [app('Notebook Pro', { keywords: [], executable: null })];
+        expect(names('zzz', apps)).toEqual([]);
+        expect(names('note', apps)).toEqual(['Notebook Pro']);
+    });
+
+    it('handles an app with an executable and no keywords', () => {
+        expect(names('runner', [app('Alpha', { executable: 'runner' })])).toEqual(['Alpha']);
+    });
+});

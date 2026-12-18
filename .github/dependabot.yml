@@ -7,6 +7,11 @@ updates:
     groups:
       toolchain:
         patterns: ["*"]
+    ignore:
+      # NOTE: typescript-eslint 8.76 supports typescript >=4.8.4 <6.1.0 (its
+      # peerDependencies); raise this bound when typescript-eslint does.
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

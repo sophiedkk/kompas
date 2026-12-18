@@ -16,7 +16,7 @@ deps: image
 build: deps
 	rm -rf dist
 	$(RUN) npm run --silent build
-	cp metadata.json dist/
+	cp metadata.json stylesheet.css dist/
 	mkdir -p dist/schemas && cp schemas/*.gschema.xml dist/schemas/
 
 check: deps
@@ -29,7 +29,7 @@ test:
 	fish scripts/test-shell.fish
 
 zip: build
-	gnome-extensions pack dist --force --out-dir=. --schema=schemas/org.gnome.shell.extensions.kompas.gschema.xml --extra-source=lib
+	gnome-extensions pack dist --force --out-dir=. --schema=schemas/org.gnome.shell.extensions.kompas.gschema.xml --extra-source=lib --extra-source=popup.js --extra-source=sources
 
 install: zip
 	gnome-extensions install --force $(UUID).shell-extension.zip
