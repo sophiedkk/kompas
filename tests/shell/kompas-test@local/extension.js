@@ -3,12 +3,17 @@
 // It logs one line per check, `KOMPAS-TEST PASS <name>` or
 // `KOMPAS-TEST FAIL <name>: <reason>`, then `KOMPAS-TEST DONE`.
 
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const KOMPAS_UUID = 'kompas@sophiedkk.github.io';
+const TOGGLE_KEY = 'kompas-toggle';
 const APP_ID = 'kompas-test-app.desktop';
 const LAUNCH_ID = 'kompas-launch-app.desktop';
 const HIDDEN_ID = 'kompas-hidden-app.desktop';
@@ -129,12 +134,31 @@ async function disableWhileOpen() {
     const target = requirePopup();
     target.open();
     await waitFor('the popup to open', () => target.isOpen);
+    let destroyed = false;
+    findActor('kompas-popup').connect('destroy', () => {
+        destroyed = true;
+    });
     assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
     try {
         await waitFor('Kompas to become inactive', () => kompas().state === ExtensionState.INACTIVE);
         assert(popup() === null, `popup is ${popup()} after disable, expected null`);
+        const modals = Main.modalActorFocusStack.length;
+        assert(modals === 0, `${modals} modal grabs left after disable`);
+        assert(Main.actionMode === Shell.ActionMode.NORMAL, `action mode is ${Main.actionMode} after disable`);
+        assert(destroyed, 'the popup root did not emit destroy');
         const left = kompasActors();
         assert(left.length === 0, `actors left on the stage after disable: ${left.join(', ')}`);
+        assert(!hasShortcut(), `${TOGGLE_KEY} is still allowed after disable`);
+        // Mutter refuses a name it still holds, so a successful add proves the removal.
+        const probe = Main.wm.addKeybinding(
+            TOGGLE_KEY,
+            kompas().stateObj.getSettings(),
+            Meta.KeyBindingFlags.NONE,
+            Shell.ActionMode.NONE,
+            () => {},
+        );
+        if (probe !== Meta.KeyBindingAction.NONE) Main.wm.removeKeybinding(TOGGLE_KEY);
+        assert(probe !== Meta.KeyBindingAction.NONE, `Mutter still holds ${TOGGLE_KEY} after disable`);
     } finally {
         Main.extensionManager.enableExtension(KOMPAS_UUID);
         await waitFor('Kompas to become active again', () => kompas().state === ExtensionState.ACTIVE);
@@ -183,14 +207,292 @@ async function appSearch() {
     }
 }
 
-function firstRow() {
-    const rows = [];
+// Returns the stage's actors with this name, depth first in child order.
+function findActors(name) {
+    const found = [];
     const visit = (actor) => {
-        if (actor.name === 'kompas-row') rows.push(actor);
+        if (actor.name === name) found.push(actor);
         for (const child of actor.get_children()) visit(child);
     };
     visit(global.stage);
-    return rows[0];
+    return found;
+}
+
+function findActor(name) {
+    const [actor] = findActors(name);
+    assert(actor, `no ${name} actor on the stage`);
+    return actor;
+}
+
+function firstRow() {
+    return findActors('kompas-row')[0];
+}
+
+function selectedRow() {
+    return findActors('kompas-row').findIndex((row) => row.has_style_pseudo_class('selected'));
+}
+
+function modifiers() {
+    return global.get_pointer()[2];
+}
+
+// Mutter handles a virtual device's events in order on its input thread, and disposing the
+// device with a button event still queued crashed the shell (SIGSEGV in notify_button_in_impl).
+// Each settle step sends one last event and waits for its effect, so every earlier one is done.
+async function settleKeyboard(keyboard) {
+    sendKey(keyboard, Clutter.KEY_Shift_L, Clutter.KeyState.PRESSED);
+    await waitFor('Shift to be down', () => modifiers() & Clutter.ModifierType.SHIFT_MASK);
+    sendKey(keyboard, Clutter.KEY_Shift_L, Clutter.KeyState.RELEASED);
+    await waitFor('Shift to be up', () => !(modifiers() & Clutter.ModifierType.SHIFT_MASK));
+}
+
+async function settlePointer(pointer) {
+    if (modifiers() & Clutter.ModifierType.BUTTON1_MASK) sendButton(pointer, Clutter.ButtonState.RELEASED);
+    const [x, y] = global.get_pointer();
+    await movePointer(pointer, x > 0 ? x - 1 : x + 1, y);
+    await waitFor('the button to be up', () => !(modifiers() & Clutter.ModifierType.BUTTON1_MASK));
+}
+
+// NOTE: js/ui/keyboard.js (tag 51.2) drives the on-screen keyboard the same way: a virtual
+// device from the default seat, notify_keyval with microsecond times, run_dispose to release.
+async function withDevice(type, body) {
+    const seat = global.stage.context.get_backend().get_default_seat();
+    const device = seat.create_virtual_device(type);
+    try {
+        return await body(device);
+    } finally {
+        try {
+            if (type === Clutter.InputDeviceType.KEYBOARD_DEVICE) await settleKeyboard(device);
+            else await settlePointer(device);
+        } finally {
+            device.run_dispose();
+        }
+    }
+}
+
+function sendKey(keyboard, keyval, state) {
+    keyboard.notify_keyval(GLib.get_monotonic_time(), keyval, state);
+}
+
+function tapKey(keyboard, keyval) {
+    sendKey(keyboard, keyval, Clutter.KeyState.PRESSED);
+    sendKey(keyboard, keyval, Clutter.KeyState.RELEASED);
+}
+
+// Super+slash is the schema default of kompas-toggle.
+function pressShortcut(keyboard) {
+    sendKey(keyboard, Clutter.KEY_Super_L, Clutter.KeyState.PRESSED);
+    tapKey(keyboard, Clutter.KEY_slash);
+    sendKey(keyboard, Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
+}
+
+// The first absolute motion of a new virtual pointer lands at y 0, so the motion is sent twice.
+async function movePointer(pointer, x, y) {
+    pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+    pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+    await waitFor(`the pointer to reach ${x},${y}`, () => {
+        const [px, py] = global.get_pointer();
+        return px === x && py === y;
+    });
+}
+
+function sendButton(pointer, state) {
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, state);
+}
+
+function contains(rect, x, y) {
+    return x >= rect.get_x() && x < rect.get_x() + rect.get_width() && y >= rect.get_y() && y < rect.get_y() + rect.get_height();
+}
+
+function hasShortcut() {
+    return (Main.wm._allowedKeybindings[TOGGLE_KEY] ?? 0) !== Shell.ActionMode.NONE;
+}
+
+async function waitForState(description, state) {
+    await waitFor(`Kompas to become ${description}`, () => kompas().state === state);
+}
+
+async function keyboardNavigation() {
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            target.setQuery('Kompas');
+            await waitFor('two results', () => target.resultIds.includes(APP_ID) && target.resultIds.includes(LAUNCH_ID));
+            assert(selectedRow() === 0, `row ${selectedRow()} is selected after a search, expected 0`);
+            tapKey(keyboard, Clutter.KEY_Down);
+            await waitFor('Down to select row 1', () => selectedRow() === 1);
+            tapKey(keyboard, Clutter.KEY_Up);
+            await waitFor('Up to select row 0', () => selectedRow() === 0);
+            tapKey(keyboard, Clutter.KEY_Escape);
+            await waitFor('Escape to close the popup', () => !target.isOpen);
+        });
+    } finally {
+        target.close();
+    }
+}
+
+async function enterActivates() {
+    const marker = Gio.File.new_for_path(LAUNCH_MARKER);
+    if (marker.query_exists(null)) marker.delete(null);
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            target.setQuery('Kompas Launch');
+            await waitFor(`${LAUNCH_ID} first in the results`, () => target.resultIds[0] === LAUNCH_ID);
+            tapKey(keyboard, Clutter.KEY_Return);
+            await waitFor('Enter to close the popup', () => !target.isOpen);
+            await waitFor('the launched app to create its marker file', () => marker.query_exists(null));
+        });
+    } finally {
+        target.close();
+    }
+}
+
+// NOTE: js/ui/windowManager.js (tag 51.2): _filterKeybinding blocks a binding whose allowed
+// modes miss Main.actionMode, so a real key press shows the POPUP mode works.
+async function shortcutToggles() {
+    const target = requirePopup();
+    const modes = Main.wm._allowedKeybindings[TOGGLE_KEY] ?? 0;
+    assert(modes & Shell.ActionMode.POPUP, `${TOGGLE_KEY} is allowed in modes ${modes}, without POPUP`);
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        assert(Main.actionMode === Shell.ActionMode.POPUP, `action mode is ${Main.actionMode} while open`);
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            pressShortcut(keyboard);
+            await waitFor('the shortcut to close the popup', () => !target.isOpen);
+            pressShortcut(keyboard);
+            await waitFor('the shortcut to open the popup again', () => target.isOpen);
+        });
+    } finally {
+        target.close();
+    }
+}
+
+async function clickOutside() {
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    const root = findActor('kompas-popup');
+    let presses = 0;
+    const id = root.connect('captured-event', (_actor, event) => {
+        if (event.type() === Clutter.EventType.BUTTON_PRESS) presses++;
+        return Clutter.EVENT_PROPAGATE;
+    });
+    try {
+        await withDevice(Clutter.InputDeviceType.POINTER_DEVICE, async (pointer) => {
+            const boxActor = findActor('kompas-box');
+            const entryActor = findActor('kompas-entry');
+            await waitFor('the box to be allocated', () => boxActor.has_allocation() && entryActor.has_allocation());
+            const box = boxActor.get_transformed_extents();
+            const entry = entryActor.get_transformed_extents();
+            // The box padding below the entry, so the press reaches the root's own handler.
+            const insideX = Math.floor(entry.get_x() + entry.get_width() / 2);
+            const insideY = Math.floor((entry.get_y() + entry.get_height() + box.get_y() + box.get_height()) / 2);
+            assert(contains(box, insideX, insideY) && !contains(entry, insideX, insideY), 'no box padding below the entry');
+            await movePointer(pointer, insideX, insideY);
+            sendButton(pointer, Clutter.ButtonState.PRESSED);
+            sendButton(pointer, Clutter.ButtonState.RELEASED);
+            await waitFor('the press inside to arrive', () => presses === 1);
+            await waitFor('the button to be up', () => !(modifiers() & Clutter.ModifierType.BUTTON1_MASK));
+            await idle();
+            assert(target.isOpen, 'a press inside the box closed the popup');
+
+            const outsideY = Math.floor(box.get_y() + box.get_height() + 40);
+            assert(outsideY < Main.layoutManager.primaryMonitor.height, 'no room below the box');
+            await movePointer(pointer, insideX, outsideY);
+            sendButton(pointer, Clutter.ButtonState.PRESSED);
+            await waitFor('a press outside the box to close the popup', () => !target.isOpen);
+            sendButton(pointer, Clutter.ButtonState.RELEASED);
+        });
+    } finally {
+        root.disconnect(id);
+        target.close();
+    }
+}
+
+function fixedPosition(actor) {
+    const [, x, y] = actor.get_fixed_position();
+    return `${x},${y}`;
+}
+
+// Moves the root off its place, so only the popup's own handler can put it back.
+async function monitorsChanged() {
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    const root = findActor('kompas-popup');
+    const box = findActor('kompas-box');
+    const monitor = Main.layoutManager.primaryMonitor;
+    try {
+        root.set_position(17, 23);
+        Main.layoutManager.emit('monitors-changed');
+        assert(target.isOpen, 'monitors-changed closed the popup while a primary monitor exists');
+        assert(fixedPosition(root) === `${monitor.x},${monitor.y}`, `root at ${fixedPosition(root)} after monitors-changed`);
+        const [width, height] = root.get_size();
+        assert(width === monitor.width && height === monitor.height, `root is ${width}x${height} after monitors-changed`);
+        assert(fixedPosition(box) === `0,${Math.floor(monitor.height / 6)}`, `box at ${fixedPosition(box)}`);
+        await idle();
+        assert(target.isOpen, 'popup closed after monitors-changed');
+        assert(root.contains(global.stage.key_focus), 'key focus left the popup after monitors-changed');
+    } finally {
+        target.close();
+    }
+    root.set_position(17, 23);
+    Main.layoutManager.emit('monitors-changed');
+    assert(!target.isOpen, 'monitors-changed opened the closed popup');
+    assert(fixedPosition(root) === '17,23', 'the closed popup still handles monitors-changed');
+}
+
+// GJS freezes `console`, so the shell's own log is the only place to see a warning.
+function kompasLogLines(word) {
+    const path = GLib.getenv('KOMPAS_TEST_LOG');
+    assert(path, 'KOMPAS_TEST_LOG is not set');
+    const [, bytes] = GLib.file_get_contents(path);
+    return new TextDecoder()
+        .decode(bytes)
+        .split('\n')
+        .filter((line) => line.includes('[Kompas]') && line.includes(word)).length;
+}
+
+// NOTE: js/ui/windowManager.js (tag 51.2): a failed addKeybinding leaves _allowedKeybindings
+// as it was, and removeKeybinding trusts remove_keybinding's boolean to say a name was held.
+async function shortcutTaken() {
+    assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
+    await waitForState('inactive', ExtensionState.INACTIVE);
+    const warningsBefore = kompasLogLines(TOGGLE_KEY);
+    const settings = kompas().stateObj.getSettings();
+    let held =
+        Main.wm.addKeybinding(TOGGLE_KEY, settings, Meta.KeyBindingFlags.NONE, Shell.ActionMode.NORMAL, () => {}) !==
+        Meta.KeyBindingAction.NONE;
+    try {
+        assert(held, `the test could not register ${TOGGLE_KEY}`);
+        Main.extensionManager.enableExtension(KOMPAS_UUID);
+        await waitForState('active', ExtensionState.ACTIVE);
+        assert(popup(), 'Kompas has no popup without its shortcut');
+        await waitFor(`a Kompas log line that names ${TOGGLE_KEY}`, () => kompasLogLines(TOGGLE_KEY) > warningsBefore);
+        const modes = Main.wm._allowedKeybindings[TOGGLE_KEY];
+        assert(modes === Shell.ActionMode.NORMAL, `Kompas changed the test binding's modes to ${modes}`);
+        assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
+        await waitForState('inactive', ExtensionState.INACTIVE);
+        held = global.display.remove_keybinding(TOGGLE_KEY);
+        Main.wm.allowKeybinding(TOGGLE_KEY, Shell.ActionMode.NONE);
+        assert(held, `Kompas's disable() removed the ${TOGGLE_KEY} binding it did not register`);
+        held = false;
+    } finally {
+        if (kompas().state === ExtensionState.ACTIVE) {
+            Main.extensionManager.disableExtension(KOMPAS_UUID);
+            await waitForState('inactive', ExtensionState.INACTIVE);
+        }
+        if (held) Main.wm.removeKeybinding(TOGGLE_KEY);
+        Main.extensionManager.enableExtension(KOMPAS_UUID);
+        await waitForState('active again', ExtensionState.ACTIVE);
+    }
+    assert(hasShortcut(), `Kompas has no ${TOGGLE_KEY} binding after the test released it`);
 }
 
 async function launchApp() {
@@ -230,6 +532,12 @@ const CHECKS = [
     ['app-search', appSearch],
     ['launch-app', launchApp],
     ['hidden-app', hiddenApp],
+    ['keyboard-navigation', keyboardNavigation],
+    ['enter-activates', enterActivates],
+    ['shortcut-toggles', shortcutToggles],
+    ['click-outside', clickOutside],
+    ['monitors-changed', monitorsChanged],
+    ['shortcut-taken', shortcutTaken],
     ['enable-failure', enableFailure],
 ];
 

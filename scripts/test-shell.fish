@@ -120,7 +120,7 @@ touch $log
 
 env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
     XDG_CACHE_HOME=$tree/cache XDG_RUNTIME_DIR=$tree/runtime \
-    PATH=$PATH LANG=C.UTF-8 \
+    PATH=$PATH LANG=C.UTF-8 KOMPAS_TEST_LOG=$log \
     dbus-run-session -- fish (status filename) --inner $tree >$log 2>&1 &
 set runner_pid $last_pid
 

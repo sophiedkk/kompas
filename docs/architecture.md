@@ -402,15 +402,21 @@ The test extension covers:
 - rapid open and close toggles;
 - show and hide in one tick;
 - close on focus loss;
-- disable while open;
+- disable while open, which destroys the popup root, leaves no modal grab, returns `Main.actionMode` to `NORMAL` and removes the `kompas-toggle` binding;
 - an app search;
 - launching an app from its result row, which closes the popup and runs the app's `Exec` line;
 - a `NoDisplay=true` app staying out of the results;
+- Down, Up and Escape from a virtual keyboard device moving the selection and closing the popup;
+- Enter from a virtual keyboard device activating the selected result;
+- the toggle shortcut, pressed on a virtual keyboard device, closing the open popup in `POPUP` mode and opening it again;
+- a press from a virtual pointer device inside the box keeping the popup open, and one outside it closing the popup;
+- `monitors-changed` while the popup is open placing it on the primary monitor again, and the closed popup ignoring it;
+- a `kompas-toggle` binding that another owner already registered: Kompas logs a warning, runs without a shortcut and leaves that binding in place on `disable()`;
 - an `enable()` that throws, which leaves no popup and no actor behind.
 
-`make test` runs `scripts/test-shell.fish`. The script builds the zip, creates a `mktemp -d` tree and starts the shell under `dbus-run-session` in a clean `env -i` environment. Inside that session it installs Kompas from the zip with `gnome-extensions install --force`, copies the test extension (`tests/shell/kompas-test@local`, plain JavaScript, never shipped) the invented `tests/shell/kompas-test-app.desktop` and `kompas-hidden-app.desktop` into the throwaway `XDG_DATA_HOME`, writes a launch app whose `Exec` creates a marker file in the throwaway home, and sets `org.gnome.shell enabled-extensions` in the throwaway settings, Kompas first. The test extension waits for the shell's `startup-complete` signal, hides the overview, runs the checks and logs one `KOMPAS-TEST PASS <name>` or `KOMPAS-TEST FAIL <name>: <reason>` line per check, then `KOMPAS-TEST DONE`. Each check waits on a condition with a time limit. The script stops the shell it started when `DONE` appears or after 120 seconds, removes the tree (`--keep` keeps it) and exits non-zero on a failed check, a missing `DONE`, a `Clutter:ERROR`, `Bail out`, or a JavaScript error from an extension named `kompas*`. GNOME Shell loads an extension only when it is in that list and under `$XDG_DATA_HOME/gnome-shell/extensions/<uuid>/`.
+`make test` runs `scripts/test-shell.fish`. The script builds the zip, creates a `mktemp -d` tree and starts the shell under `dbus-run-session` in a clean `env -i` environment. Inside that session it installs Kompas from the zip with `gnome-extensions install --force`, copies the test extension (`tests/shell/kompas-test@local`, plain JavaScript, never shipped) the invented `tests/shell/kompas-test-app.desktop` and `kompas-hidden-app.desktop` into the throwaway `XDG_DATA_HOME`, writes a launch app whose `Exec` creates a marker file in the throwaway home, and sets `org.gnome.shell enabled-extensions` in the throwaway settings, Kompas first. It passes the log's path to the shell in `KOMPAS_TEST_LOG`, so the test extension can find a warning Kompas logged. The test extension waits for the shell's `startup-complete` signal, hides the overview, runs the checks and logs one `KOMPAS-TEST PASS <name>` or `KOMPAS-TEST FAIL <name>: <reason>` line per check, then `KOMPAS-TEST DONE`. Each check waits on a condition with a time limit. The script stops the shell it started when `DONE` appears or after 120 seconds, removes the tree (`--keep` keeps it) and exits non-zero on a failed check, a missing `DONE`, a `Clutter:ERROR`, `Bail out`, or a JavaScript error from an extension named `kompas*`. GNOME Shell loads an extension only when it is in that list and under `$XDG_DATA_HOME/gnome-shell/extensions/<uuid>/`.
 
-Ground: `--headless` selects Mutter's headless native backend (`src/core/meta-context-main.c`, Mutter 51.2), and `gnome-shell --help` on 51.2 lists every flag used; extension loading is in `js/ui/extensionSystem.js` (tag 51.2). No specification governs the harness layout: our own design.
+Ground: `--headless` selects Mutter's headless native backend (`src/core/meta-context-main.c`, Mutter 51.2), and `gnome-shell --help` on 51.2 lists every flag used; extension loading is in `js/ui/extensionSystem.js` (tag 51.2); the test extension creates its virtual keyboard and pointer with `Clutter.Seat.create_virtual_device`, as the on-screen keyboard in `js/ui/keyboard.js` (tag 51.2) does. No specification governs the harness layout: our own design.
 
 ### 13.3 Continuous integration
 
