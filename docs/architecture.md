@@ -390,7 +390,7 @@ Ground: `--headless` selects Mutter's headless native backend (`src/core/meta-co
 
 ### 13.3 Continuous integration
 
-GitHub Actions runs `make check` in the build container and the headless test in a Fedora container with GNOME Shell 51. No source says whether `gnome-shell --headless` starts on a GitHub-hosted runner; the prototype in #5 decides it. One required job named `conclusion` depends on all other jobs, so a failure in any of them fails the required check.
+GitHub Actions runs `make check` in the build container (job `check`). Job `shell` builds `dist/` in the same container, then runs `scripts/test-shell.fish --no-build` in a `fedora:45` container with GNOME Shell 51, which packs the zip with `make pack`. Mutter renders in software there, with no GPU. The container gets two things a desktop has: `/run/systemd/seats` is removed, because the image has that folder without a running systemd and `js/misc/loginManager.js` (tag 51.2) would then pick logind; and a system D-Bus is started for the shell's system-bus clients. Both steps live in the workflow, never in the harness, which must not start a system bus on a developer's machine. One required job named `conclusion` depends on all other jobs, so a failure in any of them fails the required check.
 
 Ground: No specification governs this: our own design.
 
