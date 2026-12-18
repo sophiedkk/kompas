@@ -176,7 +176,6 @@ async function disableWhileOpen() {
     assert(popup(), 'popup missing after re-enable');
 }
 
-// Calls enable() directly so the expected throw stays out of the shell's error log.
 const MEDIA_KEYS = 'org.gnome.settings-daemon.plugins.media-keys';
 const CUSTOM_PATH = `/${MEDIA_KEYS.replaceAll('.', '/')}/custom-keybindings/kompas-test/`;
 
@@ -237,6 +236,7 @@ async function extensionShortcutClash() {
     }
 }
 
+// Calls enable() directly so the expected throw stays out of the shell's error log.
 async function enableFailure() {
     assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
     await waitFor('Kompas to become inactive', () => kompas().state === ExtensionState.INACTIVE);
