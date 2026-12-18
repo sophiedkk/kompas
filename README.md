@@ -25,6 +25,7 @@ computer.
 ```sh
 make check     # type check, lint, format check, dead-code check, unit tests
 make install   # build the zip and install it with gnome-extensions
+make test      # run Kompas in a throwaway headless GNOME Shell (needs fish)
 ```
 
 GNOME Shell loads an extension's code once per session. After you install or
