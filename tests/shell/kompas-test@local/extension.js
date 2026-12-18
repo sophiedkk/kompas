@@ -663,6 +663,25 @@ async function rowLayout() {
     }
 }
 
+// The popup shows at most 8 results (MAX_RESULTS in src/sources/combined.ts).
+const MAX_ROWS = 8;
+
+async function eightRowsFit() {
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await searchFor(target, 'Kompas Test', APP_ID);
+        const row = rowFor(target, APP_ID);
+        await waitFor('the row to be laid out', () => row.has_allocation());
+        const maxHeight = findActor('kompas-results').get_theme_node().get_max_height();
+        assert(maxHeight > 0, `kompas-results has no max-height: ${maxHeight}`);
+        assert(MAX_ROWS * row.height <= maxHeight + 0.5, `${MAX_ROWS} rows of ${row.height} px exceed the list's max-height of ${maxHeight} px`);
+    } finally {
+        target.close();
+    }
+}
+
 async function windowAboveApp() {
     const { alpha, beta } = await requireTestWindows();
     const target = requirePopup();
@@ -826,6 +845,7 @@ const CHECKS = [
     ['window-search', windowSearch],
     ['window-by-app-name', windowByAppName],
     ['row-layout', rowLayout],
+    ['eight-rows-fit', eightRowsFit],
     ['window-above-app', windowAboveApp],
     ['window-enter', windowEnter],
     ['window-click', windowClick],

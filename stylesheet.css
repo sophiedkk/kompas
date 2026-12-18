@@ -1,35 +1,38 @@
+/* Sizes are in em so they follow the text scaling factor (docs/architecture.md section 5.2). */
 .kompas-box {
-    width: 36em;
-    spacing: 6px;
+    width: 40em;
+    padding: 1.25em 1.5em;
+    spacing: 1em;
 }
 
 .kompas-box .kompas-entry {
     margin: 0;
+    padding: 0.6em 0.9em;
+    font-size: 1.15em;
 }
 
-/* 8 rows of 3.25em each; rows carry no vertical padding or margin. */
+/* 8 rows of 3.75em each; rows carry no vertical padding or margin. */
 .kompas-results {
-    max-height: 26em;
+    max-height: 30em;
 }
 
 /* Fits a name line and a smaller description line. */
 .kompas-row {
-    height: 3.25em;
-    padding-top: 0;
-    padding-bottom: 0;
+    height: 3.75em;
+    padding: 0 1em;
     margin: 0;
 }
 
 .kompas-row-content {
-    spacing: 12px;
+    spacing: 0.9em;
 }
 
 .kompas-row-icon {
-    icon-size: 24px;
+    icon-size: 2em;
 }
 
 .kompas-row-kind {
-    icon-size: 16px;
+    icon-size: 1.1em;
 }
 
 .kompas-row-description {

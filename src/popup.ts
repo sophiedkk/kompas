@@ -117,7 +117,9 @@ export class Popup {
         });
         this.#entry = new St.Entry({
             name: 'kompas-entry',
-            style_class: 'search-entry kompas-entry',
+            // NOTE: the shell's search-entry class is always dark (%system_entry in
+            // gnome-shell-sass/_drawing.scss, tag 51.2); a plain StEntry follows the style.
+            style_class: 'kompas-entry',
             hint_text: _('Type to search'),
             can_focus: true,
             x_expand: true,
