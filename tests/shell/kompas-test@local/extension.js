@@ -682,6 +682,62 @@ async function eightRowsFit() {
     }
 }
 
+function ctrlEnter(keyboard) {
+    sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
+    tapKey(keyboard, Clutter.KEY_Return);
+    sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
+}
+
+function windowAppWindows() {
+    return Shell.AppSystem.get_default().lookup_app(WINDOW_APP_ID)?.get_windows() ?? [];
+}
+
+async function ctrlEnterNewWindow() {
+    const { alpha, beta } = await requireTestWindows();
+    const before = windowAppWindows();
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await searchFor(target, 'Kompas Window App', WINDOW_APP_ID);
+            const index = target.resultIds.indexOf(WINDOW_APP_ID);
+            for (let step = 0; step < index; step++) tapKey(keyboard, Clutter.KEY_Down);
+            await waitFor(`row ${index} to be selected`, () => selectedRow() === index);
+            ctrlEnter(keyboard);
+            await waitFor('Ctrl+Enter to close the popup', () => !target.isOpen);
+            await waitFor('the running app to open another window', () => windowAppWindows().length > before.length, CLIENT_LIMIT_MS);
+        });
+    } finally {
+        target.close();
+        // The client opens its two titled windows again; the later checks expect one of each.
+        const extra = windowAppWindows().filter((window) => window !== alpha && window !== beta);
+        for (const window of extra) window.delete(global.get_current_time());
+        await waitFor('the extra windows to close', () => windowAppWindows().every((window) => window === alpha || window === beta), CLIENT_LIMIT_MS);
+    }
+}
+
+async function ctrlEnterWindow() {
+    const { alpha, beta } = await requireTestWindows();
+    await focusWindow(alpha);
+    const before = windowAppWindows().length;
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await searchFor(target, 'Window Beta', windowResultId(beta));
+            assert(target.resultIds[0] === windowResultId(beta), `results: [${[...target.resultIds].join(', ')}]`);
+            ctrlEnter(keyboard);
+            await waitFor('Ctrl+Enter to close the popup', () => !target.isOpen);
+            await waitFor('the Beta window to have focus', () => global.display.focus_window === beta);
+            assert(windowAppWindows().length === before, 'Ctrl+Enter on a window result opened a window');
+        });
+    } finally {
+        target.close();
+    }
+}
+
 async function windowAboveApp() {
     const { alpha, beta } = await requireTestWindows();
     const target = requirePopup();
@@ -848,6 +904,8 @@ const CHECKS = [
     ['eight-rows-fit', eightRowsFit],
     ['window-above-app', windowAboveApp],
     ['window-enter', windowEnter],
+    ['ctrl-enter-window', ctrlEnterWindow],
+    ['ctrl-enter-new-window', ctrlEnterNewWindow],
     ['window-click', windowClick],
     ['window-workspace', windowWorkspace],
     ['overview-hides', overviewHides],

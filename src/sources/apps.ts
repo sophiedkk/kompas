@@ -4,7 +4,7 @@ import Shell from 'gi://Shell';
 
 import { type AppCandidate, matchApps } from '../lib/match.js';
 import { programName } from '../lib/program.js';
-import type { ResultItem } from '../popup.js';
+import type { ActivationMode, ResultItem } from '../popup.js';
 
 interface Entry {
     readonly candidate: AppCandidate;
@@ -31,6 +31,24 @@ function toEntry(info: Gio.AppInfo): Entry | null {
 // TODO(#26): @girs types lookup_app as non-null, but it returns NULL for an unknown id.
 function lookupApp(system: Shell.AppSystem, id: string): Shell.App | null {
     return system.lookup_app(id);
+}
+
+// NOTE: shell-app.c (tag 51.2): activate() launches a stopped app and raises the newest
+// window of a running one. A new window follows AppIcon.activate in js/ui/appDisplay.js:
+// only for a running app that can_open_new_window(), else activate().
+function activateApp(app: Shell.App, mode: ActivationMode): void {
+    switch (mode) {
+        case 'default':
+            app.activate();
+            return;
+        case 'new-window':
+            if (app.state === Shell.AppState.RUNNING && app.can_open_new_window()) {
+                app.open_new_window(-1);
+            } else {
+                app.activate();
+            }
+            return;
+    }
 }
 
 /** Installed apps from `Shell.AppSystem`, filtered by `should_show()` (docs/architecture.md section 6.1). */
@@ -81,10 +99,9 @@ export class AppSource {
             name,
             description: entry?.description ?? null,
             gicon: entry?.icon ?? null,
-            activate(): void {
-                // NOTE: shell-app.c (51.2) shell_app_activate launches a stopped app and raises
-                // the newest window of a running one; lookup_app returns NULL for an unknown id.
-                lookupApp(system, id)?.activate();
+            activate(mode: ActivationMode): void {
+                const app = lookupApp(system, id);
+                if (app !== null) activateApp(app, mode);
             },
         };
     }

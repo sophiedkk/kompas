@@ -109,6 +109,7 @@ export class WindowSource {
             description: candidate.appName,
             appId: candidate.appId,
             gicon: entries.get(candidate.id)?.icon ?? null,
+            // A window has no second way to open, so Ctrl changes nothing.
             activate(): void {
                 // The window may have closed since the search, so it is looked up again.
                 const window = listWindows().find((open) => resultId(open) === candidate.id);

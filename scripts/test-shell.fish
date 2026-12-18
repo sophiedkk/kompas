@@ -26,8 +26,9 @@ function install_into_tree --argument-names tree
     printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Launch App' \
         "Exec=touch $tree/home/kompas-launched" >$tree/data/applications/kompas-launch-app.desktop
     # The window app runs a Gtk 4 client from the tree; cairo rendering needs no GPU.
+    # SingleMainWindow=false lets the shell open a new window of the running client.
     cp $root/tests/shell/kompas-test-window.js $tree/data/; or return 1
-    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Window App' \
+    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Window App' SingleMainWindow=false \
         "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-test-window.js" \
         >$tree/data/applications/local.kompas.TestWindow.desktop
 end

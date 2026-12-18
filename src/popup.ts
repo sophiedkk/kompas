@@ -10,6 +10,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { moveSelection } from './lib/selection.js';
 
+/** How a result is activated: Enter or a click, or the same with Ctrl held. */
+export type ActivationMode = 'default' | 'new-window';
+
 /** What a result stands for; each kind has its own symbolic icon on the row. */
 export type ResultKind = 'app' | 'window';
 
@@ -20,7 +23,7 @@ export interface ResultItem {
     /** The second line of the row, or null for a one-line row. */
     readonly description: string | null;
     readonly gicon: Gio.Icon | null;
-    activate(): void;
+    activate(mode: ActivationMode): void;
 }
 
 // NOTE: both names ship in adwaita-icon-theme 51.0, the theme the shell falls back to.
@@ -41,6 +44,20 @@ type State = 'closed' | 'open' | 'closing';
 
 // 70% of full opacity; no specification governs this: our own design.
 const DESCRIPTION_OPACITY = 178;
+
+// TODO(#26): @girs types get_current_event as non-null, but it returns NULL when no event
+// is being handled (clutter-event.c, Mutter 51.2).
+function currentEvent(): Clutter.Event | null {
+    return Clutter.get_current_event();
+}
+
+// NOTE: AppIcon.activate in js/ui/appDisplay.js (tag 51.2) reads Ctrl from the current
+// event the same way, for a key press and a click alike.
+function activationMode(): ActivationMode {
+    const event = currentEvent();
+    const ctrl = event !== null && (event.get_state() & Clutter.ModifierType.CONTROL_MASK) !== 0;
+    return ctrl ? 'new-window' : 'default';
+}
 
 const ENTER_KEYS: readonly number[] = [
     Clutter.KEY_Return,
@@ -327,7 +344,7 @@ export class Popup {
         // NOTE: js/ui/environment.js (tag 51.2) registers Clutter.Actor as destroyable,
         // so destroying a row on the next render disconnects its handler.
         this.#signals.connectToOwned(row, 'clicked', () => {
-            this.#activate(index);
+            this.#activate(index, activationMode());
         });
         return row;
     }
@@ -350,13 +367,13 @@ export class Popup {
         else if (box.y2 > top + page) adjustment.value = box.y2 - page;
     }
 
-    #activate(index: number): void {
+    #activate(index: number, mode: ActivationMode): void {
         const item = this.#items[index];
         if (item === undefined) return;
         // NOTE: docs/architecture.md section 5.5: closing first lets the activated
         // window keep the focus that popModal would otherwise restore.
         this.close();
-        item.activate();
+        item.activate(mode);
         // NOTE: docs/architecture.md section 7.1: activateWindow in js/ui/main.js (tag 51.2)
         // hides the overview too; hide() returns at once when it is not shown.
         Main.overview.hide();
@@ -374,7 +391,7 @@ export class Popup {
             return Clutter.EVENT_STOP;
         }
         if (ENTER_KEYS.includes(symbol)) {
-            this.#activate(this.#selected);
+            this.#activate(this.#selected, activationMode());
             return Clutter.EVENT_STOP;
         }
         return Clutter.EVENT_PROPAGATE;
