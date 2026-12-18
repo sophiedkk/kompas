@@ -610,6 +610,55 @@ async function windowByAppName() {
     }
 }
 
+function rowFor(target, id) {
+    const index = target.resultIds.indexOf(id);
+    const row = findActors('kompas-row')[index];
+    assert(row, `no kompas-row actor for ${id}`);
+    return row;
+}
+
+function childNamed(actor, name) {
+    if (actor.name === name) return actor;
+    for (const child of actor.get_children()) {
+        const found = childNamed(child, name);
+        if (found) return found;
+    }
+    return null;
+}
+
+function rowParts(target, id) {
+    const row = rowFor(target, id);
+    return {
+        kind: childNamed(row, 'kompas-row-kind')?.icon_name ?? null,
+        description: childNamed(row, 'kompas-row-description')?.text ?? null,
+    };
+}
+
+async function rowLayout() {
+    const { alpha } = await requireTestWindows();
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await searchFor(target, 'Kompas Window', windowResultId(alpha));
+        await searchFor(target, 'Kompas Window', WINDOW_APP_ID);
+        const window = rowParts(target, windowResultId(alpha));
+        const app = rowParts(target, WINDOW_APP_ID);
+        assert(window.kind !== null && app.kind !== null, `kind icons: window ${window.kind}, app ${app.kind}`);
+        assert(window.kind !== app.kind, `window and app rows share the kind icon ${window.kind}`);
+        assert(window.description === 'Kompas Window App', `window row line 2: ${window.description}`);
+        // The window app's desktop file has no Comment, so its row has one line.
+        assert(app.description === null, `app row without a comment has line 2: ${app.description}`);
+
+        await searchFor(target, 'Kompas Test App', APP_ID);
+        const described = rowParts(target, APP_ID);
+        const comment = 'Invented application for the headless shell test';
+        assert(described.description === comment, `app row line 2: ${described.description}`);
+    } finally {
+        target.close();
+    }
+}
+
 async function windowAboveApp() {
     const { alpha, beta } = await requireTestWindows();
     const target = requirePopup();
@@ -772,6 +821,7 @@ const CHECKS = [
     ['enable-failure', enableFailure],
     ['window-search', windowSearch],
     ['window-by-app-name', windowByAppName],
+    ['row-layout', rowLayout],
     ['window-above-app', windowAboveApp],
     ['window-enter', windowEnter],
     ['window-click', windowClick],

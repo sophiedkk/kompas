@@ -10,11 +10,27 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { moveSelection } from './lib/selection.js';
 
+/** What a result stands for; each kind has its own symbolic icon on the row. */
+export type ResultKind = 'app' | 'window';
+
 export interface ResultItem {
     readonly id: string;
+    readonly kind: ResultKind;
     readonly name: string;
+    /** The second line of the row, or null for a one-line row. */
+    readonly description: string | null;
     readonly gicon: Gio.Icon | null;
     activate(): void;
+}
+
+// NOTE: both names ship in adwaita-icon-theme 51.0, the theme the shell falls back to.
+function kindIconName(kind: ResultKind): string {
+    switch (kind) {
+        case 'app':
+            return 'window-new-symbolic';
+        case 'window':
+            return 'focus-windows-symbolic';
+    }
 }
 
 export interface ResultSource {
@@ -22,6 +38,9 @@ export interface ResultSource {
 }
 
 type State = 'closed' | 'open' | 'closing';
+
+// 70% of full opacity; no specification governs this: our own design.
+const DESCRIPTION_OPACITY = 178;
 
 const ENTER_KEYS: readonly number[] = [
     Clutter.KEY_Return,
@@ -251,6 +270,14 @@ export class Popup {
         });
         content.add_child(
             new St.Icon({
+                icon_name: kindIconName(item.kind),
+                name: 'kompas-row-kind',
+                style_class: 'kompas-row-kind',
+                y_align: Clutter.ActorAlign.CENTER,
+            }),
+        );
+        content.add_child(
+            new St.Icon({
                 gicon: item.gicon,
                 fallback_icon_name: 'application-x-executable',
                 name: 'kompas-row-icon',
@@ -258,14 +285,35 @@ export class Popup {
                 y_align: Clutter.ActorAlign.CENTER,
             }),
         );
-        content.add_child(
+        const text = new St.BoxLayout({
+            name: 'kompas-row-text',
+            style_class: 'kompas-row-text',
+            orientation: Clutter.Orientation.VERTICAL,
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        // NOTE: an St.Label ellipsizes at the end and does not wrap (st-label.c, tag 51.2),
+        // so each line stays one line.
+        text.add_child(
             new St.Label({
                 text: item.name,
                 name: 'kompas-row-name',
                 style_class: 'kompas-row-name',
-                y_align: Clutter.ActorAlign.CENTER,
             }),
         );
+        if (item.description !== null && item.description !== '') {
+            text.add_child(
+                new St.Label({
+                    text: item.description,
+                    name: 'kompas-row-description',
+                    style_class: 'kompas-row-description',
+                    // NOTE: St CSS has no opacity property (st-theme-node.c, tag 51.2), and a
+                    // fixed colour would ignore the theme, so the line is dimmed here.
+                    opacity: DESCRIPTION_OPACITY,
+                }),
+            );
+        }
+        content.add_child(text);
         const row = new St.Button({
             name: 'kompas-row',
             style_class: 'popup-menu-item kompas-row',

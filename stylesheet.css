@@ -7,13 +7,14 @@
     margin: 0;
 }
 
-/* 8 rows of 2.5em each; rows carry no vertical padding or margin. */
+/* 8 rows of 3.25em each; rows carry no vertical padding or margin. */
 .kompas-results {
-    max-height: 20em;
+    max-height: 26em;
 }
 
+/* Fits a name line and a smaller description line. */
 .kompas-row {
-    height: 2.5em;
+    height: 3.25em;
     padding-top: 0;
     padding-bottom: 0;
     margin: 0;
@@ -25,4 +26,12 @@
 
 .kompas-row-icon {
     icon-size: 24px;
+}
+
+.kompas-row-kind {
+    icon-size: 16px;
+}
+
+.kompas-row-description {
+    font-size: 0.85em;
 }

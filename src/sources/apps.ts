@@ -8,6 +8,7 @@ import type { ResultItem } from '../popup.js';
 
 interface Entry {
     readonly candidate: AppCandidate;
+    readonly description: string | null;
     readonly icon: Gio.Icon | null;
 }
 
@@ -23,7 +24,8 @@ function toEntry(info: Gio.AppInfo): Entry | null {
         keywords,
         executable: programName(info.get_commandline()),
     };
-    return { candidate, icon: info.get_icon() };
+    // NOTE: for a desktop file get_description() is its Comment key (gdesktopappinfo.c, GLib 2.90.2).
+    return { candidate, description: info.get_description(), icon: info.get_icon() };
 }
 
 // TODO(#26): @girs types lookup_app as non-null, but it returns NULL for an unknown id.
@@ -72,10 +74,13 @@ export class AppSource {
     private toItem(candidate: AppCandidate): ResultItem {
         const system = this.system;
         const { id, name } = candidate;
+        const entry = this.entries.get(id);
         return {
             id,
+            kind: 'app',
             name,
-            gicon: this.entries.get(id)?.icon ?? null,
+            description: entry?.description ?? null,
+            gicon: entry?.icon ?? null,
             activate(): void {
                 // NOTE: shell-app.c (51.2) shell_app_activate launches a stopped app and raises
                 // the newest window of a running one; lookup_app returns NULL for an unknown id.

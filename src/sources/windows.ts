@@ -104,7 +104,9 @@ export class WindowSource {
         const candidates = Array.from(entries.values(), (entry) => entry.candidate);
         return matchWindows(query, candidates, limit).map((candidate) => ({
             id: candidate.id,
+            kind: 'window',
             name: candidate.title,
+            description: candidate.appName,
             appId: candidate.appId,
             gicon: entries.get(candidate.id)?.icon ?? null,
             activate(): void {

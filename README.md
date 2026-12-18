@@ -16,6 +16,7 @@ each release brings. Built so far:
 - **Popup and shortcut:** Super+/ opens a popup with a search entry, and Escape, Super+/ again or a click outside closes it.
 - **App results:** type part of an app's name, a keyword or its program name, move with Up and Down, and press Enter or click to open it.
 - **Window results:** type part of an open window's title or its app's name, and press Enter or click to switch to that window, on any workspace. A matching window sits right above its app.
+- **Result rows:** a small icon at the start of each row tells a window from an app, and a second line shows the window's app or the app's description.
 
 ## Build and install
 
