@@ -14,7 +14,9 @@ Kompas gives GNOME Shell one popup for launching apps, switching windows, using 
 - **Target:** GNOME Shell 51 only (`"shell-version": ["51"]` in `metadata.json`)
 - **Session mode:** the user session only. `metadata.json` has no `session-modes` key, so Kompas is disabled while the screen is locked.
 
-Ground: the `uuid`, `shell-version` and `session-modes` fields, and `user` as the default session mode, are defined in the extension anatomy at <https://gjs.guide/extensions/overview/anatomy.html>. The name, license and single target version are our own design.
+`metadata.json` has `uuid`, `name`, `description`, `shell-version`, `url`, `settings-schema` (`org.gnome.shell.extensions.kompas`) and `gettext-domain` (the UUID). It has no `version` key, which extensions.gnome.org sets, and no `session-modes`, which the review guidelines say to drop for a user-only extension.
+
+Ground: the `uuid`, `shell-version` and `session-modes` fields, and `user` as the default session mode, are defined in the extension anatomy at <https://gjs.guide/extensions/overview/anatomy.html>; the rules for the other keys are in <https://gjs.guide/extensions/review-guidelines/review-guidelines.html>. GNOME Shell matches each `shell-version` entry as a prefix, so `"51"` covers every 51.x release (`js/ui/extensionSystem.js`, tag 51.2). The name, license and single target version are our own design.
 
 ### 1.2 Why Kompas exists
 
@@ -39,8 +41,9 @@ Ground: No specification governs this: our own design.
 Decisions cite one of these grounds, or say that no specification governs them.
 
 - **GNOME Shell source at tag 51.2** (<https://gitlab.gnome.org/GNOME/gnome-shell>), cited by path, for example `js/ui/overview.js`. Tag 51.2 matches the installed `gnome-shell-51.2` package.
+- **Mutter source at tag 51.2** (<https://gitlab.gnome.org/GNOME/mutter>) for keybindings, grabs and the headless backend, and **GLib** (<https://gitlab.gnome.org/GNOME/glib>) for `GDesktopAppInfo`.
 - **GJS guide for extensions** (<https://gjs.guide/extensions/>): anatomy, the review guidelines, translations and preferences.
-- **Desktop Entry Specification** (<https://specifications.freedesktop.org/desktop-entry-spec/latest/>).
+- **Desktop Entry Specification** (<https://specifications.freedesktop.org/desktop-entry/latest/>).
 - **SearchProvider2 interface XML** in GNOME Shell: `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml`.
 
 The record cites no internal document or other extension as an authority.
@@ -94,16 +97,17 @@ Ground: No specification governs this: our own design.
 
 ### 4.1 Enable and disable
 
-`enable()` creates every object, connects every signal and adds every main loop source. `disable()` undoes all of `enable()`: after it returns, nothing of Kompas runs. Module scope and the `Extension` constructor create nothing.
+`enable()` creates every object, connects every signal and adds every main loop source. `disable()` undoes all of `enable()`: after it returns, nothing of Kompas runs. Module scope and the `Extension` constructor create no GObject (no `Gio.Settings`, no `St` widget) and connect no signal. Static data and built-in types such as `Map` are allowed, and anything they hold is cleared in `disable()`.
 
 Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines/review-guidelines.html> require that an extension creates nothing before `enable()` and that `disable()` destroys every object, disconnects every signal and removes every main loop source.
 
 ### 4.2 Resources that `disable()` releases
 
-- Every signal connects with `connectObject(..., tracker)` and disconnects through the tracker.
+- Every signal connects with `emitter.connectObject(..., tracker)` and disconnects with `emitter.disconnectObject(tracker)` for each emitter (section 4.3).
 - Every actor Kompas adds is destroyed.
 - Every `GLib.timeout_add` and `GLib.idle_add` source is removed.
 - The shortcut is removed with `Main.wm.removeKeybinding(name)`.
+- The popup's modal grab is released, and the popup is removed from the chrome before it is destroyed (section 5.5).
 
 Ground: `Main.wm.addKeybinding` and `removeKeybinding` are in `js/ui/windowManager.js` (tag 51.2). `removeKeybinding` calls `allowKeybinding(name, Shell.ActionMode.NONE)` when the display removes the binding, so Kompas does not call `allowKeybinding` itself for a binding it added this way.
 
@@ -111,15 +115,18 @@ Ground: `Main.wm.addKeybinding` and `removeKeybinding` are in `js/ui/windowManag
 
 One tracker holds signals that live as long as the extension. A second holds signals that live only while the popup is open. Closing the popup disconnects only the second.
 
-Ground: No specification governs this: our own design. A single shared tracker disconnected the extension's long-lived signals on every close in the Search Light fork.
+A tracker is a plain object. The shell's `connectObject` and `disconnectObject` work per emitter: `emitter.disconnectObject(tracker)` disconnects that emitter's signals for the tracker, and there is no call that disconnects every emitter at once. So each module that connects a signal also keeps the list of emitters it connected and disconnects each one. Kompas does not use the shell's `TransientSignalHolder`, because it lives in the internal module `js/misc/signalTracker.js`.
+
+Ground: `connectObject` and `disconnectObject` in `js/misc/signalTracker.js` (tag 51.2). No specification governs the two trackers or the plain object: our own design. A single shared tracker disconnected the extension's long-lived signals on every close in the Search Light fork.
 
 ### 4.4 Re-entrant handlers and state
 
 - A handler for input or key focus changes no actors when the change can re-enter the same handler. It marks the state first, disconnects the handler, and then changes the actors, or it defers the change to an idle callback.
 - `show()` and `hide()` are safe in any order, including both in the same tick.
 - `hide()` commits the "hidden" state before it animates, so a second call returns at once.
+- The popup's state (`closed`, `open`, `closing`) is a UI state, not a lifecycle guard. The gjs.guide best practices advise against flags like `_destroyed` that guard against improper lifecycle calls: an object is destroyed once and set to null afterwards, and Kompas follows that.
 
-Ground: No specification governs this: our own design. The rules come from the shell abort recorded in section 1.2.
+Ground: <https://gjs.guide/extensions/review-guidelines/best-practices.html> for lifecycle flags. No specification governs the popup state: our own design, from the shell abort recorded in section 1.2.
 
 ### 4.5 Timers
 
@@ -138,9 +145,9 @@ Ground: for signal names, `js/ui/overview.js` (tag 51.2). For logging, no specif
 
 ### 5.1 Own widgets, no overview actors
 
-The popup is a tree of Kompas's own `St` widgets in `Main.uiGroup`. Kompas never reparents `Main.overview.searchEntry` or the search controller, and never overrides a `Main.overview` method or `SearchResult.prototype`.
+The popup is a tree of Kompas's own `St` widgets. It is added with `Main.layoutManager.addTopChrome(actor)` and removed with `Main.layoutManager.removeChrome(actor)` before it is destroyed, so the input region follows its size and visibility. Kompas never reparents `Main.overview.searchEntry` or the search controller, and never overrides a `Main.overview` method or `SearchResult.prototype`.
 
-Ground: the failures in section 1.2. No specification governs this: our own design.
+Ground: `addTopChrome` and `removeChrome` in `js/ui/layout.js` (tag 51.2); `Main.uiGroup` is only an alias that older code still uses (`js/ui/main.js`). No specification governs the rule against overview actors: our own design, from the failures in section 1.2.
 
 ### 5.2 Look
 
@@ -150,25 +157,31 @@ Ground: No specification governs this: our own design.
 
 ### 5.3 Position
 
-The popup sits horizontally centred in the upper third of the primary monitor, read from `Main.layoutManager.primaryMonitor` (`js/ui/layout.js`, tag 51.2). The entry keeps its position and the results grow downward.
+The popup sits horizontally centred in the upper third of the primary monitor, read from `Main.layoutManager.primaryMonitor` (`js/ui/layout.js`, tag 51.2) each time it opens. That property is null when there is no monitor, and then the popup does not open. While it is open, the popup tracker listens to `monitors-changed` on the layout manager and moves the popup. The entry keeps its position and the results grow downward.
 
 Ground: No specification governs this: our own design.
 
 ### 5.4 Shortcut
 
-The shortcut is the GSettings key `toggle-shortcut` with the default `<Super>slash`. Kompas registers it with `Main.wm.addKeybinding(name, settings, flags, modes, handler)` and the flag `Meta.KeyBindingFlags.IGNORE_AUTOREPEAT`, so holding the key toggles the popup once.
+The shortcut is the GSettings key `kompas-toggle` with the default `['<Super>slash']`. Kompas registers it with `Main.wm.addKeybinding(name, settings, flags, modes, handler)` and the flag `Meta.KeyBindingFlags.IGNORE_AUTOREPEAT`, so holding the key toggles the popup once.
+
+`modes` is `Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP`. The shell blocks a binding unless its modes include the current `Main.actionMode`, so a mode missing from this list blocks the shortcut in that state. `POPUP` is the mode the open popup sets (section 5.5), which lets the same shortcut close it.
+
+The binding name is global to the compositor, so it carries the `kompas-` prefix. `addKeybinding` returns `Meta.KeyBindingAction.NONE` when the name is already registered; Kompas then logs the failure and runs without a shortcut.
 
 Only one of Kompas and Search Light can be enabled at a time, because both default to `<Super>slash`.
 
-Ground: the `addKeybinding` signature is in `js/ui/windowManager.js` (tag 51.2), and the same file registers the shell's own keybindings with `IGNORE_AUTOREPEAT`. No specification governs the default key or the single-extension rule: our own design.
+Ground: the `addKeybinding` signature and `_filterKeybinding` are in `js/ui/windowManager.js` (tag 51.2), and the same file registers the shell's own keybindings with `IGNORE_AUTOREPEAT`. Mutter rejects a name that is already registered (`meta_prefs_add_keybinding`, `src/core/prefs.c`, Mutter 51.2). No specification governs the default key or the single-extension rule: our own design.
 
 ### 5.5 Opening and closing
 
-The popup closes on Escape, on the shortcut pressed again, and on a click outside it. After it closes, focus returns to the window that had focus before it opened. Kompas stores that window when the popup opens.
+The popup closes on Escape, on the shortcut pressed again, and on a click outside it. The popup's root is a reactive actor that covers the primary monitor, and a button press on it outside the visible box closes the popup.
 
-While open, the popup holds a modal grab through `Main.pushModal` and releases it with `Main.popModal` (`js/ui/main.js`, tag 51.2). Open, close and the grab follow the rules in section 4.4.
+While open, the popup holds a modal grab: `Main.pushModal(root, {actionMode: Shell.ActionMode.POPUP})`. The default action mode `NONE` would block every global keybinding, the toggle shortcut included. `pushModal` returns a `Clutter.Grab`, and Kompas passes it to `Main.popModal(grab)`. `popModal` throws on a grab that is already popped, and `pushModal` pops the grab itself when the actor is destroyed, so Kompas clears its grab field before it pops and pops only when the field is set. `pushModal` focuses the actor it gets, so the entry calls `grab_key_focus()` after the push. Open, close and the grab follow the rules in section 4.4.
 
-Ground: `pushModal` and `popModal` exist in `js/ui/main.js` (tag 51.2). No specification governs the closing behaviour or focus return: our own design.
+Focus: closing without a result restores the previous key focus, which `popModal` and Mutter do after the grab ends. Kompas stores no window to refocus. When a result activates a window, that window gets the focus.
+
+Ground: `pushModal` and `popModal` in `js/ui/main.js` (tag 51.2); the full-monitor reactive actor of `js/ui/modalDialog.js`; Mutter restores the focus queued during a grab (`src/core/display.c`, Mutter 51.2). No specification governs the closing behaviour: our own design.
 
 ### 5.6 Keyboard and mouse
 
@@ -184,17 +197,19 @@ Ground: No specification governs this: our own design.
 
 ### 5.8 Translations
 
-Kompas is in English. Every user-visible string goes through gettext, using the `gettext`, `ngettext` and `pgettext` functions that the `Extension` class provides and the `gettext-domain` key in `metadata.json`.
+Kompas is in English. Every user-visible string goes through gettext with the `gettext-domain` key in `metadata.json`. Strings are marked in adapter modules only: the shell's `gettext`, `ngettext` and `pgettext` find the calling extension from the call stack and throw outside an extension, so the plain modules of section 3.3 return values and the adapters turn them into text. The extension imports the functions from `resource:///org/gnome/shell/extensions/extension.js`, and `prefs.js` from `resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js`.
 
-Ground: <https://gjs.guide/extensions/development/translations.html>, and the `gettext` exports in `js/extensions/extension.js` (tag 51.2).
+Ground: <https://gjs.guide/extensions/development/translations.html>, and the `gettext` exports in `js/extensions/extension.js` and `js/extensions/sharedInternals.js` (tag 51.2).
 
 ## 6. Query engine and result sources
 
 ### 6.1 Apps
 
-App results come from `Shell.AppSystem` and the apps' `Gio.DesktopAppInfo`. Typed text matches the app name, the keywords and the executable. Matching and ordering are plain TypeScript with no GNOME imports.
+App results come from `Shell.AppSystem` and the apps' `Gio.DesktopAppInfo`. `get_installed()` returns every app without filtering, so the adapter keeps an app only when `appInfo.should_show()` is true. For a desktop file that excludes `NoDisplay=true` and applies `OnlyShowIn` and `NotShowIn` against `XDG_CURRENT_DESKTOP`. GIO skips `Hidden=true` files when it loads them. Parental controls are not applied.
 
-Ground: the keys `Name`, `Keywords` and `Exec` are defined in the Desktop Entry Specification, section 6 (recognized keys) and section 7 (the Exec key). `NoDisplay` apps are not shown, as the same section defines it. No specification governs the matching rules: our own design.
+Typed text matches the app name, the keywords and the program name. The program name comes from `get_executable()`, not the raw `Exec` string, which carries field codes such as `%u`. Matching and ordering are plain TypeScript with no GNOME imports, and they get the filtered list from the adapter.
+
+Ground: `src/shell-app-system.c` (GNOME Shell 51.2) for `get_installed()`; `g_desktop_app_info_should_show` in `gio/gdesktopappinfo.c` (GLib 2.86); the keys `Name`, `Keywords`, `NoDisplay`, `Hidden`, `OnlyShowIn` and `NotShowIn` in the Desktop Entry Specification, section 6, and the field codes in section 7. No specification governs the matching rules or skipping parental controls: our own design.
 
 ### 6.2 Windows
 
@@ -278,9 +293,9 @@ Ground: No specification governs this: our own design.
 
 ### 9.1 Keys
 
-The schema `org.gnome.shell.extensions.kompas` holds the shortcut (`toggle-shortcut`), the empty state (`empty-state`) and the maximum number of results (`max-results`). The settings are read with `Extension.getSettings()`, which loads the schema from the extension's `schemas/` folder.
+The schema `org.gnome.shell.extensions.kompas` has the path `/org/gnome/shell/extensions/kompas/` and lives in `schemas/org.gnome.shell.extensions.kompas.gschema.xml`. It holds the shortcut (`kompas-toggle`, type `as`), the empty state (`empty-state`) and the maximum number of results (`max-results`). Mutter requires a keybinding key to be a string array, and a key missing from the schema aborts the shell, so the schema and the code use one constant for the name. The settings are read with `Extension.getSettings()`, which loads the schema from the extension's `schemas/` folder.
 
-Ground: `getSettings(schema)` is in `js/extensions/sharedInternals.js` (tag 51.2), and the schema layout follows <https://gjs.guide/extensions/development/preferences.html>.
+Ground: `getSettings()` reads the schema id from `settings-schema` in `metadata.json` (`js/extensions/sharedInternals.js`, tag 51.2); `meta_display_add_keybinding` in `src/core/keybindings.c` (Mutter 51.2) requires the string array; the schema id, path and file name follow <https://gjs.guide/extensions/review-guidelines/review-guidelines.html> and <https://gjs.guide/extensions/development/preferences.html>.
 
 ### 9.2 Preferences window
 
@@ -321,9 +336,11 @@ Ground: extensions are JavaScript modules, as described at <https://gjs.guide/ex
 
 ### 12.2 Compile and types
 
-esbuild compiles the TypeScript to ES modules that GNOME Shell loads. Type definitions come from the `@girs` packages, starting with `@girs/gnome-shell`.
+esbuild transpiles each TypeScript file to one JavaScript file with the same path under `dist/`: no bundling, no minification, no renaming. The zip keeps the source layout, so the code you read in the zip is the code in the repository. `gi://`, `resource://` and the GJS built-in modules stay as imports. `extension.js` and `prefs.js` are separate entry points, and a module that `prefs.js` imports never imports `St`, `Clutter`, `Meta` or `Shell`. `gnome-extensions pack` takes `extension.js`, `metadata.json`, `prefs.js`, the stylesheet and the schemas by default, so every other file is listed with `--extra-source`.
 
-Ground: No specification governs this: our own design.
+Type definitions come from the `@girs` packages, starting with `@girs/gnome-shell`. TypeScript is pinned to the newest release that typescript-eslint supports.
+
+Ground: the review guidelines (<https://gjs.guide/extensions/review-guidelines/review-guidelines.html>) ask for transpiled TypeScript that stays readable and unminified, and keep `Clutter`, `Meta`, `St` and `Shell` out of preferences; <https://gjs.guide/extensions/development/typescript.html>; the default file list in `subprojects/extensions-tool/src/command-pack.c` (tag 51.2). Kompas is not published on extensions.gnome.org (section 1.3), so these rules are its quality bar. No specification governs per-file output: our own design.
 
 ### 12.3 Quality tools
 
@@ -333,15 +350,17 @@ Ground: No specification governs this: our own design.
 - **knip:** reports unused files, exports and dependencies, and the check fails on any.
 - **Vitest:** runs the unit tests of code with no GNOME imports.
 
+Some `@girs` types are `any`, for example `Main.pushModal`, which the `no-unsafe-*` rules reject. `src/shell-types.d.ts` narrows each such gap to the type the shell source shows, with a `NOTE:` citing the source and a `TODO(#N)` for the upstream fix (#23).
+
 `make check` runs all of these and exits non-zero when one fails. Versions are pinned in `package.json` and `package-lock.json`, and Dependabot proposes updates.
 
 Ground: No specification governs this: our own design.
 
 ### 12.4 Container
 
-All Node tooling runs in a Podman container whose `Containerfile` pins the Node version. No Node or npm package is installed on the host. The `Makefile` has the targets `build`, `check`, `zip`, `install` and `test`. `make install` installs the zip with `gnome-extensions install --force`.
+All Node tooling runs in a Podman container whose `Containerfile` pins the Node version. No Node or npm package is installed on the host. The `Makefile` has the targets `build`, `check`, `zip`, `install` and `test`. `make install` installs the zip with `gnome-extensions install --force`, which also compiles the schemas. The running shell keeps the old code, because it imports an extension module once per process: you see a change after you log out and back in, or in the headless harness (section 13.2). Any step that copies extension files by hand also runs `glib-compile-schemas --strict` on `schemas/`.
 
-Ground: No specification governs this: our own design.
+Ground: `subprojects/extensions-tool/src/command-install.c` and `js/ui/extensionSystem.js` (tag 51.2). No specification governs the container: our own design.
 
 ## 13. Testing
 
@@ -361,11 +380,13 @@ The test extension covers:
 - disable while open;
 - an app search.
 
-Ground: the shell has a headless backend (`global.backend.is_headless()` in `js/ui/main.js`, tag 51.2). No specification governs the harness layout: our own design.
+The throwaway `XDG_DATA_HOME` holds Kompas and the test extension, installed with `gnome-extensions install` or copied with compiled schemas (section 12.4), and the script sets `org.gnome.shell enabled-extensions` in the throwaway settings before it starts the shell. GNOME Shell loads an extension only when it is in that list and under `$XDG_DATA_HOME/gnome-shell/extensions/<uuid>/`.
+
+Ground: `--headless` selects Mutter's headless native backend (`src/core/meta-context-main.c`, Mutter 51.2), and `gnome-shell --help` on 51.2 lists every flag used; extension loading is in `js/ui/extensionSystem.js` (tag 51.2). No specification governs the harness layout: our own design.
 
 ### 13.3 Continuous integration
 
-GitHub Actions runs `make check` in the build container and the headless test in a Fedora container with GNOME Shell 51. One required job named `conclusion` depends on all other jobs, so a failure in any of them fails the required check.
+GitHub Actions runs `make check` in the build container and the headless test in a Fedora container with GNOME Shell 51. No source says whether `gnome-shell --headless` starts on a GitHub-hosted runner; the prototype in #5 decides it. One required job named `conclusion` depends on all other jobs, so a failure in any of them fails the required check.
 
 Ground: No specification governs this: our own design.
 
