@@ -37,11 +37,17 @@ Learned while building Kompas's harness (`scripts/test-shell.fish`):
   trigger the hot corner, which opens the overview.
 - The leak check finds Kompas actors by the `kompas-` name prefix, so every
   actor Kompas creates needs a `kompas-*` name.
-- Disposing a virtual pointer from `create_virtual_device()` while a button
-  event is still queued crashes Mutter 51.2 (SIGSEGV in
-  `notify_button_in_impl` on the input thread). Settle a device before
+- Disposing a virtual device from `create_virtual_device()` while any of
+  its events is still queued crashes Mutter 51.2 with SIGSEGV on the input
+  thread (`notify_button_in_impl`, `notify_keyval_in_impl`):
+  `meta_virtual_input_device_native_dispose` sets `impl_state` to NULL at
+  once, and the queued task dereferences it. An idle callback on the main
+  loop does not wait for the input thread. Settle a device before
   `run_dispose()`: send one last event and wait for its effect, as
-  `withDevice` in the test extension does.
+  `withDevice` in the test extension does. The effect must be one only that
+  event can cause: the modifier state is seat-wide and polled, so settling
+  with Shift after Ctrl+Shift+V can see the combo's own Shift and dispose
+  too early.
 - GJS freezes `console`, so a test cannot wrap `console.warn`. The harness
   passes the log path in `KOMPAS_TEST_LOG` for checks that read a warning.
 - The GJS `JS ERROR` line holds only the message; the file names are on

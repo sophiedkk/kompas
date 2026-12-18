@@ -353,14 +353,27 @@ function modifiers() {
     return global.get_pointer()[2];
 }
 
-// Mutter handles a virtual device's events in order on its input thread, and disposing the
-// device with a button event still queued crashed the shell (SIGSEGV in notify_button_in_impl).
+// NOTE: meta_virtual_input_device_native_dispose (meta-virtual-input-device-native.c, Mutter
+// 51.2) clears impl_state at once, so an event still queued on the input thread dereferences
+// NULL (SIGSEGV in notify_keyval_in_impl or notify_button_in_impl). Settle before disposing.
+
 // Each settle step sends one last event and waits for its effect, so every earlier one is done.
+// The modifier state is seat-wide and polled, so a modifier the body pressed could show its own
+// press or release instead: the keyboard settles with a modifier it never sent.
+const SETTLE_MODIFIERS = [
+    [Clutter.KEY_Shift_L, Clutter.ModifierType.SHIFT_MASK, 'Shift'],
+    [Clutter.KEY_Alt_L, Clutter.ModifierType.MOD1_MASK, 'Alt'],
+];
+
 async function settleKeyboard(keyboard) {
-    sendKey(keyboard, Clutter.KEY_Shift_L, Clutter.KeyState.PRESSED);
-    await waitFor('Shift to be down', () => modifiers() & Clutter.ModifierType.SHIFT_MASK);
-    sendKey(keyboard, Clutter.KEY_Shift_L, Clutter.KeyState.RELEASED);
-    await waitFor('Shift to be up', () => !(modifiers() & Clutter.ModifierType.SHIFT_MASK));
+    const sent = sentKeyvals.get(keyboard) ?? new Set();
+    const settle = SETTLE_MODIFIERS.find(([keyval]) => !sent.has(keyval));
+    assert(settle, 'the keyboard sent every settle modifier, so none can show that its events are done');
+    const [keyval, mask, name] = settle;
+    sendKey(keyboard, keyval, Clutter.KeyState.PRESSED);
+    await waitFor(`${name} to be down`, () => modifiers() & mask);
+    sendKey(keyboard, keyval, Clutter.KeyState.RELEASED);
+    await waitFor(`${name} to be up`, () => !(modifiers() & mask));
 }
 
 async function settlePointer(pointer) {
@@ -387,7 +400,12 @@ async function withDevice(type, body) {
     }
 }
 
+// The keyvals each virtual keyboard sent, for settleKeyboard.
+const sentKeyvals = new WeakMap();
+
 function sendKey(keyboard, keyval, state) {
+    if (!sentKeyvals.has(keyboard)) sentKeyvals.set(keyboard, new Set());
+    sentKeyvals.get(keyboard).add(keyval);
     keyboard.notify_keyval(GLib.get_monotonic_time(), keyval, state);
 }
 
@@ -1311,6 +1329,25 @@ async function pasteTerminalCtrlV() {
     );
 }
 
+// A keyboard that sent both settle modifiers cannot be settled, and says so. This device sent
+// no event, so disposing it right away is safe.
+async function settleNeedsFreeModifier() {
+    const seat = global.stage.context.get_backend().get_default_seat();
+    const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    try {
+        sentKeyvals.set(keyboard, new Set(SETTLE_MODIFIERS.map(([keyval]) => keyval)));
+        let message = null;
+        try {
+            await settleKeyboard(keyboard);
+        } catch (error) {
+            message = describe(error);
+        }
+        assert(message?.includes('sent every settle modifier'), `settleKeyboard gave ${message}`);
+    } finally {
+        keyboard.run_dispose();
+    }
+}
+
 const CHECKS = [
     ['rapid-toggles', rapidToggles],
     ['show-hide-same-tick', showHideSameTick],
@@ -1359,6 +1396,7 @@ const CHECKS = [
     ['paste-gtk-entry', pasteGtkEntry],
     ['paste-terminal', pasteTerminal],
     ['paste-terminal-ctrl-v', pasteTerminalCtrlV],
+    ['settle-needs-free-modifier', settleNeedsFreeModifier],
 ];
 
 function saveScreenshot(actor, name) {
