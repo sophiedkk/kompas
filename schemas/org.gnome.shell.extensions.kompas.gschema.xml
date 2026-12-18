@@ -15,5 +15,16 @@
       <summary>What Kompas shows before you type</summary>
       <description>recent: the last 5 results you opened from Kompas. nothing: only the entry. favourites: the apps pinned in the dash.</description>
     </key>
+    <key name="max-results" type="u">
+      <range min="1" max="20"/>
+      <default>8</default>
+      <summary>Most apps and windows Kompas lists for a search</summary>
+    </key>
+    <key name="popup-scale" type="d">
+      <range min="0.75" max="1.5"/>
+      <default>1.0</default>
+      <summary>Size of the Kompas popup</summary>
+      <description>A factor of the shell's text size: 1.0 is the default size.</description>
+    </key>
   </schema>
 </schemalist>

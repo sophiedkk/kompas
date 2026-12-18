@@ -1,0 +1,262 @@
+import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
+import Gio from 'gi://Gio';
+import Gtk from 'gi://Gtk';
+
+import {
+    gettext as _,
+    ExtensionPreferences,
+} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+import { type Capture, decideCapture, type HeldModifiers } from './lib/capture.js';
+import { EMPTY_STATE_KEY, type EmptyState, parseEmptyState } from './lib/empty-state.js';
+import { logLine } from './lib/log.js';
+import { MAX_RESULTS_KEY, POPUP_SCALE_KEY, TOGGLE_KEY } from './lib/settings.js';
+import { findClashLabels } from './lib/shortcut-check.js';
+import { prefsBindingSets } from './prefs-bindings.js';
+
+const EMPTY_STATES: readonly EmptyState[] = ['recent', 'nothing', 'favourites'];
+
+function emptyStateLabel(state: EmptyState): string {
+    switch (state) {
+        case 'recent':
+            return _('Recent results');
+        case 'nothing':
+            return _('Nothing');
+        case 'favourites':
+            return _('Favourite apps');
+    }
+}
+
+function refusal(capture: Capture): string {
+    switch (capture.kind) {
+        case 'refuse':
+            return capture.reason === 'invalid'
+                ? _('This key cannot be a shortcut.')
+                : _('Add Super, Ctrl or Alt to this key.');
+        case 'wait':
+        case 'cancel':
+        case 'clear':
+        case 'set':
+            return '';
+    }
+}
+
+function asModifiers(bits: number): Gdk.ModifierType {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- Gdk.ModifierType is a flags type, so any OR of its bits is a value
+    return bits;
+}
+
+// NOTE: normalize_keyval_and_mask in panels/keyboard/keyboard-shortcuts.c (gnome-control-
+// center tag 51.2.1): Shift counts as a modifier, the key is read without the modifiers held,
+// and Caps Lock never takes part.
+function readPress(
+    controller: Gtk.EventControllerKey,
+    keyval: number,
+    keycode: number,
+    state: Gdk.ModifierType,
+): Parameters<typeof decideCapture>[0] {
+    const shift: number = Gdk.ModifierType.SHIFT_MASK;
+    const lock: number = Gdk.ModifierType.LOCK_MASK;
+    const explicit = Gtk.accelerator_get_default_mod_mask() | shift;
+    const bits = state & explicit & ~lock;
+    const mask = asModifiers(bits);
+    const display = controller.get_widget()?.get_display() ?? Gdk.Display.get_default();
+    const [found, unmodified] = display?.translate_key(
+        keycode,
+        asModifiers(state & ~explicit),
+        controller.get_group(),
+    ) ?? [false, keyval];
+    let key = Gdk.keyval_to_lower(found ? unmodified : keyval);
+    if (key === Gdk.KEY_ISO_Left_Tab) key = Gdk.KEY_Tab;
+    const event = controller.get_current_event();
+    const modifiers: HeldModifiers = bits === 0 ? 'none' : bits === shift ? 'shift' : 'other';
+    const code = Gdk.keyval_to_unicode(key);
+    return {
+        isModifier: event instanceof Gdk.KeyEvent && event.is_modifier(),
+        keyName: Gdk.keyval_name(key) ?? '',
+        character: code === 0 ? '' : String.fromCodePoint(code),
+        modifiers,
+        // NOTE: is_valid_accel in keyboard-shortcuts.c (gnome-control-center 51.2.1) allows Tab
+        // under a modifier, which gtk_accelerator_valid refuses.
+        valid: Gtk.accelerator_valid(key, mask) || (key === Gdk.KEY_Tab && bits !== 0),
+        accelerator: Gtk.accelerator_name(key, mask),
+    };
+}
+
+function isToplevel(surface: Gdk.Surface | null): surface is Gdk.Surface & Gdk.Toplevel {
+    return surface !== null && 'inhibit_system_shortcuts' in surface;
+}
+
+// NOTE: inhibit_system_shortcuts in cc-keyboard-shortcut-editor.c (gnome-control-center tag
+// 51.2.1): while it listens, the window takes the keys that GNOME Shell would act on, so a
+// keystroke GNOME already uses reaches the dialog and its clash can show.
+function captureShortcut(parent: Gtk.Widget, settings: Gio.Settings): void {
+    const message = new Gtk.Label({
+        label: _('Press the new shortcut. Escape cancels; Backspace removes the shortcut.'),
+        wrap: true,
+        justify: Gtk.Justification.CENTER,
+    });
+    const problem = new Gtk.Label({ wrap: true, css_classes: ['error'] });
+    const box = new Gtk.Box({
+        orientation: Gtk.Orientation.VERTICAL,
+        spacing: 12,
+        margin_top: 24,
+        margin_bottom: 24,
+        margin_start: 24,
+        margin_end: 24,
+    });
+    box.append(message);
+    box.append(problem);
+    const header = new Adw.ToolbarView({ content: box });
+    header.add_top_bar(new Adw.HeaderBar());
+    const dialog = new Adw.Dialog({
+        title: _('Set shortcut'),
+        content_width: 360,
+        child: header,
+    });
+
+    const keys = new Gtk.EventControllerKey({ propagation_phase: Gtk.PropagationPhase.CAPTURE });
+    keys.connect('key-pressed', (controller, keyval, keycode, state) => {
+        const capture = decideCapture(readPress(controller, keyval, keycode, state));
+        switch (capture.kind) {
+            case 'wait':
+                break;
+            case 'cancel':
+                dialog.close();
+                break;
+            case 'clear':
+                settings.set_strv(TOGGLE_KEY, []);
+                dialog.close();
+                break;
+            case 'refuse':
+                problem.label = refusal(capture);
+                break;
+            case 'set':
+                settings.set_strv(TOGGLE_KEY, [capture.accelerator]);
+                dialog.close();
+                break;
+        }
+        return Gdk.EVENT_STOP;
+    });
+    dialog.add_controller(keys);
+
+    let inhibited: Gdk.Toplevel | null = null;
+    dialog.connect('map', () => {
+        const surface = dialog.get_native()?.get_surface() ?? null;
+        if (!isToplevel(surface)) return;
+        surface.inhibit_system_shortcuts(null);
+        inhibited = surface;
+    });
+    dialog.connect('closed', () => {
+        inhibited?.restore_system_shortcuts();
+        inhibited = null;
+    });
+    dialog.present(parent);
+}
+
+/** The preferences window (docs/architecture.md section 9.2). */
+export default class KompasPreferences extends ExtensionPreferences {
+    // NOTE: ExtensionPrefsDialog in js/extensionPrefsDialog.js (org.gnome.Shell.Extensions,
+    // tag 51.2) is an Adw.PreferencesWindow, deprecated in libadwaita 1.6 but what the host passes.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the host creates this type
+    override fillPreferencesWindow(window: Adw.PreferencesWindow): Promise<void> {
+        const settings = this.getSettings();
+        // NOTE: docs/architecture.md section 4.3: the preferences process has no signal
+        // tracker, so each handler is connected with connect() and dropped on close-request.
+        const handlers: number[] = [];
+        const cancellable = new Gio.Cancellable();
+        const sets = prefsBindingSets(this.uuid, cancellable);
+
+        const page = new Adw.PreferencesPage({
+            title: _('General'),
+            icon_name: 'preferences-system-symbolic',
+        });
+
+        const shortcutGroup = new Adw.PreferencesGroup({ title: _('Shortcut') });
+        const shortcutLabel = new Adw.ShortcutLabel({
+            disabled_text: _('Disabled'),
+            valign: Gtk.Align.CENTER,
+        });
+        const shortcutRow = new Adw.ActionRow({
+            name: 'kompas-shortcut-row',
+            title: _('Open Kompas'),
+            activatable: true,
+        });
+        shortcutRow.add_suffix(shortcutLabel);
+        shortcutRow.connect('activated', () => {
+            captureShortcut(window, settings);
+        });
+        shortcutGroup.add(shortcutRow);
+        page.add(shortcutGroup);
+
+        let check = 0;
+        const showShortcut = (): void => {
+            const own = settings.get_strv(TOGGLE_KEY);
+            shortcutLabel.accelerator = own[0] ?? '';
+            shortcutRow.subtitle = '';
+            const current = ++check;
+            findClashLabels(own, sets, (line) => {
+                if (!cancellable.is_cancelled()) console.warn(logLine(line));
+            })
+                .then((labels) => {
+                    if (current !== check || labels.length === 0) return;
+                    shortcutRow.subtitle = `${_('Also used by:')} ${labels.join(', ')}`;
+                })
+                .catch((error: unknown) => {
+                    console.error(logLine(`shortcut check failed: ${String(error)}`));
+                });
+        };
+        handlers.push(settings.connect(`changed::${TOGGLE_KEY}`, showShortcut));
+        showShortcut();
+
+        const resultsGroup = new Adw.PreferencesGroup({ title: _('Results') });
+        const emptyRow = new Adw.ComboRow({
+            title: _('Before you type'),
+            subtitle: _('What Kompas lists while the search is empty'),
+            model: Gtk.StringList.new(EMPTY_STATES.map(emptyStateLabel)),
+        });
+        const showEmptyState = (): void => {
+            emptyRow.selected = EMPTY_STATES.indexOf(
+                parseEmptyState(settings.get_string(EMPTY_STATE_KEY)),
+            );
+        };
+        showEmptyState();
+        emptyRow.connect('notify::selected', () => {
+            const state = EMPTY_STATES[emptyRow.selected];
+            if (state !== undefined && state !== settings.get_string(EMPTY_STATE_KEY))
+                settings.set_string(EMPTY_STATE_KEY, state);
+        });
+        handlers.push(settings.connect(`changed::${EMPTY_STATE_KEY}`, showEmptyState));
+        resultsGroup.add(emptyRow);
+
+        // NOTE: the ranges match the schema's <range> elements (docs/architecture.md 9.1).
+        const maxRow = Adw.SpinRow.new_with_range(1, 20, 1);
+        maxRow.title = _('Maximum results');
+        maxRow.subtitle = _('Apps and windows listed for a search');
+        settings.bind(MAX_RESULTS_KEY, maxRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        resultsGroup.add(maxRow);
+        page.add(resultsGroup);
+
+        const lookGroup = new Adw.PreferencesGroup({ title: _('Look') });
+        const scaleRow = Adw.SpinRow.new_with_range(0.75, 1.5, 0.05);
+        scaleRow.digits = 2;
+        scaleRow.title = _('Popup size');
+        scaleRow.subtitle = _('1.00 is the shell’s text size');
+        settings.bind(POPUP_SCALE_KEY, scaleRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        lookGroup.add(scaleRow);
+        page.add(lookGroup);
+
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- the host's window type
+        window.add(page);
+
+        window.connect('close-request', () => {
+            cancellable.cancel();
+            for (const id of handlers) settings.disconnect(id);
+            Gio.Settings.unbind(maxRow, 'value');
+            Gio.Settings.unbind(scaleRow, 'value');
+            return false;
+        });
+        return Promise.resolve();
+    }
+}

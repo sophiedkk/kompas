@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { extensionSource, schemasToScan } from '../src/lib/extensions.js';
+import { extensionSource, listedExtensions, schemasToScan } from '../src/lib/extensions.js';
 
 const OWN = 'launcher@example.invalid';
 const ACTIVE = 1;
@@ -61,5 +61,66 @@ describe('schemasToScan', () => {
 describe('extensionSource', () => {
     it('names the extension by its uuid', () => {
         expect(extensionSource('tiles@example.invalid')).toBe('extension tiles@example.invalid');
+    });
+});
+
+describe('listedExtensions', () => {
+    it('reads the uuid, state, schema, path and name of an entry', () => {
+        expect(
+            listedExtensions({
+                'tiles@example.invalid': {
+                    uuid: 'tiles@example.invalid',
+                    name: 'Example Tiles',
+                    state: ACTIVE,
+                    path: '/invented/extensions/tiles@example.invalid',
+                    'settings-schema': 'org.example.tiles',
+                },
+            }),
+        ).toEqual([
+            {
+                uuid: 'tiles@example.invalid',
+                state: ACTIVE,
+                settingsSchema: 'org.example.tiles',
+                path: '/invented/extensions/tiles@example.invalid',
+                name: 'Example Tiles',
+            },
+        ]);
+    });
+
+    it('feeds schemasToScan, which keeps the active extensions with a schema', () => {
+        const listed = listedExtensions({
+            'on@example.invalid': { state: ACTIVE, 'settings-schema': 'org.example.on' },
+            'off@example.invalid': { state: INACTIVE, 'settings-schema': 'org.example.off' },
+        });
+        expect(schemasToScan(OWN, listed)).toEqual([
+            { uuid: 'on@example.invalid', schema: 'org.example.on' },
+        ]);
+    });
+
+    it('falls back to the uuid for a missing name and to null for a missing path', () => {
+        expect(listedExtensions({ 'bare@example.invalid': { state: ACTIVE } })).toEqual([
+            {
+                uuid: 'bare@example.invalid',
+                state: ACTIVE,
+                settingsSchema: undefined,
+                path: null,
+                name: 'bare@example.invalid',
+            },
+        ]);
+    });
+
+    it('drops a state that is not a number', () => {
+        const [entry] = listedExtensions({ 'odd@example.invalid': { state: 'ACTIVE' } });
+        expect(entry?.state).toBeUndefined();
+    });
+
+    it('returns nothing for a reply that is not a dictionary', () => {
+        expect(listedExtensions(undefined)).toEqual([]);
+        expect(listedExtensions([['tiles@example.invalid', {}]])).toEqual([]);
+        expect(listedExtensions('tiles@example.invalid')).toEqual([]);
+    });
+
+    it('skips an entry that is not a dictionary', () => {
+        expect(listedExtensions({ 'odd@example.invalid': 'org.example.odd' })).toEqual([]);
     });
 });

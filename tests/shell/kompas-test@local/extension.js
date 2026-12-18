@@ -13,6 +13,8 @@ import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import { settingsChecks } from './settings-checks.js';
+
 const KOMPAS_UUID = 'kompas@sophiedkk.github.io';
 const TOGGLE_KEY = 'kompas-toggle';
 const APP_ID = 'kompas-test-app.desktop';
@@ -793,7 +795,7 @@ async function rowLayout() {
     }
 }
 
-// The popup shows at most 8 results (MAX_RESULTS in src/sources/combined.ts).
+// The popup shows at most 8 results by default (max-results in the Kompas schema).
 const MAX_ROWS = 8;
 
 async function eightRowsFit() {
@@ -1393,6 +1395,17 @@ const CHECKS = [
     ['empty-state-nothing', emptyStateNothing],
     ['empty-state-favourites', emptyStateFavourites],
     ['empty-state-throws', emptyStateThrows],
+    ...settingsChecks({
+        assert,
+        waitFor,
+        requirePopup,
+        searchFor,
+        findActor,
+        setFixtureState,
+        kompasDir: () => kompas().dir.get_uri(),
+        settings: () => kompas().stateObj.getSettings(),
+        uuid: KOMPAS_UUID,
+    }),
     ['paste-gtk-entry', pasteGtkEntry],
     ['paste-terminal', pasteTerminal],
     ['paste-terminal-ctrl-v', pasteTerminalCtrlV],
