@@ -35,10 +35,14 @@ reinstall Kompas, log out and back in, then turn it on:
 gnome-extensions enable kompas@sophiedkk.github.io
 ```
 
-## Search Light
+## Change the shortcut
 
-Kompas and Search Light both use Super+/ by default, so turn only one of them
-on at a time.
+If another app or extension already uses Super+/, set a different key:
+
+```sh
+gsettings --schemadir ~/.local/share/gnome-shell/extensions/kompas@sophiedkk.github.io/schemas \
+  set org.gnome.shell.extensions.kompas kompas-toggle "['<Super>space']"
+```
 
 ## License
 
