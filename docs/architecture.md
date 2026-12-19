@@ -216,9 +216,9 @@ Ground: `pushModal` and `popModal` in `js/ui/main.js` (tag 51.2); the full-monit
 
 ### 5.6 Keyboard and mouse
 
-Up and Down move the selection. Enter runs the default action of the selected result and Tab shows its actions (section 7.1). The list shows at most `max-results` results (section 9.1) and scrolls. A click on a result runs its default action, a secondary click shows its actions, and the scroll wheel scrolls the list. Actions and the preview pane are keyboard-first.
+Up and Down move the selection. Enter runs the default action of the selected result, and Tab, the Menu key or Shift+F10 shows its actions (section 7.1). The list shows at most `max-results` results (section 9.1) and scrolls. A click on a result runs its default action, a secondary click shows its actions, and the scroll wheel scrolls the list. Actions and the preview pane are keyboard-first. F10 without Shift passes through to the shell.
 
-Ground: No specification governs this: our own design.
+Ground: the HIG's standard navigation keys map "Open context menu for focused location" to Menu and Shift+F10 (<https://developer.gnome.org/hig/guidelines/keyboard.html>), and the action list is Kompas's context menu for a result. Kompas reads Shift from `Clutter.get_current_event()`, as it reads Ctrl (section 7.1). No specification governs the other keys and the mouse: our own design.
 
 ### 5.7 Empty state
 
@@ -281,7 +281,7 @@ Ground: the interface and its five methods (`GetInitialResultSet`, `GetSubsearch
 
 ### 7.1 Default and other actions
 
-Enter runs the default action of the selected result. Tab shows all its actions.
+Enter runs the default action of the selected result. Tab, the Menu key or Shift+F10 shows all its actions.
 
 | Result | Default | Other actions |
 | --- | --- | --- |
@@ -293,7 +293,7 @@ Enter runs the default action of the selected result. Tab shows all its actions.
 
 `actionsFor` in `src/lib/actions.ts` picks the actions from facts the adapters read from the shell, and `chosenAction` picks the one Enter or a click runs.
 
-**The action list.** Tab replaces the result list in place with the selected result's actions. The selected result stays as the first row, a header that cannot be selected, so you see what you act on; below it is one row per action, default first, and the default is selected. Up and Down move, Enter or a click runs the action, Escape or Tab returns to the results with the same result selected, and typing returns to the results and searches as usual. A secondary click on a result row opens the same list for that row. A result with a single action, such as an ordinary provider result, still opens a list with that one row, so Tab behaves the same on every result. Late provider results (section 8.1) do not change the action list; the results show them when you return. The list uses Kompas's own rows inside the popup, and no `PopupMenu`, which would bring its own grab inside Kompas's modal grab (section 5.5). The key handler sets the mode before it swaps the rows, and the rows hold no key focus, so the swap cannot re-enter the handler; a secondary click swaps them from an idle callback, so the row that emitted `clicked` is not destroyed inside its own handler, and closing the popup removes that callback (section 4.4). The key rules live in `onListKey` in `src/lib/action-list.ts`. No specification governs the look or the keys of the action list: our own design.
+**The action list.** Tab, Menu or Shift+F10 replaces the result list in place with the selected result's actions. The selected result stays as the first row, a header that cannot be selected, so you see what you act on; below it is one row per action, default first, and the default is selected. Up and Down move, Enter or a click runs the action, Escape, Tab, Menu or Shift+F10 returns to the results with the same result selected, and typing returns to the results and searches as usual. A secondary click on a result row opens the same list for that row. A result with a single action, such as an ordinary provider result, still opens a list with that one row, so Tab behaves the same on every result. Late provider results (section 8.1) do not change the action list; the results show them when you return. The list uses Kompas's own rows inside the popup, and no `PopupMenu`, which would bring its own grab inside Kompas's modal grab (section 5.5). The key handler sets the mode before it swaps the rows, and the rows hold no key focus, so the swap cannot re-enter the handler; a secondary click swaps them from an idle callback, so the row that emitted `clicked` is not destroyed inside its own handler, and closing the popup removes that callback (section 4.4). The key rules live in `onListKey` in `src/lib/action-list.ts`, where Menu and Shift+F10 arrive as one key, `menu`, that acts as Tab does. Menu and Shift+F10 follow the HIG's context-menu keys (<https://developer.gnome.org/hig/guidelines/keyboard.html>, section 5.6). No specification governs the look or the other keys of the action list: our own design.
 
 **App and window actions.** Quit calls `app.request_quit()`, as the Quit item of the dash's app menu does. That call activates the app's exported `app.quit` action when it has one, and otherwise deletes every window that `can_close()`; it returns false for an app that does not run, and the menu shows Quit only while the app state is `RUNNING`, so Kompas offers it only then. Close calls `window.delete(global.get_current_time())`, as the overview's close button does; the window menu offers Close only when `can_close()` is true, and Kompas does the same. Quit and Close do not count as a pick for the history (section 8.2), because they end the thing you picked; every other action does (`recordsPick`).
 

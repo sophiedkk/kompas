@@ -3,8 +3,11 @@ import { moveSelection } from './selection.js';
 /** What the list shows: the results, or the actions of one result (docs/architecture.md section 7.1). */
 export type ListMode = 'results' | 'actions';
 
-/** The keys the list handles; the popup maps key symbols to these. */
-export type ListKey = 'up' | 'down' | 'enter' | 'tab' | 'escape';
+/**
+ * The keys the list handles; the popup maps key symbols to these.
+ * `menu` is the context-menu key: Menu or Shift+F10.
+ */
+export type ListKey = 'up' | 'down' | 'enter' | 'tab' | 'menu' | 'escape';
 
 /** What a key press does. `selected` is a row of the list the mode shows. */
 export type KeyOutcome =
@@ -19,10 +22,16 @@ export type KeyOutcome =
 
 const NONE: KeyOutcome = { kind: 'none' };
 
+function toggleActions(mode: ListMode, selected: number, inRange: boolean): KeyOutcome {
+    if (mode === 'actions') return { kind: 'show-results' };
+    return inRange ? { kind: 'show-actions', selected } : NONE;
+}
+
 /**
  * The outcome of `key` in `mode`, with row `selected` of `count` rows selected (-1 for none).
- * In the action list, Escape and Tab go back to the results instead of closing the popup.
- * No specification governs these keys: our own design.
+ * In the action list, Escape, Tab and Menu go back to the results instead of closing the popup.
+ * Menu opens the action list as the HIG's context-menu key (docs/architecture.md section 5.6);
+ * no specification governs the other keys: our own design.
  */
 export function onListKey(
     mode: ListMode,
@@ -41,8 +50,8 @@ export function onListKey(
         case 'enter':
             return inRange ? { kind: 'run', selected } : NONE;
         case 'tab':
-            if (mode === 'actions') return { kind: 'show-results' };
-            return inRange ? { kind: 'show-actions', selected } : NONE;
+        case 'menu':
+            return toggleActions(mode, selected, inRange);
         case 'escape':
             return mode === 'actions' ? { kind: 'show-results' } : { kind: 'close' };
     }
