@@ -49,7 +49,8 @@ jobs:
           podman run --rm -v "$PWD:/src:Z" -w /src registry.fedoraproject.org/fedora:45
           bash -euc 'dnf -y -q install gnome-shell ptyxis fish make mesa-dri-drivers dbus-daemon >/dev/null;
           rm -rf /run/systemd/seats; mkdir -p /run/dbus; dbus-daemon --system --fork;
-          fish scripts/test-shell.fish --no-build'
+          fish scripts/test-shell.fish --no-build;
+          fish scripts/test-shell.fish --no-build --self-test-cleanup'
 
   # NOTE: the one required check on main; add every new job to `needs`.
   conclusion:

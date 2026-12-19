@@ -1,7 +1,7 @@
 #!/usr/bin/env fish
 # Runs Kompas inside a headless GNOME Shell with a throwaway home folder
 # (docs/architecture.md section 13.2).
-# Usage: scripts/test-shell.fish [--keep] [--no-build] [--screenshots <dir>]
+# Usage: scripts/test-shell.fish [--keep] [--no-build] [--screenshots <dir>] [--self-test-cleanup]
 # --no-build packs an existing dist/ instead of building it, for CI's Fedora container.
 # --screenshots saves popup-dark.png and popup-light.png in <dir> after the checks.
 #
@@ -135,6 +135,42 @@ function stop_pid --argument-names pid
     end
 end
 
+# Every process of the throwaway session carries the tree's runtime folder in its environment,
+# including services the shell activated that outlive dbus-run-session after a crash.
+function tree_pids
+    for dir in /proc/*
+        set -l pid (path basename $dir)
+        string match --quiet --regex -- '^\d+$' $pid; or continue
+        test $pid = $fish_pid; and continue
+        grep --quiet --null-data --fixed-strings --line-regexp -- XDG_RUNTIME_DIR=$tree/runtime $dir/environ 2>/dev/null
+        and echo $pid
+    end
+end
+
+function tree_mounts
+    string split ' ' -f 2 </proc/self/mounts | string match -- "$tree/*"
+end
+
+function unmount --argument-names target
+    if command -q fusermount3
+        fusermount3 -u -z $target 2>/dev/null; and return
+    end
+    umount -l $target 2>/dev/null
+end
+
+# Stops the session, lifts its FUSE mounts (gvfs, the document portal) and removes the tree.
+function clean_tree
+    stop_pid $shell_pid
+    stop_pid $runner_pid
+    for pid in (tree_pids)
+        stop_pid $pid
+    end
+    for target in (tree_mounts | sort -r)
+        unmount $target
+    end
+    rm -rf $tree
+end
+
 function log_has --argument-names pattern
     string match --regex --ignore-case --quiet -- $pattern <$log
 end
@@ -165,8 +201,9 @@ if test "$argv[1]" = --inner
     exit
 end
 
-argparse keep no-build screenshots= -- $argv; or exit 2
+argparse keep no-build screenshots= self-test-cleanup -- $argv; or exit 2
 set -g keep_tree (set -q _flag_keep; and echo 1)
+set -g self_test_cleanup (set -q _flag_self_test_cleanup; and echo 1)
 set -g no_build (set -q _flag_no_build; and echo 1)
 # Passed through env -i only when given, so a plain run sees no such variable.
 set -g screenshot_env
@@ -187,15 +224,12 @@ set -g shell_pid
 set -g runner_pid
 
 function cleanup --on-event fish_exit
-    stop_pid $shell_pid
-    stop_pid $runner_pid
     if test -n "$keep_tree"
+        stop_pid $shell_pid
+        stop_pid $runner_pid
         echo "kept $tree"
     else
-        rm -rf $tree
-        # Session services still shutting down can recreate their cache folder.
-        sleep 1
-        rm -rf $tree
+        clean_tree
     end
 end
 
@@ -209,6 +243,37 @@ env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
     PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env \
     dbus-run-session -- fish (status filename) --inner $tree >$log 2>&1 &
 set runner_pid $last_pid
+
+# Ends the shell the way a crash does once the first check passed, then requires the cleanup
+# to leave no process and no path of the tree behind.
+if test -n "$self_test_cleanup"
+    set -l waited 0
+    while not log_has 'KOMPAS-TEST PASS'
+        if test $waited -ge (math $time_limit x 2); or not test -d /proc/$runner_pid
+            echo "self-test-cleanup: no check passed before the shell ended" >&2
+            exit 1
+        end
+        sleep 0.5
+        set waited (math $waited + 1)
+    end
+    # A detached process of the session, as a crash left the reparented runner behind.
+    setsid env XDG_RUNTIME_DIR=$tree/runtime sleep 600 </dev/null >/dev/null 2>&1 &
+    disown
+    set shell_pid (cat $tree/shell.pid)
+    kill -KILL $shell_pid
+    for i in (seq 100)
+        test -d /proc/$runner_pid; or break
+        sleep 0.1
+    end
+    clean_tree
+    set -l left (tree_pids) (tree_mounts)
+    if test -e $tree; or set -q left[1]
+        echo "self-test-cleanup: left behind: $tree $left" >&2
+        exit 1
+    end
+    echo "self-test-cleanup: the tree and its session are gone"
+    exit 0
+end
 
 set -l waited 0
 while test $waited -lt (math $time_limit x 2)
