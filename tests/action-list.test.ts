@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { onListKey } from '../src/lib/action-list.js';
+import { droppedSecondaryClick, onListKey } from '../src/lib/action-list.js';
 
 describe('onListKey in the results', () => {
     it('moves the selection down', () => {
@@ -51,5 +51,19 @@ describe('onListKey in the action list', () => {
 
     it('goes back to the results on Tab', () => {
         expect(onListKey('actions', 'tab', 0, 2)).toEqual({ kind: 'show-results' });
+    });
+});
+
+describe('droppedSecondaryClick', () => {
+    it('shows the actions of a listed result', () => {
+        expect(droppedSecondaryClick('results', 2)).toBeNull();
+    });
+
+    it('drops the click when the action list is already shown', () => {
+        expect(droppedSecondaryClick('actions', 2)).toBe('the action list is already shown');
+    });
+
+    it('drops the click when the result is no longer listed', () => {
+        expect(droppedSecondaryClick('results', -1)).toBe('the result is no longer listed');
     });
 });

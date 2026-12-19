@@ -10,7 +10,12 @@ import St from 'gi://St';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { type ListKey, type ListMode, onListKey } from './lib/action-list.js';
+import {
+    droppedSecondaryClick,
+    type ListKey,
+    type ListMode,
+    onListKey,
+} from './lib/action-list.js';
 import { type ActionId, chosenAction } from './lib/actions.js';
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
@@ -436,12 +441,15 @@ export class Popup {
 
     // NOTE: docs/architecture.md section 4.4: a secondary click swaps the rows from an idle
     // callback, so the row that emitted `clicked` is not destroyed inside its own handler.
+    // close() and #search() remove the callback, so it runs only while the popup is open.
     #deferShowActions(item: ResultItem): void {
         this.#cancelDeferred();
         this.#deferred = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this.#deferred = 0;
             const index = this.#items.indexOf(item);
-            if (this.#state === 'open' && this.#mode === 'results' && index !== -1)
+            const dropped = droppedSecondaryClick(this.#mode, index);
+            if (dropped !== null) console.log(logLine(`secondary click dropped: ${dropped}`));
+            else
                 contained(
                     'showing actions',
                     () => {

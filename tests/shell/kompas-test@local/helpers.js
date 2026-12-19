@@ -302,10 +302,15 @@ export async function movePointer(pointer, x, y) {
     });
 }
 
+// NOTE: docs/architecture.md section 13.2: clutter_actor_pick (clutter-actor.c, Mutter 51.2)
+// skips a new row until the next frame stores its paint volume, so a press waits for the pick.
 export async function moveToCentre(pointer, actor) {
     await waitFor('the row to be allocated', () => actor.has_allocation());
     const extents = actor.get_transformed_extents();
-    await movePointer(pointer, Math.floor(extents.get_x() + extents.get_width() / 2), Math.floor(extents.get_y() + extents.get_height() / 2));
+    const x = Math.floor(extents.get_x() + extents.get_width() / 2);
+    const y = Math.floor(extents.get_y() + extents.get_height() / 2);
+    await movePointer(pointer, x, y);
+    await waitFor('the row to be under the pointer', () => actor.contains(global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y)));
 }
 
 export function sendButton(pointer, state, button = Clutter.BUTTON_PRIMARY) {
