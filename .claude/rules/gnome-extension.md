@@ -17,15 +17,16 @@ These come from what broke in Search Light
   process, which lacks the shell's signal tracker, so it uses plain
   `connect()` on objects the window owns (`docs/architecture.md` section
   4.3).
-- **Two trackers:** one for signals that live as long as the extension, one
-  for signals that only live while the popup is open. Closing the popup
-  disconnects only the second.
+- **A tracker per lifetime:** each owner keeps one tracker for each lifetime
+  of its signals: the extension's, the popup's, the open popup's, a paste
+  wait's. Closing the popup disconnects only the open popup's tracker
+  (`docs/architecture.md` section 4.3).
 - **No actor changes inside an input or focus handler** when they can
   re-enter the same handler: mark the state first, disconnect the handler,
-  then change actors, or defer the change to an idle callback. Show and hide
+  then change actors, or defer the change to an idle callback. Opening and closing
   must be safe in any order, including in the same tick.
-- **State is committed first:** `hide()` sets "hidden" before it animates,
-  so a second call is a no-op.
+- **State is committed first:** `close()` sets `closing` before it changes
+  any actor, so a second call is a no-op.
 - **The shortcut** is a GSettings key registered with
   `Main.wm.addKeybinding(..., Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, ...)`
   and removed with `Main.wm.removeKeybinding(name)` (`docs/architecture.md`
