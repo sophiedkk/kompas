@@ -96,7 +96,7 @@ function actionLabel(action: ActionId): string {
         case 'open':
             return _('Open');
         case 'new-window':
-            return _('New window');
+            return _('New Window');
         case 'quit':
             return _('Quit');
         case 'switch':
@@ -106,7 +106,7 @@ function actionLabel(action: ActionId): string {
         case 'show-in-files':
             return _('Show in Files');
         case 'copy-path':
-            return _('Copy path');
+            return _('Copy Path');
         case 'paste':
             return _('Paste');
         case 'copy':

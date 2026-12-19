@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 11:03+0100\n"
+"POT-Creation-Date: 2026-12-19 11:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -22,7 +22,7 @@ msgid "Open"
 msgstr ""
 
 #: src/popup.ts
-msgid "New window"
+msgid "New Window"
 msgstr ""
 
 #: src/popup.ts
@@ -42,7 +42,7 @@ msgid "Show in Files"
 msgstr ""
 
 #: src/popup.ts
-msgid "Copy path"
+msgid "Copy Path"
 msgstr ""
 
 #: src/popup.ts
