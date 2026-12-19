@@ -2,6 +2,8 @@ export interface AppCandidate {
     readonly id: string;
     readonly name: string;
     readonly keywords: readonly string[];
+    /** The desktop file's `GenericName`, such as "Web Browser", or null when it has none. */
+    readonly genericName: string | null;
     readonly executable: string | null;
 }
 
@@ -11,6 +13,7 @@ const enum Tier {
     NameWordStart,
     NameSubstring,
     Keyword,
+    GenericName,
     Executable,
 }
 
@@ -57,6 +60,11 @@ function tierOf(query: string, name: string, app: AppCandidate): Tier | null {
     }
     if (app.keywords.some((keyword) => fold(keyword).includes(query))) {
         return Tier.Keyword;
+    }
+    // NOTE: desktop_key_match_category in gio/gdesktopappinfo.c (GLib tag 2.90.2) ranks
+    // GenericName (4) right after Keywords (3), so it takes the tier after Keyword.
+    if (app.genericName !== null && fold(app.genericName).includes(query)) {
+        return Tier.GenericName;
     }
     if (app.executable !== null && fold(basename(app.executable)).includes(query)) {
         return Tier.Executable;

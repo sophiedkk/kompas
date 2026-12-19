@@ -18,11 +18,12 @@ function toEntry(info: Gio.AppInfo): Entry | null {
     if (id === null || !info.should_show()) {
         return null;
     }
-    const keywords = info instanceof GioUnix.DesktopAppInfo ? (info.get_keywords() ?? []) : [];
+    const desktop = info instanceof GioUnix.DesktopAppInfo ? info : null;
     const candidate = {
         id,
         name: info.get_name(),
-        keywords,
+        keywords: desktop?.get_keywords() ?? [],
+        genericName: desktop?.get_generic_name() ?? null,
         executable: programName(info.get_commandline()),
     };
     // NOTE: for a desktop file get_description() is its Comment key (gdesktopappinfo.c, GLib 2.90.2).

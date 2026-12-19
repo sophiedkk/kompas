@@ -7,6 +7,7 @@ function app(name: string, extra: Partial<AppCandidate> = {}): AppCandidate {
         id: `${name.toLowerCase().replaceAll(' ', '-')}.desktop`,
         name,
         keywords: [],
+        genericName: null,
         executable: null,
         ...extra,
     };
@@ -57,6 +58,47 @@ describe('matchApps ranking', () => {
 
     it('returns no app that matches nowhere', () => {
         expect(names('zzz', [app('Notebook Pro')])).toEqual([]);
+    });
+});
+
+describe('matchApps generic name', () => {
+    it('matches the generic name', () => {
+        const apps = [app('Orbit', { genericName: 'Web Browser' })];
+        expect(names('browser', apps)).toEqual(['Orbit']);
+    });
+
+    it('ranks a substring of the name above a generic name match', () => {
+        const apps = [app('Alpha', { genericName: 'Notes' }), app('Subnote')];
+        expect(names('note', apps)).toEqual(['Subnote', 'Alpha']);
+    });
+
+    it('ranks a keyword match above a generic name match', () => {
+        const apps = [app('Alpha', { genericName: 'Notes' }), app('Beta', { keywords: ['notes'] })];
+        expect(names('note', apps)).toEqual(['Beta', 'Alpha']);
+    });
+
+    it('ranks a generic name match above an executable match', () => {
+        const apps = [
+            app('Alpha', { executable: 'notetool' }),
+            app('Beta', { genericName: 'Notes' }),
+        ];
+        expect(names('note', apps)).toEqual(['Beta', 'Alpha']);
+    });
+
+    it('ignores accents and case in the generic name', () => {
+        expect(names('editeur', [app('Alpha', { genericName: 'Éditeur de Texte' })])).toEqual([
+            'Alpha',
+        ]);
+    });
+
+    it('ignores accents and case in the query against the generic name', () => {
+        expect(names('ÉDITEUR', [app('Alpha', { genericName: 'editeur de texte' })])).toEqual([
+            'Alpha',
+        ]);
+    });
+
+    it('returns no app without a generic name for a query outside its other fields', () => {
+        expect(names('browser', [app('Orbit', { genericName: null })])).toEqual([]);
     });
 });
 
