@@ -1,0 +1,138 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the Kompas package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Kompas\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 11:03+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/popup.ts
+msgid "Open"
+msgstr ""
+
+#: src/popup.ts
+msgid "New window"
+msgstr ""
+
+#: src/popup.ts
+msgid "Quit"
+msgstr ""
+
+#: src/popup.ts
+msgid "Switch"
+msgstr ""
+
+#: src/popup.ts
+msgid "Close"
+msgstr ""
+
+#: src/popup.ts
+msgid "Show in Files"
+msgstr ""
+
+#: src/popup.ts
+msgid "Copy path"
+msgstr ""
+
+#: src/popup.ts
+msgid "Paste"
+msgstr ""
+
+#: src/popup.ts
+msgid "Copy"
+msgstr ""
+
+#: src/popup.ts
+msgid "Type to search"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Recent results"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Nothing"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Favourite apps"
+msgstr ""
+
+#: src/prefs.ts
+msgid "This key cannot be a shortcut."
+msgstr ""
+
+#: src/prefs.ts
+msgid "Add Super, Ctrl or Alt to this key."
+msgstr ""
+
+#: src/prefs.ts
+msgid "Press the new shortcut. Escape cancels; Backspace removes the shortcut."
+msgstr ""
+
+#: src/prefs.ts
+msgid "Set shortcut"
+msgstr ""
+
+#: src/prefs.ts
+msgid "General"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Shortcut"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Disabled"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Open Kompas"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Also used by:"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Results"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Before you type"
+msgstr ""
+
+#: src/prefs.ts
+msgid "What Kompas lists while the search is empty"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Maximum results"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Apps and windows listed for a search"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Look"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Popup size"
+msgstr ""
+
+#: src/prefs.ts
+msgid "1.00 is the shell’s text size"
+msgstr ""
