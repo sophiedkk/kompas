@@ -8,7 +8,19 @@ import {
     ExtensionPreferences,
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import { type Capture, decideCapture, type HeldModifiers } from './lib/capture.js';
+import {
+    acceptsAccelerator,
+    type Capture,
+    decideCapture,
+    heldModifierBits,
+    heldModifiers,
+    type KeyPress,
+    keyCharacter,
+    type ModifierMasks,
+    translationState,
+    unmodifiedKeyval,
+    unshiftTab,
+} from './lib/capture.js';
 import { EMPTY_STATE_KEY, type EmptyState, parseEmptyState } from './lib/empty-state.js';
 import { logLine } from './lib/log.js';
 import { MAX_RESULTS_KEY, POPUP_SCALE_KEY, TOGGLE_KEY } from './lib/settings.js';
@@ -47,40 +59,49 @@ function asModifiers(bits: number): Gdk.ModifierType {
     return bits;
 }
 
+function modifierMasks(): ModifierMasks {
+    return {
+        shift: Gdk.ModifierType.SHIFT_MASK,
+        lock: Gdk.ModifierType.LOCK_MASK,
+        defaults: Gtk.accelerator_get_default_mod_mask(),
+    };
+}
+
+function translateKey(
+    controller: Gtk.EventControllerKey,
+    keyval: number,
+    keycode: number,
+    state: number,
+): number {
+    const display = controller.get_widget()?.get_display() ?? Gdk.Display.get_default();
+    const [found, unmodified] = display?.translate_key(
+        keycode,
+        asModifiers(state),
+        controller.get_group(),
+    ) ?? [false, keyval];
+    return unmodifiedKeyval(found, unmodified, keyval);
+}
+
 // NOTE: normalize_keyval_and_mask in panels/keyboard/keyboard-shortcuts.c (gnome-control-
-// center tag 51.2.1): Shift counts as a modifier, the key is read without the modifiers held,
-// and Caps Lock never takes part.
-// eslint-disable-next-line complexity -- TODO(#109): the key-press decisions move to a tested src/lib function
+// center tag 51.2.1) gives the order: the modifiers, then the unmodified key, lowercased.
 function readPress(
     controller: Gtk.EventControllerKey,
     keyval: number,
     keycode: number,
     state: Gdk.ModifierType,
-): Parameters<typeof decideCapture>[0] {
-    const shift: number = Gdk.ModifierType.SHIFT_MASK;
-    const lock: number = Gdk.ModifierType.LOCK_MASK;
-    const explicit = Gtk.accelerator_get_default_mod_mask() | shift;
-    const bits = state & explicit & ~lock;
+): KeyPress {
+    const masks = modifierMasks();
+    const bits = heldModifierBits(state, masks);
     const mask = asModifiers(bits);
-    const display = controller.get_widget()?.get_display() ?? Gdk.Display.get_default();
-    const [found, unmodified] = display?.translate_key(
-        keycode,
-        asModifiers(state & ~explicit),
-        controller.get_group(),
-    ) ?? [false, keyval];
-    let key = Gdk.keyval_to_lower(found ? unmodified : keyval);
-    if (key === Gdk.KEY_ISO_Left_Tab) key = Gdk.KEY_Tab;
+    const translated = translateKey(controller, keyval, keycode, translationState(state, masks));
+    const key = unshiftTab(Gdk.keyval_to_lower(translated));
     const event = controller.get_current_event();
-    const modifiers: HeldModifiers = bits === 0 ? 'none' : bits === shift ? 'shift' : 'other';
-    const code = Gdk.keyval_to_unicode(key);
     return {
         isModifier: event instanceof Gdk.KeyEvent && event.is_modifier(),
         keyName: Gdk.keyval_name(key) ?? '',
-        character: code === 0 ? '' : String.fromCodePoint(code),
-        modifiers,
-        // NOTE: is_valid_accel in keyboard-shortcuts.c (gnome-control-center 51.2.1) allows Tab
-        // under a modifier, which gtk_accelerator_valid refuses.
-        valid: Gtk.accelerator_valid(key, mask) || (key === Gdk.KEY_Tab && bits !== 0),
+        character: keyCharacter(Gdk.keyval_to_unicode(key)),
+        modifiers: heldModifiers(bits, masks),
+        valid: acceptsAccelerator(Gtk.accelerator_valid(key, mask), key, bits),
         accelerator: Gtk.accelerator_name(key, mask),
     };
 }
@@ -89,11 +110,12 @@ function isToplevel(surface: Gdk.Surface | null): surface is Gdk.Surface & Gdk.T
     return surface !== null && 'inhibit_system_shortcuts' in surface;
 }
 
-// NOTE: inhibit_system_shortcuts in cc-keyboard-shortcut-editor.c (gnome-control-center tag
-// 51.2.1): while it listens, the window takes the keys that GNOME Shell would act on, so a
-// keystroke GNOME already uses reaches the dialog and its clash can show.
-// eslint-disable-next-line max-lines-per-function -- TODO(#109): the dialog building splits out once it is tested
-function captureShortcut(parent: Gtk.Widget, settings: Gio.Settings): void {
+interface CaptureDialog {
+    readonly dialog: Adw.Dialog;
+    readonly problem: Gtk.Label;
+}
+
+function buildCaptureDialog(): CaptureDialog {
     const message = new Gtk.Label({
         label: _('Press the new shortcut. Escape cancels; Backspace removes the shortcut.'),
         wrap: true,
@@ -117,7 +139,28 @@ function captureShortcut(parent: Gtk.Widget, settings: Gio.Settings): void {
         content_width: 360,
         child: header,
     });
+    return { dialog, problem };
+}
 
+// NOTE: inhibit_system_shortcuts in cc-keyboard-shortcut-editor.c (gnome-control-center tag
+// 51.2.1): while it listens, the window takes the keys that GNOME Shell would act on, so a
+// keystroke GNOME already uses reaches the dialog and its clash can show.
+function inhibitWhileMapped(dialog: Adw.Dialog): void {
+    let inhibited: Gdk.Toplevel | null = null;
+    dialog.connect('map', () => {
+        const surface = dialog.get_native()?.get_surface() ?? null;
+        if (!isToplevel(surface)) return;
+        surface.inhibit_system_shortcuts(null);
+        inhibited = surface;
+    });
+    dialog.connect('closed', () => {
+        inhibited?.restore_system_shortcuts();
+        inhibited = null;
+    });
+}
+
+function captureShortcut(parent: Gtk.Widget, settings: Gio.Settings): void {
+    const { dialog, problem } = buildCaptureDialog();
     const keys = new Gtk.EventControllerKey({ propagation_phase: Gtk.PropagationPhase.CAPTURE });
     keys.connect('key-pressed', (controller, keyval, keycode, state) => {
         const capture = decideCapture(readPress(controller, keyval, keycode, state));
@@ -142,18 +185,7 @@ function captureShortcut(parent: Gtk.Widget, settings: Gio.Settings): void {
         return Gdk.EVENT_STOP;
     });
     dialog.add_controller(keys);
-
-    let inhibited: Gdk.Toplevel | null = null;
-    dialog.connect('map', () => {
-        const surface = dialog.get_native()?.get_surface() ?? null;
-        if (!isToplevel(surface)) return;
-        surface.inhibit_system_shortcuts(null);
-        inhibited = surface;
-    });
-    dialog.connect('closed', () => {
-        inhibited?.restore_system_shortcuts();
-        inhibited = null;
-    });
+    inhibitWhileMapped(dialog);
     dialog.present(parent);
 }
 
