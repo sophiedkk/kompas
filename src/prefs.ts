@@ -50,7 +50,7 @@ function asModifiers(bits: number): Gdk.ModifierType {
 // NOTE: normalize_keyval_and_mask in panels/keyboard/keyboard-shortcuts.c (gnome-control-
 // center tag 51.2.1): Shift counts as a modifier, the key is read without the modifiers held,
 // and Caps Lock never takes part.
-// eslint-disable-next-line complexity -- one key press read in the order gnome-control-center reads it
+// eslint-disable-next-line complexity -- TODO(#109): the key-press decisions move to a tested src/lib function
 function readPress(
     controller: Gtk.EventControllerKey,
     keyval: number,
@@ -92,7 +92,7 @@ function isToplevel(surface: Gdk.Surface | null): surface is Gdk.Surface & Gdk.T
 // NOTE: inhibit_system_shortcuts in cc-keyboard-shortcut-editor.c (gnome-control-center tag
 // 51.2.1): while it listens, the window takes the keys that GNOME Shell would act on, so a
 // keystroke GNOME already uses reaches the dialog and its clash can show.
-// eslint-disable-next-line max-lines-per-function -- builds the capture dialog and its handlers in one place
+// eslint-disable-next-line max-lines-per-function -- TODO(#109): the dialog building splits out once it is tested
 function captureShortcut(parent: Gtk.Widget, settings: Gio.Settings): void {
     const message = new Gtk.Label({
         label: _('Press the new shortcut. Escape cancels; Backspace removes the shortcut.'),

@@ -24,8 +24,9 @@ requires them (#1).
   dependencies.
 - **Size limits hold in `src`:** complexity 12, nesting depth 3, 4
   parameters, 60 lines per function and 400 lines per file (blank lines and
-  comments not counted). An exception is one `eslint-disable-next-line`
-  with a reason, and a `TODO(#N)` where an issue removes it.
+  comments not counted). An exception is an `eslint-disable-next-line`
+  (a file-level `eslint-disable max-lines` for file size) with a reason,
+  and a `TODO(#N)` where an issue removes it.
 - Pure logic (matching, ranking, history) lives in modules with no GNOME
   imports, so Vitest can test it without a shell. ESLint refuses `gi://`
   and `resource://` imports in `src/lib/`.
