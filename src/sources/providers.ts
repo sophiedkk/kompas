@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- TODO(#102): the D-Bus helper moves to src/dbus.ts and #toItem splits */
 import Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
@@ -147,6 +148,7 @@ function isNotRunning(provider: Provider, error: unknown): boolean {
 }
 
 /** A D-Bus method call on the shell's session connection, as a promise. */
+// eslint-disable-next-line max-params -- TODO(#102): one D-Bus helper with an options object replaces it
 function dbusCall(
     busName: string,
     objectPath: string,
@@ -188,6 +190,7 @@ function dbusCall(
 // NOTE: docs/architecture.md section 6.3: each call goes through the shell's session
 // connection, so Kompas holds no proxy. NO_AUTO_START matches the DO_NOT_AUTO_START proxy
 // flag that js/ui/remoteSearch.js (tag 51.2) sets for AutoStart=false.
+// eslint-disable-next-line max-params -- TODO(#102): one D-Bus helper with an options object replaces it
 function call(
     provider: Provider,
     method: string,
@@ -411,6 +414,7 @@ export class ProviderSource {
         return (this.#providers ?? []).flatMap((provider) => this.#groups.get(provider) ?? []);
     }
 
+    // eslint-disable-next-line max-lines-per-function -- TODO(#102): the item builder splits into choosing and running an action
     #toItem(
         provider: Provider,
         meta: ResultMeta,

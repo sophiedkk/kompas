@@ -31,6 +31,7 @@ function skipped(reason: SkipReason): ProviderFileResult {
 // NOTE: loadRemoteSearchProviders in js/ui/remoteSearch.js (tag 51.2) reads these keys,
 // with Version 1 and AutoStart true by default, and compares `version >= 2` as a number.
 /** Reads one search provider `.ini` file. Kompas uses version 2 providers only. */
+// eslint-disable-next-line complexity -- a short pure parser of provider files, each key covered in providers.test.ts
 export function parseProviderFile(text: string): ProviderFileResult {
     const file = parseKeyFile(text);
     if (file === null) return skipped('unreadable');

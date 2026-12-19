@@ -40,6 +40,7 @@ export default class KompasExtension extends Extension {
         return this.#popup;
     }
 
+    // eslint-disable-next-line max-lines-per-function -- TODO(#104): an undo list replaces the hand-written enable steps
     override enable(): void {
         // NOTE: _callExtensionEnable in js/ui/extensionSystem.js (tag 51.2) never calls
         // disable() after enable() throws, so enable() releases its own partial work.

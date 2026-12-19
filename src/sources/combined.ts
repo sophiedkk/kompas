@@ -46,6 +46,7 @@ export class CombinedSource implements ResultSource {
     readonly #maxResults: () => number;
 
     /** `maxResults` returns the max-results setting, read on each search (section 9.1). */
+    // eslint-disable-next-line max-params -- TODO(#104): the sources arrive as one options object
     constructor(
         apps: AppSource,
         windows: WindowSource,

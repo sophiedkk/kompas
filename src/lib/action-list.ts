@@ -30,6 +30,7 @@ export function onListKey(
     selected: number,
     count: number,
 ): KeyOutcome {
+    const inRange = selected >= 0 && selected < count;
     switch (key) {
         case 'up':
         case 'down':
@@ -38,10 +39,10 @@ export function onListKey(
                 selected: moveSelection(selected, key === 'up' ? -1 : 1, count),
             };
         case 'enter':
-            return selected >= 0 && selected < count ? { kind: 'run', selected } : NONE;
+            return inRange ? { kind: 'run', selected } : NONE;
         case 'tab':
             if (mode === 'actions') return { kind: 'show-results' };
-            return selected >= 0 && selected < count ? { kind: 'show-actions', selected } : NONE;
+            return inRange ? { kind: 'show-actions', selected } : NONE;
         case 'escape':
             return mode === 'actions' ? { kind: 'show-results' } : { kind: 'close' };
     }
