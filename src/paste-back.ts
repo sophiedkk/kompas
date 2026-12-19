@@ -23,6 +23,8 @@ import {
 export interface PasteSession {
     readonly window: Meta.Window | null;
     readonly device: Clutter.VirtualInputDevice | null;
+    /** Whether the seat had a keyboard before Kompas created its own device. */
+    readonly seatKeyboard: boolean;
 }
 
 // NOTE: docs/architecture.md section 7.2: each wait has a limit of 250 ms. The seat state
@@ -80,10 +82,16 @@ export class PasteBack {
     begin(): PasteSession {
         const window = focusWindow();
         let device: Clutter.VirtualInputDevice | null = null;
+        let seatKeyboard = false;
         try {
             // NOTE: js/ui/keyboard.js (tag 51.2) creates the on-screen keyboard's device on
             // the default seat the same way.
             const seat = global.stage.context.get_backend().get_default_seat();
+            seatKeyboard = seat
+                .list_devices()
+                .some(
+                    (input) => input.get_device_type() === Clutter.InputDeviceType.KEYBOARD_DEVICE,
+                );
             device = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
         } catch (error: unknown) {
             console.warn(
@@ -92,7 +100,7 @@ export class PasteBack {
                 ),
             );
         }
-        return { window, device };
+        return { window, device, seatKeyboard };
     }
 
     /** The popup closed without a paste. The device sent nothing, so it goes at once (step 6). */
@@ -112,6 +120,13 @@ export class PasteBack {
         if (window === null) {
             device.run_dispose();
             this.#report({ kind: 'no-window' });
+            return;
+        }
+        // NOTE: docs/architecture.md section 7.2: with no keyboard of its own, the seat gains
+        // one only through Kompas's device, and a client may bind it after the keys arrive.
+        if (session?.seatKeyboard !== true) {
+            device.run_dispose();
+            this.#report({ kind: 'no-keyboard' });
             return;
         }
         const steps = pasteSteps(isTerminal(categoriesOf(window)));
@@ -220,13 +235,17 @@ export class PasteBack {
                 });
             } else {
                 poll = GLib.timeout_add(GLib.PRIORITY_DEFAULT, POLL_MS, () => {
-                    if (!holds())
-                        return this.#pending.has(cancel)
-                            ? GLib.SOURCE_CONTINUE
-                            : GLib.SOURCE_REMOVE;
+                    // finish() must not remove this source while it runs, so the id is
+                    // cleared first and restored only when the poll goes on.
+                    const id = poll;
                     poll = 0;
-                    finish(true);
-                    return GLib.SOURCE_REMOVE;
+                    if (holds()) {
+                        finish(true);
+                        return GLib.SOURCE_REMOVE;
+                    }
+                    if (!this.#pending.has(cancel)) return GLib.SOURCE_REMOVE;
+                    poll = id;
+                    return GLib.SOURCE_CONTINUE;
                 });
             }
         });

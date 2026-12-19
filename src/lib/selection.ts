@@ -16,3 +16,12 @@ export function keepSelection(selectedId: string | null, ids: readonly string[])
     const index = selectedId === null ? -1 : ids.indexOf(selectedId);
     return index === -1 ? 0 : index;
 }
+
+/** How many leading entries `next` shares with `previous`, compared by identity. */
+export function unchangedPrefix<T>(previous: readonly T[], next: readonly T[]): number {
+    let count = 0;
+    while (count < previous.length && count < next.length && previous[count] === next[count]) {
+        count += 1;
+    }
+    return count;
+}

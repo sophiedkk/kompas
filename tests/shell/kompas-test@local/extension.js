@@ -1363,21 +1363,26 @@ async function pasteTerminal() {
 
 // No stand-in keyboard: the seat has a keyboard only through the device Kompas creates when the
 // popup opens, and the paste still arrives (docs/architecture.md section 7.2).
+// A seat with no keyboard of its own gains one only through Kompas's device, and a client may
+// bind it after the keys arrive (section 7.2), so Kompas leaves the text on the clipboard.
 async function pasteNoSeatKeyboard() {
     clearPasteEntryFile();
     await withPasteTarget(PASTE_ENTRY_APP, async (window) => {
         await waitFor('no keyboard on the seat', () => !hasSeatKeyboard());
         resetTestProviders();
+        const before = kompasLogLines('the seat had no keyboard of its own');
         const target = await openOverForClip(window);
         try {
-            assert(hasSeatKeyboard(), 'the open popup has no keyboard on the seat');
             rowFor(target, providerResultId(FAST_PROVIDER, CLIP_ID)).emit('clicked', 1);
             assert(!target.isOpen, 'popup is still open after activating a result');
         } finally {
             target.close();
         }
-        await arrives(PASTE_ENTRY_FILE, '', CLIP_TEXT);
-        await waitFor('Kompas to dispose its keyboard after the paste', () => !hasSeatKeyboard());
+        await waitFor('a Kompas log line for the seat without a keyboard', () => kompasLogLines('the seat had no keyboard of its own') > before);
+        assert(kompasLogLines(CLIP_TEXT) === 0, 'a Kompas log line carries the clipboard text');
+        await clipboardHolds(CLIP_TEXT);
+        await waitFor('Kompas to dispose its keyboard', () => !hasSeatKeyboard());
+        assert(readText(PASTE_ENTRY_FILE) === '', 'keys reached the window from a seat without a keyboard');
     });
 }
 
@@ -1405,21 +1410,24 @@ async function pasteFallback() {
     clearPasteEntryFile();
     const before = kompasLogLines(PASTE_FALLBACK_LINE);
     St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, 'kompas-test placeholder');
-    await withPasteTarget(PASTE_ENTRY_APP, async (window) => {
-        resetTestProviders();
-        const target = await openOverForClip(window);
-        try {
-            window.kill();
-            await waitFor('the paste entry window to close', () => !global.display.list_all_windows().includes(window), CLIENT_LIMIT_MS);
-            rowFor(target, providerResultId(FAST_PROVIDER, CLIP_ID)).emit('clicked', 1);
-            assert(!target.isOpen, 'popup is still open after activating a result');
-        } finally {
-            target.close();
-        }
-        await waitFor('a Kompas log line for the paste fallback', () => kompasLogLines(PASTE_FALLBACK_LINE) > before);
-        await clipboardHolds(CLIP_TEXT);
-        assert(kompasLogLines(CLIP_TEXT) === 0, 'a Kompas log line carries the clipboard text');
-    });
+    // The stand-in keyboard keeps the seat-keyboard fallback out of the way of the focus one.
+    await withSeatKeyboard(() =>
+        withPasteTarget(PASTE_ENTRY_APP, async (window) => {
+            resetTestProviders();
+            const target = await openOverForClip(window);
+            try {
+                window.kill();
+                await waitFor('the paste entry window to close', () => !global.display.list_all_windows().includes(window), CLIENT_LIMIT_MS);
+                rowFor(target, providerResultId(FAST_PROVIDER, CLIP_ID)).emit('clicked', 1);
+                assert(!target.isOpen, 'popup is still open after activating a result');
+            } finally {
+                target.close();
+            }
+            await waitFor('a Kompas log line for the paste fallback', () => kompasLogLines(PASTE_FALLBACK_LINE) > before);
+            await clipboardHolds(CLIP_TEXT);
+            assert(kompasLogLines(CLIP_TEXT) === 0, 'a Kompas log line carries the clipboard text');
+        }),
+    );
 }
 
 // Ctrl+V in a terminal sends the control character 0x16 to the program, never the clipboard.
@@ -1539,6 +1547,17 @@ async function actionListTyping() {
             assert(findActor('kompas-entry').get_text() === 'Kompas Test', `the entry holds ${findActor('kompas-entry').get_text()}`);
             assert(target.resultIds[0] === APP_ID, `results: [${[...target.resultIds].join(', ')}]`);
         });
+    });
+}
+
+// A provider group arriving late keeps the rows before it, so a click on one is not lost.
+async function lateResultsKeepRows() {
+    await withOpenPopup(async (target) => {
+        await searchFor(target, LATE_TERM, APP_ID);
+        const row = rowFor(target, APP_ID);
+        await waitFor('the fast provider group', () => target.resultIds.includes(providerResultId(FAST_PROVIDER, LATE_ID)));
+        assert(rowFor(target, APP_ID) === row, 'the late group replaced the app row');
+        assert(row.get_parent() !== null, 'the app row left the list');
     });
 }
 
@@ -1743,6 +1762,7 @@ const CHECKS = [
     }),
     ['action-list-tab', actionListTab],
     ['action-list-typing', actionListTyping],
+    ['late-results-keep-rows', lateResultsKeepRows],
     ['action-list-secondary-click', actionListSecondaryClick],
     ['action-app-new-window', actionAppNewWindow],
     ['action-app-quit', actionAppQuit],
@@ -1924,6 +1944,10 @@ function makeBrokenProvider() {
 // Paste back and Copy read clipboardText, as Calculator and Characters send it.
 const CLIP_TERM = 'kompasclip';
 const CLIP_ID = 'clip-one';
+// Apps match without case and the fast provider with it, so only late-results-keep-rows sends
+// this query: it finds the test app at once and one provider result later.
+const LATE_TERM = 'kompas test app';
+const LATE_ID = 'late-one';
 const CLIP_TEXT = 'Invented 12.75';
 
 // The Files actions (docs/architecture.md section 7.1) need URI ids. The failing one makes the
@@ -1940,6 +1964,7 @@ const testProviders = {
         [
             [PROVIDER_TERM, ['probe-one', 'probe-two']],
             [CLIP_TERM, [CLIP_ID]],
+            [LATE_TERM, [LATE_ID]],
         ],
         false,
         (id) => (id === CLIP_ID ? { clipboardText: new GLib.Variant('s', CLIP_TEXT) } : {}),

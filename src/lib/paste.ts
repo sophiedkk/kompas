@@ -70,6 +70,7 @@ export type PasteOutcome =
     | { readonly kind: 'pasted' }
     | { readonly kind: 'no-device' }
     | { readonly kind: 'no-window' }
+    | { readonly kind: 'no-keyboard' }
     | { readonly kind: 'no-focus' }
     | { readonly kind: 'stuck'; readonly modifier: Modifier; readonly down: boolean };
 
@@ -112,6 +113,8 @@ export function describeOutcome(outcome: PasteOutcome, limitMs: number): string 
             return 'paste back: no virtual keyboard; the text stays on the clipboard';
         case 'no-window':
             return 'paste back: no window had the focus; the text stays on the clipboard';
+        case 'no-keyboard':
+            return 'paste back: the seat had no keyboard of its own; the text stays on the clipboard';
         case 'no-focus':
             return `paste back: the window did not get the focus back within ${String(limitMs)} ms; the text stays on the clipboard`;
         case 'stuck':

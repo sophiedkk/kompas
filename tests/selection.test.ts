@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { keepSelection, moveSelection } from '../src/lib/selection.js';
+import { keepSelection, moveSelection, unchangedPrefix } from '../src/lib/selection.js';
 
 describe('moveSelection', () => {
     it('moves down one row', () => {
@@ -47,5 +47,32 @@ describe('keepSelection', () => {
 
     it('selects nothing in an empty list', () => {
         expect(keepSelection('a', [])).toBe(-1);
+    });
+});
+
+describe('unchangedPrefix', () => {
+    const a = { id: 'a' };
+    const b = { id: 'b' };
+    const c = { id: 'c' };
+
+    it('counts the leading entries both lists share', () => {
+        expect(unchangedPrefix([a, b], [a, b, c])).toBe(2);
+    });
+
+    it('stops at the first entry that differs', () => {
+        expect(unchangedPrefix([a, b, c], [a, c, b])).toBe(1);
+    });
+
+    it('compares by identity, not by content', () => {
+        expect(unchangedPrefix([a], [{ id: 'a' }])).toBe(0);
+    });
+
+    it('is 0 when either list is empty', () => {
+        expect(unchangedPrefix([], [a])).toBe(0);
+        expect(unchangedPrefix([a], [])).toBe(0);
+    });
+
+    it('is the shorter length when one list starts the other', () => {
+        expect(unchangedPrefix([a, b, c], [a, b])).toBe(2);
     });
 });

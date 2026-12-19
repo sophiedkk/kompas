@@ -14,7 +14,7 @@ import { type ActionId, chosenAction } from './lib/actions.js';
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
 import { popupScaleStyle } from './lib/settings.js';
-import { keepSelection, moveSelection } from './lib/selection.js';
+import { keepSelection, moveSelection, unchangedPrefix } from './lib/selection.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
 
 /** What an action may ask of the popup while it runs. */
@@ -366,7 +366,7 @@ export class Popup {
         }
         const selectedId = this.#items[this.#selected]?.id ?? null;
         const scrolled = this.#scroll.vadjustment.value;
-        this.#render(items);
+        this.#renderFrom(items, unchangedPrefix(this.#items, items));
         this.#scroll.vadjustment.value = scrolled;
         this.#select(
             keepSelection(
@@ -378,9 +378,19 @@ export class Popup {
 
     #render(items: readonly ResultItem[]): void {
         this.#list.destroy_all_children();
+        this.#rows = [];
+        this.#renderFrom(items, 0);
+    }
+
+    // Rows before `keep` show the same items at the same place, so they stay: a click that is
+    // under way on one of them is not lost when late results arrive (section 8.1).
+    #renderFrom(items: readonly ResultItem[], keep: number): void {
+        this.#rows[this.#selected]?.remove_style_pseudo_class('selected');
+        for (const row of this.#rows.slice(keep)) row.destroy();
+        const added = items.slice(keep).map((item, offset) => this.#makeRow(item, keep + offset));
+        for (const row of added) this.#list.add_child(row);
         this.#items = items;
-        this.#rows = items.map((item, index) => this.#makeRow(item, index));
-        for (const row of this.#rows) this.#list.add_child(row);
+        this.#rows = [...this.#rows.slice(0, keep), ...added];
         this.#scroll.visible = this.#rows.length > 0;
         this.#selected = -1;
     }

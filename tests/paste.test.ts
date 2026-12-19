@@ -164,6 +164,14 @@ describe('describeOutcome', () => {
         expect(describeOutcome({ kind: 'no-window' }, 250)).toContain('no window had the focus');
     });
 
+    it('names a seat that had no keyboard of its own', () => {
+        expect(describeOutcome({ kind: 'no-keyboard' }, 250)).toContain('no keyboard of its own');
+    });
+
+    it('lets a device go that sent nothing for a seat without a keyboard', () => {
+        expect(mayDispose({ kind: 'no-keyboard' })).toBe(true);
+    });
+
     it('names the focus wait and its limit', () => {
         expect(describeOutcome({ kind: 'no-focus' }, 250)).toContain('within 250 ms');
     });
