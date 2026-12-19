@@ -11,8 +11,12 @@ RUN := podman run --rm --userns=keep-id -v $(CURDIR):/src:z -v $(VOLUME):/src/no
 image:
 	podman build --quiet --tag $(IMAGE) --file Containerfile . >/dev/null
 
+# NOTE: #96: the registry resets a download now and then (ECONNRESET, "network aborted"),
+# mostly when installs run at once, so a failed install prints its error and runs once more.
+NPM_CI := $(RUN) npm ci --loglevel=error --no-progress
+
 deps: image
-	$(RUN) npm ci --silent
+	$(NPM_CI) || { echo "npm ci failed; trying once more" >&2; $(NPM_CI); }
 
 build: deps
 	rm -rf dist
