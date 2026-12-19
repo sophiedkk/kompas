@@ -46,3 +46,64 @@ export function decideCapture(press: KeyPress): Capture {
     if (typesText(press)) return { kind: 'refuse', reason: 'needs-modifier' };
     return { kind: 'set', accelerator: press.accelerator };
 }
+
+/** The GDK modifier bits the capture reads, passed in so this module needs no Gdk import. */
+export interface ModifierMasks {
+    /** `Gdk.ModifierType.SHIFT_MASK`. */
+    readonly shift: number;
+    /** `Gdk.ModifierType.LOCK_MASK`, the Caps Lock bit. */
+    readonly lock: number;
+    /** What `Gtk.accelerator_get_default_mod_mask()` returns. */
+    readonly defaults: number;
+}
+
+// NOTE: normalize_keyval_and_mask in panels/keyboard/keyboard-shortcuts.c (gnome-control-
+// center tag 51.2.1): Shift counts as a modifier next to GTK's default ones, Caps Lock never.
+function explicitMask(masks: ModifierMasks): number {
+    return masks.defaults | masks.shift;
+}
+
+/** The modifier bits a press holds, as the shortcut saves them. */
+export function heldModifierBits(state: number, masks: ModifierMasks): number {
+    return state & explicitMask(masks) & ~masks.lock;
+}
+
+/** The modifier bits left for `Gdk.Display.translate_key`, so it gives the unmodified key. */
+export function translationState(state: number, masks: ModifierMasks): number {
+    return state & ~explicitMask(masks);
+}
+
+/** Sorts the held modifier bits into the three cases `decideCapture` tells apart. */
+export function heldModifiers(bits: number, masks: ModifierMasks): HeldModifiers {
+    if (bits === 0) return 'none';
+    return bits === masks.shift ? 'shift' : 'other';
+}
+
+/** The keyval the keycode gives without modifiers, or the pressed one when GDK finds none. */
+export function unmodifiedKeyval(found: boolean, unmodified: number, pressed: number): number {
+    return found ? unmodified : pressed;
+}
+
+// NOTE: X keysyms XK_Tab and XK_ISO_Left_Tab, the values of GDK_KEY_Tab and GDK_KEY_ISO_Left_Tab
+// in gdk/gdkkeysyms.h (GTK tag 4.24.2).
+const KEY_TAB = 0xff09;
+const KEY_ISO_LEFT_TAB = 0xfe20;
+
+// NOTE: normalize_keyval_and_mask in keyboard-shortcuts.c (gnome-control-center 51.2.1) reads
+// ISO_Left_Tab, the keyval Shift+Tab gives, as Tab.
+/** Reads ISO_Left_Tab as Tab and leaves any other keyval as it is. */
+export function unshiftTab(keyval: number): number {
+    return keyval === KEY_ISO_LEFT_TAB ? KEY_TAB : keyval;
+}
+
+// NOTE: is_valid_accel in keyboard-shortcuts.c (gnome-control-center 51.2.1) allows Tab under
+// a modifier, which gtk_accelerator_valid refuses.
+/** Whether a press can be a shortcut, given what `Gtk.accelerator_valid()` says of it. */
+export function acceptsAccelerator(gtkValid: boolean, keyval: number, bits: number): boolean {
+    return gtkValid || (keyval === KEY_TAB && bits !== 0);
+}
+
+/** The character for what `Gdk.keyval_to_unicode()` returns, where 0 means none. */
+export function keyCharacter(code: number): string {
+    return code === 0 ? '' : String.fromCodePoint(code);
+}
