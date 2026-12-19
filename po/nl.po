@@ -17,7 +17,7 @@ msgid "Open"
 msgstr "Openen"
 
 #: src/popup.ts
-msgid "New window"
+msgid "New Window"
 msgstr "Nieuw venster"
 
 #: src/popup.ts
@@ -37,7 +37,7 @@ msgid "Show in Files"
 msgstr "Tonen in Bestanden"
 
 #: src/popup.ts
-msgid "Copy path"
+msgid "Copy Path"
 msgstr "Pad kopiëren"
 
 #: src/popup.ts
