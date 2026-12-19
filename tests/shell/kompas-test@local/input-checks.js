@@ -103,6 +103,8 @@ async function enterActivates() {
             await waitFor('the launched app to create its marker file', () => marker.query_exists(null));
         });
     });
+    // launch-app requires that no check left the marker behind.
+    marker.delete(null);
 }
 
 function contains(rect, x, y) {
