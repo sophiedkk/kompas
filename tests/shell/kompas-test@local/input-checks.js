@@ -48,6 +48,14 @@ async function appSearch() {
     });
 }
 
+// Section 6.1: the test app's GenericName, a word in no other field, finds it.
+async function appGenericName() {
+    await withOpenPopup(async (target) => {
+        target.setQuery('orrery');
+        await waitFor(`${APP_ID} first for its generic name`, () => target.resultIds[0] === APP_ID);
+    });
+}
+
 // Section 5.6: a click on a row runs its default action and closes the popup.
 async function launchApp() {
     assert(!GLib.file_test(LAUNCH_MARKER, GLib.FileTest.EXISTS), 'the launch marker exists before the launch');
@@ -232,6 +240,7 @@ async function activateThrows() {
 
 export const inputChecks = [
     ['app-search', appSearch],
+    ['app-generic-name', appGenericName],
     ['launch-app', launchApp],
     ['hidden-app', hiddenApp],
     ['keyboard-navigation', keyboardNavigation],

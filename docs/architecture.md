@@ -497,7 +497,7 @@ The test extension covers:
 - show and hide in one tick;
 - close on focus loss;
 - disable while open, which destroys the popup root, leaves no modal grab, returns `Main.actionMode` to `NORMAL` and removes the `kompas-toggle` binding;
-- an app search;
+- an app search, and an app found by a word that only its `GenericName` holds;
 - launching an app from its result row, which closes the popup and runs the app's `Exec` line;
 - a `NoDisplay=true` app staying out of the results;
 - Down, Up and Escape from a virtual keyboard device moving the selection and closing the popup;
