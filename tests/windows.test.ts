@@ -9,6 +9,7 @@ function win(title: string, mru: number, extra: Partial<WindowCandidate> = {}): 
         appId: null,
         appName: null,
         appKeywords: [],
+        appGenericName: null,
         mru,
         ...extra,
     };
@@ -113,6 +114,20 @@ describe('matchWindows ranking', () => {
     it('ignores case and accents in the app name and keywords', () => {
         expect(titles('cafe', [win('Menu', 0, { appName: 'CAFÉ' })])).toEqual(['Menu']);
         expect(titles('CAFE', [win('Menu', 0, { appKeywords: ['café'] })])).toEqual(['Menu']);
+    });
+
+    it('matches a window by its app generic name, below its app keywords', () => {
+        const windows = [
+            win('Reading list', 0, { appName: 'Ferret', appGenericName: 'Web Browser' }),
+            win('Bookmarks', 1, { appName: 'Otter', appKeywords: ['browser'] }),
+        ];
+        expect(titles('browser', windows)).toEqual(['Bookmarks', 'Reading list']);
+    });
+
+    it('ignores case and accents in the app generic name', () => {
+        expect(
+            titles('editeur', [win('Notes', 0, { appGenericName: 'Éditeur de Texte' })]),
+        ).toEqual(['Notes']);
     });
 
     it('matches a window without an app on its title only', () => {

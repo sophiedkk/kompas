@@ -9,6 +9,8 @@ export interface WindowCandidate {
     readonly appName: string | null;
     /** The keywords of the app that owns the window, empty when no app is known. */
     readonly appKeywords: readonly string[];
+    /** The generic name of the app that owns the window, such as "Web Browser", or null. */
+    readonly appGenericName: string | null;
     /** Position in the most-recently-used list, 0 for the most recent window. */
     readonly mru: number;
 }
@@ -20,6 +22,7 @@ const enum Tier {
     TitleSubstring,
     AppName,
     AppKeyword,
+    AppGenericName,
 }
 
 interface Ranked<W extends WindowCandidate> {
@@ -43,6 +46,9 @@ function tierOf(query: string, title: string, window: WindowCandidate): Tier | n
     if (window.appKeywords.some((keyword) => fold(keyword).includes(query))) {
         return Tier.AppKeyword;
     }
+    if (window.appGenericName !== null && fold(window.appGenericName).includes(query)) {
+        return Tier.AppGenericName;
+    }
     return null;
 }
 
@@ -60,7 +66,7 @@ function compare<W extends WindowCandidate>(a: Ranked<W>, b: Ranked<W>): number 
 }
 
 /**
- * Returns the windows whose title, app name or app keywords match `query`, best first,
+ * Returns the windows whose title, app name, app keywords or app generic name match `query`, best first,
  * at most `limit` of them.
  */
 export function matchWindows<W extends WindowCandidate>(

@@ -58,15 +58,16 @@ function resultId(window: Meta.Window): string {
 // the WM_CLASS, and its id is one no app result carries, so it counts as no app.
 function ownerOf(
     app: Shell.App | null,
-): Pick<WindowCandidate, 'appId' | 'appName' | 'appKeywords'> {
+): Pick<WindowCandidate, 'appId' | 'appName' | 'appKeywords' | 'appGenericName'> {
     if (app === null || app.is_window_backed()) {
-        return { appId: null, appName: null, appKeywords: [] };
+        return { appId: null, appName: null, appKeywords: [], appGenericName: null };
     }
     const info = app.get_app_info();
     return {
         appId: app.get_id(),
         appName: info.get_name(),
         appKeywords: info.get_keywords() ?? [],
+        appGenericName: info.get_generic_name() ?? null,
     };
 }
 
