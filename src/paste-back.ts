@@ -187,6 +187,7 @@ export class PasteBack {
      * Resolves true once `condition` holds, false after LIMIT_MS or on destroy(). It checks on
      * the signal `connect` subscribes to, or else polls. A condition that throws ends the wait.
      */
+    // eslint-disable-next-line max-lines-per-function -- TODO(#104): the wait moves to src/lib/wait.ts
     #waitUntil(
         condition: () => boolean,
         connect: ((check: () => void) => () => void) | null,

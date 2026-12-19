@@ -50,6 +50,7 @@ function asModifiers(bits: number): Gdk.ModifierType {
 // NOTE: normalize_keyval_and_mask in panels/keyboard/keyboard-shortcuts.c (gnome-control-
 // center tag 51.2.1): Shift counts as a modifier, the key is read without the modifiers held,
 // and Caps Lock never takes part.
+// eslint-disable-next-line complexity -- one key press read in the order gnome-control-center reads it
 function readPress(
     controller: Gtk.EventControllerKey,
     keyval: number,
@@ -91,6 +92,7 @@ function isToplevel(surface: Gdk.Surface | null): surface is Gdk.Surface & Gdk.T
 // NOTE: inhibit_system_shortcuts in cc-keyboard-shortcut-editor.c (gnome-control-center tag
 // 51.2.1): while it listens, the window takes the keys that GNOME Shell would act on, so a
 // keystroke GNOME already uses reaches the dialog and its clash can show.
+// eslint-disable-next-line max-lines-per-function -- builds the capture dialog and its handlers in one place
 function captureShortcut(parent: Gtk.Widget, settings: Gio.Settings): void {
     const message = new Gtk.Label({
         label: _('Press the new shortcut. Escape cancels; Backspace removes the shortcut.'),
@@ -159,7 +161,7 @@ function captureShortcut(parent: Gtk.Widget, settings: Gio.Settings): void {
 export default class KompasPreferences extends ExtensionPreferences {
     // NOTE: ExtensionPrefsDialog in js/extensionPrefsDialog.js (org.gnome.Shell.Extensions,
     // tag 51.2) is an Adw.PreferencesWindow, deprecated in libadwaita 1.6 but what the host passes.
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the host creates this type
+    // eslint-disable-next-line @typescript-eslint/no-deprecated, max-lines-per-function -- the host creates this type; a flat list of widgets, read top to bottom
     override fillPreferencesWindow(window: Adw.PreferencesWindow): Promise<void> {
         const settings = this.getSettings();
         // NOTE: docs/architecture.md section 4.3: the preferences process has no signal

@@ -30,6 +30,45 @@ export default tseslint.config(
             ],
             '@eslint-community/eslint-comments/require-description': 'error',
             '@eslint-community/eslint-comments/no-unlimited-disable': 'error',
+            // NOTE: a max-lines exception covers a whole file (#98); the description is still required.
+            '@eslint-community/eslint-comments/disable-enable-pair': [
+                'error',
+                { allowWholeFile: true },
+            ],
+        },
+    },
+    {
+        // NOTE: the 2026-12-19 audit (#98) set these from the measured code: median complexity 1,
+        // nesting at most 3. No specification governs the numbers: our own design.
+        files: ['src/**/*.ts'],
+        rules: {
+            complexity: ['error', 12],
+            'max-depth': ['error', 3],
+            'max-params': ['error', 4],
+            'max-lines-per-function': [
+                'error',
+                { max: 60, skipBlankLines: true, skipComments: true },
+            ],
+            'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
+        },
+    },
+    {
+        // NOTE: .claude/rules/testing.md keeps src/lib free of GNOME imports so Vitest can load it.
+        files: ['src/lib/**/*.ts'],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        {
+                            // NOTE: a gitignore-style `*` stops at `/`, so it misses resource:///org/...
+                            regex: '^(gi|resource)://',
+                            message:
+                                'src/lib is pure TypeScript that Vitest loads; GNOME imports belong outside it.',
+                        },
+                    ],
+                },
+            ],
         },
     },
 );

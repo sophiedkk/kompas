@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- TODO(#103): row building moves to src/rows.ts */
 import Clutter from 'gi://Clutter';
 import type Gio from 'gi://Gio';
 import GLib from 'gi://GLib';

@@ -45,6 +45,7 @@ const ENV_VALUE_OPTIONS = new Set(['-u', '-C', '--unset', '--chdir']);
  * section 6.1). Looks through `env` and `flatpak run --command=`, and gives null for a shell
  * script or a Flatpak app without `--command=`, whose program name says nothing about the app.
  */
+// eslint-disable-next-line complexity -- a short pure parser of Exec lines, each branch covered in program.test.ts
 export function programName(commandline: string | null): string | null {
     if (commandline === null) return null;
     const args = splitExec(commandline);
