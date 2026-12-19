@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+
+import { actionsFor, chosenAction, recordsPick } from '../src/lib/actions.js';
+
+const FILES = 'org.gnome.Nautilus.desktop';
+
+function provider(
+    overrides: Partial<{
+        desktopId: string;
+        scheme: string | null;
+        hasPath: boolean;
+        hasClipboardText: boolean;
+    }>,
+) {
+    return {
+        kind: 'provider' as const,
+        desktopId: 'local.invented.Provider.desktop',
+        scheme: null,
+        hasPath: false,
+        hasClipboardText: false,
+        ...overrides,
+    };
+}
+
+describe('actionsFor', () => {
+    it('offers a stopped app Open and New window', () => {
+        expect(actionsFor({ kind: 'app', running: false })).toEqual(['open', 'new-window']);
+    });
+
+    it('adds Quit for a running app', () => {
+        expect(actionsFor({ kind: 'app', running: true })).toEqual(['open', 'new-window', 'quit']);
+    });
+
+    it('offers a window Switch and Close', () => {
+        expect(actionsFor({ kind: 'window', closable: true })).toEqual(['switch', 'close']);
+    });
+
+    it('leaves out Close for a window that cannot close', () => {
+        expect(actionsFor({ kind: 'window', closable: false })).toEqual(['switch']);
+    });
+
+    it('offers a Files result with a local path all three actions', () => {
+        const facts = provider({ desktopId: FILES, scheme: 'file', hasPath: true });
+        expect(actionsFor(facts)).toEqual(['open', 'show-in-files', 'copy-path']);
+    });
+
+    it('leaves out Copy path for a Files result without a local path', () => {
+        const facts = provider({ desktopId: FILES, scheme: 'trash', hasPath: false });
+        expect(actionsFor(facts)).toEqual(['open', 'show-in-files']);
+    });
+
+    it('offers only Open for a Files result whose id has no scheme', () => {
+        expect(actionsFor(provider({ desktopId: FILES, scheme: null }))).toEqual(['open']);
+    });
+
+    it('gives the Files actions only to the Files provider', () => {
+        const facts = provider({ scheme: 'file', hasPath: true });
+        expect(actionsFor(facts)).toEqual(['open']);
+    });
+
+    it('makes Paste back the default of a result with clipboard text', () => {
+        expect(actionsFor(provider({ hasClipboardText: true }))).toEqual(['paste', 'copy']);
+    });
+
+    it('offers only Open for any other provider result', () => {
+        expect(actionsFor(provider({}))).toEqual(['open']);
+    });
+});
+
+describe('chosenAction', () => {
+    it('runs the default without Ctrl', () => {
+        expect(chosenAction(['open', 'new-window'], false)).toBe('open');
+    });
+
+    it('runs New window with Ctrl where it is offered', () => {
+        expect(chosenAction(['open', 'new-window'], true)).toBe('new-window');
+    });
+
+    it('runs the default with Ctrl where New window is not offered', () => {
+        expect(chosenAction(['switch', 'close'], true)).toBe('switch');
+    });
+
+    it('runs nothing for a result without actions', () => {
+        expect(chosenAction([], false)).toBeNull();
+    });
+});
+
+describe('recordsPick', () => {
+    it('records an Open', () => {
+        expect(recordsPick('open')).toBe(true);
+    });
+
+    it('records a Paste back', () => {
+        expect(recordsPick('paste')).toBe(true);
+    });
+
+    it('does not record a Quit', () => {
+        expect(recordsPick('quit')).toBe(false);
+    });
+
+    it('does not record a Close', () => {
+        expect(recordsPick('close')).toBe(false);
+    });
+});

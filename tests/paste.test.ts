@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+    describeOutcome,
+    isTerminal,
+    mayDispose,
+    type Modifier,
+    type PasteIo,
+    type PasteKey,
+    pasteSteps,
+    sendPaste,
+} from '../src/lib/paste.js';
+
+describe('isTerminal', () => {
+    it('finds TerminalEmulator among the categories', () => {
+        expect(isTerminal('GNOME;GTK;System;TerminalEmulator;')).toBe(true);
+    });
+
+    it('finds TerminalEmulator as the last category without a semicolon', () => {
+        expect(isTerminal('System;TerminalEmulator')).toBe(true);
+    });
+
+    it('is false for an app without the category', () => {
+        expect(isTerminal('GNOME;GTK;Utility;')).toBe(false);
+    });
+
+    it('does not match part of a category', () => {
+        expect(isTerminal('X-TerminalEmulatorTools;')).toBe(false);
+    });
+
+    it('is false without a Categories key', () => {
+        expect(isTerminal(null)).toBe(false);
+    });
+});
+
+function keys(terminal: boolean): string[] {
+    return pasteSteps(terminal).map((step) => `${step.pressed ? '+' : '-'}${step.key}`);
+}
+
+describe('pasteSteps', () => {
+    it('sends Ctrl+V outside a terminal', () => {
+        expect(keys(false)).toEqual(['+control', '+v', '-v', '-control']);
+    });
+
+    it('sends Ctrl+Shift+V in a terminal', () => {
+        expect(keys(true)).toEqual(['+control', '+shift', '+v', '-v', '-shift', '-control']);
+    });
+
+    it('waits after each modifier and never after v', () => {
+        const waits = pasteSteps(true).map((step) => step.wait);
+        expect(waits).toEqual(['control', 'shift', null, null, 'shift', 'control']);
+    });
+
+    it('ends with the Ctrl release, whose effect only it can cause', () => {
+        expect(pasteSteps(true).at(-1)).toEqual({
+            key: 'control',
+            pressed: false,
+            wait: 'control',
+        });
+    });
+});
+
+interface FakeIo extends PasteIo {
+    readonly log: string[];
+}
+
+function fakeIo(focus: boolean, failWait: string | null = null): FakeIo {
+    const log: string[] = [];
+    return {
+        log,
+        waitForFocus: () => Promise.resolve(focus),
+        send(key: PasteKey, pressed: boolean) {
+            log.push(`${pressed ? '+' : '-'}${key}`);
+        },
+        waitForModifier(modifier: Modifier, down: boolean) {
+            const wait = `${modifier} ${down ? 'down' : 'up'}`;
+            log.push(`wait ${wait}`);
+            return Promise.resolve(wait !== failWait);
+        },
+    };
+}
+
+describe('sendPaste', () => {
+    it('sends every key with its waits when each wait succeeds', async () => {
+        const io = fakeIo(true);
+        await expect(sendPaste(pasteSteps(false), io)).resolves.toEqual({ kind: 'pasted' });
+        expect(io.log).toEqual([
+            '+control',
+            'wait control down',
+            '+v',
+            '-v',
+            '-control',
+            'wait control up',
+        ]);
+    });
+
+    it('sends nothing when the focus does not come back', async () => {
+        const io = fakeIo(false);
+        await expect(sendPaste(pasteSteps(false), io)).resolves.toEqual({ kind: 'no-focus' });
+        expect(io.log).toEqual([]);
+    });
+
+    it('releases Ctrl and stops when Ctrl does not show', async () => {
+        const io = fakeIo(true, 'control down');
+        await expect(sendPaste(pasteSteps(false), io)).resolves.toEqual({
+            kind: 'stuck',
+            modifier: 'control',
+            down: true,
+        });
+        expect(io.log).toEqual(['+control', 'wait control down', '-control']);
+    });
+
+    it('releases Ctrl and Shift, last pressed first, when Shift does not show', async () => {
+        const io = fakeIo(true, 'shift down');
+        await sendPaste(pasteSteps(true), io);
+        expect(io.log.slice(-2)).toEqual(['-shift', '-control']);
+    });
+
+    it('releases Ctrl without waiting when Shift does not clear', async () => {
+        const io = fakeIo(true, 'shift up');
+        await expect(sendPaste(pasteSteps(true), io)).resolves.toEqual({
+            kind: 'stuck',
+            modifier: 'shift',
+            down: false,
+        });
+        expect(io.log.slice(-3)).toEqual(['-shift', 'wait shift up', '-control']);
+    });
+
+    it('reports a Ctrl that does not clear after its release', async () => {
+        const io = fakeIo(true, 'control up');
+        await expect(sendPaste(pasteSteps(false), io)).resolves.toEqual({
+            kind: 'stuck',
+            modifier: 'control',
+            down: false,
+        });
+        expect(io.log.at(-1)).toBe('wait control up');
+    });
+});
+
+describe('mayDispose', () => {
+    it('disposes after a paste', () => {
+        expect(mayDispose({ kind: 'pasted' })).toBe(true);
+    });
+
+    it('disposes when no key was sent', () => {
+        expect(mayDispose({ kind: 'no-focus' })).toBe(true);
+    });
+
+    it('keeps the device after a wait ran out', () => {
+        expect(mayDispose({ kind: 'stuck', modifier: 'control', down: false })).toBe(false);
+    });
+});
+
+describe('describeOutcome', () => {
+    it('logs nothing for a paste', () => {
+        expect(describeOutcome({ kind: 'pasted' }, 250)).toBeNull();
+    });
+
+    it('names the missing virtual keyboard', () => {
+        expect(describeOutcome({ kind: 'no-device' }, 250)).toContain('no virtual keyboard');
+    });
+
+    it('names a popup opened without a focus window', () => {
+        expect(describeOutcome({ kind: 'no-window' }, 250)).toContain('no window had the focus');
+    });
+
+    it('names the focus wait and its limit', () => {
+        expect(describeOutcome({ kind: 'no-focus' }, 250)).toContain('within 250 ms');
+    });
+
+    it('names the modifier that did not clear', () => {
+        expect(describeOutcome({ kind: 'stuck', modifier: 'control', down: false }, 250)).toContain(
+            'Ctrl did not clear',
+        );
+    });
+});

@@ -2,9 +2,10 @@ import type Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix';
 import Shell from 'gi://Shell';
 
+import { type ActionId, actionsFor } from '../lib/actions.js';
 import { type AppCandidate, matchApps } from '../lib/match.js';
 import { programName } from '../lib/program.js';
-import type { ActivationMode, ResultItem } from '../popup.js';
+import type { ResultItem } from '../popup.js';
 
 interface Entry {
     readonly candidate: AppCandidate;
@@ -35,10 +36,11 @@ function lookupApp(system: Shell.AppSystem, id: string): Shell.App | null {
 
 // NOTE: shell-app.c (tag 51.2): activate() launches a stopped app and raises the newest
 // window of a running one. A new window follows AppIcon.activate in js/ui/appDisplay.js:
-// only for a running app that can_open_new_window(), else activate().
-function activateApp(app: Shell.App, mode: ActivationMode): void {
-    switch (mode) {
-        case 'default':
+// only for a running app that can_open_new_window(), else activate(). Quit is the dash
+// menu's request_quit() (js/ui/appMenu.js, tag 51.2).
+function runAppAction(app: Shell.App, action: ActionId): void {
+    switch (action) {
+        case 'open':
             app.activate();
             return;
         case 'new-window':
@@ -47,6 +49,16 @@ function activateApp(app: Shell.App, mode: ActivationMode): void {
             } else {
                 app.activate();
             }
+            return;
+        case 'quit':
+            app.request_quit();
+            return;
+        case 'switch':
+        case 'close':
+        case 'show-in-files':
+        case 'copy-path':
+        case 'paste':
+        case 'copy':
             return;
     }
 }
@@ -103,15 +115,19 @@ export class AppSource {
         const system = this.system;
         const { id, name } = candidate;
         const entry = this.entries.get(id);
+        // NOTE: _updateQuitItem in js/ui/appMenu.js (tag 51.2) shows Quit only while the app
+        // runs, and request_quit() refuses any other state (shell-app.c).
+        const running = lookupApp(system, id)?.state === Shell.AppState.RUNNING;
         return {
             id,
             kind: 'app',
             name,
             description: entry?.description ?? null,
             gicon: entry?.icon ?? null,
-            activate(mode: ActivationMode): void {
+            actions: actionsFor({ kind: 'app', running }),
+            activate(action: ActionId): void {
                 const app = lookupApp(system, id);
-                if (app !== null) activateApp(app, mode);
+                if (app !== null) runAppAction(app, action);
             },
         };
     }

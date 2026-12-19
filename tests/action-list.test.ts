@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+
+import { onListKey } from '../src/lib/action-list.js';
+
+describe('onListKey in the results', () => {
+    it('moves the selection down', () => {
+        expect(onListKey('results', 'down', 0, 3)).toEqual({ kind: 'move', selected: 1 });
+    });
+
+    it('moves the selection up', () => {
+        expect(onListKey('results', 'up', 2, 3)).toEqual({ kind: 'move', selected: 1 });
+    });
+
+    it('runs the selected result on Enter', () => {
+        expect(onListKey('results', 'enter', 1, 3)).toEqual({ kind: 'run', selected: 1 });
+    });
+
+    it('does nothing on Enter without a selection', () => {
+        expect(onListKey('results', 'enter', -1, 0)).toEqual({ kind: 'none' });
+    });
+
+    it('shows the actions of the selected result on Tab', () => {
+        expect(onListKey('results', 'tab', 2, 3)).toEqual({ kind: 'show-actions', selected: 2 });
+    });
+
+    it('does nothing on Tab without a selection', () => {
+        expect(onListKey('results', 'tab', -1, 0)).toEqual({ kind: 'none' });
+    });
+
+    it('closes the popup on Escape', () => {
+        expect(onListKey('results', 'escape', 0, 3)).toEqual({ kind: 'close' });
+    });
+});
+
+describe('onListKey in the action list', () => {
+    it('moves to the next action', () => {
+        expect(onListKey('actions', 'down', 0, 2)).toEqual({ kind: 'move', selected: 1 });
+    });
+
+    it('stops at the last action', () => {
+        expect(onListKey('actions', 'down', 1, 2)).toEqual({ kind: 'move', selected: 1 });
+    });
+
+    it('runs the selected action on Enter', () => {
+        expect(onListKey('actions', 'enter', 1, 2)).toEqual({ kind: 'run', selected: 1 });
+    });
+
+    it('goes back to the results on Escape', () => {
+        expect(onListKey('actions', 'escape', 1, 2)).toEqual({ kind: 'show-results' });
+    });
+
+    it('goes back to the results on Tab', () => {
+        expect(onListKey('actions', 'tab', 0, 2)).toEqual({ kind: 'show-results' });
+    });
+});

@@ -1,9 +1,10 @@
+import { type ActionId, recordsPick } from '../lib/actions.js';
 import { contained } from '../lib/contain.js';
 import type { History } from '../lib/history.js';
 import { foldQuery, promote } from '../lib/history.js';
 import { logLine } from '../lib/log.js';
 import { placeWindows } from '../lib/windows.js';
-import type { ActivationMode, ResultItem, ResultSource } from '../popup.js';
+import type { ActionContext, ResultItem, ResultSource } from '../popup.js';
 import type { AppSource } from './apps.js';
 import type { EmptyStateSource } from './empty-state.js';
 import type { ProviderSource } from './providers.js';
@@ -118,9 +119,9 @@ export class CombinedSource implements ResultSource {
         const picks = this.#picks;
         return {
             ...item,
-            activate(mode: ActivationMode): void {
-                picks.record(query, item.id);
-                item.activate(mode);
+            activate(action: ActionId, context: ActionContext): void {
+                if (recordsPick(action)) picks.record(query, item.id);
+                item.activate(action, context);
             },
         };
     }

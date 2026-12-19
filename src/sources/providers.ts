@@ -3,6 +3,8 @@ import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import { type ActionId, actionsFor } from '../lib/actions.js';
+import { loggableId } from '../lib/contain.js';
 import { logLine } from '../lib/log.js';
 import {
     chooseProviders,
@@ -17,7 +19,7 @@ import {
     shownIds,
     uniqueByObjectPath,
 } from '../lib/providers.js';
-import type { ResultItem } from '../popup.js';
+import type { ActionContext, ResultItem } from '../popup.js';
 
 const INTERFACE = 'org.gnome.Shell.SearchProvider2';
 const SETTINGS_SCHEMA = 'org.gnome.desktop.search-providers';
@@ -144,26 +146,27 @@ function isNotRunning(provider: Provider, error: unknown): boolean {
     );
 }
 
-// NOTE: docs/architecture.md section 6.3: each call goes through the shell's session
-// connection, so Kompas holds no proxy. NO_AUTO_START matches the DO_NOT_AUTO_START proxy
-// flag that js/ui/remoteSearch.js (tag 51.2) sets for AutoStart=false.
-function call(
-    provider: Provider,
+/** A D-Bus method call on the shell's session connection, as a promise. */
+function dbusCall(
+    busName: string,
+    objectPath: string,
+    interfaceName: string,
     method: string,
     parameters: GLib.Variant,
     replyType: string,
+    flags: Gio.DBusCallFlags,
     cancellable: Gio.Cancellable,
 ): Promise<GLib.Variant> {
     const connection = Gio.DBus.session;
     return new Promise((resolve, reject) => {
         connection.call(
-            provider.busName,
-            provider.objectPath,
-            INTERFACE,
+            busName,
+            objectPath,
+            interfaceName,
             method,
             parameters,
             new GLib.VariantType(replyType),
-            provider.autoStart ? Gio.DBusCallFlags.NONE : Gio.DBusCallFlags.NO_AUTO_START,
+            flags,
             CALL_TIMEOUT_MS,
             cancellable,
             (_source, result) => {
@@ -180,6 +183,54 @@ function call(
             },
         );
     });
+}
+
+// NOTE: docs/architecture.md section 6.3: each call goes through the shell's session
+// connection, so Kompas holds no proxy. NO_AUTO_START matches the DO_NOT_AUTO_START proxy
+// flag that js/ui/remoteSearch.js (tag 51.2) sets for AutoStart=false.
+function call(
+    provider: Provider,
+    method: string,
+    parameters: GLib.Variant,
+    replyType: string,
+    cancellable: Gio.Cancellable,
+): Promise<GLib.Variant> {
+    return dbusCall(
+        provider.busName,
+        provider.objectPath,
+        INTERFACE,
+        method,
+        parameters,
+        replyType,
+        provider.autoStart ? Gio.DBusCallFlags.NONE : Gio.DBusCallFlags.NO_AUTO_START,
+        cancellable,
+    );
+}
+
+// NOTE: docs/architecture.md section 7.1: ShowItems(uris, startup id) of
+// org.freedesktop.FileManager1 opens each URI's folder with the item selected
+// (data/freedesktop-dbus-interfaces.xml, Nautilus tag 51.2).
+function showItems(uri: string, cancellable: Gio.Cancellable): Promise<GLib.Variant> {
+    return dbusCall(
+        'org.freedesktop.FileManager1',
+        '/org/freedesktop/FileManager1',
+        'org.freedesktop.FileManager1',
+        'ShowItems',
+        new GLib.Variant('(ass)', [[uri], '']),
+        '()',
+        Gio.DBusCallFlags.NONE,
+        cancellable,
+    );
+}
+
+function setClipboard(text: string): void {
+    St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+}
+
+// NOTE: docs/architecture.md section 7.1: a Files result offers Copy path only when its URI
+// has a local path; get_path() returns null for trash:/// and most remote URIs.
+function localPath(uri: string): string | null {
+    return Gio.File.new_for_uri(uri).get_path();
 }
 
 function readIds(reply: GLib.Variant): string[] {
@@ -367,38 +418,79 @@ export class ProviderSource {
         terms: readonly string[],
     ): ResultItem {
         const lifetime = this.#lifetime;
+        // NOTE: provider ids are free-form, so the prefix keeps them apart from app and
+        // window ids. No specification governs this: our own design.
+        const id = `provider:${provider.desktopId}:${meta.id}`;
+        // NOTE: SearchResult.activate in js/ui/search.js (tag 51.2) copies clipboardText only
+        // when it is set and not empty.
+        const clipboardText =
+            meta.clipboardText !== null && meta.clipboardText !== '' ? meta.clipboardText : null;
+        const scheme = GLib.Uri.peek_scheme(meta.id);
+        const actions = actionsFor({
+            kind: 'provider',
+            desktopId: provider.desktopId,
+            scheme,
+            hasPath: scheme !== null && localPath(meta.id) !== null,
+            hasClipboardText: clipboardText !== null,
+        });
+        // NOTE: SearchResult.activate in js/ui/search.js (tag 51.2) calls ActivateResult
+        // with the event time, then copies clipboardText (docs/architecture.md section 7.3).
+        const activateResult = (): void => {
+            const parameters = new GLib.Variant('(sasu)', [
+                meta.id,
+                [...terms],
+                global.get_current_time(),
+            ]);
+            call(provider, 'ActivateResult', parameters, '()', lifetime).catch((error: unknown) => {
+                if (isCancelled(error)) return;
+                console.warn(
+                    logLine(
+                        `search provider ${provider.desktopId}: ActivateResult failed: ${describeError(error)}`,
+                    ),
+                );
+            });
+            if (clipboardText !== null) setClipboard(clipboardText);
+        };
         return {
-            // NOTE: provider ids are free-form, so the prefix keeps them apart from app and
-            // window ids. No specification governs this: our own design.
-            id: `provider:${provider.desktopId}:${meta.id}`,
+            id,
             kind: 'provider',
             name: meta.name,
             description: meta.description,
             gicon,
-            // A provider has one way to open a result, so Ctrl changes nothing.
-            activate(): void {
-                // NOTE: SearchResult.activate in js/ui/search.js (tag 51.2) calls ActivateResult
-                // with the event time, then copies clipboardText (docs/architecture.md section 7.3).
-                const parameters = new GLib.Variant('(sasu)', [
-                    meta.id,
-                    [...terms],
-                    global.get_current_time(),
-                ]);
-                call(provider, 'ActivateResult', parameters, '()', lifetime).catch(
-                    (error: unknown) => {
-                        if (isCancelled(error)) return;
-                        console.warn(
-                            logLine(
-                                `search provider ${provider.desktopId}: ActivateResult failed: ${describeError(error)}`,
-                            ),
-                        );
-                    },
-                );
-                if (meta.clipboardText !== null)
-                    St.Clipboard.get_default().set_text(
-                        St.ClipboardType.CLIPBOARD,
-                        meta.clipboardText,
-                    );
+            actions,
+            activate(action: ActionId, context: ActionContext): void {
+                switch (action) {
+                    case 'open':
+                    case 'copy':
+                        activateResult();
+                        return;
+                    case 'paste':
+                        // NOTE: docs/architecture.md section 7.2: paste back skips
+                        // ActivateResult, which in Calculator and Characters only copies.
+                        if (clipboardText !== null) context.pasteBack(clipboardText);
+                        return;
+                    case 'show-in-files':
+                        showItems(meta.id, lifetime).catch((error: unknown) => {
+                            if (isCancelled(error)) return;
+                            console.warn(
+                                logLine(
+                                    `${loggableId(id)}: Show in Files failed: ${describeError(error)}; opening instead`,
+                                ),
+                            );
+                            activateResult();
+                        });
+                        return;
+                    case 'copy-path': {
+                        const path = localPath(meta.id);
+                        if (path !== null) setClipboard(path);
+                        return;
+                    }
+                    case 'new-window':
+                    case 'quit':
+                    case 'switch':
+                    case 'close':
+                        return;
+                }
             },
         };
     }

@@ -11,6 +11,7 @@ import { findClashes } from './lib/accelerator.js';
 import { HistoryStore } from './lib/history.js';
 import { logLine } from './lib/log.js';
 import { MAX_RESULTS_KEY, POPUP_SCALE_KEY, TOGGLE_KEY } from './lib/settings.js';
+import { PasteBack } from './paste-back.js';
 import { Popup } from './popup.js';
 import { ExtensionShortcuts, GnomeShortcuts, PortalShortcuts } from './shortcuts.js';
 import { AppSource } from './sources/apps.js';
@@ -21,6 +22,7 @@ import { WindowSource } from './sources/windows.js';
 
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
+    #paster: PasteBack | null = null;
     #apps: AppSource | null = null;
     #providers: ProviderSource | null = null;
     #history: HistoryStore | null = null;
@@ -60,6 +62,8 @@ export default class KompasExtension extends Extension {
             const settings = this.getSettings();
             this.#settings = settings;
             const windows = new WindowSource();
+            const paster = new PasteBack();
+            this.#paster = paster;
             this.#emptyState = new EmptyStateSource(settings, this.#apps, windows, history);
             this.#popup = new Popup(
                 new CombinedSource(
@@ -71,6 +75,7 @@ export default class KompasExtension extends Extension {
                     () => settings.get_uint(MAX_RESULTS_KEY),
                 ),
                 () => settings.get_double(POPUP_SCALE_KEY),
+                paster,
             );
             // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
             // close the open popup (js/ui/windowManager.js, tag 51.2).
@@ -149,6 +154,9 @@ export default class KompasExtension extends Extension {
         this.#loggedClashes.clear();
         this.#popup?.destroy();
         this.#popup = null;
+        // NOTE: docs/architecture.md section 7.2: after the popup, which ends its own session.
+        this.#paster?.destroy();
+        this.#paster = null;
         this.#emptyState?.destroy();
         this.#emptyState = null;
         this.#providers?.destroy();

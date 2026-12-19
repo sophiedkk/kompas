@@ -1,7 +1,7 @@
 # Kompas
 
 Kompas is a keyboard launcher for GNOME Shell. You press a shortcut, type a
-few letters and pick an app or an open window from the popup. It draws its own
+few letters and pick an app, an open window or a search result from the popup. It draws its own
 popup and leaves the overview alone. The design is recorded in
 [`docs/architecture.md`](docs/architecture.md).
 
@@ -17,6 +17,8 @@ each release brings. Built so far:
 - **App results:** type part of an app's name, a keyword or its program name, move with Up and Down, and press Enter or click to open it. If the app is already running, Enter switches to it, and Ctrl+Enter or Ctrl+click opens a new window.
 - **Window results:** type part of an open window's title or its app's name, and press Enter or click to switch to that window, on any workspace. A matching window sits right above its app.
 - **Search provider results:** results from GNOME search providers (Files, Characters, Calculator, Settings and any app that installs one) appear in their own groups below the apps, as they arrive, honouring the providers you turned off or reordered in Settings.
+- **Result actions:** Enter runs a result's default action, and Tab (or a right click) replaces the list with all its actions: open, new window and quit for an app, switch and close for a window, open, show in Files and copy path for a file. Escape or Tab goes back to the results, and typing searches again.
+- **Paste back:** a Characters or Calculator result pastes its text into the window you were in: Kompas closes, puts the text on the clipboard and presses Ctrl+V for you, or Ctrl+Shift+V in a terminal. The window has to accept that keystroke as paste; when it does not come back into focus, the text stays on the clipboard for you to paste yourself. Copy is the result's other action.
 - **Pick history:** a result you picked moves up the next time you type the same letters, within its own group. The more often and the more recently you picked it, the higher it ranks, and an old pick loses half its weight every two weeks. Kompas keeps the picks in `~/.local/share/kompas/history.json`: the letters you typed, the result's id, a count and the time of the last pick.
 - **Empty state:** before you type, the popup shows the last 5 results you opened from Kompas (apps and windows that are still open). You can switch it to show nothing or the apps pinned in the dash in the settings.
 - **Result rows:** a small icon at the start of each row tells a window from an app, and a second line shows the window's app or the app's description.

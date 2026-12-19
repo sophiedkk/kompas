@@ -2,6 +2,7 @@ import type Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
+import { type ActionId, actionsFor } from '../lib/actions.js';
 import { matchWindows, type WindowCandidate } from '../lib/windows.js';
 import type { ResultItem } from '../popup.js';
 
@@ -13,6 +14,7 @@ export interface WindowItem extends ResultItem {
 interface Entry {
     readonly candidate: WindowCandidate;
     readonly icon: Gio.Icon | null;
+    readonly closable: boolean;
 }
 
 // TODO(#26): @girs types these four as non-null, but Mutter returns NULL for a window
@@ -75,7 +77,7 @@ function toEntry(window: Meta.Window, mru: number): Entry | null {
     }
     const app = appOf(window);
     const candidate = { id: resultId(window), title, mru, ...ownerOf(app) };
-    return { candidate, icon: app === null ? null : iconOf(app) };
+    return { candidate, icon: app === null ? null : iconOf(app), closable: window.can_close() };
 }
 
 function activateWindow(window: Meta.Window): void {
@@ -91,6 +93,28 @@ function activateWindow(window: Meta.Window): void {
     }
 }
 
+// NOTE: the window menu and the overview's close button call delete() with the current time
+// (js/ui/windowMenu.js and js/ui/windowPreview.js, tag 51.2); the menu offers it only when
+// can_close() is true.
+function runWindowAction(window: Meta.Window, action: ActionId): void {
+    switch (action) {
+        case 'switch':
+            activateWindow(window);
+            return;
+        case 'close':
+            window.delete(global.get_current_time());
+            return;
+        case 'open':
+        case 'new-window':
+        case 'quit':
+        case 'show-in-files':
+        case 'copy-path':
+        case 'paste':
+        case 'copy':
+            return;
+    }
+}
+
 function toItem(entry: Entry): WindowItem {
     const { candidate } = entry;
     return {
@@ -100,13 +124,11 @@ function toItem(entry: Entry): WindowItem {
         description: candidate.appName,
         appId: candidate.appId,
         gicon: entry.icon,
-        // A window has no second way to open, so Ctrl changes nothing.
-        activate(): void {
+        actions: actionsFor({ kind: 'window', closable: entry.closable }),
+        activate(action: ActionId): void {
             // The window may have closed since the search, so it is looked up again.
             const window = listWindows().find((open) => resultId(open) === candidate.id);
-            if (window !== undefined) {
-                activateWindow(window);
-            }
+            if (window !== undefined) runWindowAction(window, action);
         },
     };
 }

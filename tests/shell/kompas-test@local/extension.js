@@ -433,8 +433,8 @@ async function movePointer(pointer, x, y) {
     });
 }
 
-function sendButton(pointer, state) {
-    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, state);
+function sendButton(pointer, state, button = Clutter.BUTTON_PRIMARY) {
+    pointer.notify_button(GLib.get_monotonic_time(), button, state);
 }
 
 function contains(rect, x, y) {
@@ -1192,7 +1192,7 @@ async function emptyStateThrows() {
     }
 }
 
-// Paste back prototype (#42, docs/architecture.md section 7.2). scripts/test-shell.fish writes
+// Paste back (docs/architecture.md section 7.2) and its prototype (#42). scripts/test-shell.fish writes
 // both apps; each writes what it received to a file in the throwaway home.
 const PASTE_ENTRY_APP = 'local.kompas.PasteEntry.desktop';
 const PASTE_TERMINAL_APP = 'local.kompas.PasteTerminal.desktop';
@@ -1201,7 +1201,6 @@ const PASTE_TERMINAL_FILE = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-p
 const PASTE_TEXT = '12.75';
 const FOCUS_LIMIT_MS = 1000;
 const CTRL_V = [[Clutter.KEY_Control_L], Clutter.KEY_v];
-const CTRL_SHIFT_V = [[Clutter.KEY_Control_L, Clutter.KEY_Shift_L], Clutter.KEY_v];
 
 function readText(path) {
     if (!GLib.file_test(path, GLib.FileTest.EXISTS)) return '';
@@ -1267,7 +1266,7 @@ async function withPasteTarget(appId, body) {
         await waitFor(`the ${appId} window to take the focus`, () => global.display.focus_window === window, CLIENT_LIMIT_MS);
         await body(window);
     } finally {
-        if (window !== null) {
+        if (window !== null && global.display.list_all_windows().includes(window)) {
             window.kill();
             await waitFor(`the ${appId} window to close`, () => !global.display.list_all_windows().includes(window), CLIENT_LIMIT_MS);
         }
@@ -1299,25 +1298,128 @@ async function arrives(path, before, expected) {
     }
 }
 
-async function pasteGtkEntry() {
-    await withSeatKeyboard(() =>
-        withPasteTarget(PASTE_ENTRY_APP, async (window) => {
-            assert(readText(PASTE_ENTRY_FILE) === '', 'the entry holds text before the paste');
-            await pasteBack(window, PASTE_TEXT, CTRL_V);
-            await arrives(PASTE_ENTRY_FILE, '', PASTE_TEXT);
-        }),
-    );
+// Removes what an earlier check pasted, so the entry's file holds only this check's text.
+function clearPasteEntryFile() {
+    const file = Gio.File.new_for_path(PASTE_ENTRY_FILE);
+    if (file.query_exists(null)) file.delete(null);
 }
 
-// Terminals bind paste to Ctrl+Shift+V.
+// Opens the popup over `window` and searches for the invented result with clipboardText.
+async function openOverForClip(window) {
+    await focusWindow(window);
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    const id = providerResultId(FAST_PROVIDER, CLIP_ID);
+    await searchFor(target, CLIP_TERM, id);
+    assert(target.resultIds[0] === id, `results: [${[...target.resultIds].join(', ')}]`);
+    return target;
+}
+
+function seatKeyboards() {
+    const seat = global.stage.context.get_backend().get_default_seat();
+    return seat.list_devices().filter((device) => device.get_device_type() === Clutter.InputDeviceType.KEYBOARD_DEVICE).length;
+}
+
+// Paste back through Kompas (docs/architecture.md section 7.2): Enter on a stand-in keyboard,
+// as a desktop's physical keyboard would press it, then Kompas's own keys. The stand-in settles
+// only after Kompas disposed its device, so the settle keys never mix with the paste keys.
+async function pasteThroughKompas(window, arrived) {
+    resetTestProviders();
+    await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+        await waitFor('the stand-in keyboard on the seat', hasSeatKeyboard);
+        const keyboards = seatKeyboards();
+        const target = await openOverForClip(window);
+        try {
+            tapKey(keyboard, Clutter.KEY_Return);
+            await waitFor('Enter to close the popup', () => !target.isOpen);
+        } finally {
+            target.close();
+        }
+        await arrived();
+        await waitFor('Kompas to dispose its keyboard after the paste', () => seatKeyboards() === keyboards);
+    });
+}
+
+async function pasteGtkEntry() {
+    clearPasteEntryFile();
+    await withPasteTarget(PASTE_ENTRY_APP, async (window) => {
+        await pasteThroughKompas(window, () => arrives(PASTE_ENTRY_FILE, '', CLIP_TEXT));
+        assert(testProviders.fast.activated.length === 0, 'paste back called ActivateResult');
+    });
+}
+
+// The terminal rule reads the TerminalEmulator category of the window's app; Ctrl+V would
+// deliver 0x16 instead of the text (paste-terminal-ctrl-v).
 async function pasteTerminal() {
-    await withSeatKeyboard(() =>
-        withPasteTarget(PASTE_TERMINAL_APP, async (window) => {
-            const before = readText(PASTE_TERMINAL_FILE);
-            await pasteBack(window, PASTE_TEXT, CTRL_SHIFT_V);
-            await arrives(PASTE_TERMINAL_FILE, before, PASTE_TEXT);
-        }),
-    );
+    await withPasteTarget(PASTE_TERMINAL_APP, async (window) => {
+        const app = Shell.WindowTracker.get_default().get_window_app(window);
+        const categories = app?.get_app_info()?.get_categories() ?? '';
+        assert(categories.split(';').includes('TerminalEmulator'), `the terminal window's app ${app?.get_id()} has the categories ${categories}`);
+        const before = readText(PASTE_TERMINAL_FILE);
+        await pasteThroughKompas(window, () => arrives(PASTE_TERMINAL_FILE, before, CLIP_TEXT));
+    });
+}
+
+// No stand-in keyboard: the seat has a keyboard only through the device Kompas creates when the
+// popup opens, and the paste still arrives (docs/architecture.md section 7.2).
+async function pasteNoSeatKeyboard() {
+    clearPasteEntryFile();
+    await withPasteTarget(PASTE_ENTRY_APP, async (window) => {
+        await waitFor('no keyboard on the seat', () => !hasSeatKeyboard());
+        resetTestProviders();
+        const target = await openOverForClip(window);
+        try {
+            assert(hasSeatKeyboard(), 'the open popup has no keyboard on the seat');
+            rowFor(target, providerResultId(FAST_PROVIDER, CLIP_ID)).emit('clicked', 1);
+            assert(!target.isOpen, 'popup is still open after activating a result');
+        } finally {
+            target.close();
+        }
+        await arrives(PASTE_ENTRY_FILE, '', CLIP_TEXT);
+        await waitFor('Kompas to dispose its keyboard after the paste', () => !hasSeatKeyboard());
+    });
+}
+
+// Reads the clipboard until it holds `expected`; St.Clipboard answers asynchronously.
+async function clipboardHolds(expected) {
+    let latest = null;
+    let pending = false;
+    await waitFor(`the clipboard to hold ${JSON.stringify(expected)}`, () => {
+        if (!pending) {
+            pending = true;
+            St.Clipboard.get_default().get_text(St.ClipboardType.CLIPBOARD, (_clipboard, text) => {
+                latest = text;
+                pending = false;
+            });
+        }
+        return latest === expected;
+    });
+}
+
+const PASTE_FALLBACK_LINE = 'paste back: the window did not get the focus back';
+
+// The window closes while the popup is open: Kompas sends no keys, leaves the text on the
+// clipboard and logs the reason without the text.
+async function pasteFallback() {
+    clearPasteEntryFile();
+    const before = kompasLogLines(PASTE_FALLBACK_LINE);
+    St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, 'kompas-test placeholder');
+    await withPasteTarget(PASTE_ENTRY_APP, async (window) => {
+        resetTestProviders();
+        const target = await openOverForClip(window);
+        try {
+            window.kill();
+            await waitFor('the paste entry window to close', () => !global.display.list_all_windows().includes(window), CLIENT_LIMIT_MS);
+            rowFor(target, providerResultId(FAST_PROVIDER, CLIP_ID)).emit('clicked', 1);
+            assert(!target.isOpen, 'popup is still open after activating a result');
+        } finally {
+            target.close();
+        }
+        await waitFor('a Kompas log line for the paste fallback', () => kompasLogLines(PASTE_FALLBACK_LINE) > before);
+        await clipboardHolds(CLIP_TEXT);
+        assert(kompasLogLines(CLIP_TEXT) === 0, 'a Kompas log line carries the clipboard text');
+    });
 }
 
 // Ctrl+V in a terminal sends the control character 0x16 to the program, never the clipboard.
@@ -1348,6 +1450,239 @@ async function settleNeedsFreeModifier() {
     } finally {
         keyboard.run_dispose();
     }
+}
+
+// Result actions (docs/architecture.md section 7.1). Tab replaces the results with the selected
+// result as a header and one row per action.
+function actionHeaderName() {
+    const header = findActors('kompas-action-header')[0];
+    return header ? (childNamed(header, 'kompas-row-name')?.text ?? null) : null;
+}
+
+function actionLabels() {
+    return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label')?.text ?? null);
+}
+
+function selectedAction() {
+    return findActors('kompas-action-row').findIndex((row) => row.has_style_pseudo_class('selected'));
+}
+
+async function selectResult(keyboard, target, id) {
+    const index = target.resultIds.indexOf(id);
+    assert(index !== -1, `${id} is not listed: [${[...target.resultIds].join(', ')}]`);
+    const from = Math.max(selectedRow(), 0);
+    const key = index > from ? Clutter.KEY_Down : Clutter.KEY_Up;
+    for (let step = 0; step < Math.abs(index - from); step++) tapKey(keyboard, key);
+    await waitFor(`row ${index} to be selected`, () => selectedRow() === index);
+    return index;
+}
+
+async function showActions(keyboard, name) {
+    tapKey(keyboard, Clutter.KEY_Tab);
+    await waitFor(`the action list for ${name}`, () => actionHeaderName() === name);
+}
+
+async function runAction(keyboard, label) {
+    const index = actionLabels().indexOf(label);
+    assert(index !== -1, `no ${label} action: [${actionLabels().join(', ')}]`);
+    for (let step = 0; step < index; step++) tapKey(keyboard, Clutter.KEY_Down);
+    await waitFor(`${label} to be selected`, () => selectedAction() === index);
+    tapKey(keyboard, Clutter.KEY_Return);
+}
+
+async function withOpenPopup(body) {
+    const target = requirePopup();
+    target.open();
+    await waitFor('the popup to open', () => target.isOpen);
+    try {
+        await body(target);
+    } finally {
+        target.close();
+    }
+}
+
+// The test app is not running, so it offers Open and New window, and no Quit.
+async function actionListTab() {
+    await withOpenPopup(async (target) => {
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await searchFor(target, 'Kompas', APP_ID);
+            const index = await selectResult(keyboard, target, APP_ID);
+            const results = target.resultIds.length;
+            await showActions(keyboard, 'Kompas Test App');
+            const labels = actionLabels().join(', ');
+            assert(labels === 'Open, New window', `the action list shows [${labels}]`);
+            assert(selectedAction() === 0, `action ${selectedAction()} is selected, expected the default`);
+            assert(findActors('kompas-row').length === 0, 'result rows show beside the action list');
+            tapKey(keyboard, Clutter.KEY_Down);
+            await waitFor('Down to select the second action', () => selectedAction() === 1);
+            tapKey(keyboard, Clutter.KEY_Escape);
+            await waitFor('Escape to show the results again', () => findActors('kompas-row').length === results);
+            assert(target.isOpen, 'Escape in the action list closed the popup');
+            assert(actionHeaderName() === null, 'the action header stays after Escape');
+            assert(selectedRow() === index, `row ${selectedRow()} is selected after Escape, expected ${index}`);
+            await showActions(keyboard, 'Kompas Test App');
+            tapKey(keyboard, Clutter.KEY_Tab);
+            await waitFor('Tab to show the results again', () => findActors('kompas-row').length === results);
+            assert(selectedRow() === index, `row ${selectedRow()} is selected after Tab, expected ${index}`);
+        });
+    });
+}
+
+async function actionListTyping() {
+    await withOpenPopup(async (target) => {
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await searchFor(target, 'Kompas Tes', APP_ID);
+            await selectResult(keyboard, target, APP_ID);
+            await showActions(keyboard, 'Kompas Test App');
+            tapKey(keyboard, Clutter.KEY_t);
+            await waitFor('typing to show the results again', () => actionHeaderName() === null && findActors('kompas-row').length > 0);
+            assert(findActor('kompas-entry').get_text() === 'Kompas Test', `the entry holds ${findActor('kompas-entry').get_text()}`);
+            assert(target.resultIds[0] === APP_ID, `results: [${[...target.resultIds].join(', ')}]`);
+        });
+    });
+}
+
+async function actionListSecondaryClick() {
+    await withOpenPopup(async (target) => {
+        await searchFor(target, 'Kompas', APP_ID);
+        await withDevice(Clutter.InputDeviceType.POINTER_DEVICE, async (pointer) => {
+            const row = rowFor(target, APP_ID);
+            await waitFor('the row to be allocated', () => row.has_allocation());
+            const extents = row.get_transformed_extents();
+            await movePointer(pointer, Math.floor(extents.get_x() + extents.get_width() / 2), Math.floor(extents.get_y() + extents.get_height() / 2));
+            sendButton(pointer, Clutter.ButtonState.PRESSED, Clutter.BUTTON_SECONDARY);
+            sendButton(pointer, Clutter.ButtonState.RELEASED, Clutter.BUTTON_SECONDARY);
+            await waitFor('a secondary click to show the action list', () => actionHeaderName() === 'Kompas Test App');
+            assert(target.isOpen, 'a secondary click closed the popup');
+            assert(selectedAction() === 0, `action ${selectedAction()} is selected, expected the default`);
+        });
+    });
+}
+
+async function actionAppNewWindow() {
+    const { alpha, beta } = await requireTestWindows();
+    const before = windowAppWindows().length;
+    try {
+        await withOpenPopup(async (target) => {
+            await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+                await searchFor(target, 'Kompas Window App', WINDOW_APP_ID);
+                await selectResult(keyboard, target, WINDOW_APP_ID);
+                await showActions(keyboard, 'Kompas Window App');
+                const labels = actionLabels().join(', ');
+                assert(labels === 'Open, New window, Quit', `the running app's action list shows [${labels}]`);
+                await runAction(keyboard, 'New window');
+                await waitFor('New window to close the popup', () => !target.isOpen);
+                await waitFor('the app to open another window', () => windowAppWindows().length > before, CLIENT_LIMIT_MS);
+            });
+        });
+    } finally {
+        const extra = windowAppWindows().filter((window) => window !== alpha && window !== beta);
+        for (const window of extra) window.delete(global.get_current_time());
+        await waitFor('the extra windows to close', () => windowAppWindows().every((window) => window === alpha || window === beta), CLIENT_LIMIT_MS);
+    }
+}
+
+async function actionAppQuit() {
+    await requireTestWindows();
+    await withOpenPopup(async (target) => {
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await searchFor(target, 'Kompas Window App', WINDOW_APP_ID);
+            await selectResult(keyboard, target, WINDOW_APP_ID);
+            await showActions(keyboard, 'Kompas Window App');
+            await runAction(keyboard, 'Quit');
+            await waitFor('Quit to close the popup', () => !target.isOpen);
+        });
+    });
+    await waitFor('Quit to close the app windows', () => windowAppWindows().length === 0, CLIENT_LIMIT_MS);
+}
+
+async function actionWindowClose() {
+    const { beta } = await requireTestWindows();
+    await withOpenPopup(async (target) => {
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await searchFor(target, 'Window Beta', windowResultId(beta));
+            await selectResult(keyboard, target, windowResultId(beta));
+            await showActions(keyboard, BETA_TITLE);
+            const labels = actionLabels().join(', ');
+            assert(labels === 'Switch, Close', `the window's action list shows [${labels}]`);
+            await runAction(keyboard, 'Close');
+            await waitFor('Close to close the popup', () => !target.isOpen);
+        });
+    });
+    await waitFor('the Beta window to close', () => testWindow(BETA_TITLE) === null, CLIENT_LIMIT_MS);
+}
+
+// Copy calls ActivateResult first, then copies clipboardText, as the shell does.
+async function providerCopy() {
+    St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, 'kompas-test placeholder');
+    await withProviderQuery(CLIP_TERM, async (target) => {
+        const id = providerResultId(FAST_PROVIDER, CLIP_ID);
+        await searchFor(target, CLIP_TERM, id);
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await selectResult(keyboard, target, id);
+            await showActions(keyboard, `Probe ${CLIP_ID}`);
+            const labels = actionLabels().join(', ');
+            assert(labels === 'Paste, Copy', `the action list shows [${labels}]`);
+            await runAction(keyboard, 'Copy');
+            await waitFor('Copy to close the popup', () => !target.isOpen);
+        });
+        await waitFor('ActivateResult on the clipboard result', () => testProviders.fast.activated.some((call) => call.id === CLIP_ID));
+        await clipboardHolds(CLIP_TEXT);
+    });
+}
+
+function filesResultId(uri) {
+    return providerResultId(FILES_PROVIDER, uri);
+}
+
+// Shows the action list of a Files result, checks its labels and runs `label`, then `after`
+// while the fakes still hold what the action did.
+async function runFilesAction(uri, expectedLabels, label, after) {
+    await withProviderQuery(FILES_TERM, async (target) => {
+        const id = filesResultId(uri);
+        await searchFor(target, FILES_TERM, id);
+        await withDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE, async (keyboard) => {
+            await selectResult(keyboard, target, id);
+            await showActions(keyboard, `Probe ${uri}`);
+            const labels = actionLabels().join(', ');
+            assert(labels === expectedLabels, `the action list of ${uri} shows [${labels}]`);
+            await runAction(keyboard, label);
+            await waitFor(`${label} to close the popup`, () => !target.isOpen);
+        });
+        await after();
+    });
+}
+
+async function filesShowInFiles() {
+    await runFilesAction(FILES_URI, 'Open, Show in Files, Copy path', 'Show in Files', async () => {
+        await waitFor('ShowItems on the file manager', () => fileManager.shown.length > 0);
+        const [{ uris, startupId }] = fileManager.shown;
+        assert(uris.join(' ') === FILES_URI && startupId === '', `ShowItems got [${uris.join(', ')}] and ${JSON.stringify(startupId)}`);
+        assert(testProviders.files.activated.length === 0, 'Show in Files also called ActivateResult');
+    });
+}
+
+// A file manager that refuses ShowItems: Kompas logs the D-Bus error name, without the path,
+// and opens the result instead.
+async function filesShowFallback() {
+    const before = kompasLogLines(FILE_MANAGER_ERROR);
+    await runFilesAction(FILES_FAIL_URI, 'Open, Show in Files, Copy path', 'Show in Files', async () => {
+        await waitFor('ActivateResult after the refused ShowItems', () => testProviders.files.activated.some((call) => call.id === FILES_FAIL_URI));
+        await waitFor(`a Kompas log line that names ${FILE_MANAGER_ERROR}`, () => kompasLogLines(FILE_MANAGER_ERROR) > before);
+        assert(kompasLogLines('kompas-fail') === 0, 'a Kompas log line carries the path');
+    });
+}
+
+async function filesCopyPath() {
+    St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, 'kompas-test placeholder');
+    await runFilesAction(FILES_URI, 'Open, Show in Files, Copy path', 'Copy path', () => clipboardHolds(FILES_PATH));
+}
+
+// get_path() gives no path for a trash URI, so the result offers no Copy path.
+async function filesNoPath() {
+    await runFilesAction(FILES_TRASH_URI, 'Open, Show in Files', 'Open', async () => {
+        await waitFor('ActivateResult on the trash result', () => testProviders.files.activated.some((call) => call.id === FILES_TRASH_URI));
+    });
 }
 
 const CHECKS = [
@@ -1406,10 +1741,24 @@ const CHECKS = [
         settings: () => kompas().stateObj.getSettings(),
         uuid: KOMPAS_UUID,
     }),
+    ['action-list-tab', actionListTab],
+    ['action-list-typing', actionListTyping],
+    ['action-list-secondary-click', actionListSecondaryClick],
+    ['action-app-new-window', actionAppNewWindow],
+    ['action-app-quit', actionAppQuit],
+    ['action-window-close', actionWindowClose],
+    ['provider-copy', providerCopy],
+    ['files-show-in-files', filesShowInFiles],
+    ['files-show-fallback', filesShowFallback],
+    ['files-copy-path', filesCopyPath],
+    ['files-no-path', filesNoPath],
     ['paste-gtk-entry', pasteGtkEntry],
     ['paste-terminal', pasteTerminal],
+    ['paste-no-seat-keyboard', pasteNoSeatKeyboard],
+    ['paste-fallback', pasteFallback],
     ['paste-terminal-ctrl-v', pasteTerminalCtrlV],
     ['settle-needs-free-modifier', settleNeedsFreeModifier],
+    ['window-cleanup-after-actions', windowCleanup],
 ];
 
 function saveScreenshot(actor, name) {
@@ -1508,9 +1857,10 @@ function providerResultId(desktopId, id) {
 }
 
 // The fast provider answers at once; the slow one holds its answer until a check releases it.
-function makeProvider(ids, slow) {
+// `answers` maps a term to the ids it finds; `extraMeta` adds meta keys for an id.
+function makeProvider(answers, slow, extraMeta = () => ({})) {
     const state = { calls: [], activated: [], pending: [] };
-    const answer = (terms) => (terms.join(' ').includes(PROVIDER_TERM) ? ids : []);
+    const answer = (terms) => answers.find(([term]) => terms.join(' ').includes(term))?.[1] ?? [];
     const reply = (invocation, terms) => {
         const found = answer(terms);
         if (slow && found.length > 0) state.pending.push({ invocation, found });
@@ -1533,6 +1883,7 @@ function makeProvider(ids, slow) {
                 id: new GLib.Variant('s', id),
                 name: new GLib.Variant('s', `Probe ${id}`),
                 description: new GLib.Variant('s', 'Invented provider result'),
+                ...extraMeta(id),
             }));
             invocation.return_value(new GLib.Variant('(aa{sv})', [metas]));
         },
@@ -1570,21 +1921,77 @@ function makeBrokenProvider() {
     return Gio.DBusExportedObject.wrapJSObject(PROVIDER_XML, impl);
 }
 
+// Paste back and Copy read clipboardText, as Calculator and Characters send it.
+const CLIP_TERM = 'kompasclip';
+const CLIP_ID = 'clip-one';
+const CLIP_TEXT = 'Invented 12.75';
+
+// The Files actions (docs/architecture.md section 7.1) need URI ids. The failing one makes the
+// fake file manager refuse ShowItems.
+const FILES_TERM = 'kompasfiles';
+const FILES_PROVIDER = 'org.gnome.Nautilus.desktop';
+const FILES_PATH = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-files', 'Invented notes.txt']);
+const FILES_URI = GLib.filename_to_uri(FILES_PATH, null);
+const FILES_TRASH_URI = 'trash:///kompas-invented.txt';
+const FILES_FAIL_URI = GLib.filename_to_uri(GLib.build_filenamev([GLib.get_home_dir(), 'kompas-files', 'kompas-fail.txt']), null);
+
 const testProviders = {
-    fast: makeProvider(['probe-one', 'probe-two'], false),
-    slow: makeProvider(['slow-one'], true),
+    fast: makeProvider(
+        [
+            [PROVIDER_TERM, ['probe-one', 'probe-two']],
+            [CLIP_TERM, [CLIP_ID]],
+        ],
+        false,
+        (id) => (id === CLIP_ID ? { clipboardText: new GLib.Variant('s', CLIP_TEXT) } : {}),
+    ),
+    slow: makeProvider([[PROVIDER_TERM, ['slow-one']]], true),
+    files: makeProvider([[FILES_TERM, [FILES_URI, FILES_TRASH_URI, FILES_FAIL_URI]]], false),
 };
+
+const FILE_MANAGER_NAME = 'org.freedesktop.FileManager1';
+const FILE_MANAGER_ERROR = 'local.kompas.Error.ShowItems';
+const FILE_MANAGER_XML = `<node><interface name="org.freedesktop.FileManager1">
+<method name="ShowItems"><arg type="as" direction="in"/><arg type="s" direction="in"/></method>
+</interface></node>`;
+
+// A fake file manager on the throwaway session bus; owning the name keeps D-Bus from starting
+// the host's Nautilus for it.
+const fileManager = { shown: [] };
+fileManager.exported = Gio.DBusExportedObject.wrapJSObject(FILE_MANAGER_XML, {
+    ShowItemsAsync([uris, startupId], invocation) {
+        if (uris.some((uri) => uri.includes('kompas-fail'))) {
+            invocation.return_dbus_error(FILE_MANAGER_ERROR, `refused ${uris.join(' ')}`);
+            return;
+        }
+        fileManager.shown.push({ uris, startupId });
+        invocation.return_value(null);
+    },
+});
+
+// scripts/test-shell.fish gives the Files provider the host's object path for Nautilus.
+function filesObjectPath() {
+    const paths = GLib.get_system_data_dirs().map((dir) => GLib.build_filenamev([dir, 'gnome-shell', 'search-providers', 'kompas-files-provider.ini']));
+    const path = paths.find((candidate) => GLib.file_test(candidate, GLib.FileTest.EXISTS));
+    assert(path, `no kompas-files-provider.ini in ${paths.join(', ')}`);
+    const file = new GLib.KeyFile();
+    file.load_from_file(path, GLib.KeyFileFlags.NONE);
+    return file.get_string('Shell Search Provider', 'ObjectPath');
+}
 const brokenProvider = makeBrokenProvider();
 
 async function startTestProviders() {
     testProviders.fast.exported.export(Gio.DBus.session, '/local/kompas/TestProvider');
     testProviders.slow.exported.export(Gio.DBus.session, '/local/kompas/SlowProvider');
     brokenProvider.export(Gio.DBus.session, '/local/kompas/BrokenProvider');
-    let owned = false;
-    Gio.bus_own_name_on_connection(Gio.DBus.session, PROVIDER_BUS_NAME, Gio.BusNameOwnerFlags.NONE, () => {
-        owned = true;
-    }, null);
-    await waitFor(`the bus name ${PROVIDER_BUS_NAME}`, () => owned);
+    testProviders.files.exported.export(Gio.DBus.session, filesObjectPath());
+    fileManager.exported.export(Gio.DBus.session, '/org/freedesktop/FileManager1');
+    for (const name of [PROVIDER_BUS_NAME, FILE_MANAGER_NAME]) {
+        let owned = false;
+        Gio.bus_own_name_on_connection(Gio.DBus.session, name, Gio.BusNameOwnerFlags.NONE, () => {
+            owned = true;
+        }, null);
+        await waitFor(`the bus name ${name}`, () => owned);
+    }
 }
 
 function resetTestProviders() {
@@ -1593,6 +2000,7 @@ function resetTestProviders() {
         provider.calls.length = 0;
         provider.activated.length = 0;
     }
+    fileManager.shown.length = 0;
 }
 
 async function withProviderQuery(query, body) {

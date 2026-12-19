@@ -48,7 +48,8 @@ function install_into_tree --argument-names tree
     # no systemd user manager, so a stub that fails makes the agent spawn the command itself.
     mkdir -p $tree/bin; or return 1
     printf '%s\n' '#!/bin/sh' 'exit 1' >$tree/bin/systemd-run; and chmod +x $tree/bin/systemd-run; or return 1
-    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Paste Terminal' \
+    # TerminalEmulator makes Kompas paste with Ctrl+Shift+V (docs/architecture.md section 7.2).
+    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Paste Terminal' 'Categories=System;TerminalEmulator;' \
         "Exec=env PATH=$tree/bin:"(string join : $PATH)" GSK_RENDERER=cairo GTK_A11Y=none ptyxis --standalone -- sh $tree/data/kompas-paste-terminal.sh" \
         >$tree/data/applications/local.kompas.PasteTerminal.desktop
     # The test extension serves both providers; Kompas reads .ini files from system data dirs only.
@@ -62,6 +63,23 @@ function install_into_tree --argument-names tree
     write_provider $providers/kompas-broken-provider.ini kompas-provider-app.desktop /local/kompas/BrokenProvider
     write_provider $providers/kompas-absent-provider.ini local.kompas.TestWindow.desktop /local/kompas/AbsentProvider \
         local.kompas.AbsentProvider
+    # The Files actions need a provider with the Files desktop id. An invented desktop file stands
+    # in for Nautilus, and the provider takes the host's object path for Nautilus, so the first
+    # data directory wins and the host's Nautilus never starts (docs/architecture.md section 6.3).
+    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Files' Exec=true \
+        >$tree/data/applications/$files_id
+    write_provider $providers/kompas-files-provider.ini $files_id (files_object_path)
+end
+
+set -g files_id org.gnome.Nautilus.desktop
+
+function files_object_path
+    for file in /usr/local/share/gnome-shell/search-providers/*.ini /usr/share/gnome-shell/search-providers/*.ini
+        string match --quiet "DesktopId=$files_id" <$file; or continue
+        string replace --regex --filter '^ObjectPath=(.*)$' '$1' <$file
+        return
+    end
+    echo /org/gnome/Nautilus/SearchProvider
 end
 
 function write_provider --argument-names file desktop_id object_path bus_name
@@ -76,6 +94,8 @@ function disable_host_providers
     for file in /usr/local/share/gnome-shell/search-providers/*.ini /usr/share/gnome-shell/search-providers/*.ini
         set -a ids (string replace --regex --filter '^DesktopId=(.*)$' '$1' <$file)
     end
+    # The invented Files provider shadows the host's Nautilus provider and keeps its desktop id.
+    set ids (string match --invert -- $files_id $ids)
     test (count $ids) -gt 0; or return 0
     set -l list (printf "'%s'," $ids | string trim --right --chars ,)
     gsettings set org.gnome.desktop.search-providers disabled "[$list]"

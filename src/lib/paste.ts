@@ -1,0 +1,120 @@
+/** A key of the paste keystroke; the adapter maps each to a keysym. */
+export type PasteKey = 'control' | 'shift' | 'v';
+
+/** A modifier the seat state shows (docs/architecture.md section 7.2). */
+export type Modifier = 'control' | 'shift';
+
+/** One key event, and the modifier state to wait for after it, if any. */
+export interface PasteStep {
+    readonly key: PasteKey;
+    readonly pressed: boolean;
+    /** Wait until this modifier shows (after a press) or clears (after a release). */
+    readonly wait: Modifier | null;
+}
+
+// NOTE: the Desktop Entry Specification, "Recognized desktop entry keys": Categories is a
+// list of strings separated by semicolons; TerminalEmulator is in the Desktop Menu
+// Specification's additional category registry.
+const TERMINAL_CATEGORY = 'TerminalEmulator';
+
+/** True when a desktop file's `Categories` value lists `TerminalEmulator`. */
+export function isTerminal(categories: string | null): boolean {
+    if (categories === null) return false;
+    return categories.split(';').some((category) => category.trim() === TERMINAL_CATEGORY);
+}
+
+/**
+ * The key events of a paste, in order (docs/architecture.md section 7.2, step 5): Ctrl+V,
+ * or Ctrl+Shift+V for a terminal. Each modifier is waited for, and `v` is the lowercase
+ * keysym, so Mutter presses no Shift of its own.
+ */
+export function pasteSteps(terminal: boolean): readonly PasteStep[] {
+    const press = (key: PasteKey, wait: Modifier | null): PasteStep => ({
+        key,
+        pressed: true,
+        wait,
+    });
+    const release = (key: PasteKey, wait: Modifier | null): PasteStep => ({
+        key,
+        pressed: false,
+        wait,
+    });
+    if (!terminal)
+        return [
+            press('control', 'control'),
+            press('v', null),
+            release('v', null),
+            release('control', 'control'),
+        ];
+    return [
+        press('control', 'control'),
+        press('shift', 'shift'),
+        press('v', null),
+        release('v', null),
+        release('shift', 'shift'),
+        release('control', 'control'),
+    ];
+}
+
+/** The shell side of a paste: the focus wait, the virtual keyboard and the seat state. */
+export interface PasteIo {
+    /** Resolves true once the stored window has the focus, false at the time limit. */
+    waitForFocus(): Promise<boolean>;
+    send(key: PasteKey, pressed: boolean): void;
+    /** Resolves true once `modifier` is down (or up), false at the time limit. */
+    waitForModifier(modifier: Modifier, down: boolean): Promise<boolean>;
+}
+
+/** How a paste ended. */
+export type PasteOutcome =
+    | { readonly kind: 'pasted' }
+    | { readonly kind: 'no-device' }
+    | { readonly kind: 'no-window' }
+    | { readonly kind: 'no-focus' }
+    | { readonly kind: 'stuck'; readonly modifier: Modifier; readonly down: boolean };
+
+/**
+ * Waits for the focus, then sends `steps`. When the focus does not come back, it sends
+ * nothing. When a modifier wait runs out, it releases every key still pressed, without
+ * waiting, and stops.
+ */
+export async function sendPaste(steps: readonly PasteStep[], io: PasteIo): Promise<PasteOutcome> {
+    if (!(await io.waitForFocus())) return { kind: 'no-focus' };
+    const pressed: PasteKey[] = [];
+    for (const step of steps) {
+        io.send(step.key, step.pressed);
+        const index = pressed.lastIndexOf(step.key);
+        if (step.pressed) pressed.push(step.key);
+        else if (index !== -1) pressed.splice(index, 1);
+        if (step.wait === null) continue;
+        if (await io.waitForModifier(step.wait, step.pressed)) continue;
+        for (const key of pressed.reverse()) io.send(key, false);
+        return { kind: 'stuck', modifier: step.wait, down: step.pressed };
+    }
+    return { kind: 'pasted' };
+}
+
+/**
+ * True when the virtual keyboard may be disposed now. After a wait ran out, a key event of
+ * the device may still be queued, and disposing it then crashes Mutter 51.2
+ * (docs/architecture.md section 7.2), so it is kept until `disable()`.
+ */
+export function mayDispose(outcome: PasteOutcome): boolean {
+    return outcome.kind !== 'stuck';
+}
+
+/** The log line for a paste that sent no keys or stopped, or null for a paste. Names no text. */
+export function describeOutcome(outcome: PasteOutcome, limitMs: number): string | null {
+    switch (outcome.kind) {
+        case 'pasted':
+            return null;
+        case 'no-device':
+            return 'paste back: no virtual keyboard; the text stays on the clipboard';
+        case 'no-window':
+            return 'paste back: no window had the focus; the text stays on the clipboard';
+        case 'no-focus':
+            return `paste back: the window did not get the focus back within ${String(limitMs)} ms; the text stays on the clipboard`;
+        case 'stuck':
+            return `paste back: ${outcome.modifier === 'control' ? 'Ctrl' : 'Shift'} did not ${outcome.down ? 'show' : 'clear'} in the seat state within ${String(limitMs)} ms; the virtual keyboard is kept until disable`;
+    }
+}

@@ -1,5 +1,6 @@
 import Clutter from 'gi://Clutter';
 import type Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import type GObject from 'gi://GObject';
 import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';
@@ -8,13 +9,19 @@ import St from 'gi://St';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import { type ListKey, type ListMode, onListKey } from './lib/action-list.js';
+import { type ActionId, chosenAction } from './lib/actions.js';
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
 import { popupScaleStyle } from './lib/settings.js';
 import { keepSelection, moveSelection } from './lib/selection.js';
+import type { PasteBack, PasteSession } from './paste-back.js';
 
-/** How a result is activated: Enter or a click, or the same with Ctrl held. */
-export type ActivationMode = 'default' | 'new-window';
+/** What an action may ask of the popup while it runs. */
+export interface ActionContext {
+    /** Pastes `text` into the window that had the focus before the popup opened (section 7.2). */
+    pasteBack(text: string): void;
+}
 
 /** What a result stands for; each kind has its own symbolic icon on the row. */
 export type ResultKind = 'app' | 'window' | 'provider';
@@ -26,7 +33,9 @@ export interface ResultItem {
     /** The second line of the row, or null for a one-line row. */
     readonly description: string | null;
     readonly gicon: Gio.Icon | null;
-    activate(mode: ActivationMode): void;
+    /** The actions the result offers, the default first (docs/architecture.md section 7.1). */
+    readonly actions: readonly ActionId[];
+    activate(action: ActionId, context: ActionContext): void;
 }
 
 // NOTE: both names ship in adwaita-icon-theme 51.0, the theme the shell falls back to.
@@ -64,17 +73,45 @@ function currentEvent(): Clutter.Event | null {
 
 // NOTE: AppIcon.activate in js/ui/appDisplay.js (tag 51.2) reads Ctrl from the current
 // event the same way, for a key press and a click alike.
-function activationMode(): ActivationMode {
+function ctrlHeld(): boolean {
     const event = currentEvent();
-    const ctrl = event !== null && (event.get_state() & Clutter.ModifierType.CONTROL_MASK) !== 0;
-    return ctrl ? 'new-window' : 'default';
+    return event !== null && (event.get_state() & Clutter.ModifierType.CONTROL_MASK) !== 0;
 }
 
-const ENTER_KEYS: readonly number[] = [
-    Clutter.KEY_Return,
-    Clutter.KEY_KP_Enter,
-    Clutter.KEY_ISO_Enter,
-];
+const LIST_KEYS = new Map<number, ListKey>([
+    [Clutter.KEY_Up, 'up'],
+    [Clutter.KEY_Down, 'down'],
+    [Clutter.KEY_Return, 'enter'],
+    [Clutter.KEY_KP_Enter, 'enter'],
+    [Clutter.KEY_ISO_Enter, 'enter'],
+    [Clutter.KEY_Tab, 'tab'],
+    [Clutter.KEY_KP_Tab, 'tab'],
+    [Clutter.KEY_ISO_Left_Tab, 'tab'],
+    [Clutter.KEY_Escape, 'escape'],
+]);
+
+function actionLabel(action: ActionId): string {
+    switch (action) {
+        case 'open':
+            return _('Open');
+        case 'new-window':
+            return _('New window');
+        case 'quit':
+            return _('Quit');
+        case 'switch':
+            return _('Switch');
+        case 'close':
+            return _('Close');
+        case 'show-in-files':
+            return _('Show in Files');
+        case 'copy-path':
+            return _('Copy path');
+        case 'paste':
+            return _('Paste');
+        case 'copy':
+            return _('Copy');
+    }
+}
 
 // NOTE: docs/architecture.md section 4.3: connectObject and disconnectObject work per
 // emitter (js/misc/signalTracker.js, tag 51.2), so the tracker keeps its emitters.
@@ -109,6 +146,7 @@ class SignalTracker {
 export class Popup {
     readonly #source: ResultSource;
     readonly #scale: () => number;
+    readonly #paster: PasteBack;
     readonly #signals = new SignalTracker();
     readonly #openSignals = new SignalTracker();
     readonly #root: St.Widget;
@@ -119,14 +157,23 @@ export class Popup {
     #state: State = 'closed';
     #grab: Clutter.Grab | null = null;
     #items: readonly ResultItem[] = [];
+    // The selectable rows the list shows: one per result, or one per action of #actionItem.
     #rows: St.Button[] = [];
     #selected = -1;
+    #mode: ListMode = 'results';
+    #actionItem: ResultItem | null = null;
+    #session: PasteSession | null = null;
+    #deferred = 0;
     #opening = 0;
 
-    /** `scale` returns the popup size, read each time the popup opens (section 5.2). */
-    constructor(source: ResultSource, scale: () => number) {
+    /**
+     * `scale` returns the popup size, read each time the popup opens (section 5.2), and
+     * `paster` runs paste back (section 7.2).
+     */
+    constructor(source: ResultSource, scale: () => number, paster: PasteBack) {
         this.#source = source;
         this.#scale = scale;
+        this.#paster = paster;
 
         // NOTE: docs/architecture.md section 5.5: a reactive root over the whole
         // monitor catches the click outside, as js/ui/modalDialog.js does (tag 51.2).
@@ -207,6 +254,9 @@ export class Popup {
         // each one checks that this call still owns the open state.
         const current = (): boolean => this.#state === 'open' && this.#opening === opening;
 
+        // NOTE: docs/architecture.md section 7.2, step 1: the focus window is stored and the
+        // virtual keyboard created before the grab, so the seat has a keyboard while you type.
+        this.#session = this.#paster.begin();
         this.#box.style = popupScaleStyle(this.#scale());
         Main.layoutManager.addTopChrome(this.#root);
         this.#place();
@@ -244,6 +294,9 @@ export class Popup {
         if (this.#state !== 'open') return;
         this.#state = 'closing';
         this.#openSignals.disconnectAll();
+        this.#cancelDeferred();
+        this.#mode = 'results';
+        this.#actionItem = null;
 
         const grab = this.#grab;
         this.#grab = null;
@@ -251,6 +304,7 @@ export class Popup {
 
         Main.layoutManager.removeChrome(this.#root);
         this.#source.stop();
+        this.#paster.end(this.#takeSession());
         this.#state = 'closed';
     }
 
@@ -282,7 +336,17 @@ export class Popup {
         this.#box.set_position(0, Math.floor(monitor.height / 6));
     }
 
+    #takeSession(): PasteSession | null {
+        const session = this.#session;
+        this.#session = null;
+        return session;
+    }
+
+    // Typing in the action list returns to the results and searches as usual.
     #search(): void {
+        this.#cancelDeferred();
+        this.#mode = 'results';
+        this.#actionItem = null;
         const items = this.#source.search(this.#entry.get_text(), (update) => {
             this.#update(update);
         });
@@ -292,9 +356,14 @@ export class Popup {
     }
 
     // NOTE: docs/architecture.md section 8.1: late results keep the selected result and the
-    // scroll position, so a row does not move away under the keyboard.
+    // scroll position, so a row does not move away under the keyboard. The action list keeps
+    // its rows, and the results show the late ones when it closes.
     #update(items: readonly ResultItem[]): void {
         if (this.#state !== 'open') return;
+        if (this.#mode === 'actions') {
+            this.#items = items;
+            return;
+        }
         const selectedId = this.#items[this.#selected]?.id ?? null;
         const scrolled = this.#scroll.vadjustment.value;
         this.#render(items);
@@ -316,7 +385,72 @@ export class Popup {
         this.#selected = -1;
     }
 
-    #makeRow(item: ResultItem, index: number): St.Button {
+    // NOTE: docs/architecture.md section 7.1: the action list replaces the results in place,
+    // under a header row for the result. No specification governs this: our own design.
+    // The mode is set before the rows change; the rows hold no key focus (section 4.4).
+    #showActions(index: number): void {
+        const item = this.#items[index];
+        if (item === undefined) return;
+        this.#mode = 'actions';
+        this.#actionItem = item;
+        this.#list.destroy_all_children();
+        this.#list.add_child(
+            new St.Bin({
+                name: 'kompas-action-header',
+                style_class: 'popup-menu-item kompas-row kompas-action-header',
+                x_expand: true,
+                child: this.#rowContent(item),
+            }),
+        );
+        this.#rows = item.actions.map((action, row) => this.#makeActionRow(action, row));
+        for (const row of this.#rows) this.#list.add_child(row);
+        this.#scroll.visible = true;
+        this.#scroll.vadjustment.value = 0;
+        this.#selected = -1;
+        this.#select(moveSelection(-1, 1, this.#rows.length));
+    }
+
+    #showResults(): void {
+        const id = this.#actionItem?.id ?? null;
+        this.#mode = 'results';
+        this.#actionItem = null;
+        this.#render(this.#items);
+        this.#select(
+            keepSelection(
+                id,
+                this.#items.map((item) => item.id),
+            ),
+        );
+    }
+
+    // NOTE: docs/architecture.md section 4.4: a secondary click swaps the rows from an idle
+    // callback, so the row that emitted `clicked` is not destroyed inside its own handler.
+    #deferShowActions(item: ResultItem): void {
+        this.#cancelDeferred();
+        this.#deferred = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this.#deferred = 0;
+            const index = this.#items.indexOf(item);
+            if (this.#state === 'open' && this.#mode === 'results' && index !== -1)
+                contained(
+                    'showing actions',
+                    () => {
+                        this.#showActions(index);
+                    },
+                    undefined,
+                    (message) => {
+                        console.error(logLine(message));
+                    },
+                );
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    #cancelDeferred(): void {
+        if (this.#deferred !== 0) GLib.source_remove(this.#deferred);
+        this.#deferred = 0;
+    }
+
+    #rowContent(item: ResultItem): St.BoxLayout {
         const content = new St.BoxLayout({
             name: 'kompas-row-content',
             style_class: 'kompas-row-content',
@@ -368,18 +502,45 @@ export class Popup {
             );
         }
         content.add_child(text);
+        return content;
+    }
+
+    #makeRow(item: ResultItem, index: number): St.Button {
         const row = new St.Button({
             name: 'kompas-row',
             style_class: 'popup-menu-item kompas-row',
             can_focus: false,
             track_hover: false,
             x_expand: true,
-            child: content,
+            button_mask: St.ButtonMask.PRIMARY | St.ButtonMask.SECONDARY,
+            child: this.#rowContent(item),
         });
         // NOTE: js/ui/environment.js (tag 51.2) registers Clutter.Actor as destroyable,
         // so destroying a row on the next render disconnects its handler.
+        this.#signals.connectToOwned(row, 'clicked', (_row, button) => {
+            if (button === Clutter.BUTTON_SECONDARY) this.#deferShowActions(item);
+            else this.#activate(index, ctrlHeld());
+        });
+        return row;
+    }
+
+    #makeActionRow(action: ActionId, index: number): St.Button {
+        const row = new St.Button({
+            name: 'kompas-action-row',
+            style_class: 'popup-menu-item kompas-row kompas-action-row',
+            can_focus: false,
+            track_hover: false,
+            x_expand: true,
+            child: new St.Label({
+                text: actionLabel(action),
+                name: 'kompas-action-label',
+                style_class: 'kompas-action-label',
+                x_expand: true,
+                y_align: Clutter.ActorAlign.CENTER,
+            }),
+        });
         this.#signals.connectToOwned(row, 'clicked', () => {
-            this.#activate(index, activationMode());
+            this.#runAction(index);
         });
         return row;
     }
@@ -402,24 +563,48 @@ export class Popup {
         else if (box.y2 > top + page) adjustment.value = box.y2 - page;
     }
 
-    #activate(index: number, mode: ActivationMode): void {
+    #activate(index: number, ctrl: boolean): void {
         const item = this.#items[index];
         if (item === undefined) return;
+        const action = chosenAction(item.actions, ctrl);
+        if (action !== null) this.#run(item, action);
+    }
+
+    #runAction(index: number): void {
+        const item = this.#actionItem;
+        const action = item?.actions[index];
+        if (item !== null && action !== undefined) this.#run(item, action);
+    }
+
+    #run(item: ResultItem, action: ActionId): void {
+        // NOTE: docs/architecture.md section 7.2: a paste takes the session, so close() does
+        // not dispose the virtual keyboard it pastes with.
+        const session = action === 'paste' ? this.#takeSession() : null;
         // NOTE: docs/architecture.md section 5.5: closing first lets the activated
         // window keep the focus that popModal would otherwise restore.
         this.close();
+        const paster = this.#paster;
+        let unused = session;
         // NOTE: docs/architecture.md section 4.7: a throwing activate() is logged here, so it
         // never reaches the shell's key or button handling; the popup is already closed.
         contained(
             `activating ${loggableId(item.id)}`,
             () => {
-                item.activate(mode);
+                item.activate(action, {
+                    pasteBack(text: string): void {
+                        const taken = unused;
+                        unused = null;
+                        paster.paste(taken, text);
+                    },
+                });
             },
             undefined,
             (message) => {
                 console.error(logLine(message));
             },
         );
+        // A session that pasted nothing sent no key, so its device goes at once.
+        paster.end(unused);
         // NOTE: docs/architecture.md section 7.1: activateWindow in js/ui/main.js (tag 51.2)
         // hides the overview too; hide() returns at once when it is not shown.
         Main.overview.hide();
@@ -427,20 +612,30 @@ export class Popup {
 
     #onKeyPress(keys: Clutter.KeyController): boolean {
         const [, symbol] = keys.get_key();
-        if (symbol === Clutter.KEY_Escape) {
-            this.close();
-            return Clutter.EVENT_STOP;
+        const key = LIST_KEYS.get(symbol);
+        if (key === undefined) return Clutter.EVENT_PROPAGATE;
+        const outcome = onListKey(this.#mode, key, this.#selected, this.#rows.length);
+        switch (outcome.kind) {
+            case 'move':
+                this.#select(outcome.selected);
+                break;
+            case 'run':
+                if (this.#mode === 'actions') this.#runAction(outcome.selected);
+                else this.#activate(outcome.selected, ctrlHeld());
+                break;
+            case 'show-actions':
+                this.#showActions(outcome.selected);
+                break;
+            case 'show-results':
+                this.#showResults();
+                break;
+            case 'close':
+                this.close();
+                break;
+            case 'none':
+                break;
         }
-        if (symbol === Clutter.KEY_Up || symbol === Clutter.KEY_Down) {
-            const step = symbol === Clutter.KEY_Up ? -1 : 1;
-            this.#select(moveSelection(this.#selected, step, this.#rows.length));
-            return Clutter.EVENT_STOP;
-        }
-        if (ENTER_KEYS.includes(symbol)) {
-            this.#activate(this.#selected, activationMode());
-            return Clutter.EVENT_STOP;
-        }
-        return Clutter.EVENT_PROPAGATE;
+        return Clutter.EVENT_STOP;
     }
 
     #onButtonPress(event: Clutter.Event): boolean {

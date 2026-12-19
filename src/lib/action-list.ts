@@ -1,0 +1,48 @@
+import { moveSelection } from './selection.js';
+
+/** What the list shows: the results, or the actions of one result (docs/architecture.md section 7.1). */
+export type ListMode = 'results' | 'actions';
+
+/** The keys the list handles; the popup maps key symbols to these. */
+export type ListKey = 'up' | 'down' | 'enter' | 'tab' | 'escape';
+
+/** What a key press does. `selected` is a row of the list the mode shows. */
+export type KeyOutcome =
+    | { readonly kind: 'move'; readonly selected: number }
+    /** Results: run the chosen action of result `selected`. Actions: run action `selected`. */
+    | { readonly kind: 'run'; readonly selected: number }
+    | { readonly kind: 'show-actions'; readonly selected: number }
+    /** Back to the results, with the result whose actions were shown still selected. */
+    | { readonly kind: 'show-results' }
+    | { readonly kind: 'close' }
+    | { readonly kind: 'none' };
+
+const NONE: KeyOutcome = { kind: 'none' };
+
+/**
+ * The outcome of `key` in `mode`, with row `selected` of `count` rows selected (-1 for none).
+ * In the action list, Escape and Tab go back to the results instead of closing the popup.
+ * No specification governs these keys: our own design.
+ */
+export function onListKey(
+    mode: ListMode,
+    key: ListKey,
+    selected: number,
+    count: number,
+): KeyOutcome {
+    switch (key) {
+        case 'up':
+        case 'down':
+            return {
+                kind: 'move',
+                selected: moveSelection(selected, key === 'up' ? -1 : 1, count),
+            };
+        case 'enter':
+            return selected >= 0 && selected < count ? { kind: 'run', selected } : NONE;
+        case 'tab':
+            if (mode === 'actions') return { kind: 'show-results' };
+            return selected >= 0 && selected < count ? { kind: 'show-actions', selected } : NONE;
+        case 'escape':
+            return mode === 'actions' ? { kind: 'show-results' } : { kind: 'close' };
+    }
+}
