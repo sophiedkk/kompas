@@ -40,6 +40,7 @@ import {
     searchFor,
     selectResult,
     selectedRow,
+    sendKey,
     setClipboard,
     tapKey,
     testWindow,
@@ -112,6 +113,26 @@ async function actionListTab() {
             tapKey(keyboard, Clutter.KEY_Tab);
             await waitFor('Tab to show the results again', () => findActors('kompas-row').length === results);
             assert(selectedRow() === index, `row ${selectedRow()} is selected after Tab, expected ${index}`);
+        });
+    });
+}
+
+// Section 7.1: Shift+F10 and the Menu key open and close the action list, as Tab does.
+async function actionListMenuKeys() {
+    await withOpenPopup(async (target) => {
+        await withKeyboard(async (keyboard) => {
+            await searchFor(target, 'Kompas', APP_ID);
+            const index = await selectResult(keyboard, target, APP_ID);
+            const results = target.resultIds.length;
+            sendKey(keyboard, Clutter.KEY_Shift_L, Clutter.KeyState.PRESSED);
+            tapKey(keyboard, Clutter.KEY_F10);
+            sendKey(keyboard, Clutter.KEY_Shift_L, Clutter.KeyState.RELEASED);
+            await waitFor('Shift+F10 to show the action list', () => actionHeaderName() === 'Kompas Test App');
+            tapKey(keyboard, Clutter.KEY_Menu);
+            await waitFor('Menu to show the results again', () => findActors('kompas-row').length === results);
+            assert(selectedRow() === index, `row ${selectedRow()} is selected after Menu, expected ${index}`);
+            tapKey(keyboard, Clutter.KEY_Menu);
+            await waitFor('Menu to show the action list', () => actionHeaderName() === 'Kompas Test App');
         });
     });
 }
@@ -258,6 +279,7 @@ async function windowCleanupAfterActions() {
 
 export const actionChecks = [
     ['action-list-tab', actionListTab],
+    ['action-list-menu-keys', actionListMenuKeys],
     ['action-list-typing', actionListTyping],
     ['action-list-secondary-click', actionListSecondaryClick],
     ['action-app-new-window', actionAppNewWindow],
