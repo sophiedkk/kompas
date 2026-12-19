@@ -4,6 +4,7 @@
 # Usage: scripts/test-shell.fish [--keep] [--no-build] [--screenshots <dir>] [--self-test-cleanup]
 # --no-build packs an existing dist/ instead of building it, for CI's Fedora container.
 # --screenshots saves popup-dark.png and popup-light.png in <dir> after the checks.
+# KOMPAS_TEST_ONLY=<name> runs only the check of that name.
 #
 # The script calls itself twice: the outer run builds the tree and watches the
 # log, and `--inner` runs inside `dbus-run-session` with the clean environment.
@@ -212,6 +213,10 @@ if set -q _flag_screenshots
     mkdir -p $dir; or exit 2
     set screenshot_env KOMPAS_TEST_SCREENSHOTS=$dir
 end
+set -g only_env
+if set -q KOMPAS_TEST_ONLY
+    set only_env KOMPAS_TEST_ONLY=$KOMPAS_TEST_ONLY
+end
 
 build_zip; or begin
     echo "make zip failed" >&2
@@ -240,7 +245,7 @@ touch $log
 env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
     XDG_CACHE_HOME=$tree/cache XDG_RUNTIME_DIR=$tree/runtime \
     XDG_DATA_DIRS=$tree/system:/usr/local/share:/usr/share \
-    PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env \
+    PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env $only_env \
     dbus-run-session -- fish (status filename) --inner $tree >$log 2>&1 &
 set runner_pid $last_pid
 

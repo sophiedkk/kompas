@@ -27,6 +27,8 @@ jobs:
         run: fish scripts/checks/hooks.fish
       - name: Harness log reader
         run: fish scripts/checks/shell-log.fish
+      - name: Shell check names and sections
+        run: fish scripts/checks/shell-checks.fish
 
   check:
     runs-on: ubuntu-24.04
