@@ -1,9 +1,10 @@
 // Checks for the settings of docs/architecture.md section 9: popup-scale, max-results and
-// the preferences window. extension.js passes its helpers in, so this file adds checks
-// without touching the others.
+// the preferences window.
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+
+import { KOMPAS_UUID, assert, findActor, kompas, searchFor, setFixtureState, settings, waitFor, withOpenPopup } from './helpers.js';
 
 const KOMPAS_NAME = 'Kompas';
 const PREFS_APP = 'org.gnome.Shell.Extensions';
@@ -22,71 +23,43 @@ async function withSetting(settings, key, value, body) {
     }
 }
 
-function boxStyle(helpers) {
-    const box = helpers.findActor('kompas-box');
-    return { width: box.get_theme_node().get_width(), style: box.style ?? '' };
+function openedBox() {
+    return withOpenPopup(() => {
+        const box = findActor('kompas-box');
+        return { width: box.get_theme_node().get_width(), style: box.style ?? '' };
+    });
 }
 
-export function settingsChecks(helpers) {
-    const { assert, waitFor, requirePopup, searchFor, settings } = helpers;
+// Section 9.1.
+// NOTE: docs/architecture.md section 5.2: the box is 40em wide, so its width follows the
+// inline font size that popup-scale sets.
+async function popupScale() {
+    const { width: normal } = await openedBox();
+    assert(normal > 0, `kompas-box has no width at popup-scale 1.0: ${normal}`);
+    await withSetting(settings(), 'popup-scale', new GLib.Variant('d', 1.5), async () => {
+        const { width: larger, style } = await openedBox();
+        assert(style.includes('font-size: 1.5em'), `kompas-box style is "${style}"`);
+        assert(Math.abs(larger - normal * 1.5) <= 1, `kompas-box is ${larger} px at 1.5, ${normal} px at 1.0`);
+    });
+    const { width: restored } = await openedBox();
+    assert(Math.abs(restored - normal) <= 0.5, `kompas-box is ${restored} px after the reset, ${normal} px before`);
+}
 
-    async function openedBox(target) {
-        target.open();
-        await waitFor('the popup to open', () => target.isOpen);
-        try {
-            return boxStyle(helpers);
-        } finally {
-            target.close();
-        }
-    }
-
-    // NOTE: docs/architecture.md section 5.2: the box is 40em wide, so its width follows the
-    // inline font size that popup-scale sets.
-    async function popupScale() {
-        const target = requirePopup();
-        const { width: normal } = await openedBox(target);
-        assert(normal > 0, `kompas-box has no width at popup-scale 1.0: ${normal}`);
-        await withSetting(settings(), 'popup-scale', new GLib.Variant('d', 1.5), async () => {
-            const { width: larger, style } = await openedBox(target);
-            assert(style.includes('font-size: 1.5em'), `kompas-box style is "${style}"`);
-            assert(Math.abs(larger - normal * 1.5) <= 1, `kompas-box is ${larger} px at 1.5, ${normal} px at 1.0`);
-        });
-        const { width: restored } = await openedBox(target);
-        assert(Math.abs(restored - normal) <= 0.5, `kompas-box is ${restored} px after the reset, ${normal} px before`);
-    }
-
-    function localIds(target) {
+function localResults() {
+    return withOpenPopup(async (target) => {
+        await searchFor(target, LOCAL_QUERY, LOCAL_ID);
         return target.resultIds.filter((id) => !id.startsWith('provider:'));
-    }
+    });
+}
 
-    async function localResults(target) {
-        target.open();
-        await waitFor('the popup to open', () => target.isOpen);
-        try {
-            await searchFor(target, LOCAL_QUERY, LOCAL_ID);
-            return localIds(target);
-        } finally {
-            target.close();
-        }
-    }
-
-    // Kompas reads max-results on each search, so a change applies to the next one.
-    async function maxResults() {
-        const target = requirePopup();
-        const all = await localResults(target);
-        assert(all.length > 2, `"${LOCAL_QUERY}" lists ${all.length} apps and windows, the check needs more than 2`);
-        await withSetting(settings(), 'max-results', new GLib.Variant('u', 2), async () => {
-            const cut = await localResults(target);
-            assert(cut.length === 2, `max-results 2 lists ${cut.length}: ${cut.join(', ')}`);
-        });
-    }
-
-    return [
-        ['popup-scale', popupScale],
-        ['max-results', maxResults],
-        ['prefs-clash', () => prefsClash(helpers)],
-        ['prefs-window', () => prefsWindow(helpers)],
-    ];
+// Section 9.1: Kompas reads max-results on each search, so a change applies to the next one.
+async function maxResults() {
+    const all = await localResults();
+    assert(all.length > 2, `"${LOCAL_QUERY}" lists ${all.length} apps and windows, the check needs more than 2`);
+    await withSetting(settings(), 'max-results', new GLib.Variant('u', 2), async () => {
+        const cut = await localResults();
+        assert(cut.length === 2, `max-results 2 lists ${cut.length}: ${cut.join(', ')}`);
+    });
 }
 
 function prefsWindows() {
@@ -151,13 +124,14 @@ function passDisplay(connection) {
     });
 }
 
+// Section 9.2.
 // NOTE: OpenExtensionPrefs in js/extensionsService.js (org.gnome.Shell.Extensions, tag 51.2)
 // shows the window only after fillPreferencesWindow returned, and a failure replaces the
 // title with "Extension Error" (js/extensionPrefsDialog.js).
-async function prefsWindow({ assert, waitFor, uuid }) {
+async function prefsWindow() {
     const connection = Gio.DBus.session;
     await passDisplay(connection);
-    await callShell(connection, 'OpenExtensionPrefs', new GLib.Variant('(ssa{sv})', [uuid, '', {}]), null);
+    await callShell(connection, 'OpenExtensionPrefs', new GLib.Variant('(ssa{sv})', [KOMPAS_UUID, '', {}]), null);
     await waitFor('the preferences window to map', () => prefsWindows().length > 0, PREFS_LIMIT_MS);
     const [window] = prefsWindows();
     try {
@@ -180,12 +154,14 @@ const CLASH_NAME = 'Kompas clash fixture';
 const WM_SCHEMA = 'org.gnome.desktop.wm.keybindings';
 const WM_KEY = 'close';
 
-// The preferences window's conflict check, run in the shell process: its modules import Gio
-// and GLib only (docs/architecture.md section 12.2), and ListExtensions answers on the
-// shell's own bus name because the call is asynchronous.
-async function prefsClash({ assert, kompasDir, setFixtureState, uuid }) {
-    const { prefsBindingSets } = await import(`${kompasDir()}/prefs-bindings.js`);
-    const { findClashLabels } = await import(`${kompasDir()}/lib/shortcut-check.js`);
+// Section 9.2: the preferences window's conflict check, run in the shell process: its modules
+// import Gio and GLib only (docs/architecture.md section 12.2), and ListExtensions answers on
+// the shell's own bus name because the call is asynchronous.
+async function prefsClash() {
+    const kompasDir = kompas().dir.get_uri();
+    const uuid = KOMPAS_UUID;
+    const { prefsBindingSets } = await import(`${kompasDir}/prefs-bindings.js`);
+    const { findClashLabels } = await import(`${kompasDir}/lib/shortcut-check.js`);
     const wm = new Gio.Settings({ schema_id: WM_SCHEMA });
     const wmAccelerator = wm.get_strv(WM_KEY)[0];
     const wmSummary = wm.settings_schema.get_key(WM_KEY).get_summary();
@@ -228,3 +204,10 @@ async function prefsClash({ assert, kompasDir, setFixtureState, uuid }) {
         portalApp.reset('shortcuts');
     }
 }
+
+export const settingsChecks = [
+    ['popup-scale', popupScale],
+    ['max-results', maxResults],
+    ['prefs-clash', prefsClash],
+    ['prefs-window', prefsWindow],
+];
