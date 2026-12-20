@@ -1,4 +1,5 @@
 import type { Binding } from './accelerator.js';
+import { isRecord } from './narrow.js';
 
 // NOTE: GLOBAL_SHORTCUTS_PATH in panels/keyboard/cc-keyboard-manager.c (gnome-control-center
 // tag 51.2.1) is the parent of each app's relocatable settings.
@@ -22,10 +23,6 @@ export function portalSource(appId: string, shortcutId: string): string {
 
 function isArray(value: unknown): value is readonly unknown[] {
     return Array.isArray(value);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**

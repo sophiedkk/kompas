@@ -1,4 +1,5 @@
 import { fold } from './match.js';
+import { isRecord } from './narrow.js';
 
 /** The `version` field of the history file this code reads and writes. */
 export const HISTORY_VERSION = 1;
@@ -35,10 +36,6 @@ export function entryScore(entry: HistoryEntry, now: number): number {
 
 function keyOf(prefix: string, id: string): string {
     return JSON.stringify([prefix, id]);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function toEntry(value: unknown): HistoryEntry | null {

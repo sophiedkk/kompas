@@ -16,16 +16,10 @@ export interface PickRecorder {
     record(query: string, id: string): void;
 }
 
-// NOTE: docs/architecture.md section 8.1: apps and windows are one group, and each provider
-// one more; a provider id is "provider:<desktop id>:<own id>" (section 6.3).
+// NOTE: docs/architecture.md section 8.1: apps and windows (group null) are one group, and
+// each provider group, keyed by its app's desktop id, is one more.
 function groupOf(item: ResultItem): string {
-    switch (item.kind) {
-        case 'app':
-        case 'window':
-            return 'local';
-        case 'provider':
-            return item.id.slice(0, item.id.indexOf(':', 'provider:'.length));
-    }
+    return item.group?.id ?? 'local';
 }
 
 function report(message: string): void {

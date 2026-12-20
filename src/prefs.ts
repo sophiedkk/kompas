@@ -21,7 +21,12 @@ import {
     unmodifiedKeyval,
     unshiftTab,
 } from './lib/capture.js';
-import { EMPTY_STATE_KEY, type EmptyState, parseEmptyState } from './lib/empty-state.js';
+import {
+    EMPTY_STATE_KEY,
+    EMPTY_STATES,
+    type EmptyState,
+    parseEmptyState,
+} from './lib/empty-state.js';
 import { logLine } from './lib/log.js';
 import {
     integerRange,
@@ -32,8 +37,6 @@ import {
 } from './lib/settings.js';
 import { findClashLabels } from './lib/shortcut-check.js';
 import { prefsBindingSets } from './prefs-bindings.js';
-
-const EMPTY_STATES: readonly EmptyState[] = ['recent', 'nothing', 'favourites'];
 
 function emptyStateLabel(state: EmptyState): string {
     switch (state) {
