@@ -20,7 +20,7 @@ export class EmptyStateSource {
     readonly #apps: AppSource;
     readonly #windows: WindowSource;
     readonly #picks: { readonly history: History };
-    #shell: Gio.Settings | null = new Gio.Settings({ schema_id: SHELL_SCHEMA });
+    readonly #shell = new Gio.Settings({ schema_id: SHELL_SCHEMA });
 
     constructor(
         settings: Gio.Settings,
@@ -49,13 +49,9 @@ export class EmptyStateSource {
             case 'favourites':
                 // NOTE: reload() in js/ui/appFavorites.js (tag 51.2) looks each id up with
                 // lookup_app and drops the ones that return null; itemFor does the same.
-                return resolveIds(this.#shell?.get_strv(FAVOURITES_KEY) ?? [], (id) =>
+                return resolveIds(this.#shell.get_strv(FAVOURITES_KEY), (id) =>
                     this.#apps.itemFor(id),
                 );
         }
-    }
-
-    destroy(): void {
-        this.#shell = null;
     }
 }

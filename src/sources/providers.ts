@@ -226,7 +226,7 @@ function chooseActions(
  * group per provider. Results arrive after `search()` returns, through its listener.
  */
 export class ProviderSource {
-    #settings: Gio.Settings | null = new Gio.Settings({ schema_id: SETTINGS_SCHEMA });
+    readonly #settings = new Gio.Settings({ schema_id: SETTINGS_SCHEMA });
     #lifetime = new Gio.Cancellable();
     #query: Gio.Cancellable | null = null;
     #delay = 0;
@@ -280,7 +280,6 @@ export class ProviderSource {
     destroy(): void {
         this.stop();
         this.#lifetime.cancel();
-        this.#settings = null;
     }
 
     #cancel(): void {
@@ -291,7 +290,6 @@ export class ProviderSource {
     }
 
     #start(): void {
-        if (this.#settings === null) return;
         this.#providers ??= discover(this.#settings);
         const cancellable = new Gio.Cancellable();
         this.#query = cancellable;

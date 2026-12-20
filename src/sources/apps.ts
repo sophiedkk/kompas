@@ -75,9 +75,9 @@ export class AppSource {
         );
     }
 
-    search(query: string, limit: number): ResultItem[] {
+    search(query: string): ResultItem[] {
         const candidates = Array.from(this.entries.values(), (entry) => entry.candidate);
-        return matchApps(query, candidates, limit).map((candidate) =>
+        return matchApps(query, candidates, Infinity).map((candidate) =>
             this.toItem(candidate, matchRanges(candidate.name, query)),
         );
     }
