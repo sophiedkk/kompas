@@ -4,7 +4,8 @@ export const EMPTY_STATE_KEY = 'empty-state';
 /** What the popup shows before you type (docs/architecture.md section 5.7). */
 export type EmptyState = 'recent' | 'nothing' | 'favourites';
 
-const EMPTY_STATES: readonly EmptyState[] = ['recent', 'nothing', 'favourites'];
+/** Every empty state, in the order the preferences list them. */
+export const EMPTY_STATES: readonly EmptyState[] = ['recent', 'nothing', 'favourites'];
 
 /** The most picks the `recent` empty state shows (docs/architecture.md section 8.4). */
 export const RECENT_LIMIT = 5;
