@@ -22,7 +22,7 @@ import { PopupEntry } from './entry.js';
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
 import type { PopupSize } from './lib/size.js';
-import { type ProviderProgress, SETTLED, showsNoResults } from './lib/search-status.js';
+import { type ProviderProgress, SETTLED, searching, showsNoResults } from './lib/search-status.js';
 import { splitRanges, type TextRange } from './lib/match.js';
 import {
     groupHeaders,
@@ -440,6 +440,11 @@ export class Popup {
 
     get resultIds(): readonly string[] {
         return this.#items.map((item) => item.id);
+    }
+
+    /** True while a provider asked for the current query has not answered (section 8.1). */
+    get searching(): boolean {
+        return searching(this.#progress);
     }
 
     open(): void {
