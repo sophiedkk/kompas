@@ -1,11 +1,10 @@
 import { type ActionId, recordsPick } from '../lib/actions.js';
 import { contained } from '../lib/contain.js';
-import type { History } from '../lib/history.js';
-import { foldQuery, promote } from '../lib/history.js';
+import { foldQuery, type History, promote } from '../lib/history.js';
 import { logLine } from '../lib/log.js';
 import { SETTLED } from '../lib/search-status.js';
 import { placeWindows } from '../lib/windows.js';
-import type { ActionContext, ResultItem, ResultSource, SearchResults } from '../popup.js';
+import type { ActionContext, ResultItem, ResultSource, SearchResults } from '../result.js';
 import type { AppSource } from './apps.js';
 import type { EmptyStateSource } from './empty-state.js';
 import type { ProviderResults, ProviderSource } from './providers.js';
