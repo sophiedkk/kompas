@@ -23,7 +23,13 @@ import {
 } from './lib/capture.js';
 import { EMPTY_STATE_KEY, type EmptyState, parseEmptyState } from './lib/empty-state.js';
 import { logLine } from './lib/log.js';
-import { LIST_ROWS_KEY, MAX_RESULTS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
+import {
+    integerRange,
+    LIST_ROWS_KEY,
+    MAX_RESULTS_KEY,
+    POPUP_WIDTH_KEY,
+    TOGGLE_KEY,
+} from './lib/settings.js';
 import { findClashLabels } from './lib/shortcut-check.js';
 import { prefsBindingSets } from './prefs-bindings.js';
 
@@ -189,6 +195,34 @@ function captureShortcut(parent: Gtk.Widget, settings: Gio.Settings): void {
     dialog.present(parent);
 }
 
+/** Reads the (min, max) of an integer key from its schema range. */
+function keyRange(settings: Gio.Settings, key: string): [number, number] {
+    // NOTE: get_range() returns ('range', <(min, max)>) for a key with a <range>
+    // (https://docs.gtk.org/gio/method.SettingsSchemaKey.get_range.html).
+    const bounds = settings.settings_schema
+        .get_key(key)
+        .get_range()
+        .get_child_value(1)
+        .get_variant()
+        .deepUnpack();
+    return integerRange(key, bounds);
+}
+
+/** A spin row bound to an integer key, with its limits read from the schema. */
+function spinRow(
+    settings: Gio.Settings,
+    key: string,
+    step: number,
+    labels: { title: string; subtitle: string },
+): Adw.SpinRow {
+    const [min, max] = keyRange(settings, key);
+    const row = Adw.SpinRow.new_with_range(min, max, step);
+    row.title = labels.title;
+    row.subtitle = labels.subtitle;
+    settings.bind(key, row, 'value', Gio.SettingsBindFlags.DEFAULT);
+    return row;
+}
+
 /** The preferences window (docs/architecture.md section 9.2). */
 export default class KompasPreferences extends ExtensionPreferences {
     // NOTE: ExtensionPrefsDialog in js/extensionPrefsDialog.js (org.gnome.Shell.Extensions,
@@ -264,24 +298,21 @@ export default class KompasPreferences extends ExtensionPreferences {
         handlers.push(settings.connect(`changed::${EMPTY_STATE_KEY}`, showEmptyState));
         resultsGroup.add(emptyRow);
 
-        // NOTE: the ranges match the schema's <range> elements (docs/architecture.md 9.1).
-        const maxRow = Adw.SpinRow.new_with_range(1, 20, 1);
-        maxRow.title = _('Maximum results');
-        maxRow.subtitle = _('Apps and windows listed for a search');
-        settings.bind(MAX_RESULTS_KEY, maxRow, 'value', Gio.SettingsBindFlags.DEFAULT);
-        resultsGroup.add(maxRow);
-
-        const widthRow = Adw.SpinRow.new_with_range(30, 80, 5);
-        widthRow.title = _('Popup width');
-        widthRow.subtitle = _('In units of the text size');
-        settings.bind(POPUP_WIDTH_KEY, widthRow, 'value', Gio.SettingsBindFlags.DEFAULT);
-        resultsGroup.add(widthRow);
-
-        const rowsRow = Adw.SpinRow.new_with_range(4, 20, 1);
-        rowsRow.title = _('List height');
-        rowsRow.subtitle = _('Results shown before the list scrolls');
-        settings.bind(LIST_ROWS_KEY, rowsRow, 'value', Gio.SettingsBindFlags.DEFAULT);
-        resultsGroup.add(rowsRow);
+        const spinRows = [
+            spinRow(settings, MAX_RESULTS_KEY, 1, {
+                title: _('Maximum results'),
+                subtitle: _('Apps and windows listed for a search'),
+            }),
+            spinRow(settings, POPUP_WIDTH_KEY, 5, {
+                title: _('Popup width'),
+                subtitle: _('In units of the text size'),
+            }),
+            spinRow(settings, LIST_ROWS_KEY, 1, {
+                title: _('List height'),
+                subtitle: _('Results shown before the list scrolls'),
+            }),
+        ];
+        for (const row of spinRows) resultsGroup.add(row);
         page.add(resultsGroup);
 
         // eslint-disable-next-line @typescript-eslint/no-deprecated -- the host's window type
@@ -290,9 +321,7 @@ export default class KompasPreferences extends ExtensionPreferences {
         window.connect('close-request', () => {
             cancellable.cancel();
             for (const id of handlers) settings.disconnect(id);
-            Gio.Settings.unbind(maxRow, 'value');
-            Gio.Settings.unbind(widthRow, 'value');
-            Gio.Settings.unbind(rowsRow, 'value');
+            for (const row of spinRows) Gio.Settings.unbind(row, 'value');
             return false;
         });
         return Promise.resolve();
