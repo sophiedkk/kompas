@@ -27,7 +27,7 @@ import {
     type EmptyState,
     parseEmptyState,
 } from './lib/empty-state.js';
-import { logLine } from './lib/log.js';
+import { error, warn } from './lib/log.js';
 import {
     integerRange,
     LIST_ROWS_KEY,
@@ -268,14 +268,14 @@ export default class KompasPreferences extends ExtensionPreferences {
             shortcutRow.subtitle = '';
             const current = ++check;
             findClashLabels(own, sets, (line) => {
-                if (!cancellable.is_cancelled()) console.warn(logLine(line));
+                if (!cancellable.is_cancelled()) warn(line);
             })
                 .then((labels) => {
                     if (current !== check || labels.length === 0) return;
                     shortcutRow.subtitle = `${_('Also used by:')} ${labels.join(', ')}`;
                 })
-                .catch((error: unknown) => {
-                    console.error(logLine(`shortcut check failed: ${String(error)}`));
+                .catch((thrown: unknown) => {
+                    error(`shortcut check failed: ${String(thrown)}`);
                 });
         };
         handlers.push(settings.connect(`changed::${TOGGLE_KEY}`, showShortcut));

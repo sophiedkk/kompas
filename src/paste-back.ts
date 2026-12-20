@@ -9,7 +9,7 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { describeThrown } from './lib/contain.js';
-import { logLine } from './lib/log.js';
+import { error, warn } from './lib/log.js';
 import {
     describeOutcome,
     isTerminal,
@@ -106,7 +106,7 @@ export class PasteBack {
                 GLib.source_remove(id);
             },
             report: (message) => {
-                console.error(logLine(`paste back ${message}`));
+                error(`paste back ${message}`);
             },
         },
         { limitMs: LIMIT_MS, pollMs: POLL_MS },
@@ -129,12 +129,8 @@ export class PasteBack {
                     (input) => input.get_device_type() === Clutter.InputDeviceType.KEYBOARD_DEVICE,
                 );
             device = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
-        } catch (error: unknown) {
-            console.warn(
-                logLine(
-                    `paste back: creating the virtual keyboard failed: ${describeThrown(error)}`,
-                ),
-            );
+        } catch (thrown: unknown) {
+            warn(`paste back: creating the virtual keyboard failed: ${describeThrown(thrown)}`);
         }
         return { window, device, seatKeyboard };
     }
@@ -187,8 +183,8 @@ export class PasteBack {
                 if (mayDispose(outcome)) device.run_dispose();
                 else this.#kept.add(device);
             })
-            .catch((error: unknown) => {
-                console.error(logLine(`paste back failed: ${describeThrown(error)}`));
+            .catch((thrown: unknown) => {
+                error(`paste back failed: ${describeThrown(thrown)}`);
             });
     }
 
@@ -201,7 +197,7 @@ export class PasteBack {
 
     #report(outcome: PasteOutcome): void {
         const line = describeOutcome(outcome, LIMIT_MS);
-        if (line !== null) console.warn(logLine(line));
+        if (line !== null) warn(line);
         // NOTE: docs/architecture.md section 7.2: the message carries no copied text.
         if (showsCopiedMessage(outcome)) showCopiedMessage();
     }

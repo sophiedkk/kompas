@@ -9,7 +9,7 @@ import type Gio from 'gi://Gio';
 import { GioHistoryFile } from './history-file.js';
 import { findClashes } from './lib/accelerator.js';
 import { HistoryStore } from './lib/history.js';
-import { logLine } from './lib/log.js';
+import { error, warn } from './lib/log.js';
 import { LIST_ROWS_KEY, MAX_RESULTS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { popupSize } from './lib/size.js';
 import { UndoList } from './lib/undo.js';
@@ -29,9 +29,7 @@ import { WindowSource } from './sources/windows.js';
 
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
-    readonly #undo = new UndoList((message) => {
-        console.error(logLine(message));
-    });
+    readonly #undo = new UndoList(error);
     #settings: Gio.Settings | null = null;
     readonly #shortcutWatchers: ShortcutWatcher[] = [];
     // Each clash is logged once per enable: "<accelerator>\n<source>".
@@ -47,9 +45,9 @@ export default class KompasExtension extends Extension {
         // disable() after enable() throws, so enable() releases its own partial work.
         try {
             this.#enableSteps();
-        } catch (error) {
+        } catch (thrown) {
             this.#undo.runAll();
-            throw error;
+            throw thrown;
         }
     }
 
@@ -99,14 +97,7 @@ export default class KompasExtension extends Extension {
     }
 
     #openHistory(): HistoryStore {
-        const history = new HistoryStore(new GioHistoryFile(), {
-            warn: (message) => {
-                console.warn(logLine(message));
-            },
-            error: (message) => {
-                console.error(logLine(message));
-            },
-        });
+        const history = new HistoryStore(new GioHistoryFile(), { warn, error });
         // NOTE: docs/architecture.md section 8.2: closing cancels a pending write, which
         // leaves the old file in place.
         this.#undo.add('pick history', () => {
@@ -114,7 +105,7 @@ export default class KompasExtension extends Extension {
         });
         // load() handles its own failures; this catch only keeps the promise handled.
         history.load().catch(() => {
-            console.error(logLine('pick history: loading failed'));
+            error('pick history: loading failed');
         });
         return history;
     }
@@ -136,9 +127,7 @@ export default class KompasExtension extends Extension {
         const none: number = Meta.KeyBindingAction.NONE;
         // A name Kompas failed to register belongs to someone else, so it stays.
         if (action === none) {
-            console.warn(
-                logLine(`${TOGGLE_KEY} is already registered; running without a shortcut`),
-            );
+            warn(`${TOGGLE_KEY} is already registered; running without a shortcut`);
             return;
         }
         this.#undo.add('shortcut', () => {
@@ -178,9 +167,7 @@ export default class KompasExtension extends Extension {
             const id = `${clash.accelerator}\n${clash.source}`;
             if (this.#loggedClashes.has(id)) continue;
             this.#loggedClashes.add(id);
-            console.warn(
-                logLine(`${clash.accelerator} of ${TOGGLE_KEY} is also bound by ${clash.source}`),
-            );
+            warn(`${clash.accelerator} of ${TOGGLE_KEY} is also bound by ${clash.source}`);
         }
     }
 

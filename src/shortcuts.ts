@@ -4,7 +4,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type { Binding } from './lib/accelerator.js';
 import { type ExtensionEntry, schemasToScan } from './lib/extensions.js';
-import { logLine } from './lib/log.js';
+import { warn } from './lib/log.js';
 import {
     CUSTOM_LIST_KEY,
     customBinding,
@@ -208,7 +208,7 @@ export class ExtensionShortcuts {
         }
         if (settings === null && !this.#unreadable.has(uuid)) {
             this.#unreadable.add(uuid);
-            console.warn(logLine(`cannot read the settings schema of extension ${uuid}`));
+            warn(`cannot read the settings schema of extension ${uuid}`);
         }
         return settings;
     }
