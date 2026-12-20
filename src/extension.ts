@@ -10,7 +10,7 @@ import { GioHistoryFile } from './history-file.js';
 import { findClashes } from './lib/accelerator.js';
 import { HistoryStore } from './lib/history.js';
 import { logLine } from './lib/log.js';
-import { MAX_RESULTS_KEY, POPUP_SCALE_KEY, TOGGLE_KEY } from './lib/settings.js';
+import { MAX_RESULTS_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { PasteBack } from './paste-back.js';
 import { Popup } from './popup.js';
 import { ExtensionShortcuts, GnomeShortcuts, PortalShortcuts } from './shortcuts.js';
@@ -75,7 +75,6 @@ export default class KompasExtension extends Extension {
                     this.#emptyState,
                     () => settings.get_uint(MAX_RESULTS_KEY),
                 ),
-                () => settings.get_double(POPUP_SCALE_KEY),
                 paster,
             );
             // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
