@@ -1,5 +1,6 @@
 // Checks for the extension lifecycle and the shortcut (docs/architecture.md sections 4 and 5).
 
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
