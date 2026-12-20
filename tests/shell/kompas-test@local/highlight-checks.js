@@ -20,7 +20,7 @@ function assertBoldName(target, id, name, expected) {
     assert(bold === expected, `the weight attributes of ${id} are [${bold}], not [${expected}]`);
 }
 
-// "test" bolds the word Test of "Kompas Test App".
+// Section 5.2: "test" bolds the word Test of "Kompas Test App".
 async function appNameBold() {
     await withOpenPopup(async (target) => {
         await searchFor(target, 'test', APP_ID);
@@ -28,7 +28,7 @@ async function appNameBold() {
     });
 }
 
-// A provider result's name holds < and &, which show as written around the bold match.
+// Section 5.2: a provider result's name holds < and &, which show as written around the bold match.
 async function providerNameEscaped() {
     await withProviderQuery(MARKUP_TERM, async (target) => {
         const id = providerResultId(FAST_PROVIDER, MARKUP_ID);
