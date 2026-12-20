@@ -1,9 +1,7 @@
 /* eslint-disable max-lines -- TODO(#103): row building moves to src/rows.ts */
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
-import type Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import type GObject from 'gi://GObject';
 import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -24,39 +22,16 @@ import { logLine } from './lib/log.js';
 import type { PopupSize } from './lib/size.js';
 import { type ProviderProgress, SETTLED, searching, showsNoResults } from './lib/search-status.js';
 import { splitRanges, type TextRange } from './lib/match.js';
-import {
-    groupHeaders,
-    keepSelection,
-    moveSelection,
-    type ResultGroup,
-    unchangedPrefix,
-} from './lib/selection.js';
+import { groupHeaders, keepSelection, moveSelection, unchangedPrefix } from './lib/selection.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
-
-/** What an action may ask of the popup while it runs. */
-export interface ActionContext {
-    /** Pastes `text` into the window that had the focus before the popup opened (section 7.2). */
-    pasteBack(text: string): void;
-}
-
-/** What a result stands for; only a window row carries a kind icon (section 5.2). */
-export type ResultKind = 'app' | 'window' | 'provider';
-
-export interface ResultItem {
-    readonly id: string;
-    readonly kind: ResultKind;
-    readonly name: string;
-    /** The parts of `name` the query matched, shown in bold (docs/architecture.md section 5.2). */
-    readonly highlights: readonly TextRange[];
-    /** The second line of the row, or null for a one-line row. */
-    readonly description: string | null;
-    readonly gicon: Gio.Icon | null;
-    /** The provider group the result belongs to, or null for an app or a window. */
-    readonly group: ProviderGroup | null;
-    /** The actions the result offers, the default first (docs/architecture.md section 7.1). */
-    readonly actions: readonly ActionId[];
-    activate(action: ActionId, context: ActionContext): void;
-}
+import type {
+    ProviderGroup,
+    ResultItem,
+    ResultKind,
+    ResultSource,
+    SearchResults,
+} from './result.js';
+import { SignalTracker } from './signal-tracker.js';
 
 // NOTE: focus-windows-symbolic ships in adwaita-icon-theme 51.0, the theme the shell falls back
 // to. Apps and provider results show none, as in the overview (docs/architecture.md section 5.2).
@@ -68,22 +43,6 @@ function kindIconName(kind: ResultKind): string | null {
         case 'provider':
             return null;
     }
-}
-
-/** The results listed for a query, and how far the search providers are with it. */
-export interface SearchResults {
-    readonly items: readonly ResultItem[];
-    readonly progress: ProviderProgress;
-}
-
-export interface ResultSource {
-    /**
-     * Returns the results known now for `query`. Results and provider progress that change
-     * later reach `update` as the full new list, until the next search or `stop()`.
-     */
-    search(query: string, update: (results: SearchResults) => void): SearchResults;
-    /** The popup closed: drop pending work. */
-    stop(): void;
 }
 
 type State = 'closed' | 'open' | 'closing';
@@ -186,11 +145,6 @@ function descriptionLabel(description: string | null): St.Label | null {
     });
 }
 
-/** A provider group as the popup shows it: its app's icon beside its name. */
-export interface ProviderGroup extends ResultGroup {
-    readonly gicon: Gio.Icon | null;
-}
-
 // NOTE: docs/architecture.md section 5.2: ProviderInfo in js/ui/search.js (tag 51.2) shows a
 // provider's app icon and appInfo.get_name(), with that name as its accessible name. ATK_ROLE_HEADING
 // is "a heading for content which follows it" (atk/atkobject.h, at-spi2-core 2.62.2).
@@ -289,35 +243,6 @@ function actionLabel(action: ActionId): string {
             return _('Paste');
         case 'copy':
             return _('Copy');
-    }
-}
-
-// NOTE: docs/architecture.md section 4.3: connectObject and disconnectObject work per
-// emitter (js/misc/signalTracker.js, tag 51.2), so the tracker keeps its emitters.
-class SignalTracker {
-    readonly #emitters = new Set<GObject.Object>();
-
-    connect<E extends GObject.Object, K extends keyof E['$signals'] & string>(
-        emitter: E,
-        signal: K,
-        handler: GObject.SignalCallback<E, E['$signals'][K]>,
-    ): void {
-        emitter.connectObject(signal, handler, this);
-        this.#emitters.add(emitter);
-    }
-
-    /** Connects to an actor the caller destroys; the shell disconnects it on destroy. */
-    connectToOwned<E extends Clutter.Actor, K extends keyof E['$signals'] & string>(
-        emitter: E,
-        signal: K,
-        handler: GObject.SignalCallback<E, E['$signals'][K]>,
-    ): void {
-        emitter.connectObject(signal, handler, this);
-    }
-
-    disconnectAll(): void {
-        for (const emitter of this.#emitters) emitter.disconnectObject(this);
-        this.#emitters.clear();
     }
 }
 

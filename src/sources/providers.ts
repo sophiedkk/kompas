@@ -25,7 +25,7 @@ import {
     uniqueByObjectPath,
 } from '../lib/providers.js';
 import type { ProviderOutcome, ProviderProgress } from '../lib/search-status.js';
-import type { ActionContext, ProviderGroup, ResultItem } from '../popup.js';
+import type { ActionContext, ProviderGroup, ResultItem } from '../result.js';
 
 const INTERFACE = 'org.gnome.Shell.SearchProvider2';
 const SETTINGS_SCHEMA = 'org.gnome.desktop.search-providers';
