@@ -13,10 +13,23 @@ image:
 
 # NOTE: #96: the registry resets a download now and then (ECONNRESET, "network aborted"),
 # mostly when installs run at once, so a failed install prints its error and runs once more.
-NPM_CI := $(RUN) npm ci --loglevel=error --no-progress
+NPM_CI := npm ci --loglevel=error --no-progress
+
+# The stamp lives in the node_modules volume and holds the hash of package-lock.json and the
+# Node version of the image. It is written only after npm ci succeeds and removed before
+# one starts, so an interrupted install never counts as done, and a volume shared by two
+# worktrees reinstalls whenever their lockfiles differ.
+# NOTE: npm's own record of the installed tree is the hidden lockfile node_modules/.package-lock.json
+# (https://docs.npmjs.com/cli/v10/configuring-npm/package-lock-json#hidden-lockfiles).
+DEPS_STAMP := node_modules/.kompas-deps-stamp
+DEPS_SCRIPT := want="$$(sha256sum package-lock.json | cut -d" " -f1) $$(node --version)"; \
+	if [ "$$(cat $(DEPS_STAMP) 2>/dev/null)" = "$$want" ]; then echo "deps: package-lock.json unchanged, skipping npm ci"; exit 0; fi; \
+	rm -f $(DEPS_STAMP); \
+	$(NPM_CI) || { echo "npm ci failed; trying once more" >&2; $(NPM_CI); } || exit 1; \
+	echo "$$want" > $(DEPS_STAMP)
 
 deps: image
-	$(NPM_CI) || { echo "npm ci failed; trying once more" >&2; $(NPM_CI); }
+	$(RUN) sh -c '$(DEPS_SCRIPT)'
 
 build: deps
 	rm -rf dist
