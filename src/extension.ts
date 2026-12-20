@@ -15,7 +15,12 @@ import { popupSize } from './lib/size.js';
 import { UndoList } from './lib/undo.js';
 import { PasteBack } from './paste-back.js';
 import { Popup } from './popup.js';
-import { ExtensionShortcuts, GnomeShortcuts, PortalShortcuts } from './shortcuts.js';
+import {
+    ExtensionShortcuts,
+    GnomeShortcuts,
+    PortalShortcuts,
+    type ShortcutWatcher,
+} from './shortcuts.js';
 import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
 import { EmptyStateSource } from './sources/empty-state.js';
@@ -28,9 +33,7 @@ export default class KompasExtension extends Extension {
         console.error(logLine(message));
     });
     #settings: Gio.Settings | null = null;
-    #gnomeShortcuts: GnomeShortcuts | null = null;
-    #extensionShortcuts: ExtensionShortcuts | null = null;
-    #portalShortcuts: PortalShortcuts | null = null;
+    readonly #shortcutWatchers: ShortcutWatcher[] = [];
     // Each clash is logged once per enable: "<accelerator>\n<source>".
     readonly #loggedClashes = new Set<string>();
 
@@ -151,40 +154,29 @@ export default class KompasExtension extends Extension {
         const check = (): void => {
             this.#logClashes();
         };
-        const gnome = new GnomeShortcuts(check);
-        this.#gnomeShortcuts = gnome;
-        undo.add('GNOME shortcuts', () => {
-            this.#gnomeShortcuts = null;
-            gnome.destroy();
-        });
-        const extensions = new ExtensionShortcuts(this.uuid, check);
-        this.#extensionShortcuts = extensions;
-        undo.add('extension shortcuts', () => {
-            this.#extensionShortcuts = null;
-            extensions.destroy();
-        });
-        const portal = new PortalShortcuts(check);
-        this.#portalShortcuts = portal;
-        undo.add('portal shortcuts', () => {
-            this.#portalShortcuts = null;
-            portal.destroy();
-        });
+        this.#watch('GNOME shortcuts', new GnomeShortcuts(check));
+        this.#watch('extension shortcuts', new ExtensionShortcuts(this.uuid, check));
+        this.#watch('portal shortcuts', new PortalShortcuts(check));
         settings.connectObject(`changed::${TOGGLE_KEY}`, check, this);
         undo.add('settings signal', () => {
             settings.disconnectObject(this);
         });
     }
 
+    #watch(label: string, watcher: ShortcutWatcher): void {
+        this.#shortcutWatchers.push(watcher);
+        this.#undo.add(label, () => {
+            this.#shortcutWatchers.splice(this.#shortcutWatchers.indexOf(watcher), 1);
+            watcher.destroy();
+        });
+    }
+
     // NOTE: docs/architecture.md section 5.4: meta_display_grab_accelerator (keybindings.c,
     // Mutter 51.2) refuses a keystroke Kompas holds, so a clashing GNOME shortcut goes silent.
     #logClashes(): void {
-        if (this.#settings === null || this.#gnomeShortcuts === null) return;
+        if (this.#settings === null) return;
         const own = this.#settings.get_strv(TOGGLE_KEY);
-        const bindings = [
-            ...this.#gnomeShortcuts.bindings(),
-            ...(this.#extensionShortcuts?.bindings() ?? []),
-            ...(this.#portalShortcuts?.bindings() ?? []),
-        ];
+        const bindings = this.#shortcutWatchers.flatMap((watcher) => watcher.bindings());
         for (const clash of findClashes(own, bindings)) {
             const id = `${clash.accelerator}\n${clash.source}`;
             if (this.#loggedClashes.has(id)) continue;
