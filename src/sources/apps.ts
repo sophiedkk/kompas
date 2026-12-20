@@ -2,7 +2,7 @@ import type Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix';
 import Shell from 'gi://Shell';
 
-import { type ActionId, actionsFor } from '../lib/actions.js';
+import { type AppAction, actionsFor } from '../lib/actions.js';
 import { type AppCandidate, matchApps, matchRanges, type TextRange } from '../lib/match.js';
 import { programName } from '../lib/program.js';
 import type { ResultItem } from '../result.js';
@@ -39,7 +39,7 @@ function lookupApp(system: Shell.AppSystem, id: string): Shell.App | null {
 // window of a running one. A new window follows AppIcon.activate in js/ui/appDisplay.js:
 // only for a running app that can_open_new_window(), else activate(). Quit is the dash
 // menu's request_quit() (js/ui/appMenu.js, tag 51.2).
-function runAppAction(app: Shell.App, action: ActionId): void {
+function runAppAction(app: Shell.App, action: AppAction): void {
     switch (action) {
         case 'open':
             app.activate();
@@ -53,13 +53,6 @@ function runAppAction(app: Shell.App, action: ActionId): void {
             return;
         case 'quit':
             app.request_quit();
-            return;
-        case 'switch':
-        case 'close':
-        case 'show-in-files':
-        case 'copy-path':
-        case 'paste':
-        case 'copy':
             return;
     }
 }
@@ -114,7 +107,7 @@ export class AppSource {
         this.entries = entries;
     }
 
-    private toItem(candidate: AppCandidate, highlights: readonly TextRange[]): ResultItem {
+    private toItem(candidate: AppCandidate, highlights: readonly TextRange[]): ResultItem<'app'> {
         const system = this.system;
         const { id, name } = candidate;
         const entry = this.entries.get(id);
@@ -130,7 +123,7 @@ export class AppSource {
             description: entry?.description ?? null,
             gicon: entry?.icon ?? null,
             actions: actionsFor({ kind: 'app', running }),
-            activate(action: ActionId): void {
+            activate(action: AppAction): void {
                 const app = lookupApp(system, id);
                 if (app !== null) runAppAction(app, action);
             },

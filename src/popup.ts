@@ -835,9 +835,9 @@ export class Popup {
     }
 
     #run(item: ResultItem, action: ActionId): void {
-        // NOTE: docs/architecture.md section 7.2: a paste takes the session, so close() does
-        // not dispose the virtual keyboard it pastes with.
-        const session = action === 'paste' ? this.#takeSession() : null;
+        // NOTE: docs/architecture.md section 7.2: taking the session keeps close() from
+        // disposing the virtual keyboard a paste needs; end() disposes it when nothing pasted.
+        const session = this.#takeSession();
         // NOTE: docs/architecture.md section 5.5: closing first lets the activated
         // window keep the focus that popModal would otherwise restore.
         this.close();
