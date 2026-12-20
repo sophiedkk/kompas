@@ -79,9 +79,13 @@ function currentEvent(): Clutter.Event | null {
 
 // NOTE: AppIcon.activate in js/ui/appDisplay.js (tag 51.2) reads Ctrl from the current
 // event the same way, for a key press and a click alike.
-function ctrlHeld(): boolean {
+function held(modifier: Clutter.ModifierType): boolean {
     const event = currentEvent();
-    return event !== null && (event.get_state() & Clutter.ModifierType.CONTROL_MASK) !== 0;
+    return event !== null && (event.get_state() & modifier) !== 0;
+}
+
+function ctrlHeld(): boolean {
+    return held(Clutter.ModifierType.CONTROL_MASK);
 }
 
 const LIST_KEYS = new Map<number, ListKey>([
@@ -93,8 +97,18 @@ const LIST_KEYS = new Map<number, ListKey>([
     [Clutter.KEY_Tab, 'tab'],
     [Clutter.KEY_KP_Tab, 'tab'],
     [Clutter.KEY_ISO_Left_Tab, 'tab'],
+    [Clutter.KEY_Menu, 'menu'],
     [Clutter.KEY_Escape, 'escape'],
 ]);
+
+// NOTE: the HIG maps a context menu to Menu and Shift+F10
+// (https://developer.gnome.org/hig/guidelines/keyboard.html); F10 alone passes through.
+function listKey(symbol: number): ListKey | undefined {
+    if (symbol === Clutter.KEY_F10) {
+        return held(Clutter.ModifierType.SHIFT_MASK) ? 'menu' : undefined;
+    }
+    return LIST_KEYS.get(symbol);
+}
 
 function actionLabel(action: ActionId): string {
     switch (action) {
@@ -631,7 +645,7 @@ export class Popup {
 
     #onKeyPress(keys: Clutter.KeyController): boolean {
         const [, symbol] = keys.get_key();
-        const key = LIST_KEYS.get(symbol);
+        const key = listKey(symbol);
         if (key === undefined) return Clutter.EVENT_PROPAGATE;
         const outcome = onListKey(this.#mode, key, this.#selected, this.#rows.length);
         switch (outcome.kind) {

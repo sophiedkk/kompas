@@ -27,6 +27,14 @@ describe('onListKey in the results', () => {
         expect(onListKey('results', 'tab', -1, 0)).toEqual({ kind: 'none' });
     });
 
+    it('shows the actions of the selected result on Menu or Shift+F10', () => {
+        expect(onListKey('results', 'menu', 1, 3)).toEqual({ kind: 'show-actions', selected: 1 });
+    });
+
+    it('does nothing on Menu or Shift+F10 without a selection', () => {
+        expect(onListKey('results', 'menu', -1, 0)).toEqual({ kind: 'none' });
+    });
+
     it('closes the popup on Escape', () => {
         expect(onListKey('results', 'escape', 0, 3)).toEqual({ kind: 'close' });
     });
@@ -51,6 +59,14 @@ describe('onListKey in the action list', () => {
 
     it('goes back to the results on Tab', () => {
         expect(onListKey('actions', 'tab', 0, 2)).toEqual({ kind: 'show-results' });
+    });
+
+    it('goes back to the results on Menu or Shift+F10', () => {
+        expect(onListKey('actions', 'menu', 0, 2)).toEqual({ kind: 'show-results' });
+    });
+
+    it('goes back to the results on Menu or Shift+F10 without a selection', () => {
+        expect(onListKey('actions', 'menu', -1, 2)).toEqual({ kind: 'show-results' });
     });
 });
 
