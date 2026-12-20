@@ -18,26 +18,28 @@ install yourself, or you build it from source.
 
 ## Install
 
-1. Download `kompas@sophiedkk.github.io.shell-extension.zip` from the
-   [latest release](https://github.com/sophiedkk/kompas/releases/latest).
-2. Install it, from the folder you saved the zip in:
+1. Download the zip from the latest release and install it:
 
    ```sh
-   gnome-extensions install --force kompas@sophiedkk.github.io.shell-extension.zip
+   curl -fsSL -o /tmp/kompas.zip https://github.com/sophiedkk/kompas/releases/latest/download/kompas@sophiedkk.github.io.shell-extension.zip && gnome-extensions install --force /tmp/kompas.zip
    ```
 
-3. Log out and back in. GNOME Shell loads an extension's code once per
+   If you'd rather download by hand, take
+   `kompas@sophiedkk.github.io.shell-extension.zip` from the
+   [latest release](https://github.com/sophiedkk/kompas/releases/latest) and
+   run `gnome-extensions install --force` on it.
+2. Log out and back in. GNOME Shell loads an extension's code once per
    session, so it only sees the new version after you log in again.
-4. Turn it on:
+3. Turn it on:
 
    ```sh
    gnome-extensions enable kompas@sophiedkk.github.io
    ```
 
-5. Press Super+/ to open the popup. You can change the shortcut in the
+4. Press Super+/ to open the popup. You can change the shortcut in the
    [settings](#settings).
 
-To update, repeat steps 1 to 3 with the new release. To remove Kompas, run
+To update, repeat steps 1 and 2. To remove Kompas, run
 `gnome-extensions uninstall kompas@sophiedkk.github.io`.
 
 ## What works
@@ -72,8 +74,8 @@ To see the popup without installing it, `fish scripts/test-shell.fish
 --screenshots <dir>` runs the same test and then saves `popup-dark.png` and
 `popup-light.png` in `<dir>`.
 
-After `make install`, log out and back in and turn Kompas on, as in steps 3
-and 4 of [Install](#install).
+After `make install`, log out and back in and turn Kompas on, as in steps 2
+and 3 of [Install](#install).
 
 ### Try a build without logging out
 
@@ -120,6 +122,15 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/kompas@sophiedkk.git
 
 The keys are `kompas-toggle`, `empty-state` (`recent`, `nothing` or
 `favourites`) and `max-results`.
+
+## Use of AI
+
+Most of the code, tests and documentation in this repository were written
+with Claude Code, Anthropic's AI coding assistant, directed by the
+maintainer. Every change passes the same checks in CI: the type check,
+linters, unit tests and the headless GNOME Shell test. Each release also
+gets a manual test pass in a real session, recorded in an issue (for
+v0.2.0, [#131](https://github.com/sophiedkk/kompas/issues/131)).
 
 ## License
 

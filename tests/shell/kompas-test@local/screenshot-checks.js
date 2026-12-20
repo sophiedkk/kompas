@@ -12,12 +12,14 @@ import {
     ALPHA_TITLE,
     APP_ID,
     BETA_TITLE,
+    HISTORY_PATH,
     KOMPAS_UUID,
     assert,
     findActor,
     kompas,
     requireTestWindows,
     searchFor,
+    setHighContrast,
     testWindow,
     waitFor,
     windowCleanup,
@@ -80,8 +82,6 @@ async function setAnimations(enabled) {
     await waitFor(`animations to be ${enabled ? 'on' : 'off'}`, () => St.Settings.get().enable_animations === enabled);
 }
 
-const HISTORY_PATH = GLib.build_filenamev([GLib.get_user_data_dir(), 'kompas', 'history.json']);
-
 // Runs `between` while Kompas is disabled, then enables Kompas again.
 async function restartKompas(between) {
     assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
@@ -140,12 +140,6 @@ async function screenshots() {
         await setAnimations(true);
         await windowCleanup();
     }
-}
-
-async function setHighContrast(enabled) {
-    const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
-    settings.set_boolean('high-contrast', enabled);
-    await waitFor(`high contrast to be ${enabled ? 'on' : 'off'}`, () => St.Settings.get().high_contrast === enabled);
 }
 
 // Section 5.2: two provider groups, so the shots show how groups stand apart, in the dark,
