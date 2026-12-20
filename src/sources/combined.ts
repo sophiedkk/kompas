@@ -96,13 +96,8 @@ export class CombinedSource implements ResultSource {
         // NOTE: docs/architecture.md section 4.7: a source that throws is logged by name and
         // adds no results, so the other sources still fill the list. Section 8.1: history
         // promotes before the cut, so a picked result can rise from beyond the last row.
-        const apps = contained('apps search', () => this.#apps.search(query, Infinity), [], report);
-        const windows = contained(
-            'windows search',
-            () => this.#windows.search(query, Infinity),
-            [],
-            report,
-        );
+        const apps = contained('apps search', () => this.#apps.search(query), [], report);
+        const windows = contained('windows search', () => this.#windows.search(query), [], report);
         return this.#rank(query, placeWindows(apps, windows, Infinity)).slice(
             0,
             this.#maxResults(),
