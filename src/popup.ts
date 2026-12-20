@@ -124,6 +124,10 @@ function ctrlHeld(): boolean {
     return held(Clutter.ModifierType.CONTROL_MASK);
 }
 
+// NOTE: docs/architecture.md section 5.6: a hover selects once the pointer is more than this
+// far from where it was at the last keyboard or list change. Our own design.
+const HOVER_SLOP_PX = 2;
+
 const LIST_KEYS = new Map<number, ListKey>([
     [Clutter.KEY_Up, 'up'],
     [Clutter.KEY_Down, 'down'],
@@ -331,6 +335,8 @@ export class Popup {
     readonly #list: St.BoxLayout;
     readonly #noResults: St.Label;
     #state: State = 'closed';
+    // Where the pointer was when something other than the pointer last selected a row.
+    #anchor: [number, number] = [Number.NaN, Number.NaN];
     #destroyed = false;
     #grab: Clutter.Grab | null = null;
     #items: readonly ResultItem[] = [];
@@ -373,10 +379,14 @@ export class Popup {
             y_align: Clutter.ActorAlign.START,
         });
         this.#entry = new PopupEntry(_('Type to search'));
+        // NOTE: docs/architecture.md section 5.6: an event reaches only reactive actors on its
+        // way (clutter_actor_collect_event_actors, clutter-actor.c, Mutter 51.2), and the list
+        // reads the pointer's motion over its rows.
         this.#list = new St.BoxLayout({
             name: 'kompas-results-list',
             style_class: 'kompas-results-list',
             orientation: Clutter.Orientation.VERTICAL,
+            reactive: true,
             x_expand: true,
         });
         // NOTE: docs/architecture.md section 5.2: without the overlay, st_scroll_view_allocate
@@ -411,9 +421,7 @@ export class Popup {
         this.#signals.connect(this.#entry.actor, 'secondary-icon-clicked', () => {
             this.#entry.actor.set_text('');
         });
-        this.#signals.connect(this.#root, 'button-press-event', (_actor, event) =>
-            this.#onButtonPress(event),
-        );
+        this.#connectPointer();
         // NOTE: docs/architecture.md section 5.1: the closed popup stays in the chrome, hidden,
         // so the stage owns it until destroy(); off the stage, GJS's last sweep would destroy
         // the entry and run ShellEntry's destroy handler (js/ui/shellEntry.js, tag 51.2).
@@ -839,13 +847,42 @@ export class Popup {
         return row;
     }
 
-    #select(index: number): void {
+    #connectPointer(): void {
+        this.#signals.connect(this.#root, 'button-press-event', (_actor, event) =>
+            this.#onButtonPress(event),
+        );
+        this.#signals.connect(this.#list, 'motion-event', (_actor, event) => {
+            this.#onPointerMotion(event);
+            return Clutter.EVENT_PROPAGATE;
+        });
+    }
+
+    /** Selects row `index`; `scroll` is false for a hover, which moves neither list nor anchor. */
+    #select(index: number, scroll = true): void {
+        if (scroll) {
+            const [x, y] = global.get_pointer();
+            this.#anchor = [x, y];
+        }
         this.#rows[this.#selected]?.remove_style_pseudo_class('selected');
         this.#selected = index;
         const row = this.#rows[index];
         if (row === undefined) return;
         row.add_style_pseudo_class('selected');
-        this.#scrollTo(row);
+        if (scroll) this.#scrollTo(row);
+    }
+
+    // NOTE: docs/architecture.md section 5.6: the row under the pointer becomes the selected one,
+    // as PopupBaseMenuItem makes the hovered item active (js/ui/popupMenu.js, tag 51.2). The
+    // seat can send a 1 px motion after a click, so the pointer must leave its anchor first.
+    #onPointerMotion(event: Clutter.Event): void {
+        const [x, y] = event.get_coords();
+        const [anchorX, anchorY] = this.#anchor;
+        if (Math.hypot(x - anchorX, y - anchorY) <= HOVER_SLOP_PX) return;
+        this.#anchor = [Number.NaN, Number.NaN];
+        const actor = global.stage.get_event_actor(event);
+        if (actor === null) return;
+        const index = this.#rows.findIndex((row) => row.contains(actor));
+        if (index !== -1 && index !== this.#selected) this.#select(index, false);
     }
 
     #scrollTo(row: St.Button): void {
