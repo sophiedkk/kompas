@@ -77,15 +77,18 @@ Fedora).
 
 The window uses your own home folder, so your apps, files and Kompas's pick
 history are there. It reads a copy of your settings, so a setting you change in
-the window, such as High Contrast, leaves your own session alone. Your desktop
-may catch a shortcut before the window does; if Kompas's shortcut does not open
-the popup there, set another one in the window's Kompas settings.
+the window, such as High Contrast, leaves your own session alone.
 
-Two options test other layouts and languages:
+Your desktop takes a shortcut it binds before the window sees it, so in the
+window Kompas opens with Super+comma, while your own session keeps its
+shortcut. Click into the window first, so it has the keyboard.
+
+Options test other layouts, languages and shortcuts:
 
 ```sh
-make run RUN_ARGS=--rtl              # right-to-left layout
-make run RUN_ARGS="--language nl"    # Dutch text
+make run RUN_ARGS=--rtl                             # right-to-left layout
+make run RUN_ARGS="--language nl"                   # Dutch text
+make run RUN_ARGS="--shortcut '<Super>backslash'"   # another key in the window
 ```
 
 ## Settings
