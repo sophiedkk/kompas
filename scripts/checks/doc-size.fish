@@ -6,6 +6,7 @@
 
 set -l root (path resolve (status dirname)/../..)
 set -l limit 1000
+# TODO(#177): trim these sections under 1,000 words and remove the caps.
 set -l caps 5.2:2100 7.1:1250 7.2:1350 9.2:1200
 
 # Prints the words of each section as "<number> <words>" lines.
