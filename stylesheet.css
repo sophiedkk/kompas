@@ -83,6 +83,12 @@
     padding: 0.6em 1.22em 0.3em;
 }
 
+/* The line above a provider group (docs/architecture.md section 5.2). Its colour and 1px height
+   come from the shell's .popup-separator-menu-item rules; Kompas adds the space around it. */
+.kompas-group-line {
+    margin: 0.6em 1em 0;
+}
+
 .kompas-action-row:rtl {
     padding-right: 5.9em;
 }

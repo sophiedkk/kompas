@@ -290,6 +290,32 @@ async function providerHeaderAfterApps() {
     });
 }
 
+// Section 5.2: a line in the theme's separator colour sits right above each provider header,
+// except above the list's first group; it is not reactive and reads as a separator.
+async function providerGroupLines() {
+    await withProviderQuery('kompasprobe', async (target) => {
+        await showBothGroups(target);
+        const [first, second] = [groupHeader(SLOW_NAME), groupHeader(FAST_NAME)];
+        assert(first.get_previous_sibling() === null, `the first group has ${first.get_previous_sibling()?.name} above its header`);
+        const line = second.get_previous_sibling();
+        assert(line?.name === 'kompas-group-line', `above the ${FAST_NAME} header is ${line?.name}`);
+        await waitFor('the line to be laid out', () => line.has_allocation() && line.child.height > 0);
+        assert(!line.reactive && !line.child.reactive, 'the group line is reactive');
+        const colour = line.child.get_theme_node().get_background_color();
+        assert(colour.alpha > 0, 'the group line has no colour from the theme');
+        const role = line.get_accessible().get_role();
+        assert(role === Atk.Role.SEPARATOR, `group line role: ${Atk.role_get_name(role)}`);
+    });
+    await withOpenPopup(async (target) => {
+        await searchFor(target, LATE_TERM, APP_ID);
+        const lateId = providerResultId(FAST_PROVIDER, LATE_ID);
+        await waitFor('the fast provider group', () => target.resultIds.includes(lateId));
+        const lines = findActors('kompas-group-line');
+        assert(lines.length === 1, `${lines.length} group lines after the app group`);
+        assert(lines[0].get_next_sibling() === groupHeader(FAST_NAME), 'the line is not right above the provider header');
+    });
+}
+
 // Section 5.2: a header reads as a heading named after its provider.
 async function providerHeaderAccessible() {
     await withProviderQuery('kompasprobe', async (target) => {
@@ -380,6 +406,7 @@ export const providerChecks = [
     ['provider-not-running', providerNotRunning],
     ['late-results-keep-rows', lateResultsKeepRows],
     ['provider-group-headers', providerGroupHeaders],
+    ['provider-group-lines', providerGroupLines],
     ['provider-header-after-apps', providerHeaderAfterApps],
     ['provider-header-accessible', providerHeaderAccessible],
     ['provider-header-keys', providerHeaderKeys],
