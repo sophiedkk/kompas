@@ -22,6 +22,7 @@ import {
 } from './fake-providers.js';
 import {
     APP_ID,
+    accessibleParts,
     BETA_TITLE,
     CLIENT_LIMIT_MS,
     WINDOW_APP_ID,
@@ -113,6 +114,23 @@ async function actionListTab() {
             tapKey(keyboard, Clutter.KEY_Tab);
             await waitFor('Tab to show the results again', () => findActors('kompas-row').length === results);
             assert(selectedRow() === index, `row ${selectedRow()} is selected after Tab, expected ${index}`);
+        });
+    });
+}
+
+// Section 5.2: the action header is labelled and described like its result row, and each
+// action row is labelled by its action.
+async function actionListAccessibleNames() {
+    await withOpenPopup(async (target) => {
+        await withActionList(target, 'Kompas', APP_ID, 'Kompas Test App', () => {
+            const header = accessibleParts(findActor('kompas-action-header'));
+            assert(header.labelledBy === 'Kompas Test App', `action header labelled by [${header.labelledBy}]`);
+            const comment = 'Invented application for the headless shell test';
+            assert(header.describedBy === comment, `action header described by [${header.describedBy}]`);
+            const rows = findActors('kompas-action-row').map((row) => accessibleParts(row));
+            const labels = rows.map((row) => row.labelledBy).join('; ');
+            assert(labels === 'Open; New Window', `action rows labelled by [${labels}]`);
+            assert(rows.every((row) => row.describedBy === ''), 'an action row has a description');
         });
     });
 }
@@ -280,6 +298,7 @@ async function windowCleanupAfterActions() {
 export const actionChecks = [
     ['action-list-tab', actionListTab],
     ['action-list-menu-keys', actionListMenuKeys],
+    ['action-list-accessible-names', actionListAccessibleNames],
     ['action-list-typing', actionListTyping],
     ['action-list-secondary-click', actionListSecondaryClick],
     ['action-app-new-window', actionAppNewWindow],

@@ -1,5 +1,6 @@
 // Helpers every topic file of the test extension shares (docs/architecture.md section 13.2).
 
+import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
@@ -128,6 +129,26 @@ export function findActor(name) {
 
 export function childNamed(actor, name) {
     return findActors(name, actor)[0] ?? null;
+}
+
+// Texts of the labels inside `row` that `row`'s accessible has a `type` relation to.
+function relatedTexts(row, type) {
+    const relation = row.get_accessible().ref_relation_set().get_relation_by_type(type);
+    const targets = relation?.get_target() ?? [];
+    const labels = walkActors((actor) => actor instanceof St.Label, row);
+    const texts = labels.filter((label) => targets.includes(label.get_accessible())).map((label) => label.text);
+    return targets.length === texts.length ? texts : [...texts, `${targets.length - texts.length} other targets`];
+}
+
+// Section 5.2: what a screen reader reads for `row`. St turns `label_actor` into a
+// LABELLED_BY relation (st_widget_update_accessible_label, st-widget.c, tag 51.2).
+export function accessibleParts(row) {
+    assert(row.get_accessible(), `${row.name} has no accessible object`);
+    return {
+        labelledBy: relatedTexts(row, Atk.RelationType.LABELLED_BY).join(', '),
+        labelActor: row.label_actor?.text ?? null,
+        describedBy: relatedTexts(row, Atk.RelationType.DESCRIBED_BY).join(', '),
+    };
 }
 
 // Kompas names its actors `kompas-*` and its classes `Kompas*`. A looser match would also hit
