@@ -17,6 +17,7 @@ import {
     onListKey,
 } from './lib/action-list.js';
 import { type ActionId, chosenAction } from './lib/actions.js';
+import { PopupEntry } from './entry.js';
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
 import { popupScaleStyle } from './lib/settings.js';
@@ -171,7 +172,7 @@ export class Popup {
     readonly #openSignals = new SignalTracker();
     readonly #root: St.Widget;
     readonly #box: St.BoxLayout;
-    readonly #entry: St.Entry;
+    readonly #entry: PopupEntry;
     readonly #scroll: St.ScrollView;
     readonly #list: St.BoxLayout;
     #state: State = 'closed';
@@ -213,15 +214,7 @@ export class Popup {
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.START,
         });
-        this.#entry = new St.Entry({
-            name: 'kompas-entry',
-            // NOTE: the shell's search-entry class is always dark (%system_entry in
-            // gnome-shell-sass/_drawing.scss, tag 51.2); a plain StEntry follows the style.
-            style_class: 'kompas-entry',
-            hint_text: _('Type to search'),
-            can_focus: true,
-            x_expand: true,
-        });
+        this.#entry = new PopupEntry(_('Type to search'));
         this.#list = new St.BoxLayout({
             name: 'kompas-results-list',
             style_class: 'kompas-results-list',
@@ -238,17 +231,23 @@ export class Popup {
             visible: false,
             child: this.#list,
         });
-        this.#box.add_child(this.#entry);
+        this.#box.add_child(this.#entry.actor);
         this.#box.add_child(this.#scroll);
         this.#root.add_child(this.#box);
 
         const keys = new Clutter.KeyController();
         // NOTE: js/ui/searchController.js (tag 51.2) captures keys on its entry so
         // ClutterText does not consume Up, Down and Enter first.
-        this.#entry.add_action_full('kompas-keys', Clutter.EventPhase.CAPTURE, keys);
+        this.#entry.actor.add_action_full('kompas-keys', Clutter.EventPhase.CAPTURE, keys);
         this.#signals.connect(keys, 'key-press', () => this.#onKeyPress(keys));
-        this.#signals.connect(this.#entry.clutter_text, 'text-changed', () => {
+        this.#signals.connect(this.#entry.actor.clutter_text, 'text-changed', () => {
+            this.#entry.syncClearIcon();
             this.#search();
+        });
+        // NOTE: js/ui/searchController.js (tag 51.2) empties its entry on this signal; St.Entry
+        // emits it for a click on the clear icon (st-entry.c), and text-changed searches again.
+        this.#signals.connect(this.#entry.actor, 'secondary-icon-clicked', () => {
+            this.#entry.actor.set_text('');
         });
         this.#signals.connect(this.#root, 'button-press-event', (_actor, event) =>
             this.#onButtonPress(event),
@@ -281,8 +280,8 @@ export class Popup {
         Main.layoutManager.addTopChrome(this.#root);
         this.#place();
         // set_text('') emits text-changed, which searches, only when the text changes.
-        if (this.#entry.get_text() === '') this.#search();
-        else this.#entry.set_text('');
+        if (this.#entry.text === '') this.#search();
+        else this.#entry.actor.set_text('');
         if (!current()) return;
 
         // NOTE: docs/architecture.md section 5.5: POPUP keeps the toggle shortcut
@@ -293,7 +292,7 @@ export class Popup {
             return;
         }
         this.#grab = grab;
-        this.#entry.grab_key_focus();
+        this.#entry.actor.grab_key_focus();
         if (!current()) return;
 
         this.#openSignals.connect(global.stage, 'notify::key-focus', () => {
@@ -314,6 +313,9 @@ export class Popup {
         if (this.#state !== 'open') return;
         this.#state = 'closing';
         this.#openSignals.disconnectAll();
+        // NOTE: docs/architecture.md section 5.5: the entry menu's grab sits above Kompas's,
+        // so the menu closes first and its popModal returns the focus to the entry.
+        this.#entry.closeMenu();
         this.#cancelDeferred();
         this.#mode = 'results';
         this.#actionItem = null;
@@ -334,12 +336,13 @@ export class Popup {
     }
 
     setQuery(text: string): void {
-        this.#entry.set_text(text);
+        this.#entry.actor.set_text(text);
     }
 
     destroy(): void {
         this.close();
         this.#signals.disconnectAll();
+        this.#entry.destroy();
         this.#root.destroy();
         this.#items = [];
         this.#rows = [];
@@ -367,7 +370,7 @@ export class Popup {
         this.#cancelDeferred();
         this.#mode = 'results';
         this.#actionItem = null;
-        const items = this.#source.search(this.#entry.get_text(), (update) => {
+        const items = this.#source.search(this.#entry.text, (update) => {
             this.#update(update);
         });
         this.#render(items);
@@ -683,7 +686,8 @@ export class Popup {
 
     #onKeyFocusChanged(): void {
         const focus = global.stage.key_focus;
-        if (focus === null || !this.#root.contains(focus)) this.close();
+        if (focus === null) this.close();
+        else if (!this.#root.contains(focus) && !this.#entry.menuHolds(focus)) this.close();
     }
 
     #onMonitorsChanged(): void {

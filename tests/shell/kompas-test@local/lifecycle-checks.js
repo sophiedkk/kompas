@@ -1,6 +1,5 @@
 // Checks for the extension lifecycle and the shortcut (docs/architecture.md sections 4 and 5).
 
-import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
@@ -20,10 +19,9 @@ import {
     kompasActors,
     kompasLogLines,
     popup,
+    pressShortcut,
     requirePopup,
-    sendKey,
     setFixtureState,
-    tapKey,
     waitFor,
     waitForState,
     withKeyboard,
@@ -97,13 +95,6 @@ async function disableWhileOpen() {
         await waitFor('Kompas to become active again', () => kompas().state === ExtensionState.ACTIVE);
     }
     assert(popup(), 'popup missing after re-enable');
-}
-
-// Super+slash is the schema default of kompas-toggle.
-function pressShortcut(keyboard) {
-    sendKey(keyboard, Clutter.KEY_Super_L, Clutter.KeyState.PRESSED);
-    tapKey(keyboard, Clutter.KEY_slash);
-    sendKey(keyboard, Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
 }
 
 // Section 5.4.
