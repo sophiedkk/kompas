@@ -237,6 +237,7 @@ function noResultsLabel(): St.Label {
 /** A row's content and the labels a screen reader names the row by. */
 interface RowContent {
     readonly content: St.BoxLayout;
+    readonly kind: St.Icon;
     readonly name: St.Label;
     readonly description: St.Label | null;
 }
@@ -250,6 +251,18 @@ function labelRow(row: St.Widget, name: St.Label, description: St.Label | null):
         Atk.RelationType.DESCRIBED_BY,
         description.get_accessible(),
     );
+}
+
+// A row named by something else, such as the action list's back button, keeps its text as
+// its description, so a screen reader still reads what the row shows.
+function describeRow(row: St.Widget, labels: readonly (St.Label | null)[]): void {
+    for (const label of labels) {
+        if (label === null) continue;
+        row.get_accessible().add_relationship(
+            Atk.RelationType.DESCRIBED_BY,
+            label.get_accessible(),
+        );
+    }
 }
 
 function actionLabel(action: ActionId): string {
@@ -643,15 +656,7 @@ export class Popup {
         this.#mode = 'actions';
         this.#actionItem = item;
         this.#clearList();
-        const { content, name, description } = this.#rowContent(item);
-        const header = new St.Bin({
-            name: 'kompas-action-header',
-            style_class: 'popup-menu-item kompas-row kompas-action-header',
-            x_expand: true,
-            child: content,
-        });
-        labelRow(header, name, description);
-        this.#list.add_child(header);
+        this.#list.add_child(this.#makeActionHeader(item));
         this.#rows = item.actions.map((action, row) => this.#makeActionRow(action, row));
         for (const row of this.#rows) this.#list.add_child(row);
         this.#scroll.visible = true;
@@ -659,6 +664,29 @@ export class Popup {
         this.#scroll.vadjustment.value = 0;
         this.#selected = -1;
         this.#select(moveSelection(-1, 1, this.#rows.length));
+    }
+
+    // NOTE: docs/architecture.md section 7.1: the header is the back button, its arrow in the
+    // kind column so the text keeps its place. libadwaita 1.10 draws back as go-previous-symbolic,
+    // a left arrow in adwaita-icon-theme 51.0; right to left, back points right (go-next).
+    #makeActionHeader(item: ResultItem): St.Button {
+        const { content, kind, name, description } = this.#rowContent(item);
+        const header = new St.Button({
+            name: 'kompas-action-header',
+            style_class: 'popup-menu-item kompas-row kompas-action-header',
+            can_focus: false,
+            track_hover: false,
+            x_expand: true,
+            accessible_name: _('Back'),
+            child: content,
+        });
+        const rtl = this.#list.get_text_direction() === Clutter.TextDirection.RTL;
+        kind.icon_name = rtl ? 'go-next-symbolic' : 'go-previous-symbolic';
+        describeRow(header, [name, description]);
+        this.#signals.connectToOwned(header, 'clicked', () => {
+            this.#deferShowResults();
+        });
+        return header;
     }
 
     #showResults(): void {
@@ -689,6 +717,27 @@ export class Popup {
                     'showing actions',
                     () => {
                         this.#showActions(index);
+                    },
+                    undefined,
+                    (message) => {
+                        console.error(logLine(message));
+                    },
+                );
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // NOTE: docs/architecture.md section 4.4: the header that emitted `clicked` is destroyed
+    // when the results return, so they return from an idle callback, as #deferShowActions does.
+    #deferShowResults(): void {
+        this.#cancelDeferred();
+        this.#deferred = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this.#deferred = 0;
+            if (this.#mode === 'actions')
+                contained(
+                    'returning to the results',
+                    () => {
+                        this.#showResults();
                     },
                     undefined,
                     (message) => {
@@ -743,7 +792,7 @@ export class Popup {
         const description = descriptionLabel(item.description);
         if (description !== null) text.add_child(description);
         content.add_child(text);
-        return { content, name, description };
+        return { content, kind, name, description };
     }
 
     #makeRow(item: ResultItem, index: number): St.Button {
