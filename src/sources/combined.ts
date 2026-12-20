@@ -1,11 +1,10 @@
 import { type ActionId, recordsPick } from '../lib/actions.js';
 import { contained } from '../lib/contain.js';
-import type { History } from '../lib/history.js';
-import { foldQuery, promote } from '../lib/history.js';
+import { foldQuery, type History, promote } from '../lib/history.js';
 import { logLine } from '../lib/log.js';
 import { SETTLED } from '../lib/search-status.js';
 import { placeWindows } from '../lib/windows.js';
-import type { ActionContext, ResultItem, ResultSource, SearchResults } from '../popup.js';
+import type { ActionContext, ResultItem, ResultSource, SearchResults } from '../result.js';
 import type { AppSource } from './apps.js';
 import type { EmptyStateSource } from './empty-state.js';
 import type { ProviderResults, ProviderSource } from './providers.js';
@@ -33,6 +32,16 @@ function report(message: string): void {
     console.error(logLine(message));
 }
 
+/** What a `CombinedSource` searches. `maxResults` returns the max-results setting, read on each search (section 9.1). */
+export interface CombinedSources {
+    readonly apps: AppSource;
+    readonly windows: WindowSource;
+    readonly providers: ProviderSource;
+    readonly picks: PickRecorder;
+    readonly emptyState: EmptyStateSource;
+    readonly maxResults: () => number;
+}
+
 /**
  * Apps with each matching window placed next to its app, then one group per search
  * provider, each group promoted by the pick history (docs/architecture.md section 8.1).
@@ -46,22 +55,13 @@ export class CombinedSource implements ResultSource {
     readonly #emptyState: EmptyStateSource;
     readonly #maxResults: () => number;
 
-    /** `maxResults` returns the max-results setting, read on each search (section 9.1). */
-    // eslint-disable-next-line max-params -- TODO(#104): the sources arrive as one options object
-    constructor(
-        apps: AppSource,
-        windows: WindowSource,
-        providers: ProviderSource,
-        picks: PickRecorder,
-        emptyState: EmptyStateSource,
-        maxResults: () => number,
-    ) {
-        this.#apps = apps;
-        this.#windows = windows;
-        this.#providers = providers;
-        this.#picks = picks;
-        this.#emptyState = emptyState;
-        this.#maxResults = maxResults;
+    constructor(sources: CombinedSources) {
+        this.#apps = sources.apps;
+        this.#windows = sources.windows;
+        this.#providers = sources.providers;
+        this.#picks = sources.picks;
+        this.#emptyState = sources.emptyState;
+        this.#maxResults = sources.maxResults;
     }
 
     search(query: string, update: (results: SearchResults) => void): SearchResults {
