@@ -212,6 +212,11 @@ describe('orderMetas', () => {
         expect(orderMetas(['a', 'gone'], [meta('a', 'A')]).map((m) => m.id)).toEqual(['a']);
     });
 
+    it('keeps the fields of the meta that Kompas does not read', () => {
+        const ordered = orderMetas(['a'], [{ ...meta('a', 'A'), icon: 'glyph' }]);
+        expect(ordered.map((m) => m.icon)).toEqual(['glyph']);
+    });
+
     it('keeps the first meta for a repeated id', () => {
         expect(
             orderMetas(['a'], [meta('a', 'First'), meta('a', 'Second')]).map((m) => m.name),

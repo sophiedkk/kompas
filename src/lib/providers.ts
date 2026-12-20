@@ -152,10 +152,13 @@ export interface ResultMeta {
 /**
  * Pairs each id with its meta, in the order of `ids`. A meta without an `id` or a `name`
  * (both required by `org.gnome.ShellSearchProvider2.xml`) is dropped, and so is an id
- * whose meta did not come back.
+ * whose meta did not come back. Other fields of the metas pass through.
  */
-export function orderMetas(ids: readonly string[], metas: readonly RawMeta[]): ResultMeta[] {
-    const byId = new Map<string, ResultMeta>();
+export function orderMetas<T extends RawMeta>(
+    ids: readonly string[],
+    metas: readonly T[],
+): (T & ResultMeta)[] {
+    const byId = new Map<string, T & ResultMeta>();
     for (const meta of metas) {
         if (meta.id === null || meta.id === '' || meta.name === null || meta.name === '') continue;
         if (!byId.has(meta.id)) byId.set(meta.id, { ...meta, id: meta.id, name: meta.name });
