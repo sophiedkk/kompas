@@ -8,3 +8,10 @@ export const MAX_RESULTS_KEY = 'max-results';
 export const POPUP_WIDTH_KEY = 'popup-width';
 /** The result rows the list shows before it scrolls (docs/architecture.md section 9.1). */
 export const LIST_ROWS_KEY = 'list-rows';
+
+/** Narrows the unpacked `(min, max)` of a schema key's range; `key` names it in the error. */
+export function integerRange(key: string, bounds: unknown): [number, number] {
+    if (Array.isArray(bounds) && typeof bounds[0] === 'number' && typeof bounds[1] === 'number')
+        return [bounds[0], bounds[1]];
+    throw new Error(`key ${key} has no integer range`);
+}

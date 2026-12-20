@@ -23,7 +23,13 @@ import {
 } from './lib/capture.js';
 import { EMPTY_STATE_KEY, type EmptyState, parseEmptyState } from './lib/empty-state.js';
 import { logLine } from './lib/log.js';
-import { LIST_ROWS_KEY, MAX_RESULTS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
+import {
+    integerRange,
+    LIST_ROWS_KEY,
+    MAX_RESULTS_KEY,
+    POPUP_WIDTH_KEY,
+    TOGGLE_KEY,
+} from './lib/settings.js';
 import { findClashLabels } from './lib/shortcut-check.js';
 import { prefsBindingSets } from './prefs-bindings.js';
 
@@ -199,9 +205,7 @@ function keyRange(settings: Gio.Settings, key: string): [number, number] {
         .get_child_value(1)
         .get_variant()
         .deepUnpack();
-    if (Array.isArray(bounds) && typeof bounds[0] === 'number' && typeof bounds[1] === 'number')
-        return [bounds[0], bounds[1]];
-    throw new Error(`key ${key} has no integer range`);
+    return integerRange(key, bounds);
 }
 
 /** A spin row bound to an integer key, with its limits read from the schema. */
