@@ -71,7 +71,7 @@
 }
 
 /* A provider group's header above its rows (docs/architecture.md section 5.2): its app icon and
-   name in bold at the rows' text size. The 1em side padding lines the icon up with the rows' kind
+   name in bold at 1.1em, between a result's name (1em) and the entry (1.15em). The 1em side padding lines the icon up with the rows' kind
    icons, and 1em of space above a later group sets it apart from the group above. */
 .kompas-group-header {
     padding: 0.6em 1em 0.2em;
@@ -83,11 +83,12 @@
 }
 
 .kompas-group-icon {
-    icon-size: 1em;
+    icon-size: 1.1em;
 }
 
 .kompas-group-name {
     font-weight: 700;
+    font-size: 1.1em;
 }
 
 .kompas-action-row:rtl {

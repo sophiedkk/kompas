@@ -339,6 +339,17 @@ async function providerGroupIcon() {
     });
 }
 
+// Section 5.2: a header's name is 1.1 times as large as a result's name.
+async function providerHeaderSize() {
+    await withProviderQuery('kompasprobe', async (target) => {
+        await searchFor(target, 'kompasprobe', FAST_ID);
+        const size = (actor) => actor.get_theme_node().get_font().get_size();
+        const header = size(childNamed(groupHeader(FAST_NAME), 'kompas-group-name'));
+        const row = size(childNamed(rowFor(target, FAST_ID), 'kompas-row-name'));
+        assert(Math.abs(header - row * 1.1) <= row * 0.01, `the header is ${header / 1024} px, a result name ${row / 1024} px`);
+    });
+}
+
 // Section 5.2: a header reads as a heading named after its provider.
 async function providerHeaderAccessible() {
     await withProviderQuery('kompasprobe', async (target) => {
@@ -431,6 +442,7 @@ export const providerChecks = [
     ['provider-group-headers', providerGroupHeaders],
     ['provider-group-space', providerGroupSpace],
     ['provider-group-icon', providerGroupIcon],
+    ['provider-header-size', providerHeaderSize],
     ['provider-header-after-apps', providerHeaderAfterApps],
     ['provider-header-accessible', providerHeaderAccessible],
     ['provider-header-keys', providerHeaderKeys],
