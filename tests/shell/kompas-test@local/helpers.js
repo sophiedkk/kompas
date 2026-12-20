@@ -7,6 +7,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as OsdWindow from 'resource:///org/gnome/shell/ui/osdWindow.js';
 
 export const KOMPAS_UUID = 'kompas@sophiedkk.github.io';
 export const TOGGLE_KEY = 'kompas-toggle';
@@ -17,6 +18,7 @@ export const HIDDEN_ID = 'kompas-hidden-app.desktop';
 export const WINDOW_APP_ID = 'local.kompas.TestWindow.desktop';
 const ALPHA_TITLE = 'Kompas Window Alpha';
 export const BETA_TITLE = 'Kompas Window Beta';
+const TEST_TITLES = [ALPHA_TITLE, BETA_TITLE];
 // The client starts gjs and Gtk, which takes longer than a shell-side change.
 export const CLIENT_LIMIT_MS = 30000;
 // The harness writes the launch app's Exec line to create this file.
@@ -215,11 +217,25 @@ export function rowFor(target, id) {
     return row;
 }
 
+// Positions and sizes read from a row are only right once the stage has allocated it.
+export async function waitForLayout(target, ids) {
+    await waitFor(`rows laid out: ${ids.join(', ')}`, () => ids.every((id) => rowFor(target, id).has_allocation()));
+}
+
+// The stage x where a part of the row starts, or null when the row lacks it.
+function startX(row, name) {
+    const part = childNamed(row, name);
+    return part === null ? null : part.get_transformed_position()[0];
+}
+
 export function rowParts(target, id) {
     const row = rowFor(target, id);
     return {
         kind: childNamed(row, 'kompas-row-kind')?.icon_name ?? null,
+        kindWidth: childNamed(row, 'kompas-row-kind')?.get_transformed_size()[0] ?? null,
         description: childNamed(row, 'kompas-row-description')?.text ?? null,
+        iconX: startX(row, 'kompas-row-icon'),
+        textX: startX(row, 'kompas-row-text'),
     };
 }
 
@@ -366,25 +382,42 @@ export function windowAppWindows() {
     return Shell.AppSystem.get_default().lookup_app(WINDOW_APP_ID)?.get_windows() ?? [];
 }
 
+// Every window with a test title, from every running copy of the client.
+function testWindows() {
+    return global.display.list_all_windows().filter((window) => TEST_TITLES.includes(window.get_title()));
+}
+
+// True when `windows` is one Alpha and one Beta of one client process.
+function isOnePair(windows) {
+    const titles = windows.map((window) => window.get_title()).sort();
+    return titles.join() === TEST_TITLES.join() && windows[0].get_pid() === windows[1].get_pid();
+}
+
 export async function windowCleanup() {
-    for (const title of [ALPHA_TITLE, BETA_TITLE]) testWindow(title)?.delete(global.get_current_time());
-    await waitFor('the test windows to close', () => testWindow(ALPHA_TITLE) === null && testWindow(BETA_TITLE) === null);
+    for (const window of testWindows()) window.delete(global.get_current_time());
+    await waitFor('the test windows to close', () => testWindows().length === 0);
 }
 
 // Closes the windows of the window app other than Alpha and Beta.
+// NOTE: shell_app_open_new_window (src/shell-app.c, tag 51.2) launches the client again, and
+// that copy maps its two windows one at a time, so its windows are closed once both are mapped.
 export async function closeExtraWindows({ alpha, beta }) {
-    const extra = windowAppWindows().filter((window) => window !== alpha && window !== beta);
-    for (const window of extra) window.delete(global.get_current_time());
-    await waitFor('the extra windows to close', () => windowAppWindows().every((window) => window === alpha || window === beta), CLIENT_LIMIT_MS);
+    const extra = () => testWindows().filter((window) => window !== alpha && window !== beta);
+    const clients = new Set(extra().map((window) => window.get_pid()));
+    const mapped = (pid) => isOnePair(extra().filter((window) => window.get_pid() === pid));
+    await waitFor('each extra client to map both its windows', () => [...clients].every(mapped), CLIENT_LIMIT_MS);
+    for (const window of extra()) window.delete(global.get_current_time());
+    await waitFor('the extra windows to close', () => extra().length === 0, CLIENT_LIMIT_MS);
 }
 
 // Returns the client's two windows, each tracked as the window app's, launching it if needed.
 // NOTE: shell_app_activate_full (src/shell-app.c, tag 51.2) launches only a stopped app, so
-// when a check closed one window, the other closes and the client quits before the launch.
+// when the test windows are not one pair of one client, all close and the client quits first.
 export async function requireTestWindows() {
     const app = Shell.AppSystem.get_default().lookup_app(WINDOW_APP_ID);
     assert(app, `${WINDOW_APP_ID} is not installed`);
-    if ((testWindow(ALPHA_TITLE) === null) !== (testWindow(BETA_TITLE) === null)) {
+    const found = testWindows();
+    if (found.length > 0 && !isOnePair(found)) {
         await windowCleanup();
         await waitFor('the window client to quit', () => app.get_state() === Shell.AppState.STOPPED, CLIENT_LIMIT_MS);
     }
@@ -441,4 +474,45 @@ export async function clipboardHolds(expected) {
 
 export function setClipboard(text) {
     St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+}
+
+// Section 7.2: the OSD of a paste-back fallback. The harness runs with LANG=C.UTF-8.
+const COPIED_LABEL = 'Copied to clipboard';
+const COPIED_ICON = 'edit-copy-symbolic';
+
+// The OSD windows on screen, each as its label text (null without one) and icon names. It
+// only reads the actors OsdWindow in js/ui/osdWindow.js (tag 51.2) adds to the UI group.
+function shownOsds() {
+    return Main.layoutManager.uiGroup
+        .get_children()
+        .filter((actor) => actor instanceof OsdWindow.OsdWindow && actor.visible)
+        .map((osd) => {
+            const [label] = walkActors((actor) => actor instanceof St.Label && actor.visible, osd);
+            const [icon] = walkActors((actor) => actor instanceof St.Icon, osd);
+            return { label: label?.text ?? null, icons: icon?.gicon?.get_names?.() ?? [] };
+        });
+}
+
+// An OSD of an earlier check hides within 1.6 s (HIDE_TIMEOUT and FADE_TIME in osdWindow.js).
+function noOsdShows() {
+    return waitFor('earlier OSD windows to hide', () => shownOsds().length === 0);
+}
+
+// Runs `body`, which ends once Kompas decided on its message, and fails when an OSD shows.
+export async function withoutOsd(body) {
+    await noOsdShows();
+    await body();
+    const shown = shownOsds();
+    assert(shown.length === 0, `an OSD shows ${JSON.stringify(shown)}`);
+}
+
+// Runs `body` and waits for the one OSD of a paste-back fallback, which never names `text`.
+export async function withCopiedMessage(text, body) {
+    await noOsdShows();
+    await body();
+    await waitFor(`the "${COPIED_LABEL}" OSD`, () => shownOsds().some((osd) => osd.label === COPIED_LABEL));
+    const shown = shownOsds();
+    assert(shown.length === 1, `${shown.length} OSD windows show ${JSON.stringify(shown)}`);
+    assert(shown[0].icons.includes(COPIED_ICON), `the OSD shows the icons ${JSON.stringify(shown[0].icons)}`);
+    assert(!shown[0].label.includes(text), 'the OSD shows the copied text');
 }

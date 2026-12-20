@@ -28,6 +28,7 @@ import {
     selectedRow,
     tapKey,
     waitFor,
+    waitForLayout,
     withKeyboard,
     withOpenPopup,
 } from './helpers.js';
@@ -35,12 +36,15 @@ import {
 const ABSENT_PROVIDER = 'local.kompas.TestWindow.desktop';
 const ABSENT_BUS_NAME = 'local.kompas.AbsentProvider';
 
-// Section 6.3: provider results show with the provider kind icon and line 2.
+// Section 5.2 and section 6.3: provider results show without a kind icon, keep the empty kind column
+// and show line 2.
 async function providerResults() {
     await withProviderQuery('kompasprobe', async (target) => {
         await searchFor(target, 'kompasprobe', providerResultId(FAST_PROVIDER, 'probe-two'));
+        await waitForLayout(target, [providerResultId(FAST_PROVIDER, 'probe-one')]);
         const parts = rowParts(target, providerResultId(FAST_PROVIDER, 'probe-one'));
-        assert(parts.kind === 'system-search-symbolic', `provider row kind icon: ${parts.kind}`);
+        assert(parts.kind === null, `provider row kind icon: ${parts.kind}`);
+        assert(parts.kindWidth > 0, `provider row kind column width: ${parts.kindWidth}`);
         assert(parts.description === 'Invented provider result', `provider row line 2: ${parts.description}`);
     });
 }

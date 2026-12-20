@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type AppCandidate, matchApps } from '../src/lib/match.js';
+import { type AppCandidate, matchApps, matchRanges, splitRanges } from '../src/lib/match.js';
 
 function app(name: string, extra: Partial<AppCandidate> = {}): AppCandidate {
     return {
@@ -186,5 +186,98 @@ describe('matchApps sparse candidates', () => {
 
     it('handles an app with an executable and no keywords', () => {
         expect(names('runner', [app('Alpha', { executable: 'runner' })])).toEqual(['Alpha']);
+    });
+});
+
+describe('matchRanges', () => {
+    it('returns the prefix of a name that starts with the query', () => {
+        expect(matchRanges('Notebook Pro', 'note')).toEqual([{ start: 0, end: 4 }]);
+    });
+
+    it('returns the word start rather than an earlier substring', () => {
+        expect(matchRanges('Subnote Notes', 'note')).toEqual([{ start: 8, end: 12 }]);
+    });
+
+    it('returns the first occurrence of a substring match', () => {
+        expect(matchRanges('Subnote', 'note')).toEqual([{ start: 3, end: 7 }]);
+    });
+
+    it('returns the accented letters an unaccented query folds onto', () => {
+        expect(matchRanges('Café Lumen', 'cafe')).toEqual([{ start: 0, end: 4 }]);
+    });
+
+    it('returns the accented letters for an accented query', () => {
+        expect(matchRanges('Cafe Lumen', 'café')).toEqual([{ start: 0, end: 4 }]);
+    });
+
+    it('maps back past combining accents that come before the match', () => {
+        const name = 'Re\u0301sume\u0301 Draft';
+        expect(matchRanges(name, 'draft')).toEqual([{ start: 9, end: 14 }]);
+    });
+
+    it('keeps a combining accent with the last matched letter', () => {
+        expect(matchRanges('Cafe\u0301 Lumen', 'cafe')).toEqual([{ start: 0, end: 5 }]);
+    });
+
+    it('maps back past letters that fold to more than one unit', () => {
+        // Each Hangul syllable here decomposes into three jamo under NFD.
+        expect(matchRanges('\uD55C\uAE00 Notes', 'notes')).toEqual([{ start: 3, end: 8 }]);
+    });
+
+    it('counts a character outside the BMP as two UTF-16 units', () => {
+        expect(matchRanges('\u{1F9ED} Notes', 'notes')).toEqual([{ start: 3, end: 8 }]);
+    });
+
+    it('trims the query', () => {
+        expect(matchRanges('Notebook Pro', '  pro ')).toEqual([{ start: 9, end: 12 }]);
+    });
+
+    it('returns nothing for a blank query', () => {
+        expect(matchRanges('Notebook Pro', '   ')).toEqual([]);
+    });
+
+    it('returns nothing in the name of an app that matched on a keyword', () => {
+        const alpha = app('Alpha', { keywords: ['notes'] });
+        expect(names('note', [alpha])).toEqual(['Alpha']);
+        expect(matchRanges(alpha.name, 'note')).toEqual([]);
+    });
+
+    it('returns nothing in the name of an app that matched on its generic name', () => {
+        const alpha = app('Alpha', { genericName: 'Note Taker' });
+        expect(names('note', [alpha])).toEqual(['Alpha']);
+        expect(matchRanges(alpha.name, 'note')).toEqual([]);
+    });
+
+    it('returns nothing in the name of an app that matched on its program name', () => {
+        const alpha = app('Alpha', { executable: 'notetool' });
+        expect(names('note', [alpha])).toEqual(['Alpha']);
+        expect(matchRanges(alpha.name, 'note')).toEqual([]);
+    });
+});
+
+describe('splitRanges', () => {
+    it('returns the whole text as one unmatched piece without ranges', () => {
+        expect(splitRanges('Notebook', [])).toEqual([{ text: 'Notebook', matched: false }]);
+    });
+
+    it('cuts the text before, inside and after a range', () => {
+        expect(splitRanges('Pro Notebook Plus', [{ start: 4, end: 8 }])).toEqual([
+            { text: 'Pro ', matched: false },
+            { text: 'Note', matched: true },
+            { text: 'book Plus', matched: false },
+        ]);
+    });
+
+    it('returns a range that covers the whole text as one matched piece', () => {
+        expect(splitRanges('Note', [{ start: 0, end: 4 }])).toEqual([
+            { text: 'Note', matched: true },
+        ]);
+    });
+
+    it('keeps markup characters as plain text for the caller to escape', () => {
+        expect(splitRanges('<b> & Notes', [{ start: 6, end: 11 }])).toEqual([
+            { text: '<b> & ', matched: false },
+            { text: 'Notes', matched: true },
+        ]);
     });
 });

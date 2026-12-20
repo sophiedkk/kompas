@@ -21,7 +21,7 @@ import { type ActionId, chosenAction } from './lib/actions.js';
 import { PopupEntry } from './entry.js';
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
-import { popupScaleStyle } from './lib/settings.js';
+import { splitRanges, type TextRange } from './lib/match.js';
 import { keepSelection, moveSelection, unchangedPrefix } from './lib/selection.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
 
@@ -31,13 +31,15 @@ export interface ActionContext {
     pasteBack(text: string): void;
 }
 
-/** What a result stands for; each kind has its own symbolic icon on the row. */
+/** What a result stands for; only a window row carries a kind icon (section 5.2). */
 export type ResultKind = 'app' | 'window' | 'provider';
 
 export interface ResultItem {
     readonly id: string;
     readonly kind: ResultKind;
     readonly name: string;
+    /** The parts of `name` the query matched, shown in bold (docs/architecture.md section 5.2). */
+    readonly highlights: readonly TextRange[];
     /** The second line of the row, or null for a one-line row. */
     readonly description: string | null;
     readonly gicon: Gio.Icon | null;
@@ -46,15 +48,15 @@ export interface ResultItem {
     activate(action: ActionId, context: ActionContext): void;
 }
 
-// NOTE: both names ship in adwaita-icon-theme 51.0, the theme the shell falls back to.
-function kindIconName(kind: ResultKind): string {
+// NOTE: focus-windows-symbolic ships in adwaita-icon-theme 51.0, the theme the shell falls back
+// to. Apps and provider results show none, as in the overview (docs/architecture.md section 5.2).
+function kindIconName(kind: ResultKind): string | null {
     switch (kind) {
-        case 'app':
-            return 'window-new-symbolic';
         case 'window':
             return 'focus-windows-symbolic';
+        case 'app':
         case 'provider':
-            return 'system-search-symbolic';
+            return null;
     }
 }
 
@@ -72,6 +74,22 @@ type State = 'closed' | 'open' | 'closing';
 
 // 70% of full opacity; no specification governs this: our own design.
 const DESCRIPTION_OPACITY = 178;
+const FULL_OPACITY = 255;
+// stylesheet.css bolds the result names under this class.
+const HIGH_CONTRAST_CLASS = 'kompas-high-contrast';
+const DESCRIPTION_NAME = 'kompas-row-description';
+
+// NOTE: StSettings:high-contrast follows org.gnome.desktop.a11y.interface high-contrast
+// (st-settings.c, tag 51.2). In high contrast the shell shows descriptions in the full
+// foreground colour (.list-search-result-description in _search-results.scss, tag 51.2).
+function descriptionOpacity(): number {
+    return St.Settings.get().high_contrast ? FULL_OPACITY : DESCRIPTION_OPACITY;
+}
+
+function descriptionLabels(actor: Clutter.Actor): Clutter.Actor[] {
+    const own = actor.name === DESCRIPTION_NAME ? [actor] : [];
+    return [...own, ...actor.get_children().flatMap(descriptionLabels)];
+}
 
 // TODO(#26): @girs types get_current_event as non-null, but it returns NULL when no event
 // is being handled (clutter-event.c, Mutter 51.2).
@@ -112,15 +130,39 @@ function listKey(symbol: number): ListKey | undefined {
     return LIST_KEYS.get(symbol);
 }
 
+// NOTE: Highlighter.highlight in js/misc/util.js (tag 51.2) escapes each piece with
+// GLib.markup_escape_text and wraps a match in <b>, so a name with < or & shows as written.
+function nameMarkup(name: string, highlights: readonly TextRange[]): string {
+    return splitRanges(name, highlights)
+        .map((piece) => {
+            const escaped = GLib.markup_escape_text(piece.text, -1);
+            return piece.matched ? `<b>${escaped}</b>` : escaped;
+        })
+        .join('');
+}
+
+// NOTE: clutter_text_set_markup (clutter-text.c, Mutter 51.2) stores the parsed text, so the
+// label's text stays the plain name; a row without a match keeps plain text.
+function nameLabel(item: ResultItem): St.Label {
+    const label = new St.Label({
+        text: item.name,
+        name: 'kompas-row-name',
+        style_class: 'kompas-row-name',
+    });
+    if (item.highlights.length > 0)
+        label.clutter_text.set_markup(nameMarkup(item.name, item.highlights));
+    return label;
+}
+
 function descriptionLabel(description: string | null): St.Label | null {
     if (description === null || description === '') return null;
     return new St.Label({
         text: description,
-        name: 'kompas-row-description',
+        name: DESCRIPTION_NAME,
         style_class: 'kompas-row-description',
         // NOTE: St CSS has no opacity property (st-theme-node.c, tag 51.2), and a
         // fixed colour would ignore the theme, so the line is dimmed here.
-        opacity: DESCRIPTION_OPACITY,
+        opacity: descriptionOpacity(),
     });
 }
 
@@ -197,7 +239,6 @@ class SignalTracker {
 /** The Kompas popup: an entry with a result list below it (docs/architecture.md section 5). */
 export class Popup {
     readonly #source: ResultSource;
-    readonly #scale: () => number;
     readonly #paster: PasteBack;
     readonly #signals = new SignalTracker();
     readonly #openSignals = new SignalTracker();
@@ -218,13 +259,9 @@ export class Popup {
     #deferred = 0;
     #opening = 0;
 
-    /**
-     * `scale` returns the popup size, read each time the popup opens (section 5.2), and
-     * `paster` runs paste back (section 7.2).
-     */
-    constructor(source: ResultSource, scale: () => number, paster: PasteBack) {
+    /** `paster` runs paste back (section 7.2). */
+    constructor(source: ResultSource, paster: PasteBack) {
         this.#source = source;
-        this.#scale = scale;
         this.#paster = paster;
 
         // NOTE: docs/architecture.md section 5.5: a reactive root over the whole
@@ -307,7 +344,7 @@ export class Popup {
         // NOTE: docs/architecture.md section 7.2, step 1: the focus window is stored and the
         // virtual keyboard created before the grab, so the seat has a keyboard while you type.
         this.#session = this.#paster.begin();
-        this.#box.style = popupScaleStyle(this.#scale());
+        this.#applyContrast();
         Main.layoutManager.addTopChrome(this.#root);
         this.#place();
         // set_text('') emits text-changed, which searches, only when the text changes.
@@ -331,6 +368,12 @@ export class Popup {
         });
         this.#openSignals.connect(Main.layoutManager, 'monitors-changed', () => {
             this.#onMonitorsChanged();
+        });
+        // NOTE: js/ui/main.js (tag 51.2) reloads the theme on notify::high-contrast, so the
+        // open popup follows a change too; extension stylesheets have no high-contrast variant
+        // (_loadExtensionStylesheet in js/ui/extensionSystem.js), so the class marks it.
+        this.#openSignals.connect(St.Settings.get(), 'notify::high-contrast', () => {
+            this.#applyContrast();
         });
     }
 
@@ -388,6 +431,13 @@ export class Popup {
         // of the monitor height and results grow downward. Our own design. A fixed
         // position, because St resets margins from the theme.
         this.#box.set_position(0, Math.floor(monitor.height / 6));
+    }
+
+    #applyContrast(): void {
+        if (St.Settings.get().high_contrast) this.#box.add_style_class_name(HIGH_CONTRAST_CLASS);
+        else this.#box.remove_style_class_name(HIGH_CONTRAST_CLASS);
+        const opacity = descriptionOpacity();
+        for (const label of descriptionLabels(this.#list)) label.opacity = opacity;
     }
 
     #takeSession(): PasteSession | null {
@@ -524,14 +574,16 @@ export class Popup {
             style_class: 'kompas-row-content',
             x_expand: true,
         });
-        content.add_child(
-            new St.Icon({
-                icon_name: kindIconName(item.kind),
-                name: 'kompas-row-kind',
-                style_class: 'kompas-row-kind',
-                y_align: Clutter.ActorAlign.CENTER,
-            }),
-        );
+        // NOTE: an StIcon without an icon has no child (st_icon_update, st-icon.c, tag 51.2), and
+        // the stylesheet's `width` fixes the column, so every row's icon and text line up.
+        const kind = new St.Icon({
+            name: 'kompas-row-kind',
+            style_class: 'kompas-row-kind',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const kindIcon = kindIconName(item.kind);
+        if (kindIcon !== null) kind.icon_name = kindIcon;
+        content.add_child(kind);
         content.add_child(
             new St.Icon({
                 gicon: item.gicon,
@@ -550,11 +602,7 @@ export class Popup {
         });
         // NOTE: an St.Label ellipsizes at the end and does not wrap (st-label.c, tag 51.2),
         // so each line stays one line.
-        const name = new St.Label({
-            text: item.name,
-            name: 'kompas-row-name',
-            style_class: 'kompas-row-name',
-        });
+        const name = nameLabel(item);
         text.add_child(name);
         const description = descriptionLabel(item.description);
         if (description !== null) text.add_child(description);

@@ -1,0 +1,102 @@
+// Checks for the look of docs/architecture.md section 5.2 that depends on the session:
+// high contrast and the text direction.
+
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import Pango from 'gi://Pango';
+import St from 'gi://St';
+
+import { APP_ID, assert, childNamed, findActor, findActors, rowFor, searchFor, selectResult, tapKey, waitFor, withKeyboard, withOpenPopup } from './helpers.js';
+
+const DIMMED = 178;
+const FULL = 255;
+
+function appRowStyle(target) {
+    const row = rowFor(target, APP_ID);
+    const name = childNamed(row, 'kompas-row-name');
+    const description = childNamed(row, 'kompas-row-description');
+    assert(name && description, `the ${APP_ID} row lacks a name or a description`);
+    return { opacity: description.opacity, weight: name.get_theme_node().get_font().get_weight() };
+}
+
+async function setHighContrast(settings, enabled) {
+    settings.set_boolean('high-contrast', enabled);
+    await waitFor(`high contrast to be ${enabled ? 'on' : 'off'}`, () => St.Settings.get().high_contrast === enabled);
+}
+
+// Section 5.2: high contrast drops the dimming of line 2 and bolds the name, both on a live
+// change while the popup is open and on the next open.
+async function highContrast() {
+    const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
+    const old = settings.get_boolean('high-contrast');
+    await setHighContrast(settings, false);
+    try {
+        await withOpenPopup(async (target) => {
+            await searchFor(target, 'Kompas Test', APP_ID);
+            const normal = appRowStyle(target);
+            assert(normal.opacity === DIMMED, `line 2 has opacity ${normal.opacity} without high contrast`);
+            assert(normal.weight < Pango.Weight.BOLD, `the name has weight ${normal.weight} without high contrast`);
+            await setHighContrast(settings, true);
+            await waitFor('line 2 to lose its dimming', () => appRowStyle(target).opacity === FULL);
+            await waitFor('the name to turn bold', () => appRowStyle(target).weight === Pango.Weight.BOLD);
+        });
+        await withOpenPopup(async (target) => {
+            await searchFor(target, 'Kompas Test', APP_ID);
+            const { opacity, weight } = appRowStyle(target);
+            assert(opacity === FULL, `line 2 has opacity ${opacity} on the next open in high contrast`);
+            assert(weight === Pango.Weight.BOLD, `the name has weight ${weight} on the next open in high contrast`);
+        });
+        await setHighContrast(settings, false);
+        await withOpenPopup(async (target) => {
+            await searchFor(target, 'Kompas Test', APP_ID);
+            const { opacity } = appRowStyle(target);
+            assert(opacity === DIMMED, `line 2 has opacity ${opacity} after high contrast is off`);
+        });
+    } finally {
+        await setHighContrast(settings, old);
+    }
+}
+
+function actionRowPadding() {
+    const row = findActors('kompas-action-row')[0];
+    assert(row, 'no kompas-action-row actor on the stage');
+    const node = row.get_theme_node();
+    return { left: node.get_padding(St.Side.LEFT), right: node.get_padding(St.Side.RIGHT) };
+}
+
+async function actionPadding(keyboard, target) {
+    await selectResult(keyboard, target, APP_ID);
+    tapKey(keyboard, Clutter.KEY_Tab);
+    await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
+    const padding = actionRowPadding();
+    tapKey(keyboard, Clutter.KEY_Tab);
+    await waitFor('the results again', () => findActors('kompas-action-row').length === 0);
+    return padding;
+}
+
+// Section 5.2: the action rows' wide padding sits on the side the text starts from. The check
+// sets the direction on Kompas's own root only (clutter_actor_set_text_direction passes it to
+// every child, clutter-actor.c, Mutter 51.2), so the shell's default direction stays.
+async function rtlPadding() {
+    await withOpenPopup(async (target) => {
+        const root = findActor('kompas-popup');
+        const old = root.get_text_direction();
+        try {
+            await withKeyboard(async (keyboard) => {
+                await searchFor(target, 'Kompas Test', APP_ID);
+                const ltr = await actionPadding(keyboard, target);
+                assert(ltr.left > ltr.right, `left to right, the action row pads ${ltr.left} px left and ${ltr.right} px right`);
+                root.set_text_direction(Clutter.TextDirection.RTL);
+                const rtl = await actionPadding(keyboard, target);
+                assert(rtl.right === ltr.left && rtl.left === ltr.right, `right to left, the action row pads ${rtl.left} px left and ${rtl.right} px right`);
+            });
+        } finally {
+            root.set_text_direction(old);
+        }
+    });
+}
+
+export const styleChecks = [
+    ['high-contrast', highContrast],
+    ['rtl-padding', rtlPadding],
+];

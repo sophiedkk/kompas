@@ -3,6 +3,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
 import { type ActionId, actionsFor } from '../lib/actions.js';
+import { matchRanges, type TextRange } from '../lib/match.js';
 import { matchWindows, type WindowCandidate } from '../lib/windows.js';
 import type { ResultItem } from '../popup.js';
 
@@ -116,12 +117,13 @@ function runWindowAction(window: Meta.Window, action: ActionId): void {
     }
 }
 
-function toItem(entry: Entry): WindowItem {
+function toItem(entry: Entry, highlights: readonly TextRange[]): WindowItem {
     const { candidate } = entry;
     return {
         id: candidate.id,
         kind: 'window',
         name: candidate.title,
+        highlights,
         description: candidate.appName,
         appId: candidate.appId,
         gicon: entry.icon,
@@ -152,12 +154,12 @@ export class WindowSource {
         const candidates = Array.from(entries.values(), (entry) => entry.candidate);
         return matchWindows(query, candidates, limit).flatMap((candidate) => {
             const entry = entries.get(candidate.id);
-            return entry === undefined ? [] : [toItem(entry)];
+            return entry === undefined ? [] : [toItem(entry, matchRanges(candidate.title, query))];
         });
     }
 
     /** Every open window a search could list, by result id. */
     open(): Map<string, WindowItem> {
-        return new Map(Array.from(listEntries(), ([id, entry]) => [id, toItem(entry)]));
+        return new Map(Array.from(listEntries(), ([id, entry]) => [id, toItem(entry, [])]));
     }
 }
