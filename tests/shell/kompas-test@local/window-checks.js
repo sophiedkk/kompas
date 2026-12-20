@@ -6,6 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
     APP_ID,
+    accessibleParts,
     BETA_TITLE,
     CLIENT_LIMIT_MS,
     WINDOW_APP_ID,
@@ -67,6 +68,30 @@ async function rowLayout() {
         const described = rowParts(target, APP_ID);
         const comment = 'Invented application for the headless shell test';
         assert(described.description === comment, `app row line 2: ${described.description}`);
+    });
+}
+
+// Section 5.2: a row is labelled by its line 1 and described by its line 2, as the overview's
+// list results are; a one-line row has no description.
+async function rowAccessibleNames() {
+    const { alpha } = await requireTestWindows();
+    await withOpenPopup(async (target) => {
+        await searchFor(target, 'Kompas Window', windowResultId(alpha));
+        await searchFor(target, 'Kompas Window', WINDOW_APP_ID);
+        const window = accessibleParts(rowFor(target, windowResultId(alpha)));
+        assert(window.labelActor === alpha.get_title(), `window row label_actor: ${window.labelActor}`);
+        assert(window.labelledBy === alpha.get_title(), `window row labelled by [${window.labelledBy}]`);
+        assert(window.describedBy === 'Kompas Window App', `window row described by [${window.describedBy}]`);
+        const oneLine = accessibleParts(rowFor(target, WINDOW_APP_ID));
+        assert(oneLine.labelledBy === 'Kompas Window App', `one-line row labelled by [${oneLine.labelledBy}]`);
+        assert(oneLine.describedBy === '', `one-line row described by [${oneLine.describedBy}]`);
+
+        await searchFor(target, 'Kompas Test App', APP_ID);
+        const app = accessibleParts(rowFor(target, APP_ID));
+        assert(app.labelActor === 'Kompas Test App', `app row label_actor: ${app.labelActor}`);
+        assert(app.labelledBy === 'Kompas Test App', `app row labelled by [${app.labelledBy}]`);
+        const comment = 'Invented application for the headless shell test';
+        assert(app.describedBy === comment, `app row described by [${app.describedBy}]`);
     });
 }
 
@@ -227,6 +252,7 @@ export const windowChecks = [
     ['window-search', windowSearch],
     ['window-by-app-name', windowByAppName],
     ['row-layout', rowLayout],
+    ['row-accessible-names', rowAccessibleNames],
     ['window-above-app', windowAboveApp],
     ['window-enter', windowEnter],
     ['ctrl-enter-window', ctrlEnterWindow],
