@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- TODO(#103): row building moves to src/rows.ts */
+import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import type Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -108,6 +109,36 @@ function listKey(symbol: number): ListKey | undefined {
         return held(Clutter.ModifierType.SHIFT_MASK) ? 'menu' : undefined;
     }
     return LIST_KEYS.get(symbol);
+}
+
+function descriptionLabel(description: string | null): St.Label | null {
+    if (description === null || description === '') return null;
+    return new St.Label({
+        text: description,
+        name: 'kompas-row-description',
+        style_class: 'kompas-row-description',
+        // NOTE: St CSS has no opacity property (st-theme-node.c, tag 51.2), and a
+        // fixed colour would ignore the theme, so the line is dimmed here.
+        opacity: DESCRIPTION_OPACITY,
+    });
+}
+
+/** A row's content and the labels a screen reader names the row by. */
+interface RowContent {
+    readonly content: St.BoxLayout;
+    readonly name: St.Label;
+    readonly description: St.Label | null;
+}
+
+// NOTE: ListSearchResult in js/ui/search.js (tag 51.2) names a row by its title label and
+// links its second line with DESCRIBED_BY, so a screen reader reads both.
+function labelRow(row: St.Widget, name: St.Label, description: St.Label | null): void {
+    row.label_actor = name;
+    if (description === null) return;
+    row.get_accessible().add_relationship(
+        Atk.RelationType.DESCRIBED_BY,
+        description.get_accessible(),
+    );
 }
 
 function actionLabel(action: ActionId): string {
@@ -424,14 +455,15 @@ export class Popup {
         this.#mode = 'actions';
         this.#actionItem = item;
         this.#list.destroy_all_children();
-        this.#list.add_child(
-            new St.Bin({
-                name: 'kompas-action-header',
-                style_class: 'popup-menu-item kompas-row kompas-action-header',
-                x_expand: true,
-                child: this.#rowContent(item),
-            }),
-        );
+        const { content, name, description } = this.#rowContent(item);
+        const header = new St.Bin({
+            name: 'kompas-action-header',
+            style_class: 'popup-menu-item kompas-row kompas-action-header',
+            x_expand: true,
+            child: content,
+        });
+        labelRow(header, name, description);
+        this.#list.add_child(header);
         this.#rows = item.actions.map((action, row) => this.#makeActionRow(action, row));
         for (const row of this.#rows) this.#list.add_child(row);
         this.#scroll.visible = true;
@@ -483,7 +515,7 @@ export class Popup {
         this.#deferred = 0;
     }
 
-    #rowContent(item: ResultItem): St.BoxLayout {
+    #rowContent(item: ResultItem): RowContent {
         const content = new St.BoxLayout({
             name: 'kompas-row-content',
             style_class: 'kompas-row-content',
@@ -515,30 +547,20 @@ export class Popup {
         });
         // NOTE: an St.Label ellipsizes at the end and does not wrap (st-label.c, tag 51.2),
         // so each line stays one line.
-        text.add_child(
-            new St.Label({
-                text: item.name,
-                name: 'kompas-row-name',
-                style_class: 'kompas-row-name',
-            }),
-        );
-        if (item.description !== null && item.description !== '') {
-            text.add_child(
-                new St.Label({
-                    text: item.description,
-                    name: 'kompas-row-description',
-                    style_class: 'kompas-row-description',
-                    // NOTE: St CSS has no opacity property (st-theme-node.c, tag 51.2), and a
-                    // fixed colour would ignore the theme, so the line is dimmed here.
-                    opacity: DESCRIPTION_OPACITY,
-                }),
-            );
-        }
+        const name = new St.Label({
+            text: item.name,
+            name: 'kompas-row-name',
+            style_class: 'kompas-row-name',
+        });
+        text.add_child(name);
+        const description = descriptionLabel(item.description);
+        if (description !== null) text.add_child(description);
         content.add_child(text);
-        return content;
+        return { content, name, description };
     }
 
     #makeRow(item: ResultItem, index: number): St.Button {
+        const { content, name, description } = this.#rowContent(item);
         const row = new St.Button({
             name: 'kompas-row',
             style_class: 'popup-menu-item kompas-row',
@@ -546,8 +568,9 @@ export class Popup {
             track_hover: false,
             x_expand: true,
             button_mask: St.ButtonMask.PRIMARY | St.ButtonMask.SECONDARY,
-            child: this.#rowContent(item),
+            child: content,
         });
+        labelRow(row, name, description);
         // NOTE: js/ui/environment.js (tag 51.2) registers Clutter.Actor as destroyable,
         // so destroying a row on the next render disconnects its handler.
         this.#signals.connectToOwned(row, 'clicked', (_row, button) => {
@@ -558,20 +581,22 @@ export class Popup {
     }
 
     #makeActionRow(action: ActionId, index: number): St.Button {
+        const label = new St.Label({
+            text: actionLabel(action),
+            name: 'kompas-action-label',
+            style_class: 'kompas-action-label',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
         const row = new St.Button({
             name: 'kompas-action-row',
             style_class: 'popup-menu-item kompas-row kompas-action-row',
             can_focus: false,
             track_hover: false,
             x_expand: true,
-            child: new St.Label({
-                text: actionLabel(action),
-                name: 'kompas-action-label',
-                style_class: 'kompas-action-label',
-                x_expand: true,
-                y_align: Clutter.ActorAlign.CENTER,
-            }),
+            child: label,
         });
+        labelRow(row, label, null);
         this.#signals.connectToOwned(row, 'clicked', () => {
             this.#runAction(index);
         });
