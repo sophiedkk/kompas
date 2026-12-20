@@ -22,6 +22,7 @@ import {
     shownIds,
     uniqueByObjectPath,
 } from '../lib/providers.js';
+import type { ProviderOutcome, ProviderProgress } from '../lib/search-status.js';
 import type { ActionContext, ResultItem } from '../popup.js';
 
 const INTERFACE = 'org.gnome.Shell.SearchProvider2';
@@ -45,6 +46,12 @@ interface Provider extends ProviderFile {
 interface Answer {
     readonly terms: readonly string[];
     readonly ids: readonly string[];
+}
+
+/** The provider groups known for the current terms, and how far the providers are. */
+export interface ProviderResults {
+    readonly groups: readonly ResultItem[];
+    readonly progress: ProviderProgress;
 }
 
 // TODO(#26): @girs types DesktopAppInfo.new as non-null, but it returns NULL for an
@@ -310,21 +317,23 @@ export class ProviderSource {
     #providers: Provider[] | null = null;
     #terms: readonly string[] = [];
     #groups = new Map<Provider, ResultItem[]>();
+    #outcomes = new Map<Provider, ProviderOutcome>();
     #answers = new Map<Provider, Answer>();
-    #listener: ((groups: readonly ResultItem[]) => void) | null = null;
+    #listener: ((results: ProviderResults) => void) | null = null;
 
     /**
      * Returns the provider results known now for `text`. When the terms changed, that is
      * none: providers are asked after a delay, and `listener` gets every group so far each
-     * time one arrives. Results for older terms never reach it.
+     * time a provider answers or fails. Results for older terms never reach it.
      */
-    search(text: string, listener: (groups: readonly ResultItem[]) => void): ResultItem[] {
+    search(text: string, listener: (results: ProviderResults) => void): ProviderResults {
         this.#listener = listener;
         const terms = searchTerms(text);
-        if (sameTerms(terms, this.#terms)) return this.#merged();
+        if (sameTerms(terms, this.#terms)) return this.#results();
         this.#cancel();
         this.#terms = terms;
         this.#groups.clear();
+        this.#outcomes.clear();
         if (terms.length > 0)
             this.#delay = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DELAY_MS, () => {
                 this.#delay = 0;
@@ -333,9 +342,12 @@ export class ProviderSource {
                 } catch (error: unknown) {
                     console.error(logLine(`search provider query failed: ${describeError(error)}`));
                 }
+                // NOTE: docs/architecture.md section 8.1: with no provider to ask, or none
+                // left after a failed start, the query is settled now.
+                if (this.#outcomes.size === 0) this.#listener?.(this.#results());
                 return GLib.SOURCE_REMOVE;
             });
-        return [];
+        return this.#results();
     }
 
     /** Drops the current query and its results; the next search discovers providers anew. */
@@ -344,6 +356,7 @@ export class ProviderSource {
         this.#listener = null;
         this.#terms = [];
         this.#groups.clear();
+        this.#outcomes.clear();
         this.#answers.clear();
         this.#providers = null;
     }
@@ -366,19 +379,33 @@ export class ProviderSource {
         this.#providers ??= discover(this.#settings);
         const cancellable = new Gio.Cancellable();
         this.#query = cancellable;
+        for (const provider of this.#providers) this.#outcomes.set(provider, 'pending');
         for (const provider of this.#providers)
-            this.#ask(provider, this.#terms, cancellable).catch((error: unknown) => {
-                console.error(
-                    logLine(`search provider ${provider.desktopId}: ${describeError(error)}`),
-                );
-            });
+            this.#ask(provider, this.#terms, cancellable)
+                .then((outcome) => {
+                    this.#settle(provider, outcome, cancellable);
+                })
+                .catch((error: unknown) => {
+                    console.error(
+                        logLine(`search provider ${provider.desktopId}: ${describeError(error)}`),
+                    );
+                });
     }
 
+    // A provider settles once per query; an answer for older terms changes nothing.
+    #settle(provider: Provider, outcome: ProviderOutcome, cancellable: Gio.Cancellable): void {
+        if (cancellable.is_cancelled()) return;
+        this.#outcomes.set(provider, outcome);
+        this.#listener?.(this.#results());
+    }
+
+    // NOTE: _doProviderSearch in js/ui/search.js (tag 51.2) ends a provider's search in a
+    // `finally`, so a provider that fails counts as done, as one that times out does here.
     async #ask(
         provider: Provider,
         terms: readonly string[],
         cancellable: Gio.Cancellable,
-    ): Promise<void> {
+    ): Promise<ProviderOutcome> {
         const previous = this.#answers.get(provider);
         const subsearch = previous !== undefined && isSubsearch(previous.terms, terms);
         const method = subsearch ? 'GetSubsearchResultSet' : 'GetInitialResultSet';
@@ -392,11 +419,11 @@ export class ProviderSource {
                 '(as)',
                 cancellable,
             );
-            if (cancellable.is_cancelled()) return;
+            if (cancellable.is_cancelled()) return 'failed';
             const ids = readIds(reply);
             this.#answers.set(provider, { terms, ids });
             const shown = shownIds(ids, GROUP_ROWS);
-            if (shown.length === 0) return;
+            if (shown.length === 0) return 'answered';
             const metas = await call(
                 provider,
                 'GetResultMetas',
@@ -404,25 +431,29 @@ export class ProviderSource {
                 '(aa{sv})',
                 cancellable,
             );
-            if (cancellable.is_cancelled()) return;
+            if (cancellable.is_cancelled()) return 'failed';
             const items = orderMetas(shown, readMetas(metas)).map((meta) =>
                 this.#toItem(provider, meta, metaIcon(metas, meta.id) ?? provider.icon, terms),
             );
             this.#groups.set(provider, items);
-            this.#listener?.(this.#merged());
+            return 'answered';
         } catch (error: unknown) {
             if (cancellable.is_cancelled() || isCancelled(error) || isNotRunning(provider, error))
-                return;
+                return 'failed';
             console.warn(
                 logLine(
                     `search provider ${provider.desktopId}: ${method} failed: ${describeError(error)}`,
                 ),
             );
+            return 'failed';
         }
     }
 
-    #merged(): ResultItem[] {
-        return (this.#providers ?? []).flatMap((provider) => this.#groups.get(provider) ?? []);
+    #results(): ProviderResults {
+        return {
+            groups: (this.#providers ?? []).flatMap((provider) => this.#groups.get(provider) ?? []),
+            progress: { starting: this.#delay !== 0, outcomes: [...this.#outcomes.values()] },
+        };
     }
 
     // eslint-disable-next-line max-lines-per-function -- TODO(#102): the item builder splits into choosing and running an action

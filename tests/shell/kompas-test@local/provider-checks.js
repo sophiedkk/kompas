@@ -12,6 +12,9 @@ import {
     FAST_PROVIDER,
     LATE_ID,
     LATE_TERM,
+    QUIET_TERM,
+    SLOW_ONLY_ID,
+    SLOW_ONLY_TERM,
     SLOW_PROVIDER,
     providerResultId,
     testProviders,
@@ -26,6 +29,7 @@ import {
     findActors,
     idle,
     kompasLogLines,
+    listed,
     movePointer,
     moveToCentre,
     rowFor,
@@ -187,6 +191,55 @@ async function lateResultsKeepRows() {
     });
 }
 
+// Waits until every provider but the slow one had the query and the popup handled their
+// answers; the slow one holds its answer until the check releases it.
+async function waitForSlowProviderOnly() {
+    await waitFor('the slow provider to hold the query', () => testProviders.slow.pending.length > 0);
+    await waitFor('the fast provider to get the query', () => testProviders.fast.calls.length > 0);
+    await idle();
+}
+
+// Section 8.1: "No results" shows only after every provider answered, with its text as its
+// accessible name, and a new query hides it at once.
+async function noResultsAfterProviders() {
+    await withProviderQuery(QUIET_TERM, async (target) => {
+        const label = findActor('kompas-no-results');
+        await waitForSlowProviderOnly();
+        assert(target.resultIds.length === 0, `the quiet query listed ${listed(target)}`);
+        assert(!label.visible, 'the label shows while the slow provider is still running');
+        testProviders.slow.release();
+        await waitFor('the No results label', () => label.visible);
+        assert(label.text === 'No results', `the label reads ${label.text}`);
+        const name = label.get_accessible().get_name();
+        assert(name === 'No results', `the label's accessible name is ${name}`);
+        target.setQuery(`${QUIET_TERM} more`);
+        assert(!label.visible, 'the label stays after the query changed');
+    });
+}
+
+// Section 8.1: a query whose only match is a late provider result never shows "No results",
+// neither while that provider runs nor after its result arrived.
+async function noResultsNotForLateResult() {
+    await withProviderQuery(SLOW_ONLY_TERM, async (target) => {
+        const label = findActor('kompas-no-results');
+        const hidden = () => assert(!label.visible, `the label shows; ${listed(target)}`);
+        const id = providerResultId(SLOW_PROVIDER, SLOW_ONLY_ID);
+        await waitFor('the slow provider to hold the query', () => {
+            hidden();
+            return testProviders.slow.pending.length > 0;
+        });
+        await waitForSlowProviderOnly();
+        hidden();
+        testProviders.slow.release();
+        await waitFor(`${id} in the results`, () => {
+            hidden();
+            return target.resultIds.includes(id);
+        });
+        await idle();
+        hidden();
+    });
+}
+
 // Section 5.2: each provider group shows its provider's app name right above its first row.
 async function providerGroupHeaders() {
     await withProviderQuery('kompasprobe', async (target) => {
@@ -305,4 +358,6 @@ export const providerChecks = [
     ['provider-header-accessible', providerHeaderAccessible],
     ['provider-header-keys', providerHeaderKeys],
     ['provider-header-click', providerHeaderClick],
+    ['no-results-after-providers', noResultsAfterProviders],
+    ['no-results-not-for-late-result', noResultsNotForLateResult],
 ];

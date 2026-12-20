@@ -25,15 +25,16 @@ export function providerResultId(desktopId, id) {
     return `provider:${desktopId}:${id}`;
 }
 
-// The fast provider answers at once; the slow one holds its answer until a check releases it.
-// `answers` maps a term to the ids it finds; `extraMeta` adds meta keys for an id.
+// The fast provider answers at once; the slow one holds its answer for a term it knows, even
+// an empty one, until a check releases it. `answers` maps a term to the ids it finds;
+// `extraMeta` adds meta keys for an id.
 function makeProvider(answers, slow, extraMeta = () => ({})) {
     const state = { calls: [], activated: [], pending: [] };
-    const answer = (terms) => answers.find(([term]) => terms.join(' ').includes(term))?.[1] ?? [];
+    const answer = (terms) => answers.find(([term]) => terms.join(' ').includes(term))?.[1];
     const reply = (invocation, terms) => {
         const found = answer(terms);
-        if (slow && found.length > 0) state.pending.push({ invocation, found });
-        else invocation.return_value(new GLib.Variant('(as)', [found]));
+        if (slow && found !== undefined) state.pending.push({ invocation, found });
+        else invocation.return_value(new GLib.Variant('(as)', [found ?? []]));
     };
     state.release = () => {
         for (const { invocation, found } of state.pending.splice(0)) invocation.return_value(new GLib.Variant('(as)', [found]));
@@ -67,6 +68,12 @@ function makeProvider(answers, slow, extraMeta = () => ({})) {
     state.exported = Gio.DBusExportedObject.wrapJSObject(PROVIDER_XML, impl);
     return state;
 }
+
+// Section 8.1: nothing matches the quiet term, and the slow provider holds its empty answer;
+// the late term matches only the slow provider's held result.
+export const QUIET_TERM = 'kompasquiet';
+export const SLOW_ONLY_TERM = 'kompaslateonly';
+export const SLOW_ONLY_ID = 'late-only';
 
 export const BROKEN_TERM = 'kompasbroken';
 export const BROKEN_ERROR = 'local.kompas.Error.Broken';
@@ -126,7 +133,14 @@ export const testProviders = {
             return {};
         },
     ),
-    slow: makeProvider([[PROVIDER_TERM, ['slow-one']]], true),
+    slow: makeProvider(
+        [
+            [PROVIDER_TERM, ['slow-one']],
+            [QUIET_TERM, []],
+            [SLOW_ONLY_TERM, [SLOW_ONLY_ID]],
+        ],
+        true,
+    ),
     files: makeProvider([[FILES_TERM, [FILES_URI, FILES_TRASH_URI, FILES_FAIL_URI]]], false),
 };
 

@@ -50,6 +50,11 @@
     font-size: 0.85em;
 }
 
+/* The "No results" label (docs/architecture.md section 8.1), dimmed in code like line 2. */
+.kompas-no-results {
+    padding: 0.5em 1em;
+}
+
 /* High contrast (docs/architecture.md section 5.2): Kompas sets this class on the box, as
    extension stylesheets have no high-contrast variant. Bold names as .list-search-result-title
    in _search-results.scss (GNOME Shell 51.2). */

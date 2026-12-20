@@ -17,6 +17,10 @@ msgid "Copied to clipboard"
 msgstr "Gekopieerd naar klembord"
 
 #: src/popup.ts
+msgid "No results"
+msgstr "Geen resultaten"
+
+#: src/popup.ts
 msgid "Open"
 msgstr "Openen"
 

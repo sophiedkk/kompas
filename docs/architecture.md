@@ -379,7 +379,11 @@ The pick history only promotes. Within a group, results with a history score com
 
 Apps and windows form one group, so a picked window can rise above other apps and above its own app. History promotes that group before the cut to `max-results`: Kompas asks the app and window sources for every match, places the windows, promotes, and then cuts, so a picked result can rise from beyond the last row. Each provider's results form a group of their own, told apart by the provider's desktop id in the result id (section 6.3), and a provider group is promoted after each arrival, so provider groups keep their provider order. Activating a result records a pick under the query that listed it.
 
-Ground: No specification governs the groups, the window placement (windows without a listed app included), the history promotion, the summed score or promoting before the cut: our own design.
+**No results.** When a query lists no result, a dimmed "No results" label shows below the entry once no search provider is still running for it. The rule is `showsNoResults` in `src/lib/search-status.ts`: the query does not fold to nothing (section 5.7), no app, window or provider result is listed, and every provider asked for the query has answered or failed. A provider is running from the new query until it settles: during the 150 ms delay of section 6.3, before any provider is asked, and then until its `GetInitialResultSet` and, when it found ids, its `GetResultMetas` returned. A call that fails, a provider that is not running and a call that hits the 5 second timeout of section 6.3 all count as failed. With no provider enabled, or a provider search that throws (section 4.7), the query settles when the delay ends. `ProviderSource` reports each provider's outcome through the same listener that brings late groups, and an outcome for older terms is dropped as their groups are, through the cancelled `Gio.Cancellable`. So the label does not flicker while you type: each keystroke starts a new delay, which hides it at once, and a late result hides it as it arrives. The empty query shows no label, whatever `empty-state` lists, and neither does the action list.
+
+The label is an `St.Label` in the popup's box below the result list, outside the list, so Up, Down and Enter never reach it and the rows keep their places. It is centred, has 0.5em by 1em of padding, and is dimmed with the opacity of a row's line 2 (section 5.2), because St's CSS has no opacity property. A screen reader reads its text: an `StLabel`'s accessible has the role `ATK_ROLE_LABEL` and takes the label's text as its name. The string is translated (section 5.8). While providers run, the overview shows a spinner and "Searching"; Kompas shows nothing then.
+
+Ground: No specification governs the groups, the window placement (windows without a listed app included), the history promotion, the summed score or promoting before the cut: our own design. `_updateSearchProgress` and the `searchInProgress` getter in `js/ui/search.js` (tag 51.2) show "No results" when no provider display has a result, no search is starting and no provider is in progress; `_doProviderSearch` there clears a provider's progress in a `finally`, so a provider that fails counts as done. The overview styles the text as `.search-statustext`, `%title_1` at 80% of the foreground colour, centred in the results area (`data/theme/gnome-shell-sass/widgets/_search-results.scss`, tag 51.2). The HIG gives an empty search results view a symbolic placeholder that is subtle, with text in a neutral tone (<https://developer.gnome.org/hig/patterns/feedback/placeholders.html>). `st_label_accessible_get_name` and `st_label_accessible_initialize` are in `src/st/st-label.c` (GNOME Shell tag 51.2). No specification governs the smaller type, the 70% opacity, the place below the entry, leaving out the placeholder's icon or leaving out "Searching": our own design, so the popup stays one compact box.
 
 ### 8.2 Pick history file
 
@@ -508,7 +512,7 @@ Ground: `subprojects/extensions-tool/src/command-install.c` and `js/ui/extension
 
 ### 13.1 Unit tests
 
-Vitest covers the code with no GNOME imports: app matching, ranking, history decay, query merging, the error containment of section 4.7 (section 3.3), which rows get a group header (section 5.2), the actions each result offers and the action list keys (section 7.1), the paste steps, the terminal rule and the paste fallbacks (section 7.2), and for the preferences window the capture rules, the clash labels, the reading of the `ListExtensions()` reply and a set that fails (section 9.2).
+Vitest covers the code with no GNOME imports: app matching, ranking, history decay, query merging, the error containment of section 4.7 (section 3.3), which rows get a group header (section 5.2), the actions each result offers and the action list keys (section 7.1), the "No results" rule with pending, answered and failed providers, a late result and the empty query (section 8.1), the paste steps, the terminal rule and the paste fallbacks (section 7.2), and for the preferences window the capture rules, the clash labels, the reading of the `ListExtensions()` reply and a set that fails (section 9.2).
 
 ### 13.2 Headless shell harness
 
@@ -546,7 +550,7 @@ The test extension covers:
   - an invented extension (`kompas-clash@local`) whose `as` and `s` keys hold Kompas's keystroke is logged by its uuid, also after it is disabled and enabled again;
   - an invented extension with an uncompiled schema (`kompas-unreadable@local`) is logged as unreadable;
   - a portal shortcut of an invented app (`local.kompas.PortalApp`) on Kompas's keystroke is logged as `app <app id> shortcut <shortcut id>`, also after the app's shortcuts change, and its description is not logged;
-- search providers (section 6.3), served by the test extension as two invented providers, one that answers at once and one that answers only when a check releases it:
+- search providers (section 6.3), served by the test extension as two invented providers, one that answers at once and one that holds its answer for a term it knows, an empty answer included, until a check releases it:
   - their results show without a kind icon, keep the empty kind column and show line 2;
   - a slow provider adds its group later without moving the selection;
   - a late group keeps the app row's actor in place (`late-results-keep-rows`);
@@ -559,6 +563,8 @@ The test extension covers:
   - a provider in `disabled` is not called;
   - a provider that fails logs its D-Bus error name without the message;
   - an `AutoStart=false` provider whose bus name has no owner is not logged;
+  - a query that matches nothing shows "No results", with that text as its accessible name, only after the slow provider released its empty answer, and a new query hides it at once (`no-results-after-providers`);
+  - a query whose only match is the slow provider's result never shows the label, checked on every poll while the provider holds its answer and after the result arrived (`no-results-not-for-late-result`);
 - window results (sections 6.2 and 7.1):
   - part of a window title shows the window, and so does the name of the window's app when no title contains it;
   - only a window row carries a kind icon, an app row's icon and text start at the same x as a window row's, the rows show the app name and the app's comment on line 2, and the list's `max-height` fits 8 rows;
