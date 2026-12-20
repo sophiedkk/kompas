@@ -1,3 +1,5 @@
+import { isRecord } from './narrow.js';
+
 // NOTE: ExtensionState.ACTIVE is 1 in js/misc/extensionUtils.js (GNOME Shell tag 51.2).
 // @girs/gnome-shell 51.0.1 calls the member ENABLED, which is undefined at run time.
 const ACTIVE = 1;
@@ -40,10 +42,6 @@ export interface ListedExtension extends ExtensionEntry {
     readonly path: string | null;
     /** The `name` of its `metadata.json`, or the uuid when the entry has no name. */
     readonly name: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 // NOTE: ListExtensions in data/dbus-interfaces/org.gnome.Shell.Extensions.xml (GNOME Shell
