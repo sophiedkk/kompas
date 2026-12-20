@@ -262,6 +262,8 @@ export class Popup {
     #state: State = 'closed';
     // Where the pointer was when something other than the pointer last selected a row.
     #anchor: [number, number] = [Number.NaN, Number.NaN];
+    // NOTE: docs/architecture.md section 4.4: the one lifecycle flag, because destroy() runs
+    // from uiGroup's destroy at shell exit and again from disable().
     #destroyed = false;
     #grab: Clutter.Grab | null = null;
     #items: readonly ResultItem[] = [];
