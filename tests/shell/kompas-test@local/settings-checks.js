@@ -1,5 +1,5 @@
-// Checks for the settings of docs/architecture.md section 9: popup-scale, max-results and
-// the preferences window.
+// Checks for the settings of docs/architecture.md section 9 (max-results and the preferences
+// window) and for the popup following the system text size (section 5.2).
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -23,26 +23,26 @@ async function withSetting(settings, key, value, body) {
     }
 }
 
-function openedBox() {
-    return withOpenPopup(() => {
-        const box = findActor('kompas-box');
-        return { width: box.get_theme_node().get_width(), style: box.style ?? '' };
-    });
+function boxWidth() {
+    return findActor('kompas-box').get_theme_node().get_width();
 }
 
-// Section 9.1.
-// NOTE: docs/architecture.md section 5.2: the box is 40em wide, so its width follows the
-// inline font size that popup-scale sets.
-async function popupScale() {
-    const { width: normal } = await openedBox();
-    assert(normal > 0, `kompas-box has no width at popup-scale 1.0: ${normal}`);
-    await withSetting(settings(), 'popup-scale', new GLib.Variant('d', 1.5), async () => {
-        const { width: larger, style } = await openedBox();
-        assert(style.includes('font-size: 1.5em'), `kompas-box style is "${style}"`);
-        assert(Math.abs(larger - normal * 1.5) <= 1, `kompas-box is ${larger} px at 1.5, ${normal} px at 1.0`);
+// Section 5.2.
+// NOTE: text-scaling-factor sets Clutter's font-dpi (update_font_dpi in src/backends/meta-settings.c,
+// Mutter 51.2), and St converts an em length through that resolution (get_length_from_term in
+// src/st/st-theme-node.c, GNOME Shell 51.2), so the 40em box grows with the factor.
+async function textScaling() {
+    const iface = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+    await withOpenPopup(async () => {
+        const normal = boxWidth();
+        assert(normal > 0, `kompas-box has no width at the default text size: ${normal}`);
+        await withSetting(iface, 'text-scaling-factor', new GLib.Variant('d', 1.5), async () => {
+            await waitFor(`kompas-box to grow from ${normal} px at text-scaling-factor 1.5`, () => boxWidth() !== normal);
+            const larger = boxWidth();
+            assert(Math.abs(larger - normal * 1.5) <= 1, `kompas-box is ${larger} px at 1.5, ${normal} px at 1.0`);
+        });
+        await waitFor(`kompas-box to return to ${normal} px after the reset`, () => Math.abs(boxWidth() - normal) <= 0.5);
     });
-    const { width: restored } = await openedBox();
-    assert(Math.abs(restored - normal) <= 0.5, `kompas-box is ${restored} px after the reset, ${normal} px before`);
 }
 
 function localResults() {
@@ -206,7 +206,7 @@ async function prefsClash() {
 }
 
 export const settingsChecks = [
-    ['popup-scale', popupScale],
+    ['text-scaling', textScaling],
     ['max-results', maxResults],
     ['prefs-clash', prefsClash],
     ['prefs-window', prefsWindow],

@@ -19,6 +19,7 @@ import { pasteChecks } from './paste-checks.js';
 import { providerChecks } from './provider-checks.js';
 import { screenshotChecks } from './screenshot-checks.js';
 import { settingsChecks } from './settings-checks.js';
+import { styleChecks } from './style-checks.js';
 import { windowChecks } from './window-checks.js';
 
 const CHECKS = [
@@ -28,6 +29,7 @@ const CHECKS = [
     ...providerChecks,
     ...historyChecks,
     ...settingsChecks,
+    ...styleChecks,
     ...actionChecks,
     ...pasteChecks,
     ...screenshotChecks,

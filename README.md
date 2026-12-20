@@ -55,7 +55,6 @@ Open Kompas's settings in the Extensions app (the gear next to Kompas), or run
 - **Shortcut:** click the row and press the new keys. Escape cancels and Backspace removes the shortcut. When a GNOME shortcut, a custom shortcut, another enabled extension or a shortcut you approved for an app (through the desktop's global shortcuts dialog) uses the same keys, the row names it. While you press the keys, GNOME may ask whether the window may take shortcuts that GNOME uses; allow it, so a key that GNOME already uses reaches the window.
 - **Before you type:** the last 5 results you opened from Kompas (the default), nothing, or the apps pinned in the dash.
 - **Maximum results:** how many apps and windows a search lists, 1 to 20 (default 8). Search provider groups come on top of these.
-- **Popup size:** 0.75 to 1.5 times the shell's text size (default 1.00).
 
 Each change applies the next time you open the popup. Kompas also writes a
 warning that names a clashing shortcut to the journal
@@ -69,7 +68,7 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/kompas@sophiedkk.git
 ```
 
 The keys are `kompas-toggle`, `empty-state` (`recent`, `nothing` or
-`favourites`), `max-results` and `popup-scale`.
+`favourites`) and `max-results`.
 
 ## License
 
