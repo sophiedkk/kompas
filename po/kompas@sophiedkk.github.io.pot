@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 11:35+0100\n"
+"POT-Creation-Date: 2026-12-20 18:29+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -131,4 +131,20 @@ msgstr ""
 
 #: src/prefs.ts
 msgid "Apps and windows listed for a search"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Popup width"
+msgstr ""
+
+#: src/prefs.ts
+msgid "In units of the text size"
+msgstr ""
+
+#: src/prefs.ts
+msgid "List height"
+msgstr ""
+
+#: src/prefs.ts
+msgid "Results shown before the list scrolls"
 msgstr ""

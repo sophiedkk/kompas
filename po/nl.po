@@ -3,6 +3,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-20 18:29+0100\n"
 "PO-Revision-Date: 2026-12-20 11:00+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
@@ -82,7 +84,9 @@ msgstr "Gebruik deze toets samen met Super, Ctrl of Alt."
 
 #: src/prefs.ts
 msgid "Press the new shortcut. Escape cancels; Backspace removes the shortcut."
-msgstr "Druk op de nieuwe sneltoets. Escape annuleert, Backspace verwijdert de sneltoets."
+msgstr ""
+"Druk op de nieuwe sneltoets. Escape annuleert, Backspace verwijdert de "
+"sneltoets."
 
 #: src/prefs.ts
 msgid "Set shortcut"
@@ -127,3 +131,19 @@ msgstr "Maximaal aantal resultaten"
 #: src/prefs.ts
 msgid "Apps and windows listed for a search"
 msgstr "Apps en vensters die een zoekopdracht toont"
+
+#: src/prefs.ts
+msgid "Popup width"
+msgstr "Breedte van de pop-up"
+
+#: src/prefs.ts
+msgid "In units of the text size"
+msgstr "In eenheden van de tekstgrootte"
+
+#: src/prefs.ts
+msgid "List height"
+msgstr "Hoogte van de lijst"
+
+#: src/prefs.ts
+msgid "Results shown before the list scrolls"
+msgstr "Resultaten die je ziet voordat de lijst scrolt"

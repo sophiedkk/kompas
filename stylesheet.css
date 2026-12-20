@@ -1,6 +1,7 @@
 /* Sizes are in em so they follow the text scaling factor (docs/architecture.md section 5.2). */
+/* The box's width and the list's max-height come from the popup-width and list-rows settings,
+   set on each open (docs/architecture.md section 9.1). */
 .kompas-box {
-    width: 40em;
     padding: 1.25em 1.5em;
     spacing: 1em;
 }
@@ -18,13 +19,8 @@
     padding: 0 0.25em;
 }
 
-/* 8 rows of 3.75em each; rows carry no vertical padding or margin. Group headers take part
-   of this height (docs/architecture.md section 5.2). */
-.kompas-results {
-    max-height: 30em;
-}
-
-/* Fits a name line and a smaller description line. */
+/* Fits a name line and a smaller description line. The list's max-height counts rows of this
+   height (ROW_HEIGHT_EM in src/lib/size.ts); rows carry no vertical padding or margin. */
 .kompas-row {
     height: 3.75em;
     padding: 0 1em;

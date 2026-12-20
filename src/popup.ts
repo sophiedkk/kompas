@@ -21,6 +21,7 @@ import { type ActionId, chosenAction } from './lib/actions.js';
 import { PopupEntry } from './entry.js';
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
+import type { PopupSize } from './lib/size.js';
 import { type ProviderProgress, SETTLED, showsNoResults } from './lib/search-status.js';
 import { splitRanges, type TextRange } from './lib/match.js';
 import {
@@ -307,6 +308,7 @@ class SignalTracker {
 export class Popup {
     readonly #source: ResultSource;
     readonly #paster: PasteBack;
+    readonly #size: () => PopupSize;
     readonly #signals = new SignalTracker();
     readonly #openSignals = new SignalTracker();
     readonly #root: St.Widget;
@@ -332,9 +334,11 @@ export class Popup {
     #opening = 0;
 
     /** `paster` runs paste back (section 7.2). */
-    constructor(source: ResultSource, paster: PasteBack) {
+    /** `size` returns the popup's size from its settings, read on each open (section 9.1). */
+    constructor(source: ResultSource, paster: PasteBack, size: () => PopupSize) {
         this.#source = source;
         this.#paster = paster;
+        this.#size = size;
 
         // NOTE: docs/architecture.md section 5.5: a reactive root over the whole
         // monitor catches the click outside, as js/ui/modalDialog.js does (tag 51.2).
@@ -435,6 +439,7 @@ export class Popup {
         // addTopChrome put the root on top when Kompas started; chrome added since sits above it.
         Main.layoutManager.uiGroup.set_child_above_sibling(this.#root, null);
         this.#root.show();
+        this.#resize();
         this.#place();
         // set_text('') emits text-changed, which searches, only when the text changes.
         if (this.#entry.text === '') this.#search();
@@ -524,6 +529,12 @@ export class Popup {
         // of the monitor height and results grow downward. Our own design. A fixed
         // position, because St resets margins from the theme.
         this.#box.set_position(0, Math.floor(monitor.height / 6));
+    }
+
+    #resize(): void {
+        const size = this.#size();
+        this.#box.set_style(size.box);
+        this.#scroll.set_style(size.list);
     }
 
     #applyContrast(): void {
