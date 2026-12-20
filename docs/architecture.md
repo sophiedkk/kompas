@@ -114,7 +114,7 @@ Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines
 - The shortcut is removed with `Main.wm.removeKeybinding(name)`.
 - The popup's modal grab is released, and the popup is removed from the chrome before it is destroyed (section 5.5).
 - Every `Gio.Cancellable` is cancelled: the provider calls of section 6.3 (also on close) and the history read and write of section 8.2.
-- Every virtual input device (section 7.2) and extra `Gio.Settings` object (`org.gnome.shell` in section 5.7, `org.gnome.desktop.search-providers` in section 6.3) is dropped and its field set to null, after its signals are disconnected.
+- Every virtual input device (section 7.2) is dropped and its field set to null, after its signals are disconnected. An extra `Gio.Settings` object (`org.gnome.shell` in section 5.7, `org.gnome.desktop.search-providers` in section 6.3) with a connected signal is disconnected on `disable()`. One without a connected signal is left to the garbage collector.
 
 `enable()` registers an undo for each resource as it creates it, in an `UndoList` (`src/lib/undo.ts`), and `disable()` runs the list newest first, so the order of `disable()` follows the order of `enable()`. An undo that throws is logged without user data and does not stop the rest. The same list releases the partial work when `enable()` throws (section 4.1).
 
