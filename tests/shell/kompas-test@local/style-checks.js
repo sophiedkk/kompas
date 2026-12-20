@@ -6,7 +6,7 @@ import Gio from 'gi://Gio';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
-import { APP_ID, assert, childNamed, findActor, findActors, rowFor, searchFor, selectResult, tapKey, waitFor, withKeyboard, withOpenPopup } from './helpers.js';
+import { APP_ID, assert, childNamed, findActor, findActors, rowFor, searchFor, selectResult, setHighContrast, tapKey, waitFor, withKeyboard, withOpenPopup } from './helpers.js';
 
 const DIMMED = 178;
 const FULL = 255;
@@ -19,24 +19,19 @@ function appRowStyle(target) {
     return { opacity: description.opacity, weight: name.get_theme_node().get_font().get_weight() };
 }
 
-async function setHighContrast(settings, enabled) {
-    settings.set_boolean('high-contrast', enabled);
-    await waitFor(`high contrast to be ${enabled ? 'on' : 'off'}`, () => St.Settings.get().high_contrast === enabled);
-}
-
 // Section 5.2: high contrast drops the dimming of line 2 and bolds the name, both on a live
 // change while the popup is open and on the next open.
 async function highContrast() {
     const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
     const old = settings.get_boolean('high-contrast');
-    await setHighContrast(settings, false);
+    await setHighContrast(false);
     try {
         await withOpenPopup(async (target) => {
             await searchFor(target, 'Kompas Test', APP_ID);
             const normal = appRowStyle(target);
             assert(normal.opacity === DIMMED, `line 2 has opacity ${normal.opacity} without high contrast`);
             assert(normal.weight < Pango.Weight.BOLD, `the name has weight ${normal.weight} without high contrast`);
-            await setHighContrast(settings, true);
+            await setHighContrast(true);
             await waitFor('line 2 to lose its dimming', () => appRowStyle(target).opacity === FULL);
             await waitFor('the name to turn bold', () => appRowStyle(target).weight === Pango.Weight.BOLD);
         });
@@ -46,14 +41,14 @@ async function highContrast() {
             assert(opacity === FULL, `line 2 has opacity ${opacity} on the next open in high contrast`);
             assert(weight === Pango.Weight.BOLD, `the name has weight ${weight} on the next open in high contrast`);
         });
-        await setHighContrast(settings, false);
+        await setHighContrast(false);
         await withOpenPopup(async (target) => {
             await searchFor(target, 'Kompas Test', APP_ID);
             const { opacity } = appRowStyle(target);
             assert(opacity === DIMMED, `line 2 has opacity ${opacity} after high contrast is off`);
         });
     } finally {
-        await setHighContrast(settings, old);
+        await setHighContrast(old);
     }
 }
 

@@ -19,7 +19,10 @@ import {
     settings,
     waitFor,
     windowCleanup,
+    withCustomShortcut,
     withOpenPopup,
+    withPortalShortcuts,
+    withSetting,
 } from './helpers.js';
 
 const KOMPAS_NAME = 'Kompas';
@@ -28,16 +31,6 @@ const PREFS_APP = 'org.gnome.Shell.Extensions';
 const PREFS_LIMIT_MS = 30000;
 const LOCAL_QUERY = 'Kompas';
 const LOCAL_ID = 'kompas-test-app.desktop';
-
-async function withSetting(settings, key, value, body) {
-    const old = settings.get_value(key);
-    settings.set_value(key, value);
-    try {
-        await body();
-    } finally {
-        settings.set_value(key, old);
-    }
-}
 
 function boxWidth() {
     return findActor('kompas-box').get_theme_node().get_width();
@@ -209,12 +202,9 @@ async function prefsWindow() {
     }
 }
 
-const MEDIA_KEYS = 'org.gnome.settings-daemon.plugins.media-keys';
 const CUSTOM_PATH = `/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/kompas-prefs/`;
 const CUSTOM_NAME = 'Invented prefs shortcut';
-const PORTAL_SCHEMA = 'org.gnome.settings-daemon.global-shortcuts';
 const PORTAL_APP = 'local.kompas.PrefsApp';
-const PORTAL_PATH = `/org/gnome/settings-daemon/global-shortcuts/${PORTAL_APP}/`;
 const CLASH_UUID = 'kompas-clash@local';
 const CLASH_NAME = 'Kompas clash fixture';
 const WM_SCHEMA = 'org.gnome.desktop.wm.keybindings';
@@ -232,43 +222,26 @@ async function prefsClash() {
     const wmAccelerator = wm.get_strv(WM_KEY)[0];
     const wmSummary = wm.settings_schema.get_key(WM_KEY).get_summary();
     assert(wmAccelerator && wmSummary, `${WM_SCHEMA} ${WM_KEY} has no accelerator or summary`);
-    const mediaKeys = new Gio.Settings({ schema_id: MEDIA_KEYS });
-    const custom = new Gio.Settings({ schema_id: `${MEDIA_KEYS}.custom-keybinding`, path: CUSTOM_PATH });
-    const list = mediaKeys.get_strv('custom-keybindings');
-    const portalList = new Gio.Settings({ schema_id: PORTAL_SCHEMA });
-    const portalApp = new Gio.Settings({ schema_id: `${PORTAL_SCHEMA}.application`, path: PORTAL_PATH });
-    const apps = portalList.get_strv('applications');
-    try {
-        custom.set_string('name', CUSTOM_NAME);
-        custom.set_string('command', 'true');
-        custom.set_string('binding', '<Mod4>slash');
-        mediaKeys.set_strv('custom-keybindings', [...list, CUSTOM_PATH]);
-        portalApp.set_value(
-            'shortcuts',
-            new GLib.Variant('a(sa{sv})', [
-                ['kompas-prefs', { description: new GLib.Variant('s', 'Invented'), shortcuts: new GLib.Variant('as', ['<Super>slash']) }],
-            ]),
-        );
-        portalList.set_strv('applications', [...apps, PORTAL_APP]);
-        await setFixtureState(CLASH_UUID, true);
-        const reports = [];
-        const labels = await findClashLabels(
-            ['<Super>slash', wmAccelerator],
-            prefsBindingSets(uuid, new Gio.Cancellable()),
-            (line) => reports.push(line),
-        );
-        assert(reports.length === 0, `the check reported: ${reports.join('; ')}`);
-        for (const expected of [wmSummary, CUSTOM_NAME, CLASH_NAME, PORTAL_APP])
-            assert(labels.includes(expected), `"${expected}" is missing from [${labels.join(', ')}]`);
-        const free = await findClashLabels(['<Control><Alt><Super>F12'], prefsBindingSets(uuid, new Gio.Cancellable()), () => {});
-        assert(free.length === 0, `a free keystroke clashes with [${free.join(', ')}]`);
-    } finally {
-        await setFixtureState(CLASH_UUID, false);
-        mediaKeys.set_strv('custom-keybindings', list);
-        for (const key of ['name', 'command', 'binding']) custom.reset(key);
-        portalList.set_strv('applications', apps);
-        portalApp.reset('shortcuts');
-    }
+    await withCustomShortcut(CUSTOM_PATH, CUSTOM_NAME, '<Mod4>slash', () =>
+        withPortalShortcuts(PORTAL_APP, [['kompas-prefs', '<Super>slash']], async () => {
+            try {
+                await setFixtureState(CLASH_UUID, true);
+                const reports = [];
+                const labels = await findClashLabels(
+                    ['<Super>slash', wmAccelerator],
+                    prefsBindingSets(uuid, new Gio.Cancellable()),
+                    (line) => reports.push(line),
+                );
+                assert(reports.length === 0, `the check reported: ${reports.join('; ')}`);
+                for (const expected of [wmSummary, CUSTOM_NAME, CLASH_NAME, PORTAL_APP])
+                    assert(labels.includes(expected), `"${expected}" is missing from [${labels.join(', ')}]`);
+                const free = await findClashLabels(['<Control><Alt><Super>F12'], prefsBindingSets(uuid, new Gio.Cancellable()), () => {});
+                assert(free.length === 0, `a free keystroke clashes with [${free.join(', ')}]`);
+            } finally {
+                await setFixtureState(CLASH_UUID, false);
+            }
+        }),
+    );
 }
 
 export const settingsChecks = [
