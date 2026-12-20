@@ -20,10 +20,9 @@ import {
     kompasActors,
     kompasLogLines,
     popup,
+    pressShortcut,
     requirePopup,
-    sendKey,
     setFixtureState,
-    tapKey,
     waitFor,
     waitForState,
     withKeyboard,
@@ -99,11 +98,16 @@ async function disableWhileOpen() {
     assert(popup(), 'popup missing after re-enable');
 }
 
-// Super+slash is the schema default of kompas-toggle.
-function pressShortcut(keyboard) {
-    sendKey(keyboard, Clutter.KEY_Super_L, Clutter.KeyState.PRESSED);
-    tapKey(keyboard, Clutter.KEY_slash);
-    sendKey(keyboard, Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
+// The xkb keycode of the slash key, which the harness's layout puts on KEY_SLASH (53) in
+// linux/input-event-codes.h, plus 8 (meta_xkb_evdev_to_keycode, meta-xkb-utils.c, Mutter 51.2).
+const SLASH_KEYCODE = 53 + 8;
+
+// NOTE: docs/architecture.md section 13.2: meta_prefs_add_keybinding (prefs.c, Mutter 51.2)
+// only queues the rebuild of the binding table, so a press right after Kompas's enable() finds
+// no handler (#126). get_keybinding_action reads the table a press reads.
+async function waitForLiveShortcut() {
+    const resolved = () => global.display.get_keybinding_action(SLASH_KEYCODE, Clutter.ModifierType.MOD4_MASK);
+    await waitFor(`Mutter to resolve Super+slash to a binding for ${TOGGLE_KEY}`, () => resolved() !== Meta.KeyBindingAction.NONE);
 }
 
 // Section 5.4.
@@ -112,6 +116,7 @@ function pressShortcut(keyboard) {
 async function shortcutToggles() {
     const modes = Main.wm._allowedKeybindings[TOGGLE_KEY] ?? 0;
     assert(modes & Shell.ActionMode.POPUP, `${TOGGLE_KEY} is allowed in modes ${modes}, without POPUP`);
+    await waitForLiveShortcut();
     await withOpenPopup(async (target) => {
         assert(Main.actionMode === Shell.ActionMode.POPUP, `action mode is ${Main.actionMode} while open`);
         await withKeyboard(async (keyboard) => {

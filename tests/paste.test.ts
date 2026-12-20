@@ -9,6 +9,7 @@ import {
     type PasteKey,
     pasteSteps,
     sendPaste,
+    showsCopiedMessage,
 } from '../src/lib/paste.js';
 
 describe('isTerminal', () => {
@@ -148,6 +149,32 @@ describe('mayDispose', () => {
 
     it('keeps the device after a wait ran out', () => {
         expect(mayDispose({ kind: 'stuck', modifier: 'control', down: false })).toBe(false);
+    });
+});
+
+describe('showsCopiedMessage', () => {
+    it('shows nothing after a paste', () => {
+        expect(showsCopiedMessage({ kind: 'pasted' })).toBe(false);
+    });
+
+    it('shows the message when the virtual keyboard could not be created', () => {
+        expect(showsCopiedMessage({ kind: 'no-device' })).toBe(true);
+    });
+
+    it('shows the message when no window had the focus', () => {
+        expect(showsCopiedMessage({ kind: 'no-window' })).toBe(true);
+    });
+
+    it('shows the message when the seat had no keyboard of its own', () => {
+        expect(showsCopiedMessage({ kind: 'no-keyboard' })).toBe(true);
+    });
+
+    it('shows the message when the focus did not come back', () => {
+        expect(showsCopiedMessage({ kind: 'no-focus' })).toBe(true);
+    });
+
+    it('shows nothing when a modifier wait stopped the paste', () => {
+        expect(showsCopiedMessage({ kind: 'stuck', modifier: 'shift', down: true })).toBe(false);
     });
 });
 

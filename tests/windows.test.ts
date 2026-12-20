@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { matchRanges } from '../src/lib/match.js';
 import { matchWindows, placeWindows, type WindowCandidate } from '../src/lib/windows.js';
 
 function win(title: string, mru: number, extra: Partial<WindowCandidate> = {}): WindowCandidate {
@@ -153,6 +154,20 @@ interface App {
 function ids(list: readonly (App | WindowCandidate)[]): string[] {
     return list.map((entry) => entry.id);
 }
+
+describe('window title ranges', () => {
+    it('returns the word of the title that the title rank matched', () => {
+        const window = win('Quarterly report - Editor', 0);
+        expect(titles('report', [window])).toEqual(['Quarterly report - Editor']);
+        expect(matchRanges(window.title, 'report')).toEqual([{ start: 10, end: 16 }]);
+    });
+
+    it('returns nothing in the title of a window that matched on its app name', () => {
+        const window = win('Untitled', 0, { appId: 'notes.desktop', appName: 'Notes' });
+        expect(titles('notes', [window])).toEqual(['Untitled']);
+        expect(matchRanges(window.title, 'notes')).toEqual([]);
+    });
+});
 
 describe('placeWindows', () => {
     const editor = { id: 'editor.desktop' };

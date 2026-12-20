@@ -1,4 +1,4 @@
-import { fold, startsAtWord } from './match.js';
+import { findQuery, fold, type Place } from './match.js';
 
 export interface WindowCandidate {
     readonly id: string;
@@ -30,15 +30,21 @@ interface Ranked<W extends WindowCandidate> {
     readonly tier: Tier;
 }
 
+function titleTier(place: Place): Tier {
+    switch (place) {
+        case 'prefix':
+            return Tier.TitlePrefix;
+        case 'word-start':
+            return Tier.TitleWordStart;
+        case 'substring':
+            return Tier.TitleSubstring;
+    }
+}
+
 function tierOf(query: string, title: string, window: WindowCandidate): Tier | null {
-    if (title.startsWith(query)) {
-        return Tier.TitlePrefix;
-    }
-    if (startsAtWord(title, query)) {
-        return Tier.TitleWordStart;
-    }
-    if (title.includes(query)) {
-        return Tier.TitleSubstring;
+    const found = findQuery(title, query);
+    if (found !== null) {
+        return titleTier(found.place);
     }
     if (window.appName !== null && fold(window.appName).includes(query)) {
         return Tier.AppName;
