@@ -51,7 +51,7 @@ async function windowByAppName() {
     });
 }
 
-// Sections 5.2 and 6.2: only the window row carries a kind icon, the app row's icon and text
+// Section 5.2 and section 6.2: only the window row carries a kind icon, the app row's icon and text
 // start where the window row's do, and each row has the right line 2.
 async function rowLayout() {
     const { alpha } = await requireTestWindows();

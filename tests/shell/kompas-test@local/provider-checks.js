@@ -36,7 +36,7 @@ import {
 const ABSENT_PROVIDER = 'local.kompas.TestWindow.desktop';
 const ABSENT_BUS_NAME = 'local.kompas.AbsentProvider';
 
-// Sections 5.2 and 6.3: provider results show without a kind icon, keep the empty kind column
+// Section 5.2 and section 6.3: provider results show without a kind icon, keep the empty kind column
 // and show line 2.
 async function providerResults() {
     await withProviderQuery('kompasprobe', async (target) => {
