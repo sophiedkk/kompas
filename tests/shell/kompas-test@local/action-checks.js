@@ -1,6 +1,7 @@
 // Checks for result actions (docs/architecture.md sections 7.1 and 7.3). Tab replaces the
 // results with the selected result as a header and one row per action.
 
+import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 
 import {
@@ -119,15 +120,18 @@ async function actionListTab() {
     });
 }
 
-// Section 5.2: the action header is labelled and described like its result row, and each
-// action row is labelled by its action.
+// Section 5.2 and section 7.1: the action header is a push button named "Back", described by its
+// result's name and comment, and each action row is labelled by its action.
 async function actionListAccessibleNames() {
     await withOpenPopup(async (target) => {
         await withActionList(target, 'Kompas', APP_ID, 'Kompas Test App', () => {
+            const accessible = findActor('kompas-action-header').get_accessible();
+            assert(accessible.get_name() === 'Back', `action header named ${accessible.get_name()}`);
+            const role = accessible.get_role();
+            assert(role === Atk.Role.PUSH_BUTTON, `action header role: ${Atk.role_get_name(role)}`);
             const header = accessibleParts(findActor('kompas-action-header'));
-            assert(header.labelledBy === 'Kompas Test App', `action header labelled by [${header.labelledBy}]`);
             const comment = 'Invented application for the headless shell test';
-            assert(header.describedBy === comment, `action header described by [${header.describedBy}]`);
+            assert(header.describedBy === `Kompas Test App, ${comment}`, `action header described by [${header.describedBy}]`);
             const rows = findActors('kompas-action-row').map((row) => accessibleParts(row));
             const labels = rows.map((row) => row.labelledBy).join('; ');
             assert(labels === 'Open; New Window', `action rows labelled by [${labels}]`);
@@ -179,6 +183,27 @@ async function actionListSecondaryClick() {
             assert(target.isOpen, 'a secondary click closed the popup');
             assert(selectedAction() === 0, `action ${selectedAction()} is selected, expected the default`);
         });
+    });
+}
+
+// Section 7.1: a click on the action list's header goes back to the results with the same
+// result selected and the popup open.
+async function actionListBackClick() {
+    await withOpenPopup(async (target) => {
+        await searchFor(target, 'Kompas', APP_ID);
+        const index = target.resultIds.indexOf(APP_ID);
+        await withPointer(async (pointer) => {
+            await moveToCentre(pointer, rowFor(target, APP_ID));
+            click(pointer, Clutter.BUTTON_SECONDARY);
+            await waitFor('a secondary click to show the action list', () => actionHeaderName() === 'Kompas Test App');
+            const header = findActor('kompas-action-header');
+            assert(childNamed(header, 'kompas-row-kind').icon_name === 'go-previous-symbolic', `the back arrow is ${childNamed(header, 'kompas-row-kind').icon_name}`);
+            await moveToCentre(pointer, header);
+            click(pointer);
+            await waitFor('a click on the header to show the results again', () => actionHeaderName() === null && findActors('kompas-row').length > 0);
+        });
+        assert(target.isOpen, 'a click on the back button closed the popup');
+        assert(selectedRow() === index, `row ${selectedRow()} is selected after Back, expected ${index}`);
     });
 }
 
@@ -303,6 +328,7 @@ export const actionChecks = [
     ['action-list-accessible-names', actionListAccessibleNames],
     ['action-list-typing', actionListTyping],
     ['action-list-secondary-click', actionListSecondaryClick],
+    ['action-list-back-click', actionListBackClick],
     ['action-app-new-window', actionAppNewWindow],
     ['action-app-quit', actionAppQuit],
     ['action-window-close', actionWindowClose],

@@ -57,6 +57,10 @@ async function highContrast() {
     }
 }
 
+function backArrow() {
+    return childNamed(findActor('kompas-action-header'), 'kompas-row-kind').icon_name;
+}
+
 function actionRowPadding() {
     const row = findActors('kompas-action-row')[0];
     assert(row, 'no kompas-action-row actor on the stage');
@@ -68,13 +72,14 @@ async function actionPadding(keyboard, target) {
     await selectResult(keyboard, target, APP_ID);
     tapKey(keyboard, Clutter.KEY_Tab);
     await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
-    const padding = actionRowPadding();
+    const padding = { ...actionRowPadding(), arrow: backArrow() };
     tapKey(keyboard, Clutter.KEY_Tab);
     await waitFor('the results again', () => findActors('kompas-action-row').length === 0);
     return padding;
 }
 
-// Section 5.2: the action rows' wide padding sits on the side the text starts from. The check
+// Section 5.2 and section 7.1: the action rows' wide padding sits on the side the text starts from,
+// and the back arrow points to that side. The check
 // sets the direction on Kompas's own root only (clutter_actor_set_text_direction passes it to
 // every child, clutter-actor.c, Mutter 51.2), so the shell's default direction stays.
 async function rtlPadding() {
@@ -86,9 +91,11 @@ async function rtlPadding() {
                 await searchFor(target, 'Kompas Test', APP_ID);
                 const ltr = await actionPadding(keyboard, target);
                 assert(ltr.left > ltr.right, `left to right, the action row pads ${ltr.left} px left and ${ltr.right} px right`);
+                assert(ltr.arrow === 'go-previous-symbolic', `left to right, the back arrow is ${ltr.arrow}`);
                 root.set_text_direction(Clutter.TextDirection.RTL);
                 const rtl = await actionPadding(keyboard, target);
                 assert(rtl.right === ltr.left && rtl.left === ltr.right, `right to left, the action row pads ${rtl.left} px left and ${rtl.right} px right`);
+                assert(rtl.arrow === 'go-next-symbolic', `right to left, the back arrow is ${rtl.arrow}`);
             });
         } finally {
             root.set_text_direction(old);

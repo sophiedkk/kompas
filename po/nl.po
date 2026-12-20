@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 18:29+0100\n"
+"POT-Creation-Date: 2026-12-20 18:36+0100\n"
 "PO-Revision-Date: 2026-12-20 11:00+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
@@ -61,6 +61,10 @@ msgstr "Kopiëren"
 #: src/popup.ts
 msgid "Type to search"
 msgstr "Typ om te zoeken"
+
+#: src/popup.ts
+msgid "Back"
+msgstr "Terug"
 
 #: src/prefs.ts
 msgid "Recent results"
