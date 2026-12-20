@@ -137,7 +137,7 @@ Ground: `connectObject` and `disconnectObject` in `js/misc/signalTracker.js`, in
 - A handler for input or key focus changes no actors when the change can re-enter the same handler. It marks the state first, disconnects the handler, and then changes the actors, or it defers the change to an idle callback.
 - `open()` and `close()` are safe in any order, including both in the same tick.
 - `close()` sets the `closing` state before it changes any actor, so a second call returns at once.
-- The popup's state (`closed`, `open`, `closing`) is a UI state, not a lifecycle guard. The gjs.guide best practices advise against flags like `_destroyed` that guard against improper lifecycle calls: an object is destroyed once and set to null afterwards, and Kompas follows that.
+- The popup's state (`closed`, `open`, `closing`) is a UI state, not a lifecycle guard. The gjs.guide best practices advise against flags like `_destroyed` that guard against improper lifecycle calls: an object is destroyed once and set to null afterwards, and Kompas follows that. `Popup#destroyed` is the one exception: at shell exit the layout manager destroys `uiGroup`, whose `destroy` handler destroys the popup while its entry menu's BoxPointer still exists (section 5.1), and `disable()` can call `destroy()` again afterwards, so the flag makes the second call a no-op.
 
 Ground: <https://gjs.guide/extensions/review-guidelines/best-practices.html> for lifecycle flags. No specification governs the popup state: our own design, from the shell abort recorded in section 1.2.
 
