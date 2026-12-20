@@ -4,7 +4,8 @@
 # self-tests, so they are skipped. An argument names the repository root to scan.
 
 set -l root (path resolve (status dirname)/../..)
-set -l number '[0-9]+(\.[0-9]+)?'
+source $root/scripts/lib/selftest.fish
+set -g number '[0-9]+(\.[0-9]+)?'
 
 # Prints one line per citation of a missing section and returns 1 if there is one.
 function check_cites --argument-names root architecture number
@@ -27,15 +28,13 @@ function check_cites --argument-names root architecture number
     return $failed
 end
 
-set -l tmp (mktemp -d)
+set -g tmp (mktemp -d)
 function cleanup --on-event fish_exit --inherit-variable tmp
     rm -rf $tmp
 end
 
 printf '%s\n' '## 5. Popup' '### 5.4 Shortcut' '## 13. Testing' >$tmp/architecture.md
-for case in good:0 missing:1 missing-list:1 missing-top:1
-    set -l name (string split : $case)[1]
-    set -l expect (string split : $case)[2]
+function check_sample --argument-names name
     mkdir -p $tmp/$name/src
     switch $name
         case good
@@ -48,12 +47,9 @@ for case in good:0 missing:1 missing-list:1 missing-top:1
             echo '// NOTE: see section 7.' >$tmp/$name/src/a.ts
     end
     check_cites $tmp/$name $tmp/architecture.md $number 2>/dev/null
-    set -l got $status
-    if test $got -ne $expect
-        echo "FAIL section-cites sample $name: expected exit $expect, got $got" >&2
-        exit 1
-    end
 end
+
+expect_exits 'section-cites sample' check_sample good:0 missing:1 missing-list:1 missing-top:1; or exit 1
 
 set -q argv[1]; and set root $argv[1]
 check_cites $root $root/docs/architecture.md $number; or exit 1
