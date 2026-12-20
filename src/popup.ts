@@ -316,6 +316,7 @@ export class Popup {
     readonly #list: St.BoxLayout;
     readonly #noResults: St.Label;
     #state: State = 'closed';
+    #destroyed = false;
     #grab: Clutter.Grab | null = null;
     #items: readonly ResultItem[] = [];
     #progress: ProviderProgress = SETTLED;
@@ -340,6 +341,7 @@ export class Popup {
         this.#root = new St.Widget({
             name: 'kompas-popup',
             reactive: true,
+            visible: false,
             layout_manager: new Clutter.BinLayout(),
         });
         this.#box = new St.BoxLayout({
@@ -395,6 +397,16 @@ export class Popup {
         this.#signals.connect(this.#root, 'button-press-event', (_actor, event) =>
             this.#onButtonPress(event),
         );
+        // NOTE: docs/architecture.md section 5.1: the closed popup stays in the chrome, hidden,
+        // so the stage owns it until destroy(); off the stage, GJS's last sweep would destroy
+        // the entry and run ShellEntry's destroy handler (js/ui/shellEntry.js, tag 51.2).
+        Main.layoutManager.addTopChrome(this.#root);
+        // NOTE: docs/architecture.md section 5.1: the shell destroys uiGroup when it exits, and
+        // a destroy handler runs before Clutter destroys the children (clutter-actor.c, Mutter
+        // 51.2), so the entry's menu is destroyed while the BoxPointer it reaches still exists.
+        this.#signals.connect(Main.layoutManager.uiGroup, 'destroy', () => {
+            this.destroy();
+        });
     }
 
     get isOpen(): boolean {
@@ -420,7 +432,9 @@ export class Popup {
         // virtual keyboard created before the grab, so the seat has a keyboard while you type.
         this.#session = this.#paster.begin();
         this.#applyContrast();
-        Main.layoutManager.addTopChrome(this.#root);
+        // addTopChrome put the root on top when Kompas started; chrome added since sits above it.
+        Main.layoutManager.uiGroup.set_child_above_sibling(this.#root, null);
+        this.#root.show();
         this.#place();
         // set_text('') emits text-changed, which searches, only when the text changes.
         if (this.#entry.text === '') this.#search();
@@ -473,7 +487,7 @@ export class Popup {
         this.#grab = null;
         if (grab !== null) Popup.#popIfHeld(grab);
 
-        Main.layoutManager.removeChrome(this.#root);
+        this.#root.hide();
         this.#source.stop();
         this.#paster.end(this.#takeSession());
         this.#state = 'closed';
@@ -489,9 +503,12 @@ export class Popup {
     }
 
     destroy(): void {
+        if (this.#destroyed) return;
+        this.#destroyed = true;
         this.close();
         this.#signals.disconnectAll();
         this.#entry.destroy();
+        Main.layoutManager.removeChrome(this.#root);
         this.#root.destroy();
         this.#items = [];
         this.#rows = [];

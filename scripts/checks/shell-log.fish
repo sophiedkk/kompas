@@ -1,6 +1,6 @@
 #!/usr/bin/env fish
-# Self-test of the harness log reader: feeds kompas_js_error sample logs and
-# checks that it finds (exit 0) or ignores (exit 1) each error as expected.
+# Self-test of the harness log reader: feeds kompas_js_error and shutdown_critical sample
+# logs and checks that each finds (exit 0) or ignores (exit 1) each error as expected.
 
 set -l root (git rev-parse --show-toplevel)
 source $root/scripts/lib/shell-log.fish
@@ -51,6 +51,25 @@ for case in stack-only:0 test-extension:0 on-the-line:0 log-extension-error:0 ot
     set -l got $status
     if test $got -ne $expect
         echo "FAIL shell-log $name: expected exit $expect, got $got" >&2
+        set failed 1
+    end
+end
+
+sample $tmp/critical-at-exit.log \
+    'GNOME Shell-Message: KOMPAS-TEST DONE' \
+    '(gnome-shell:1): Gjs-CRITICAL **: 10:00:00.000: Attempting to call back into JSAPI during the sweeping phase of GC.' \
+    'The offending signal was destroy on StEntry 0x1.'
+sample $tmp/critical-before-done.log \
+    '(gnome-shell:1): Gjs-CRITICAL **: 10:00:00.000: Object MetaInputDeviceNative (0x1), has been already disposed' \
+    'GNOME Shell-Message: KOMPAS-TEST DONE'
+
+for case in critical-at-exit:0 critical-before-done:1 clean:1
+    set -l name (string split : $case)[1]
+    set -l expect (string split : $case)[2]
+    shutdown_critical $tmp/$name.log
+    set -l got $status
+    if test $got -ne $expect
+        echo "FAIL shell-log shutdown_critical $name: expected exit $expect, got $got" >&2
         set failed 1
     end
 end
