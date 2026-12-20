@@ -49,6 +49,7 @@ import {
     withKeyboard,
     withOpenPopup,
     withPointer,
+    withSetting,
 } from './helpers.js';
 
 const ABSENT_PROVIDER = 'local.kompas.TestWindow.desktop';
@@ -161,19 +162,16 @@ async function providerActivate() {
 // Section 6.3: a provider listed in `disabled` is not called.
 async function providerDisabled() {
     const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.search-providers' });
-    const disabled = settings.get_strv('disabled');
-    settings.set_strv('disabled', [...disabled, FAST_PROVIDER]);
-    try {
-        await withProviderQuery('kompasprobe', async (target) => {
+    const disabled = new GLib.Variant('as', [...settings.get_strv('disabled'), FAST_PROVIDER]);
+    await withSetting(settings, 'disabled', disabled, () =>
+        withProviderQuery('kompasprobe', async (target) => {
             await waitFor('the slow provider to hold a query', () => testProviders.slow.pending.length > 0);
             testProviders.slow.release();
             await searchFor(target, 'kompasprobe', providerResultId(SLOW_PROVIDER, 'slow-one'));
             assert(testProviders.fast.calls.length === 0, `the disabled provider got ${testProviders.fast.calls.join(', ')}`);
             assert(!target.resultIds.some((id) => id.startsWith(`provider:${FAST_PROVIDER}:`)), 'a disabled provider result is listed');
-        });
-    } finally {
-        settings.set_strv('disabled', disabled);
-    }
+        }),
+    );
 }
 
 // Section 6.3: a failing provider is logged by its D-Bus error name, without the message.

@@ -1,8 +1,6 @@
 // Checks for the extension lifecycle and the shortcut (docs/architecture.md sections 4 and 5).
 
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
@@ -10,6 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
     KOMPAS_UUID,
+    PORTAL_DESCRIPTION,
     TOGGLE_KEY,
     assert,
     describe,
@@ -20,13 +19,16 @@ import {
     kompasActors,
     kompasLogLines,
     popup,
+    portalShortcuts,
     pressShortcut,
     requirePopup,
     setFixtureState,
     waitFor,
     waitForState,
+    withCustomShortcut,
     withKeyboard,
     withOpenPopup,
+    withPortalShortcuts,
 } from './helpers.js';
 
 const TOGGLE_COUNT = 20;
@@ -222,27 +224,16 @@ async function enableFailure() {
     assert(popup(), 'popup missing after re-enable');
 }
 
-const MEDIA_KEYS = 'org.gnome.settings-daemon.plugins.media-keys';
-const CUSTOM_PATH = `/${MEDIA_KEYS.replaceAll('.', '/')}/custom-keybindings/kompas-test/`;
+const CUSTOM_PATH = '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/kompas-test/';
 
 // Section 5.4. Sets an invented custom shortcut on Kompas's key in the throwaway settings.
 async function gnomeShortcutClash() {
-    const mediaKeys = new Gio.Settings({ schema_id: MEDIA_KEYS });
-    const custom = new Gio.Settings({ schema_id: `${MEDIA_KEYS}.custom-keybinding`, path: CUSTOM_PATH });
-    const list = mediaKeys.get_strv('custom-keybindings');
     const source = 'custom shortcut kompas-test';
     const before = kompasLogLines(source);
-    try {
-        custom.set_string('name', 'Invented test shortcut');
-        custom.set_string('command', 'true');
-        custom.set_string('binding', '<Mod4>slash');
-        mediaKeys.set_strv('custom-keybindings', [...list, CUSTOM_PATH]);
+    await withCustomShortcut(CUSTOM_PATH, 'Invented test shortcut', '<Mod4>slash', async () => {
         await waitFor(`a Kompas log line that names the ${source}`, () => kompasLogLines(source) > before);
         assert(kompasLogLines('Invented test shortcut') === 0, 'the log line carries the custom shortcut name');
-    } finally {
-        mediaKeys.set_strv('custom-keybindings', list);
-        for (const key of ['name', 'command', 'binding']) custom.reset(key);
-    }
+    });
 }
 
 // scripts/test-shell.fish installs both fixtures disabled. kompas-clash@local holds Kompas's
@@ -276,35 +267,15 @@ async function extensionShortcutClash() {
     }
 }
 
-// An invented app's portal shortcuts, written where gnome-control-center stores the ones the
-// user approved (docs/architecture.md section 9.2), in the throwaway settings.
-const PORTAL_SCHEMA = 'org.gnome.settings-daemon.global-shortcuts';
 const PORTAL_APP = 'local.kompas.PortalApp';
-const PORTAL_PATH = `/org/gnome/settings-daemon/global-shortcuts/${PORTAL_APP}/`;
-const PORTAL_DESCRIPTION = 'Invented portal description';
-
-function portalShortcuts(entries) {
-    return new GLib.Variant(
-        'a(sa{sv})',
-        entries.map(([id, accelerator]) => [
-            id,
-            { description: new GLib.Variant('s', PORTAL_DESCRIPTION), shortcuts: new GLib.Variant('as', [accelerator]) },
-        ]),
-    );
-}
 
 // Section 5.4: a portal shortcut is logged once, also after the app's shortcuts change.
 async function portalShortcutClash() {
-    const list = new Gio.Settings({ schema_id: PORTAL_SCHEMA });
-    const app = new Gio.Settings({ schema_id: `${PORTAL_SCHEMA}.application`, path: PORTAL_PATH });
-    const apps = list.get_strv('applications');
     const first = `app ${PORTAL_APP} shortcut kompas-first`;
     const second = `app ${PORTAL_APP} shortcut kompas-second`;
     const firstBefore = kompasLogLines(first);
     const secondBefore = kompasLogLines(second);
-    try {
-        app.set_value('shortcuts', portalShortcuts([['kompas-first', '<Super>slash']]));
-        list.set_strv('applications', [...apps, PORTAL_APP]);
+    await withPortalShortcuts(PORTAL_APP, [['kompas-first', '<Super>slash']], async (app) => {
         await waitFor(`a Kompas log line that names ${first}`, () => kompasLogLines(first) > firstBefore);
         // A second shortcut on the keystroke proves the check ran again on changed::shortcuts.
         app.set_value(
@@ -318,10 +289,7 @@ async function portalShortcutClash() {
         const firstLines = kompasLogLines(first) - firstBefore;
         assert(firstLines === 1, `Kompas logged ${first} ${firstLines} times, expected once`);
         assert(kompasLogLines(PORTAL_DESCRIPTION) === 0, 'the log line carries the shortcut description');
-    } finally {
-        list.set_strv('applications', apps);
-        app.reset('shortcuts');
-    }
+    });
 }
 
 export const lifecycleChecks = [

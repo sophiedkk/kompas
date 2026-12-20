@@ -8,6 +8,7 @@ import { FAST_PROVIDER, providerResultId, resetTestProviders } from './fake-prov
 import {
     APP_ID,
     HIDDEN_ID,
+    HISTORY_PATH,
     LAUNCH_ID,
     LAUNCH_MARKER,
     THROW_MARKER,
@@ -25,9 +26,9 @@ import {
     windowResultId,
     withEmptyState,
     withOpenPopup,
+    withSetting,
 } from './helpers.js';
 
-const HISTORY_PATH = GLib.build_filenamev([GLib.get_user_data_dir(), 'kompas', 'history.json']);
 const HISTORY_QUERY = 'Kompas';
 const SHELL_SCHEMA = 'org.gnome.shell';
 const FAVOURITES_KEY = 'favorite-apps';
@@ -131,18 +132,15 @@ async function emptyStateNothing() {
 // Section 5.7: an unknown id and a NoDisplay app are dropped, and an id given twice shows once.
 async function emptyStateFavourites() {
     const shell = new Gio.Settings({ schema_id: SHELL_SCHEMA });
-    const old = shell.get_strv(FAVOURITES_KEY);
-    shell.set_strv(FAVOURITES_KEY, [APP_ID, UNKNOWN_APP_ID, HIDDEN_ID, LAUNCH_ID, APP_ID]);
-    try {
-        await withEmptyState('favourites', () =>
+    const favourites = new GLib.Variant('as', [APP_ID, UNKNOWN_APP_ID, HIDDEN_ID, LAUNCH_ID, APP_ID]);
+    await withSetting(shell, FAVOURITES_KEY, favourites, () =>
+        withEmptyState('favourites', () =>
             withOpenPopup((target) => {
                 const ids = [...target.resultIds];
                 assert(ids.join(',') === `${APP_ID},${LAUNCH_ID}`, `the empty state lists [${ids.join(', ')}], expected ${APP_ID} and ${LAUNCH_ID}`);
             }),
-        );
-    } finally {
-        shell.set_strv(FAVOURITES_KEY, old);
-    }
+        ),
+    );
 }
 
 // Section 5.7: an empty state that throws is logged by name and leaves the list empty; typing
