@@ -2,13 +2,13 @@ import type Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
-import { type ActionId, actionsFor } from '../lib/actions.js';
+import { actionsFor, type WindowAction } from '../lib/actions.js';
 import { matchRanges, type TextRange } from '../lib/match.js';
 import { matchWindows, type WindowCandidate } from '../lib/windows.js';
 import type { ResultItem } from '../result.js';
 
 /** A window result, with the desktop id of the app that owns the window. */
-export interface WindowItem extends ResultItem {
+export interface WindowItem extends ResultItem<'window'> {
     readonly appId: string | null;
 }
 
@@ -98,21 +98,13 @@ function activateWindow(window: Meta.Window): void {
 // NOTE: the window menu and the overview's close button call delete() with the current time
 // (js/ui/windowMenu.js and js/ui/windowPreview.js, tag 51.2); the menu offers it only when
 // can_close() is true.
-function runWindowAction(window: Meta.Window, action: ActionId): void {
+function runWindowAction(window: Meta.Window, action: WindowAction): void {
     switch (action) {
         case 'switch':
             activateWindow(window);
             return;
         case 'close':
             window.delete(global.get_current_time());
-            return;
-        case 'open':
-        case 'new-window':
-        case 'quit':
-        case 'show-in-files':
-        case 'copy-path':
-        case 'paste':
-        case 'copy':
             return;
     }
 }
@@ -129,7 +121,7 @@ function toItem(entry: Entry, highlights: readonly TextRange[]): WindowItem {
         appId: candidate.appId,
         gicon: entry.icon,
         actions: actionsFor({ kind: 'window', closable: entry.closable }),
-        activate(action: ActionId): void {
+        activate(action: WindowAction): void {
             // The window may have closed since the search, so it is looked up again.
             const window = listWindows().find((open) => resultId(open) === candidate.id);
             if (window !== undefined) runWindowAction(window, action);

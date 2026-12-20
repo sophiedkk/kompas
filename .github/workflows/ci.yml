@@ -19,20 +19,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install fish
         run: sudo apt-get update && sudo apt-get install --yes fish
-      - name: Fish syntax
-        run: fish scripts/checks/fish-syntax.fish
-      - name: JSON files parse
-        run: fish scripts/checks/json.fish
-      - name: Claude Code hooks
-        run: fish scripts/checks/hooks.fish
-      - name: Harness log reader
-        run: fish scripts/checks/shell-log.fish
-      - name: Shell check names and sections
-        run: fish scripts/checks/shell-checks.fish
-      - name: Design record size
-        run: fish scripts/checks/doc-size.fish
-      - name: Cited sections exist
-        run: fish scripts/checks/section-cites.fish
+      # pot.fish needs gettext 0.24, which job `shell` installs in its Fedora container.
+      - name: Run every guard
+        run: |
+          failed=()
+          for guard in scripts/checks/*.fish; do
+            [ "$guard" = scripts/checks/pot.fish ] && continue
+            echo "=== $guard"
+            fish "$guard" || failed+=("$guard")
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then
+            printf 'guard failed: %s\n' "${failed[@]}"
+            exit 1
+          fi
 
   check:
     runs-on: ubuntu-24.04
