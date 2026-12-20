@@ -5,9 +5,10 @@
 # An argument names another copy of the document, to try the guard on.
 
 set -l root (path resolve (status dirname)/../..)
-set -l limit 1000
+source $root/scripts/lib/selftest.fish
+set -g limit 1000
 # TODO(#177): trim these sections under 1,000 words and remove the caps.
-set -l caps 5.2:2100 7.1:1250 7.2:1350 9.2:1200
+set -g caps 5.2:2100 7.1:1250 7.2:1350 9.2:1200
 
 # Prints the words of each section as "<number> <words>" lines.
 function section_words --argument-names file
@@ -44,7 +45,7 @@ function check_sizes --argument-names file limit
     return $failed
 end
 
-set -l tmp (mktemp -d)
+set -g tmp (mktemp -d)
 function cleanup --on-event fish_exit --inherit-variable tmp
     rm -rf $tmp
 end
@@ -54,16 +55,11 @@ printf '%s\n' '## 1. Top' '### 1.1 Short' 'a few words' >$tmp/good.md
 printf '%s\n' '## 1. Top' '### 1.1 Long' "$filler" >$tmp/long.md
 printf '%s\n' '### 5.2 Capped' "$filler" "$filler" >$tmp/capped.md
 printf '%s\n' '### 5.2 Over the cap' "$filler" "$filler" "$filler" >$tmp/overcap.md
-for case in good:0 long:1 capped:0 overcap:1
-    set -l name (string split : $case)[1]
-    set -l expect (string split : $case)[2]
+function check_sample --argument-names name
     check_sizes $tmp/$name.md $limit $caps 2>/dev/null
-    set -l got $status
-    if test $got -ne $expect
-        echo "FAIL doc-size sample $name: expected exit $expect, got $got" >&2
-        exit 1
-    end
 end
+
+expect_exits 'doc-size sample' check_sample good:0 long:1 capped:0 overcap:1; or exit 1
 
 set -l file $root/docs/architecture.md
 set -q argv[1]; and set file $argv[1]
