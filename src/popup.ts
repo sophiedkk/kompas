@@ -20,7 +20,6 @@ import {
 import { type ActionId, chosenAction } from './lib/actions.js';
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
-import { popupScaleStyle } from './lib/settings.js';
 import { keepSelection, moveSelection, unchangedPrefix } from './lib/selection.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
 
@@ -196,7 +195,6 @@ class SignalTracker {
 /** The Kompas popup: an entry with a result list below it (docs/architecture.md section 5). */
 export class Popup {
     readonly #source: ResultSource;
-    readonly #scale: () => number;
     readonly #paster: PasteBack;
     readonly #signals = new SignalTracker();
     readonly #openSignals = new SignalTracker();
@@ -217,13 +215,9 @@ export class Popup {
     #deferred = 0;
     #opening = 0;
 
-    /**
-     * `scale` returns the popup size, read each time the popup opens (section 5.2), and
-     * `paster` runs paste back (section 7.2).
-     */
-    constructor(source: ResultSource, scale: () => number, paster: PasteBack) {
+    /** `paster` runs paste back (section 7.2). */
+    constructor(source: ResultSource, paster: PasteBack) {
         this.#source = source;
-        this.#scale = scale;
         this.#paster = paster;
 
         // NOTE: docs/architecture.md section 5.5: a reactive root over the whole
@@ -308,7 +302,6 @@ export class Popup {
         // NOTE: docs/architecture.md section 7.2, step 1: the focus window is stored and the
         // virtual keyboard created before the grab, so the seat has a keyboard while you type.
         this.#session = this.#paster.begin();
-        this.#box.style = popupScaleStyle(this.#scale());
         Main.layoutManager.addTopChrome(this.#root);
         this.#place();
         // set_text('') emits text-changed, which searches, only when the text changes.

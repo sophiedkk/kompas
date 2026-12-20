@@ -14,7 +14,7 @@ msgstr ""
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
 
 #: src/paste-back.ts
@@ -127,16 +127,4 @@ msgstr ""
 
 #: src/prefs.ts
 msgid "Apps and windows listed for a search"
-msgstr ""
-
-#: src/prefs.ts
-msgid "Look"
-msgstr ""
-
-#: src/prefs.ts
-msgid "Popup size"
-msgstr ""
-
-#: src/prefs.ts
-msgid "1.00 is the shell’s text size"
 msgstr ""
