@@ -119,15 +119,3 @@ msgstr "Maximaal aantal resultaten"
 #: src/prefs.ts
 msgid "Apps and windows listed for a search"
 msgstr "Apps en vensters die een zoekopdracht toont"
-
-#: src/prefs.ts
-msgid "Look"
-msgstr "Uiterlijk"
-
-#: src/prefs.ts
-msgid "Popup size"
-msgstr "Pop-upgrootte"
-
-#: src/prefs.ts
-msgid "1.00 is the shell’s text size"
-msgstr "1,00 is de tekstgrootte van de shell"
