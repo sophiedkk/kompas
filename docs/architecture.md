@@ -63,7 +63,7 @@ flowchart TD
     Engine --> Apps["Apps (Shell.AppSystem)"]
     Engine --> Windows["Windows (Meta.Display)"]
     Engine --> Providers["Search provider client (D-Bus)"]
-    Engine --> Commands["Command modules (v0.3.0)"]
+    Engine --> Commands["Command modules (v0.4.0)"]
     Engine <--> History["Pick history (JSON file)"]
     Popup -->|chosen result and action| Runner["Action runner (open, copy, paste back)"]
     Runner --> History
@@ -84,7 +84,7 @@ flowchart TD
 - **Query engine:** sends the typed text to each source, merges the answers, ranks them and hands the list to the popup.
 - **Pick history:** one JSON file that records what you picked for which prefix (section 8).
 - **Action runner:** runs the default or chosen action of a result: open, copy, or paste back into the previous window (section 7).
-- **Command modules:** results that run a built-in command, from v0.3.0 (section 10).
+- **Command modules:** results that run a built-in command, from v0.4.0 (section 10).
 - **Language mode:** an optional local model that maps a sentence to one of Kompas's own commands (section 11). It is off by default.
 - **Preferences window:** a libadwaita window that edits the settings (section 9).
 
@@ -451,24 +451,50 @@ Ground: <https://gjs.guide/extensions/development/preferences.html>; <https://gj
 
 ## 10. Commands
 
-Command modules arrive in v0.3.0. Each module is a source for the query engine and an action for the runner. The planned routes are:
+A command is a result that changes a setting of the session instead of opening something. Each command module is a source for the query engine (section 6) and its own result kind with its own actions (section 7.1). The decisions in this section are the owner's (2026-12-20, issue #19), from a design round with mockups and a check of each route against its source.
 
-| Command | Route |
-| --- | --- |
-| Caffeine | session inhibit |
-| Dark or light style | the `color-scheme` key of `org.gnome.desktop.interface` |
-| Clipboard | not yet chosen |
-| Send to phone | GSConnect D-Bus |
-| Terminal | ddterm D-Bus |
-| Wi-Fi and Bluetooth | not yet chosen |
+### 10.1 Command rows
 
-These routes are not yet checked against the services they call. #19 checks each route against its service and names the D-Bus interface or setting it uses, pinned to a release; GSConnect and ddterm are other extensions, so their interfaces are pinned at a release tag of each. Session inhibit and the routes not yet chosen are decided there.
+A command row looks like an app row: an icon, the command's name with the matched part in bold (section 5.2), and a second line. Commands match their name and a short list of keywords, as apps match theirs (section 6.1), and they rank with apps and windows in the first group, by match and pick history (section 8). They get no group header and no prefix of their own: search stays global, and no typed prefix limits a search to one source (owner decision 2026-12-19 on #19; <https://developer.gnome.org/hig/patterns/nav/search.html>).
 
-Ground: No specification governs this: our own design.
+A command that switches something on or off shows its current state as a small badge at the end of the row, "On" or "Off", and its second line names what Enter does ("Turn on", "Turn off"). A switch would suggest that you click the switch itself, while Enter and a click act on the whole row. The row reads its state when the popup opens and follows the state's change signal while the popup is open, so a change made in quick settings shows at once.
+
+Enter or a click runs the command and closes the popup, as every other result does (section 5.5). A command whose effect you cannot see on screen (caffeine, Wi-Fi, Bluetooth, airplane mode) shows the shell's OSD on the primary monitor with the command's icon and its new state, as the paste back fallback does (section 7.2); the dark style needs none, because the screen changes. A command picked from the popup is recorded in the pick history like any result.
+
+A command whose service is missing is not listed: Wi-Fi without NetworkManager, Bluetooth without a Bluetooth airplane mode, and airplane mode when the settings daemon does not offer it. A command that a hardware switch blocks is listed with the badge "Blocked", and Enter shows an OSD that names the switch instead of acting.
+
+Ground: the HIG search pattern above; `Main.osdWindowManager.showOne` in `js/ui/osdWindowManager.js` (tag 51.2). No specification governs the row, the badge, the OSD choice or the hardware rule: our own design.
+
+### 10.2 Routes
+
+Each command does what the shell's own quick settings toggle does, through the public service the toggle uses, never through the toggle's actor or its private members.
+
+- **Dark style:** writes the `color-scheme` key of `org.gnome.desktop.interface`: `prefer-dark` to turn it on and `default` to turn it off, as the toggle does (`_toggleMode` in `js/ui/status/darkMode.js`, tag 51.2). It is on when the key is `prefer-dark`, and the row watches `changed::color-scheme`. The shell (`StSettings`, `src/st/st-settings.c`) and apps (the `org.freedesktop.appearance` portal key, xdg-desktop-portal-gnome 51.0 `src/settings.c`) follow the key. Kompas keeps no state.
+- **Caffeine:** keeps the session from going idle, so the screen neither dims nor blanks. Kompas calls `org.gnome.SessionManager.Inhibit` on the session bus with flags 8 (idle) and keeps the cookie it returns; turning caffeine off calls `Uninhibit(cookie)`. The shell's own interface XML holds no `Inhibit`, so Kompas declares the two methods itself. gnome-session drops an inhibitor when its caller's bus name goes away (`gsm-inhibitor.c`, gnome-session 51.0), but Kompas calls on the shell's own connection, which outlives `disable()`. So `disable()` calls `Uninhibit`, and caffeine is off after every enable and after a shell restart. The row's state is whether Kompas holds a cookie; `IsInhibited(8)` is not used, because it is true for any app's inhibitor.
+- **Wi-Fi:** sets the `WirelessEnabled` property of NetworkManager with `NM.Client.dbus_set_property`, on a client Kompas creates with `NM.Client.new_async`, as the toggle does (`js/ui/status/network.js`, tag 51.2). It is on when `wireless-enabled` is true, and `wireless-hardware-enabled` false means a hardware switch blocks it. NetworkManager authorizes the write with `org.freedesktop.NetworkManager.enable-disable-wifi`, which allows an active local session without a password (NetworkManager 1.58.1 policy).
+- **Bluetooth:** sets `BluetoothAirplaneMode` on `org.gnome.SettingsDaemon.Rfkill` and powers the default adapter on through `GnomeBluetooth.Client` when it is off, as `toggleActive` does (`js/ui/status/bluetooth.js`, tag 51.2). It is on when the adapter is powered. It is listed only when `BluetoothHasAirplaneMode` is true, and `BluetoothHardwareAirplaneMode` means a hardware switch blocks it.
+- **Airplane mode:** sets the `AirplaneMode` property of the same Rfkill service, as `js/ui/status/rfkill.js` (tag 51.2) does, and is listed when `HasAirplaneMode` and `ShouldShowAirplaneMode` are true; `HardwareAirplaneMode` means a hardware switch holds it.
+
+Every signal a command row connects for its state belongs to the open popup's tracker (section 4.3), and every client and proxy a module creates is released in `disable()` (section 4.2).
+
+Ground: the source files named above; `data/dbus-interfaces/org.gnome.SettingsDaemon.Rfkill.xml` and `org.gnome.SessionManager.xml` (GNOME Shell 51.2); `org.gnome.SessionManager.xml` (gnome-session 51.0) for `Inhibit`, `Uninhibit` and the flag values.
+
+### 10.3 Web search
+
+Every query that does not fold to nothing (section 5.7) ends with one more row, below the last provider group: "Search the web for" and the query. Enter opens the search in the default browser with `Gio.AppInfo.launch_default_for_uri` and a launch context from `global.create_app_launch_context`, as the shell opens a link. GNOME has no setting for a search engine outside its own browser, so Kompas has a setting, a URL with `%s` for the query, DuckDuckGo by default; the query is percent-encoded into it. The row is never promoted by pick history, so it never pushes a real match down, and it is not recorded.
+
+Ground: <https://docs.gtk.org/gio/type_func.AppInfo.launch_default_for_uri.html>; `_onClick` in `js/ui/messageList.js` (tag 51.2); `default-search-engine` is a key of `org.gnome.epiphany` only (epiphany 51.3). No specification governs the row's place or the URL setting: our own design.
+
+### 10.4 Not in v0.4.0
+
+- **Clipboard history:** GNOME keeps none (`St.Clipboard` only gets and sets content, tag 51.2). Kompas would have to record every copy through `Meta.Selection`'s `owner-changed` signal, passwords included; the only marker for a password, `x-kde-passwordManagerHint`, is a KDE convention that GNOME does not use. Dropped.
+- **Terminal and send to phone:** ddterm (`Toggle` on `com.github.amezin.ddterm.Extension`, v64.1.0) and GSConnect (the `shareText`, `shareUri` and `shareFile` actions of each device, v74) both support GNOME Shell 51, but each works only with that extension installed. They wait for a later release; a command for either is listed only while its extension is active.
+
+Ground: `src/st/st-clipboard.h` (GNOME Shell 51.2) and `meta-selection.c` (Mutter 51.2); the D-Bus interface files of ddterm and GSConnect at those tags. No specification governs the scope: our own design.
 
 ## 11. Language mode
 
-Language mode lets you type a sentence and have a local model pick one of Kompas's own commands. It runs against Ollama on localhost, is off by default and arrives after v0.3.0. It confirms before it acts. It chooses only from the command modules in section 10 and cannot run an arbitrary command or shell string. It sends nothing off the machine, consistent with the non-goals in section 1.3.
+Language mode lets you type a sentence and have a local model pick one of Kompas's own commands. It runs against Ollama on localhost, is off by default and arrives after v0.4.0. It confirms before it acts. It chooses only from the command modules in section 10 and cannot run an arbitrary command or shell string. It sends nothing off the machine, consistent with the non-goals in section 1.3.
 
 Ground: No specification governs this: our own design.
 
@@ -557,7 +583,7 @@ Ground: the `needs` context and its `result` values in <https://docs.github.com/
 | v0.1.0 | Apps |
 | v0.2.0 | Open windows, search providers, actions (section 7), pick history ranking (section 8), configurable empty state, preferences window |
 | v0.3.0 | No new features: build limits on complexity and the refactors that keep the code within them |
-| v0.4.0 | Commands (section 10) |
+| v0.4.0 | Commands: dark style, caffeine, Wi-Fi, Bluetooth, airplane mode, and a web search row (section 10) |
 
 Language mode (section 11) follows v0.4.0 and has no release number yet.
 
