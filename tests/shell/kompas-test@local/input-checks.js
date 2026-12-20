@@ -240,6 +240,12 @@ async function activateThrows() {
     );
 }
 
+// A late provider group selects again and moves the hover anchor to the pointer, which can
+// swallow a motion still queued; the hover checks start once every provider answered.
+async function waitForProviders(target) {
+    await waitFor('every provider to answer', () => !target.searching);
+}
+
 function rowUnderPointer(target, x, y) {
     const actor = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
     return target.resultIds.findIndex((id) => rowFor(target, id).contains(actor));
@@ -249,6 +255,7 @@ function rowUnderPointer(target, x, y) {
 async function hoverSelectsRow() {
     await withOpenPopup(async (target) => {
         await searchFor(target, 'Kompas', APP_ID);
+        await waitForProviders(target);
         assert(target.resultIds.length > 3, listed(target));
         const scroll = findActor('kompas-results').vadjustment;
         const before = scroll.value;
@@ -267,6 +274,7 @@ async function hoverSelectsRow() {
 async function hoverNeedsMotion() {
     await withOpenPopup(async (target) => {
         await searchFor(target, 'Kompas', APP_ID);
+        await waitForProviders(target);
         await withPointer(async (pointer) => {
             const row = rowFor(target, target.resultIds[2]);
             await moveToCentre(pointer, rowFor(target, target.resultIds[0]));
@@ -284,6 +292,7 @@ async function hoverNeedsMotion() {
             // "Kompas P" lists other rows, so new row actors come to lie under the still pointer.
             target.setQuery('Kompas P');
             await waitFor('new rows for "Kompas P"', () => !target.resultIds.includes(APP_ID) && target.resultIds.length > 2);
+            await waitForProviders(target);
             await idle();
             await idle();
             const under = rowUnderPointer(target, x, y);
