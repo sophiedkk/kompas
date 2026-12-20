@@ -1,0 +1,273 @@
+import Atk from 'gi://Atk';
+import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
+import St from 'gi://St';
+
+import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
+
+import type { ActionId } from './lib/actions.js';
+import { splitRanges, type TextRange } from './lib/match.js';
+import type { ProviderGroup, ResultItem, ResultKind } from './result.js';
+
+// NOTE: focus-windows-symbolic ships in adwaita-icon-theme 51.0, the theme the shell falls back
+// to. Apps and provider results show none, as in the overview (docs/architecture.md section 5.2).
+function kindIconName(kind: ResultKind): string | null {
+    switch (kind) {
+        case 'window':
+            return 'focus-windows-symbolic';
+        case 'app':
+        case 'provider':
+            return null;
+    }
+}
+
+// 70% of full opacity; no specification governs this: our own design.
+const DESCRIPTION_OPACITY = 178;
+const FULL_OPACITY = 255;
+const DESCRIPTION_NAME = 'kompas-row-description';
+
+// NOTE: StSettings:high-contrast follows org.gnome.desktop.a11y.interface high-contrast
+// (st-settings.c, tag 51.2). In high contrast the shell shows descriptions in the full
+// foreground colour (.list-search-result-description in _search-results.scss, tag 51.2).
+export function descriptionOpacity(): number {
+    return St.Settings.get().high_contrast ? FULL_OPACITY : DESCRIPTION_OPACITY;
+}
+
+export function descriptionLabels(actor: Clutter.Actor): Clutter.Actor[] {
+    const own = actor.name === DESCRIPTION_NAME ? [actor] : [];
+    return [...own, ...actor.get_children().flatMap(descriptionLabels)];
+}
+
+// NOTE: Highlighter.highlight in js/misc/util.js (tag 51.2) escapes each piece with
+// GLib.markup_escape_text and wraps a match in <b>, so a name with < or & shows as written.
+function nameMarkup(name: string, highlights: readonly TextRange[]): string {
+    return splitRanges(name, highlights)
+        .map((piece) => {
+            const escaped = GLib.markup_escape_text(piece.text, -1);
+            return piece.matched ? `<b>${escaped}</b>` : escaped;
+        })
+        .join('');
+}
+
+// NOTE: clutter_text_set_markup (clutter-text.c, Mutter 51.2) stores the parsed text, so the
+// label's text stays the plain name; a row without a match keeps plain text.
+function nameLabel(item: ResultItem): St.Label {
+    const label = new St.Label({
+        text: item.name,
+        name: 'kompas-row-name',
+        style_class: 'kompas-row-name',
+    });
+    if (item.highlights.length > 0)
+        label.clutter_text.set_markup(nameMarkup(item.name, item.highlights));
+    return label;
+}
+
+function descriptionLabel(description: string | null): St.Label | null {
+    if (description === null || description === '') return null;
+    return new St.Label({
+        text: description,
+        name: DESCRIPTION_NAME,
+        style_class: 'kompas-row-description',
+        // NOTE: St CSS has no opacity property (st-theme-node.c, tag 51.2), and a
+        // fixed colour would ignore the theme, so the line is dimmed here.
+        opacity: descriptionOpacity(),
+    });
+}
+
+// NOTE: docs/architecture.md section 5.2: ProviderInfo in js/ui/search.js (tag 51.2) shows a
+// provider's app icon and appInfo.get_name(), with that name as its accessible name. ATK_ROLE_HEADING
+// is "a heading for content which follows it" (atk/atkobject.h, at-spi2-core 2.62.2).
+export function makeHeader(group: ProviderGroup): St.BoxLayout {
+    const header = new St.BoxLayout({
+        name: 'kompas-group-header',
+        style_class: 'kompas-group-header',
+        accessible_role: Atk.Role.HEADING,
+        accessible_name: group.name,
+        x_expand: true,
+    });
+    header.add_child(
+        new St.Icon({
+            name: 'kompas-group-icon',
+            style_class: 'kompas-group-icon',
+            gicon: group.gicon,
+            visible: group.gicon !== null,
+            y_align: Clutter.ActorAlign.CENTER,
+        }),
+    );
+    header.add_child(
+        new St.Label({
+            name: 'kompas-group-name',
+            style_class: 'kompas-group-name',
+            text: group.name,
+            y_align: Clutter.ActorAlign.CENTER,
+        }),
+    );
+    return header;
+}
+
+// NOTE: docs/architecture.md section 8.1: the overview's status text sits outside its result
+// list (SearchResultsView in js/ui/search.js, tag 51.2); this one is no row, so the keys skip
+// it. StLabel's accessible takes its text as its name (st-label.c, same tag).
+export function noResultsLabel(): St.Label {
+    return new St.Label({
+        text: _('No results'),
+        name: 'kompas-no-results',
+        style_class: 'kompas-no-results',
+        x_align: Clutter.ActorAlign.CENTER,
+        opacity: DESCRIPTION_OPACITY,
+        visible: false,
+    });
+}
+
+/** A row's content and the labels a screen reader names the row by. */
+interface RowContent {
+    readonly content: St.BoxLayout;
+    readonly kind: St.Icon;
+    readonly name: St.Label;
+    readonly description: St.Label | null;
+}
+
+// NOTE: ListSearchResult in js/ui/search.js (tag 51.2) names a row by its title label and
+// links its second line with DESCRIBED_BY, so a screen reader reads both.
+function labelRow(row: St.Widget, name: St.Label, description: St.Label | null): void {
+    row.label_actor = name;
+    if (description === null) return;
+    row.get_accessible().add_relationship(
+        Atk.RelationType.DESCRIBED_BY,
+        description.get_accessible(),
+    );
+}
+
+// A row named by something else, such as the action list's back button, keeps its text as
+// its description, so a screen reader still reads what the row shows.
+function describeRow(row: St.Widget, labels: readonly (St.Label | null)[]): void {
+    for (const label of labels) {
+        if (label === null) continue;
+        row.get_accessible().add_relationship(
+            Atk.RelationType.DESCRIBED_BY,
+            label.get_accessible(),
+        );
+    }
+}
+
+function actionLabel(action: ActionId): string {
+    switch (action) {
+        case 'open':
+            return _('Open');
+        case 'new-window':
+            return _('New Window');
+        case 'quit':
+            return _('Quit');
+        case 'switch':
+            return _('Switch');
+        case 'close':
+            return _('Close');
+        case 'show-in-files':
+            return _('Show in Files');
+        case 'copy-path':
+            return _('Copy Path');
+        case 'paste':
+            return _('Paste');
+        case 'copy':
+            return _('Copy');
+    }
+}
+
+function rowContent(item: ResultItem): RowContent {
+    const content = new St.BoxLayout({
+        name: 'kompas-row-content',
+        style_class: 'kompas-row-content',
+        x_expand: true,
+    });
+    // NOTE: an StIcon without an icon has no child (st_icon_update, st-icon.c, tag 51.2), and
+    // the stylesheet's `width` fixes the column, so every row's icon and text line up.
+    const kind = new St.Icon({
+        name: 'kompas-row-kind',
+        style_class: 'kompas-row-kind',
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    const kindIcon = kindIconName(item.kind);
+    if (kindIcon !== null) kind.icon_name = kindIcon;
+    content.add_child(kind);
+    content.add_child(
+        new St.Icon({
+            gicon: item.gicon,
+            fallback_icon_name: 'application-x-executable',
+            name: 'kompas-row-icon',
+            style_class: 'kompas-row-icon',
+            y_align: Clutter.ActorAlign.CENTER,
+        }),
+    );
+    const text = new St.BoxLayout({
+        name: 'kompas-row-text',
+        style_class: 'kompas-row-text',
+        orientation: Clutter.Orientation.VERTICAL,
+        x_expand: true,
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    // NOTE: an St.Label ellipsizes at the end and does not wrap (st-label.c, tag 51.2),
+    // so each line stays one line.
+    const name = nameLabel(item);
+    text.add_child(name);
+    const description = descriptionLabel(item.description);
+    if (description !== null) text.add_child(description);
+    content.add_child(text);
+    return { content, kind, name, description };
+}
+
+/** A result row; the caller connects its `clicked` signal. */
+export function makeResultRow(item: ResultItem): St.Button {
+    const { content, name, description } = rowContent(item);
+    const row = new St.Button({
+        name: 'kompas-row',
+        style_class: 'popup-menu-item kompas-row',
+        can_focus: false,
+        track_hover: false,
+        x_expand: true,
+        button_mask: St.ButtonMask.PRIMARY | St.ButtonMask.SECONDARY,
+        child: content,
+    });
+    labelRow(row, name, description);
+    return row;
+}
+
+// NOTE: docs/architecture.md section 7.1: the header is the back button, its arrow in the
+// kind column so the text keeps its place. libadwaita 1.10 draws back as go-previous-symbolic,
+// a left arrow in adwaita-icon-theme 51.0; right to left, back points right (go-next).
+/** The action list's header and back button; the caller connects its `clicked` signal. */
+export function makeActionHeader(item: ResultItem, rtl: boolean): St.Button {
+    const { content, kind, name, description } = rowContent(item);
+    const header = new St.Button({
+        name: 'kompas-action-header',
+        style_class: 'popup-menu-item kompas-row kompas-action-header',
+        can_focus: false,
+        track_hover: false,
+        x_expand: true,
+        accessible_name: _('Back'),
+        child: content,
+    });
+    kind.icon_name = rtl ? 'go-next-symbolic' : 'go-previous-symbolic';
+    describeRow(header, [name, description]);
+    return header;
+}
+
+/** An action row; the caller connects its `clicked` signal. */
+export function makeActionRow(action: ActionId): St.Button {
+    const label = new St.Label({
+        text: actionLabel(action),
+        name: 'kompas-action-label',
+        style_class: 'kompas-action-label',
+        x_expand: true,
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    const row = new St.Button({
+        name: 'kompas-action-row',
+        style_class: 'popup-menu-item kompas-row kompas-action-row',
+        can_focus: false,
+        track_hover: false,
+        x_expand: true,
+        child: label,
+    });
+    labelRow(row, label, null);
+    return row;
+}
