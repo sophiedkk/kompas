@@ -55,9 +55,13 @@ export class PopupEntry {
         return this.actor.get_text();
     }
 
-    /** True when `actor` is the open menu or inside it, so the key focus is still Kompas's. */
-    menuHolds(actor: Clutter.Actor): boolean {
-        return this.#menu?.isOpen === true && this.#menu.actor.contains(actor);
+    /** True while the menu is open and `focus` is inside it or null, so the focus stays Kompas's. */
+    menuHolds(focus: Clutter.Actor | null): boolean {
+        if (this.#menu?.isOpen !== true) return false;
+        // NOTE: BoxPointer.close (js/ui/boxpointer.js, tag 51.2) hides the focused menu in an ease
+        // that _easeActor (js/ui/environment.js) ends at once without animations, so the focus is
+        // null before PopupMenu.close pops the menu's grab and popModal returns it to the entry.
+        return focus === null || this.#menu.actor.contains(focus);
     }
 
     // NOTE: js/ui/searchController.js (tag 51.2) sets the clear icon only while the entry

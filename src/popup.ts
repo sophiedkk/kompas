@@ -759,8 +759,8 @@ export class Popup {
 
     #onKeyFocusChanged(): void {
         const focus = global.stage.key_focus;
-        if (focus === null) this.close();
-        else if (!this.#root.contains(focus) && !this.#entry.menuHolds(focus)) this.close();
+        if (this.#entry.menuHolds(focus)) return;
+        if (focus === null || !this.#root.contains(focus)) this.close();
     }
 
     #onMonitorsChanged(): void {
