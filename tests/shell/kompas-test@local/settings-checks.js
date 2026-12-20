@@ -1,5 +1,5 @@
-// Checks for the settings of docs/architecture.md section 9 (max-results and the preferences
-// window) and for the popup following the system text size (section 5.2).
+// Checks for the settings of docs/architecture.md section 9 (max-results, the popup's size and
+// the preferences window) and for the popup following the system text size (section 5.2).
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -76,6 +76,28 @@ async function maxResults() {
         const cut = await localResults();
         assert(cut.length === 2, `max-results 2 lists ${cut.length}: ${cut.join(', ')}`);
     });
+}
+
+// Section 9.1: popup-width and list-rows apply the next time the popup opens: the box grows
+// with the width, and the list's max-height fits exactly list-rows rows.
+async function popupSizeSettings() {
+    const [normalWidth, rowHeight] = await withOpenPopup(async (target) => {
+        await searchFor(target, LOCAL_QUERY, LOCAL_ID);
+        const row = rowFor(target, LOCAL_ID);
+        await waitFor('the row to be laid out', () => row.has_allocation());
+        return [boxWidth(), row.height];
+    });
+    assert(normalWidth > 0 && rowHeight > 0, `box ${normalWidth} px, row ${rowHeight} px at the defaults`);
+    await withSetting(settings(), 'popup-width', new GLib.Variant('u', 60), () =>
+        withSetting(settings(), 'list-rows', new GLib.Variant('u', 5), () =>
+            withOpenPopup(() => {
+                const width = boxWidth();
+                assert(Math.abs(width - normalWidth * 1.5) <= 1, `popup-width 60 gives ${width} px, 40 gave ${normalWidth} px`);
+                const maxHeight = findActor('kompas-results').get_theme_node().get_max_height();
+                assert(Math.abs(maxHeight - 5 * rowHeight) <= 1, `list-rows 5 gives a max-height of ${maxHeight} px for rows of ${rowHeight} px`);
+            }),
+        ),
+    );
 }
 
 function rightEdge(actor) {
@@ -252,6 +274,7 @@ async function prefsClash() {
 export const settingsChecks = [
     ['text-scaling', textScaling],
     ['max-results', maxResults],
+    ['popup-size-settings', popupSizeSettings],
     ['scrollbar-beside-rows', scrollbarBesideRows],
     ['prefs-clash', prefsClash],
     ['prefs-window', prefsWindow],

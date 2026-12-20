@@ -23,7 +23,7 @@ import {
 } from './lib/capture.js';
 import { EMPTY_STATE_KEY, type EmptyState, parseEmptyState } from './lib/empty-state.js';
 import { logLine } from './lib/log.js';
-import { MAX_RESULTS_KEY, TOGGLE_KEY } from './lib/settings.js';
+import { LIST_ROWS_KEY, MAX_RESULTS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { findClashLabels } from './lib/shortcut-check.js';
 import { prefsBindingSets } from './prefs-bindings.js';
 
@@ -270,6 +270,18 @@ export default class KompasPreferences extends ExtensionPreferences {
         maxRow.subtitle = _('Apps and windows listed for a search');
         settings.bind(MAX_RESULTS_KEY, maxRow, 'value', Gio.SettingsBindFlags.DEFAULT);
         resultsGroup.add(maxRow);
+
+        const widthRow = Adw.SpinRow.new_with_range(30, 80, 5);
+        widthRow.title = _('Popup width');
+        widthRow.subtitle = _('In units of the text size');
+        settings.bind(POPUP_WIDTH_KEY, widthRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        resultsGroup.add(widthRow);
+
+        const rowsRow = Adw.SpinRow.new_with_range(4, 20, 1);
+        rowsRow.title = _('List height');
+        rowsRow.subtitle = _('Results shown before the list scrolls');
+        settings.bind(LIST_ROWS_KEY, rowsRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        resultsGroup.add(rowsRow);
         page.add(resultsGroup);
 
         // eslint-disable-next-line @typescript-eslint/no-deprecated -- the host's window type
@@ -279,6 +291,8 @@ export default class KompasPreferences extends ExtensionPreferences {
             cancellable.cancel();
             for (const id of handlers) settings.disconnect(id);
             Gio.Settings.unbind(maxRow, 'value');
+            Gio.Settings.unbind(widthRow, 'value');
+            Gio.Settings.unbind(rowsRow, 'value');
             return false;
         });
         return Promise.resolve();
