@@ -27,6 +27,7 @@ import {
     tapKey,
     testWindow,
     waitFor,
+    waitForLayout,
     windowAppWindows,
     windowCleanup,
     windowResultId,
@@ -50,16 +51,21 @@ async function windowByAppName() {
     });
 }
 
-// Section 6.2: window and app rows carry different kind icons and the right line 2.
+// Section 5.2 and section 6.2: only the window row carries a kind icon, the app row's icon and text
+// start where the window row's do, and each row has the right line 2.
 async function rowLayout() {
     const { alpha } = await requireTestWindows();
     await withOpenPopup(async (target) => {
         await searchFor(target, 'Kompas Window', windowResultId(alpha));
         await searchFor(target, 'Kompas Window', WINDOW_APP_ID);
+        await waitForLayout(target, [windowResultId(alpha), WINDOW_APP_ID]);
         const window = rowParts(target, windowResultId(alpha));
         const app = rowParts(target, WINDOW_APP_ID);
-        assert(window.kind !== null && app.kind !== null, `kind icons: window ${window.kind}, app ${app.kind}`);
-        assert(window.kind !== app.kind, `window and app rows share the kind icon ${window.kind}`);
+        assert(window.kind === 'focus-windows-symbolic', `window row kind icon: ${window.kind}`);
+        assert(app.kind === null, `app row kind icon: ${app.kind}`);
+        assert(window.kindWidth > 0 && window.kindWidth === app.kindWidth, `kind column width: window ${window.kindWidth}, app ${app.kindWidth}`);
+        assert(window.iconX !== null && window.iconX === app.iconX, `icon x: window ${window.iconX}, app ${app.iconX}`);
+        assert(window.textX !== null && window.textX === app.textX, `text x: window ${window.textX}, app ${app.textX}`);
         assert(window.description === 'Kompas Window App', `window row line 2: ${window.description}`);
         // The window app's desktop file has no Comment, so its row has one line.
         assert(app.description === null, `app row without a comment has line 2: ${app.description}`);

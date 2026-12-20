@@ -28,8 +28,10 @@ import {
     tapKey,
     waitFor,
     windowResultId,
+    withCopiedMessage,
     withKeyboard,
     withOpenPopup,
+    withoutOsd,
 } from './helpers.js';
 
 const PASTE_ENTRY_APP = 'local.kompas.PasteEntry.desktop';
@@ -160,39 +162,42 @@ async function pasteThroughKompas(window, arrived) {
     });
 }
 
-// Section 7.2: Ctrl+V into a Gtk 4 text field, without an ActivateResult call.
+// Section 7.2: Ctrl+V into a Gtk 4 text field, without an ActivateResult call or an OSD.
 async function pasteGtkEntry() {
     clearPasteEntryFile();
     await withPasteTarget(PASTE_ENTRY_APP, async (window) => {
-        await pasteThroughKompas(window, () => arrives(PASTE_ENTRY_FILE, '', CLIP_TEXT));
+        await withoutOsd(() => pasteThroughKompas(window, () => arrives(PASTE_ENTRY_FILE, '', CLIP_TEXT)));
         assert(testProviders.fast.activated.length === 0, 'paste back called ActivateResult');
     });
 }
 
 // Section 7.2: the terminal rule reads the TerminalEmulator category of the window's app;
-// Ctrl+V would deliver 0x16 instead of the text (paste-terminal-ctrl-v).
+// Ctrl+V would deliver 0x16 instead of the text (paste-terminal-ctrl-v). A paste shows no OSD.
 async function pasteTerminal() {
     await withPasteTarget(PASTE_TERMINAL_APP, async (window) => {
         const app = Shell.WindowTracker.get_default().get_window_app(window);
         const categories = app?.get_app_info()?.get_categories() ?? '';
         assert(categories.split(';').includes('TerminalEmulator'), `the terminal window's app ${app?.get_id()} has the categories ${categories}`);
         const before = readText(PASTE_TERMINAL_FILE);
-        await pasteThroughKompas(window, () => arrives(PASTE_TERMINAL_FILE, before, CLIP_TEXT));
+        await withoutOsd(() => pasteThroughKompas(window, () => arrives(PASTE_TERMINAL_FILE, before, CLIP_TEXT)));
     });
 }
 
 // Section 7.2: a seat with no keyboard of its own gains one only through Kompas's device, and
-// a client may bind it after the keys arrive, so Kompas leaves the text on the clipboard.
+// a client may bind it after the keys arrive, so Kompas leaves the text on the clipboard and
+// says so in an OSD.
 async function pasteNoSeatKeyboard() {
     clearPasteEntryFile();
     await withPasteTarget(PASTE_ENTRY_APP, async (window) => {
         await waitFor('no keyboard on the seat', () => !hasSeatKeyboard());
         resetTestProviders();
         const before = kompasLogLines('the seat had no keyboard of its own');
-        await overWindowWithClip(window, (target) => {
-            rowFor(target, CLIP_RESULT).emit('clicked', 1);
-            assert(!target.isOpen, 'popup is still open after activating a result');
-        });
+        await withCopiedMessage(CLIP_TEXT, () =>
+            overWindowWithClip(window, (target) => {
+                rowFor(target, CLIP_RESULT).emit('clicked', 1);
+                assert(!target.isOpen, 'popup is still open after activating a result');
+            }),
+        );
         await waitFor('a Kompas log line for the seat without a keyboard', () => kompasLogLines('the seat had no keyboard of its own') > before);
         assert(kompasLogLines(CLIP_TEXT) === 0, 'a Kompas log line carries the clipboard text');
         await clipboardHolds(CLIP_TEXT);
@@ -202,7 +207,7 @@ async function pasteNoSeatKeyboard() {
 }
 
 // Section 7.2: the window closes while the popup is open: Kompas sends no keys, leaves the
-// text on the clipboard and logs the reason without the text.
+// text on the clipboard, says so in an OSD and logs the reason without the text.
 async function pasteFallback() {
     clearPasteEntryFile();
     const before = kompasLogLines(PASTE_FALLBACK_LINE);
@@ -211,12 +216,14 @@ async function pasteFallback() {
     await withSeatKeyboard(() =>
         withPasteTarget(PASTE_ENTRY_APP, async (window) => {
             resetTestProviders();
-            await overWindowWithClip(window, async (target) => {
-                window.kill();
-                await waitFor('the paste entry window to close', () => !global.display.list_all_windows().includes(window), CLIENT_LIMIT_MS);
-                rowFor(target, CLIP_RESULT).emit('clicked', 1);
-                assert(!target.isOpen, 'popup is still open after activating a result');
-            });
+            await withCopiedMessage(CLIP_TEXT, () =>
+                overWindowWithClip(window, async (target) => {
+                    window.kill();
+                    await waitFor('the paste entry window to close', () => !global.display.list_all_windows().includes(window), CLIENT_LIMIT_MS);
+                    rowFor(target, CLIP_RESULT).emit('clicked', 1);
+                    assert(!target.isOpen, 'popup is still open after activating a result');
+                }),
+            );
             await waitFor('a Kompas log line for the paste fallback', () => kompasLogLines(PASTE_FALLBACK_LINE) > before);
             await clipboardHolds(CLIP_TEXT);
             assert(kompasLogLines(CLIP_TEXT) === 0, 'a Kompas log line carries the clipboard text');

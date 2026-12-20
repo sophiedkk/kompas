@@ -8,6 +8,7 @@ import { type ActionId, actionsFor } from '../lib/actions.js';
 import { loggableId } from '../lib/contain.js';
 import { logLine } from '../lib/log.js';
 import type { ResultGroup } from '../lib/selection.js';
+import { matchRanges } from '../lib/match.js';
 import {
     chooseProviders,
     isSubsearch,
@@ -470,6 +471,9 @@ export class ProviderSource {
             kind: 'provider',
             name: meta.name,
             group: provider.group,
+            // NOTE: docs/architecture.md section 5.2: a provider matches names its own way, so
+            // the row bolds the terms as one query. No specification governs this: our own design.
+            highlights: matchRanges(meta.name, terms.join(' ')),
             description: meta.description,
             gicon,
             actions,

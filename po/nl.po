@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
-"PO-Revision-Date: 2026-12-19 12:00+0100\n"
+"PO-Revision-Date: 2026-12-20 11:00+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
 "Language: nl\n"
@@ -11,6 +11,10 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/paste-back.ts
+msgid "Copied to clipboard"
+msgstr "Gekopieerd naar klembord"
 
 #: src/popup.ts
 msgid "Open"

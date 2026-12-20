@@ -97,6 +97,11 @@ export const CLIP_TEXT = 'Invented 12.75';
 export const LATE_TERM = 'kompas test app';
 export const LATE_ID = 'late-one';
 
+// The row name bolds the query and shows markup characters as written (section 5.2).
+export const MARKUP_TERM = 'kompasmarkup';
+export const MARKUP_ID = 'markup-one';
+export const MARKUP_NAME = 'Invented <b> & Kompasmarkup notes';
+
 // The Files actions (docs/architecture.md section 7.1) need URI ids. The failing one makes the
 // fake file manager refuse ShowItems.
 export const FILES_TERM = 'kompasfiles';
@@ -112,9 +117,14 @@ export const testProviders = {
             [PROVIDER_TERM, ['probe-one', 'probe-two']],
             [CLIP_TERM, [CLIP_ID]],
             [LATE_TERM, [LATE_ID]],
+            [MARKUP_TERM, [MARKUP_ID]],
         ],
         false,
-        (id) => (id === CLIP_ID ? { clipboardText: new GLib.Variant('s', CLIP_TEXT) } : {}),
+        (id) => {
+            if (id === CLIP_ID) return { clipboardText: new GLib.Variant('s', CLIP_TEXT) };
+            if (id === MARKUP_ID) return { name: new GLib.Variant('s', MARKUP_NAME) };
+            return {};
+        },
     ),
     slow: makeProvider([[PROVIDER_TERM, ['slow-one']]], true),
     files: makeProvider([[FILES_TERM, [FILES_URI, FILES_TRASH_URI, FILES_FAIL_URI]]], false),

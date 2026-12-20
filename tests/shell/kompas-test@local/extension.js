@@ -10,8 +10,10 @@ import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { actionChecks } from './action-checks.js';
+import { entryChecks } from './entry-checks.js';
 import { startTestProviders } from './fake-providers.js';
 import { describe, kompas, say, waitFor } from './helpers.js';
+import { highlightChecks } from './highlight-checks.js';
 import { historyChecks } from './history-checks.js';
 import { inputChecks } from './input-checks.js';
 import { lifecycleChecks } from './lifecycle-checks.js';
@@ -19,15 +21,19 @@ import { pasteChecks } from './paste-checks.js';
 import { providerChecks } from './provider-checks.js';
 import { screenshotChecks } from './screenshot-checks.js';
 import { settingsChecks } from './settings-checks.js';
+import { styleChecks } from './style-checks.js';
 import { windowChecks } from './window-checks.js';
 
 const CHECKS = [
     ...lifecycleChecks,
     ...inputChecks,
+    ...entryChecks,
     ...windowChecks,
     ...providerChecks,
+    ...highlightChecks,
     ...historyChecks,
     ...settingsChecks,
+    ...styleChecks,
     ...actionChecks,
     ...pasteChecks,
     ...screenshotChecks,
