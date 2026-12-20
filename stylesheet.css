@@ -72,14 +72,17 @@
 
 /* A provider group's header above its rows (docs/architecture.md section 5.2): its app icon and
    name in bold at 1.1em, between a result's name (1em) and the entry (1.15em). The 1em side padding lines the icon up with the rows' kind
-   icons, and 1em of space above a later group sets it apart from the group above. */
+   icons, and 1em of space above a header sets it apart from the rows above. The list's first
+   child has none. NOTE: St sets the first-child pseudo-class on a widget's first visible child
+   (st_widget_update_child_styles in st-widget.c, GNOME Shell 51.2). */
 .kompas-group-header {
     padding: 0.6em 1em 0.2em;
     spacing: 0.5em;
+    margin-top: 1em;
 }
 
-.kompas-group-header.kompas-group-after {
-    margin-top: 1em;
+.kompas-group-header:first-child {
+    margin-top: 0;
 }
 
 .kompas-group-icon {

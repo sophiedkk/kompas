@@ -20,27 +20,61 @@ import {
     portalAppBindings,
     schemaBindings,
 } from './shortcut-sources.js';
+import { SignalTracker } from './signal-tracker.js';
+
+/** What `KompasExtension` needs of a watcher: its bindings now, and an end to its signals. */
+export interface ShortcutWatcher {
+    bindings(): Binding[];
+    destroy(): void;
+}
+
+/**
+ * The child settings a watcher reopens, with a tracker for their signals alone
+ * (docs/architecture.md section 4.3), so a reopen disconnects only them.
+ */
+class ChildSettings {
+    readonly #tracker = new SignalTracker();
+    #opened: Opened[] = [];
+
+    get opened(): readonly Opened[] {
+        return this.#opened;
+    }
+
+    replace(
+        opened: Opened[],
+        signal: 'changed' | 'changed::shortcuts',
+        onChange: () => void,
+    ): void {
+        this.clear();
+        this.#opened = opened;
+        for (const { settings } of opened) {
+            this.#tracker.connect(settings, signal, () => {
+                onChange();
+            });
+        }
+    }
+
+    clear(): void {
+        this.#tracker.disconnectAll();
+        this.#opened = [];
+    }
+}
 
 /** GNOME's own keybindings and custom shortcuts, read only (docs/architecture.md section 5.4). */
 export class GnomeShortcuts {
     readonly #onChange: () => void;
-    // A plain object is the signal tracker (docs/architecture.md section 4.3).
-    readonly #tracker = {};
+    readonly #tracker = new SignalTracker();
     readonly #schemas: Opened[] = [];
-    #custom: Opened[] = [];
+    readonly #custom = new ChildSettings();
 
     constructor(onChange: () => void) {
         this.#onChange = onChange;
         for (const opened of openGnomeSchemas()) {
             const { name: id, settings } = opened;
             this.#schemas.push(opened);
-            settings.connectObject(
-                'changed',
-                (_settings: Gio.Settings, key: string) => {
-                    this.#changed(id, key);
-                },
-                this.#tracker,
-            );
+            this.#tracker.connect(settings, 'changed', (_settings, key) => {
+                this.#changed(id, key);
+            });
         }
         this.#openCustom();
     }
@@ -50,15 +84,14 @@ export class GnomeShortcuts {
         // and the bindings carry no label.
         return [
             ...this.#schemas.flatMap((opened) => schemaBindings(opened, false)),
-            ...this.#custom.map((opened) => customBinding(opened, false)),
+            ...this.#custom.opened.map((opened) => customBinding(opened, false)),
         ];
     }
 
     destroy(): void {
-        for (const { settings } of [...this.#schemas, ...this.#custom])
-            settings.disconnectObject(this.#tracker);
+        this.#tracker.disconnectAll();
+        this.#custom.clear();
         this.#schemas.length = 0;
-        this.#custom = [];
     }
 
     #changed(id: string, key: string): void {
@@ -67,20 +100,12 @@ export class GnomeShortcuts {
     }
 
     #openCustom(): void {
-        for (const { settings } of this.#custom) settings.disconnectObject(this.#tracker);
-        this.#custom = [];
         const mediaKeys = this.#schemas.find((opened) => opened.name === MEDIA_KEYS)?.settings;
-        if (mediaKeys === undefined) return;
-        this.#custom = openCustomShortcuts(mediaKeys);
-        for (const { settings } of this.#custom) {
-            settings.connectObject(
-                'changed',
-                () => {
-                    this.#onChange();
-                },
-                this.#tracker,
-            );
-        }
+        this.#custom.replace(
+            mediaKeys === undefined ? [] : openCustomShortcuts(mediaKeys),
+            'changed',
+            this.#onChange,
+        );
     }
 }
 
@@ -90,49 +115,37 @@ export class GnomeShortcuts {
  */
 export class PortalShortcuts {
     readonly #onChange: () => void;
-    // A plain object is the signal tracker (docs/architecture.md section 4.3).
-    readonly #tracker = {};
+    readonly #tracker = new SignalTracker();
     readonly #list: Gio.Settings | null;
-    #apps: Opened[] = [];
+    readonly #apps = new ChildSettings();
 
     constructor(onChange: () => void) {
         this.#onChange = onChange;
         this.#list = openSchema(PORTAL_SCHEMA);
-        this.#list?.connectObject(
-            'changed::applications',
-            () => {
+        if (this.#list !== null) {
+            this.#tracker.connect(this.#list, 'changed::applications', () => {
                 this.#openApps();
                 this.#onChange();
-            },
-            this.#tracker,
-        );
+            });
+        }
         this.#openApps();
     }
 
     bindings(): Binding[] {
-        return this.#apps.flatMap((opened) => portalAppBindings(opened, false));
+        return this.#apps.opened.flatMap((opened) => portalAppBindings(opened, false));
     }
 
     destroy(): void {
-        this.#list?.disconnectObject(this.#tracker);
-        for (const { settings } of this.#apps) settings.disconnectObject(this.#tracker);
-        this.#apps = [];
+        this.#tracker.disconnectAll();
+        this.#apps.clear();
     }
 
     #openApps(): void {
-        for (const { settings } of this.#apps) settings.disconnectObject(this.#tracker);
-        this.#apps = [];
-        if (this.#list === null) return;
-        this.#apps = openPortalApps(this.#list);
-        for (const { settings } of this.#apps) {
-            settings.connectObject(
-                'changed::shortcuts',
-                () => {
-                    this.#onChange();
-                },
-                this.#tracker,
-            );
-        }
+        this.#apps.replace(
+            this.#list === null ? [] : openPortalApps(this.#list),
+            'changed::shortcuts',
+            this.#onChange,
+        );
     }
 }
 
@@ -143,8 +156,7 @@ export class PortalShortcuts {
 export class ExtensionShortcuts {
     readonly #ownUuid: string;
     readonly #onChange: () => void;
-    // A plain object is the signal tracker (docs/architecture.md section 4.3).
-    readonly #tracker = {};
+    readonly #tracker = new SignalTracker();
     #opened = new Map<string, Gio.Settings>();
     // Each extension whose schema cannot be read is logged once per enable.
     readonly #unreadable = new Set<string>();
@@ -154,14 +166,10 @@ export class ExtensionShortcuts {
         this.#onChange = onChange;
         // NOTE: js/ui/extensionSystem.js (tag 51.2) emits extension-state-changed on every
         // state change of any extension, so a scan on it sees each enable and disable.
-        Main.extensionManager.connectObject(
-            'extension-state-changed',
-            () => {
-                this.#scan();
-                this.#onChange();
-            },
-            this.#tracker,
-        );
+        this.#tracker.connectToEmitter(Main.extensionManager, 'extension-state-changed', () => {
+            this.#scan();
+            this.#onChange();
+        });
         this.#scan();
     }
 
@@ -170,7 +178,7 @@ export class ExtensionShortcuts {
     }
 
     destroy(): void {
-        Main.extensionManager.disconnectObject(this.#tracker);
+        this.#tracker.disconnectAll();
         this.#opened.clear();
         this.#unreadable.clear();
     }
