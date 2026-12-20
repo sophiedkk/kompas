@@ -5,12 +5,17 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
     ALPHA_TITLE,
     APP_ID,
     BETA_TITLE,
+    KOMPAS_UUID,
+    assert,
     findActor,
+    kompas,
     requireTestWindows,
     searchFor,
     testWindow,
@@ -76,11 +81,44 @@ async function setAnimations(enabled) {
 }
 
 // Section 13.2: the popup in the dark and the light style, on results of both kinds.
+const HISTORY_PATH = GLib.build_filenamev([GLib.get_user_data_dir(), 'kompas', 'history.json']);
+
+// Runs `between` while Kompas is disabled, then enables Kompas again.
+async function restartKompas(between) {
+    assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
+    try {
+        await waitFor('Kompas to become inactive', () => kompas().state === ExtensionState.INACTIVE);
+        between();
+    } finally {
+        Main.extensionManager.enableExtension(KOMPAS_UUID);
+        await waitFor('Kompas to become active again', () => kompas().state === ExtensionState.ACTIVE);
+    }
+}
+
+// Kompas reads its pick history on enable (docs/architecture.md section 8.2), and earlier checks
+// pick test apps under "Kompas", which pushes a test window past the last row. The shots show a
+// fresh install, so Kompas restarts with the file set aside, and the file comes back afterwards.
+async function withEmptyHistory(callback) {
+    const file = Gio.File.new_for_path(HISTORY_PATH);
+    const aside = Gio.File.new_for_path(`${HISTORY_PATH}.screenshots`);
+    const had = file.query_exists(null);
+    await restartKompas(() => {
+        if (had) file.move(aside, Gio.FileCopyFlags.OVERWRITE, null, null);
+    });
+    try {
+        await callback();
+    } finally {
+        await restartKompas(() => {
+            if (had) aside.move(file, Gio.FileCopyFlags.OVERWRITE, null, null);
+        });
+    }
+}
+
 async function screenshots() {
     await requireTestWindows();
     await setAnimations(false);
     try {
-        await withOpenPopup(async (target) => {
+        await withEmptyHistory(() => withOpenPopup(async (target) => {
             // "Kompas" lists both test windows and the test apps, with and without a comment.
             // More apps match than max-results lists, so the window app itself may be cut off.
             await searchFor(target, 'Kompas', APP_ID);
@@ -96,7 +134,7 @@ async function screenshots() {
                 await waitFor('the popup to be laid out', () => box.has_allocation());
                 await saveScreenshot(box, name);
             }
-        });
+        }));
     } finally {
         await setColorScheme('default');
         await setAnimations(true);

@@ -6,6 +6,7 @@ import Clutter from 'gi://Clutter';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 
 import {
     BROKEN_ERROR,
@@ -58,9 +59,17 @@ const SLOW_NAME = 'Kompas Launch App';
 const FAST_ID = providerResultId(FAST_PROVIDER, 'probe-one');
 const SLOW_ID = providerResultId(SLOW_PROVIDER, 'slow-one');
 
+function headerName(header) {
+    return childNamed(header, 'kompas-group-name')?.text;
+}
+
+function headerNames() {
+    return findActors('kompas-group-header').map(headerName).join(', ');
+}
+
 function groupHeader(name) {
-    const header = findActors('kompas-group-header').find((actor) => actor.text === name);
-    assert(header, `no ${name} header: [${findActors('kompas-group-header').map((actor) => actor.text).join(', ')}]`);
+    const header = findActors('kompas-group-header').find((actor) => headerName(actor) === name);
+    assert(header, `no ${name} header: [${headerNames()}]`);
     return header;
 }
 
@@ -269,7 +278,7 @@ async function noResultsNotForLateResult() {
 async function providerGroupHeaders() {
     await withProviderQuery('kompasprobe', async (target) => {
         await showBothGroups(target);
-        const texts = findActors('kompas-group-header').map((actor) => actor.text).join(', ');
+        const texts = headerNames();
         assert(texts === `${SLOW_NAME}, ${FAST_NAME}`, `group headers: [${texts}]`);
         for (const [name, id] of [[SLOW_NAME, SLOW_ID], [FAST_NAME, FAST_ID]]) {
             assert(rowFor(target, id).get_previous_sibling() === groupHeader(name), `the ${name} header is not right above ${id}`);
@@ -290,29 +299,43 @@ async function providerHeaderAfterApps() {
     });
 }
 
-// Section 5.2: a line in the theme's separator colour sits right above each provider header,
-// except above the list's first group; it is not reactive and reads as a separator.
-async function providerGroupLines() {
+// Section 5.2: space sets each provider group apart from the group above it, so the list's
+// first group has none; no separator line is drawn.
+async function providerGroupSpace() {
     await withProviderQuery('kompasprobe', async (target) => {
         await showBothGroups(target);
         const [first, second] = [groupHeader(SLOW_NAME), groupHeader(FAST_NAME)];
+        await waitFor('the headers to be laid out', () => first.has_allocation() && second.has_allocation());
         assert(first.get_previous_sibling() === null, `the first group has ${first.get_previous_sibling()?.name} above its header`);
-        const line = second.get_previous_sibling();
-        assert(line?.name === 'kompas-group-line', `above the ${FAST_NAME} header is ${line?.name}`);
-        await waitFor('the line to be laid out', () => line.has_allocation() && line.child.height > 0);
-        assert(!line.reactive && !line.child.reactive, 'the group line is reactive');
-        const colour = line.child.get_theme_node().get_background_color();
-        assert(colour.alpha > 0, 'the group line has no colour from the theme');
-        const role = line.get_accessible().get_role();
-        assert(role === Atk.Role.SEPARATOR, `group line role: ${Atk.role_get_name(role)}`);
+        assert(second.get_previous_sibling() === rowFor(target, SLOW_ID), `above the ${FAST_NAME} header is ${second.get_previous_sibling()?.name}`);
+        const [firstTop, secondTop] = [first, second].map((header) => header.get_theme_node().get_margin(St.Side.TOP));
+        assert(firstTop === 0, `the first header has ${firstTop}px of space above it`);
+        assert(secondTop > 0, `the ${FAST_NAME} header has no space above it`);
+        assert(findActors('kompas-group-line').length === 0, 'a group line is drawn');
     });
     await withOpenPopup(async (target) => {
         await searchFor(target, LATE_TERM, APP_ID);
         const lateId = providerResultId(FAST_PROVIDER, LATE_ID);
         await waitFor('the fast provider group', () => target.resultIds.includes(lateId));
-        const lines = findActors('kompas-group-line');
-        assert(lines.length === 1, `${lines.length} group lines after the app group`);
-        assert(lines[0].get_next_sibling() === groupHeader(FAST_NAME), 'the line is not right above the provider header');
+        const header = groupHeader(FAST_NAME);
+        await waitFor('the header to be laid out', () => header.has_allocation());
+        const top = header.get_theme_node().get_margin(St.Side.TOP);
+        assert(top > 0, 'the provider header after the app group has no space above it');
+    });
+}
+
+// Section 5.2: a header shows its provider's app icon before the name, and hides the icon of an
+// app without one, as the fast test app has an Icon key and the launch app has none.
+async function providerGroupIcon() {
+    await withProviderQuery('kompasprobe', async (target) => {
+        await showBothGroups(target);
+        const expected = Gio.DesktopAppInfo.new(FAST_PROVIDER).get_icon();
+        assert(expected !== null, `${FAST_PROVIDER} has no icon to show`);
+        const icon = childNamed(groupHeader(FAST_NAME), 'kompas-group-icon');
+        assert(icon?.visible && icon.gicon?.equal(expected), `the ${FAST_NAME} header shows ${icon?.gicon}, not ${expected}`);
+        assert(icon.get_next_sibling() === childNamed(groupHeader(FAST_NAME), 'kompas-group-name'), 'the icon is not before the name');
+        const none = childNamed(groupHeader(SLOW_NAME), 'kompas-group-icon');
+        assert(none && !none.visible, `the ${SLOW_NAME} header shows an icon its app does not have`);
     });
 }
 
@@ -406,7 +429,8 @@ export const providerChecks = [
     ['provider-not-running', providerNotRunning],
     ['late-results-keep-rows', lateResultsKeepRows],
     ['provider-group-headers', providerGroupHeaders],
-    ['provider-group-lines', providerGroupLines],
+    ['provider-group-space', providerGroupSpace],
+    ['provider-group-icon', providerGroupIcon],
     ['provider-header-after-apps', providerHeaderAfterApps],
     ['provider-header-accessible', providerHeaderAccessible],
     ['provider-header-keys', providerHeaderKeys],
