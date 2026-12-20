@@ -230,7 +230,7 @@ function setClipboard(text: string): void {
     St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
 }
 
-// NOTE: docs/architecture.md section 7.1: a Files result offers Copy path only when its URI
+// NOTE: docs/architecture.md section 7.1: a Files result offers Copy Path only when its URI
 // has a local path; get_path() returns null for trash:/// and most remote URIs.
 function localPath(uri: string): string | null {
     return Gio.File.new_for_uri(uri).get_path();
