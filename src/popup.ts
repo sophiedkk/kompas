@@ -13,7 +13,7 @@ import { ctrlHeld, listKey } from './keys.js';
 import { makeFrame } from './popup-frame.js';
 import { RowList } from './row-list.js';
 import { contained, loggableId } from './lib/contain.js';
-import { logLine } from './lib/log.js';
+import { error, logLine } from './lib/log.js';
 import type { PopupSize } from './lib/size.js';
 import { type ProviderProgress, SETTLED, searching, showsNoResults } from './lib/search-status.js';
 import { keepSelection, moveSelection, unchangedPrefix } from './lib/selection.js';
@@ -337,9 +337,7 @@ export class Popup {
         this.#cancelDeferred();
         this.#deferred = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this.#deferred = 0;
-            contained(label, run, undefined, (message) => {
-                console.error(logLine(message));
-            });
+            contained(label, run, undefined, error);
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -438,9 +436,7 @@ export class Popup {
                 });
             },
             undefined,
-            (message) => {
-                console.error(logLine(message));
-            },
+            error,
         );
         // A session that pasted nothing sent no key, so its device goes at once.
         paster.end(unused);

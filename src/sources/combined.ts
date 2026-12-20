@@ -1,7 +1,7 @@
 import { type ActionId, recordsPick } from '../lib/actions.js';
 import { contained } from '../lib/contain.js';
 import { foldQuery, type History, promote } from '../lib/history.js';
-import { logLine } from '../lib/log.js';
+import { error } from '../lib/log.js';
 import { SETTLED } from '../lib/search-status.js';
 import { placeWindows } from '../lib/windows.js';
 import type { ActionContext, ResultItem, ResultSource, SearchResults } from '../result.js';
@@ -20,10 +20,6 @@ export interface PickRecorder {
 // each provider group, keyed by its app's desktop id, is one more.
 function groupOf(item: ResultItem): string {
     return item.group?.id ?? 'local';
-}
-
-function report(message: string): void {
-    console.error(logLine(message));
 }
 
 /** What a `CombinedSource` searches. `maxResults` returns the max-results setting, read on each search (section 9.1). */
@@ -75,7 +71,7 @@ export class CombinedSource implements ResultSource {
                         update(combine(late));
                     }),
                 { groups: [], progress: SETTLED },
-                report,
+                error,
             ),
         );
     }
@@ -87,7 +83,7 @@ export class CombinedSource implements ResultSource {
     // NOTE: docs/architecture.md section 8.4: a pick from the empty state is recorded under
     // the empty prefix, which moves it up the recent picks and applies to no typed query.
     #empty(): ResultItem[] {
-        return contained('empty state', () => this.#emptyState.items(), [], report).map((item) =>
+        return contained('empty state', () => this.#emptyState.items(), [], error).map((item) =>
             this.#recording('', item),
         );
     }
@@ -96,8 +92,8 @@ export class CombinedSource implements ResultSource {
         // NOTE: docs/architecture.md section 4.7: a source that throws is logged by name and
         // adds no results, so the other sources still fill the list. Section 8.1: history
         // promotes before the cut, so a picked result can rise from beyond the last row.
-        const apps = contained('apps search', () => this.#apps.search(query), [], report);
-        const windows = contained('windows search', () => this.#windows.search(query), [], report);
+        const apps = contained('apps search', () => this.#apps.search(query), [], error);
+        const windows = contained('windows search', () => this.#windows.search(query), [], error);
         return this.#rank(query, placeWindows(apps, windows, Infinity)).slice(
             0,
             this.#maxResults(),

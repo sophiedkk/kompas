@@ -6,7 +6,7 @@ import St from 'gi://St';
 import { dbusCall } from '../dbus.js';
 import { actionsFor, type ProviderAction } from '../lib/actions.js';
 import { loggableId } from '../lib/contain.js';
-import { logLine } from '../lib/log.js';
+import { error, logLine, warn } from '../lib/log.js';
 import { matchRanges } from '../lib/match.js';
 import {
     chooseProviders,
@@ -255,8 +255,8 @@ export class ProviderSource {
                 this.#delay = 0;
                 try {
                     this.#start();
-                } catch (error: unknown) {
-                    console.error(logLine(`search provider query failed: ${describeError(error)}`));
+                } catch (thrown: unknown) {
+                    error(`search provider query failed: ${describeError(thrown)}`);
                 }
                 // NOTE: docs/architecture.md section 8.1: with no provider to ask, or none
                 // left after a failed start, the query is settled now.
@@ -299,10 +299,8 @@ export class ProviderSource {
                 .then((outcome) => {
                     this.#settle(provider, outcome, cancellable);
                 })
-                .catch((error: unknown) => {
-                    console.error(
-                        logLine(`search provider ${provider.desktopId}: ${describeError(error)}`),
-                    );
+                .catch((thrown: unknown) => {
+                    error(`search provider ${provider.desktopId}: ${describeError(thrown)}`);
                 });
     }
 
@@ -355,13 +353,11 @@ export class ProviderSource {
             );
             this.#groups.set(provider, items);
             return 'answered';
-        } catch (error: unknown) {
-            if (cancellable.is_cancelled() || isCancelled(error) || isNotRunning(provider, error))
+        } catch (thrown: unknown) {
+            if (cancellable.is_cancelled() || isCancelled(thrown) || isNotRunning(provider, thrown))
                 return 'failed';
-            console.warn(
-                logLine(
-                    `search provider ${provider.desktopId}: ${method} failed: ${describeError(error)}`,
-                ),
+            warn(
+                `search provider ${provider.desktopId}: ${method} failed: ${describeError(thrown)}`,
             );
             return 'failed';
         }
@@ -417,12 +413,10 @@ export class ProviderSource {
                 global.get_current_time(),
             ]);
             const request = { method: 'ActivateResult', parameters, replyType: '()' };
-            call(provider, request, this.#lifetime).catch((error: unknown) => {
-                if (isCancelled(error)) return;
-                console.warn(
-                    logLine(
-                        `search provider ${provider.desktopId}: ActivateResult failed: ${describeError(error)}`,
-                    ),
+            call(provider, request, this.#lifetime).catch((thrown: unknown) => {
+                if (isCancelled(thrown)) return;
+                warn(
+                    `search provider ${provider.desktopId}: ActivateResult failed: ${describeError(thrown)}`,
                 );
             });
             if (clipboardText !== null) setClipboard(clipboardText);
@@ -448,12 +442,10 @@ export class ProviderSource {
                     if (clipboardText !== null) context.pasteBack(clipboardText);
                     return;
                 case 'show-in-files':
-                    showItems(meta.id, lifetime).catch((error: unknown) => {
-                        if (isCancelled(error)) return;
-                        console.warn(
-                            logLine(
-                                `${loggableId(id)}: Show in Files failed: ${describeError(error)}; opening instead`,
-                            ),
+                    showItems(meta.id, lifetime).catch((thrown: unknown) => {
+                        if (isCancelled(thrown)) return;
+                        warn(
+                            `${loggableId(id)}: Show in Files failed: ${describeError(thrown)}; opening instead`,
                         );
                         activateResult();
                     });
