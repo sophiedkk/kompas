@@ -1,10 +1,26 @@
 // Checks for the settings of docs/architecture.md section 9 (max-results and the preferences
 // window) and for the popup following the system text size (section 5.2).
 
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 
-import { KOMPAS_UUID, assert, findActor, kompas, searchFor, setFixtureState, settings, waitFor, withOpenPopup } from './helpers.js';
+import {
+    KOMPAS_UUID,
+    assert,
+    findActor,
+    kompas,
+    requireTestWindows,
+    rowFor,
+    searchFor,
+    selectedRow,
+    setFixtureState,
+    settings,
+    waitFor,
+    windowCleanup,
+    withOpenPopup,
+} from './helpers.js';
 
 const KOMPAS_NAME = 'Kompas';
 const PREFS_APP = 'org.gnome.Shell.Extensions';
@@ -60,6 +76,34 @@ async function maxResults() {
         const cut = await localResults();
         assert(cut.length === 2, `max-results 2 lists ${cut.length}: ${cut.join(', ')}`);
     });
+}
+
+function rightEdge(actor) {
+    const extents = actor.get_transformed_extents();
+    return extents.get_x() + extents.get_width();
+}
+
+// Section 5.2: while the list scrolls, the scroll bar sits beside the rows, not over them.
+// St keeps the bar as a child of the scroll view with no public getter (st-scroll-view.c).
+async function scrollbarBesideRows() {
+    await requireTestWindows();
+    try {
+        await withSetting(settings(), 'max-results', new GLib.Variant('u', 20), async () => {
+            await withOpenPopup(async (target) => {
+                await searchFor(target, LOCAL_QUERY, LOCAL_ID);
+                const scroll = findActor('kompas-results');
+                await waitFor('the list to scroll', () => scroll.vscrollbar_visible);
+                const bar = scroll.get_children().find((child) => child instanceof St.ScrollBar && child.orientation === Clutter.Orientation.VERTICAL);
+                assert(bar, 'the scroll view has no vertical scroll bar');
+                const row = rowFor(target, target.resultIds[selectedRow()]);
+                await waitFor('the bar and the row to be laid out', () => bar.has_allocation() && row.has_allocation() && bar.width > 0);
+                const barLeft = bar.get_transformed_extents().get_x();
+                assert(rightEdge(row) <= barLeft + 0.5, `the selected row ends at ${rightEdge(row)} px, under the bar at ${barLeft} px`);
+            });
+        });
+    } finally {
+        await windowCleanup();
+    }
 }
 
 function prefsWindows() {
@@ -208,6 +252,7 @@ async function prefsClash() {
 export const settingsChecks = [
     ['text-scaling', textScaling],
     ['max-results', maxResults],
+    ['scrollbar-beside-rows', scrollbarBesideRows],
     ['prefs-clash', prefsClash],
     ['prefs-window', prefsWindow],
 ];
