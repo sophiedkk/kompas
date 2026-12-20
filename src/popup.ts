@@ -335,12 +335,14 @@ export class Popup {
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
         });
+        // NOTE: docs/architecture.md section 5.2: without the overlay, st_scroll_view_allocate
+        // (st-scroll-view.c, tag 51.2) narrows the list by the bar, so the bar never covers a row.
         this.#scroll = new St.ScrollView({
             name: 'kompas-results',
             style_class: 'kompas-results',
             hscrollbar_policy: St.PolicyType.NEVER,
             vscrollbar_policy: St.PolicyType.AUTOMATIC,
-            overlay_scrollbars: true,
+            overlay_scrollbars: false,
             x_expand: true,
             visible: false,
             child: this.#list,
