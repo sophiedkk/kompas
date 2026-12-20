@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { keepSelection, moveSelection, unchangedPrefix } from '../src/lib/selection.js';
+import {
+    groupHeaders,
+    keepSelection,
+    moveSelection,
+    unchangedPrefix,
+} from '../src/lib/selection.js';
 
 describe('moveSelection', () => {
     it('moves down one row', () => {
@@ -74,5 +79,31 @@ describe('unchangedPrefix', () => {
 
     it('is the shorter length when one list starts the other', () => {
         expect(unchangedPrefix([a, b, c], [a, b])).toBe(2);
+    });
+});
+
+describe('groupHeaders', () => {
+    const notes = { id: 'local.invented.Notes.desktop', name: 'Invented Notes' };
+    const atlas = { id: 'local.invented.Atlas.desktop', name: 'Invented Atlas' };
+    const twin = { id: 'local.invented.Twin.desktop', name: 'Invented Notes' };
+
+    it('gives rows without a group no header', () => {
+        expect(groupHeaders([null, null])).toEqual([null, null]);
+    });
+
+    it('puts a header on the first row of a group after the local rows', () => {
+        expect(groupHeaders([null, notes, notes])).toEqual([null, 'Invented Notes', null]);
+    });
+
+    it('puts a header on the first row when a group comes first', () => {
+        expect(groupHeaders([atlas, notes])).toEqual(['Invented Atlas', 'Invented Notes']);
+    });
+
+    it('tells two groups of the same name apart by id', () => {
+        expect(groupHeaders([notes, twin])).toEqual(['Invented Notes', 'Invented Notes']);
+    });
+
+    it('gives an empty list no headers', () => {
+        expect(groupHeaders([])).toEqual([]);
     });
 });

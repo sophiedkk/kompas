@@ -20,7 +20,13 @@ import {
 import { type ActionId, chosenAction } from './lib/actions.js';
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
-import { keepSelection, moveSelection, unchangedPrefix } from './lib/selection.js';
+import {
+    groupHeaders,
+    keepSelection,
+    moveSelection,
+    type ResultGroup,
+    unchangedPrefix,
+} from './lib/selection.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
 
 /** What an action may ask of the popup while it runs. */
@@ -39,6 +45,8 @@ export interface ResultItem {
     /** The second line of the row, or null for a one-line row. */
     readonly description: string | null;
     readonly gicon: Gio.Icon | null;
+    /** The provider group the result belongs to, or null for an app or a window. */
+    readonly group: ResultGroup | null;
     /** The actions the result offers, the default first (docs/architecture.md section 7.1). */
     readonly actions: readonly ActionId[];
     activate(action: ActionId, context: ActionContext): void;
@@ -119,6 +127,19 @@ function descriptionLabel(description: string | null): St.Label | null {
         // NOTE: St CSS has no opacity property (st-theme-node.c, tag 51.2), and a
         // fixed colour would ignore the theme, so the line is dimmed here.
         opacity: DESCRIPTION_OPACITY,
+    });
+}
+
+// NOTE: docs/architecture.md section 5.2: ProviderInfo in js/ui/search.js (tag 51.2) names a
+// provider by appInfo.get_name(). ATK_ROLE_HEADING is "a heading for content which follows it"
+// (atk/atkobject.h, at-spi2-core 2.62.2), and an StLabel's accessible name is its text.
+function makeHeader(name: string): St.Label {
+    return new St.Label({
+        text: name,
+        name: 'kompas-group-header',
+        style_class: 'kompas-group-header',
+        accessible_role: Atk.Role.HEADING,
+        x_expand: true,
     });
 }
 
@@ -208,6 +229,8 @@ export class Popup {
     #items: readonly ResultItem[] = [];
     // The selectable rows the list shows: one per result, or one per action of #actionItem.
     #rows: St.Button[] = [];
+    // The group header right above each result row, or null; headers are never in #rows.
+    #headers: (St.Label | null)[] = [];
     #selected = -1;
     #mode: ListMode = 'results';
     #actionItem: ResultItem | null = null;
@@ -367,6 +390,7 @@ export class Popup {
         this.#root.destroy();
         this.#items = [];
         this.#rows = [];
+        this.#headers = [];
     }
 
     #place(): void {
@@ -421,20 +445,34 @@ export class Popup {
     }
 
     #render(items: readonly ResultItem[]): void {
-        this.#list.destroy_all_children();
-        this.#rows = [];
+        this.#clearList();
         this.#renderFrom(items, 0);
     }
 
+    #clearList(): void {
+        this.#list.destroy_all_children();
+        this.#rows = [];
+        this.#headers = [];
+    }
+
     // Rows before `keep` show the same items at the same place, so they stay: a click that is
-    // under way on one of them is not lost when late results arrive (section 8.1).
+    // under way on one of them is not lost when late results arrive (section 8.1). A header
+    // depends on its row and the row before it, so the headers before `keep` stay too.
     #renderFrom(items: readonly ResultItem[], keep: number): void {
         this.#rows[this.#selected]?.remove_style_pseudo_class('selected');
         for (const row of this.#rows.slice(keep)) row.destroy();
+        for (const header of this.#headers.slice(keep)) header?.destroy();
+        const names = groupHeaders(items.map((item) => item.group));
         const added = items.slice(keep).map((item, offset) => this.#makeRow(item, keep + offset));
-        for (const row of added) this.#list.add_child(row);
+        const headers = names.slice(keep).map((name) => (name === null ? null : makeHeader(name)));
+        added.forEach((row, offset) => {
+            const header = headers[offset] ?? null;
+            if (header !== null) this.#list.add_child(header);
+            this.#list.add_child(row);
+        });
         this.#items = items;
         this.#rows = [...this.#rows.slice(0, keep), ...added];
+        this.#headers = [...this.#headers.slice(0, keep), ...headers];
         this.#scroll.visible = this.#rows.length > 0;
         this.#selected = -1;
     }
@@ -447,7 +485,7 @@ export class Popup {
         if (item === undefined) return;
         this.#mode = 'actions';
         this.#actionItem = item;
-        this.#list.destroy_all_children();
+        this.#clearList();
         const { content, name, description } = this.#rowContent(item);
         const header = new St.Bin({
             name: 'kompas-action-header',

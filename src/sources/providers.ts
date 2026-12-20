@@ -7,6 +7,7 @@ import St from 'gi://St';
 import { type ActionId, actionsFor } from '../lib/actions.js';
 import { loggableId } from '../lib/contain.js';
 import { logLine } from '../lib/log.js';
+import type { ResultGroup } from '../lib/selection.js';
 import {
     chooseProviders,
     isSubsearch,
@@ -37,6 +38,7 @@ const CALL_TIMEOUT_MS = 5000;
 interface Provider extends ProviderFile {
     readonly name: string;
     readonly icon: Gio.Icon | null;
+    readonly group: ResultGroup;
 }
 
 interface Answer {
@@ -107,7 +109,15 @@ function discover(settings: Gio.Settings): Provider[] {
             if (file === null) continue;
             const app = lookupDesktopApp(file.desktopId);
             if (!app?.should_show()) continue;
-            found.push({ ...file, name: app.get_name(), icon: app.get_icon() });
+            // NOTE: ProviderInfo in js/ui/search.js (tag 51.2) labels a provider's results
+            // with appInfo.get_name(); Kompas shows the same name as the group header.
+            const name = app.get_name();
+            found.push({
+                ...file,
+                name,
+                icon: app.get_icon(),
+                group: { id: file.desktopId, name },
+            });
         }
     }
     return chooseProviders(
@@ -459,6 +469,7 @@ export class ProviderSource {
             id,
             kind: 'provider',
             name: meta.name,
+            group: provider.group,
             description: meta.description,
             gicon,
             actions,

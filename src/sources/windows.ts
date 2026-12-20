@@ -122,6 +122,7 @@ function toItem(entry: Entry): WindowItem {
         id: candidate.id,
         kind: 'window',
         name: candidate.title,
+        group: null,
         description: candidate.appName,
         appId: candidate.appId,
         gicon: entry.icon,

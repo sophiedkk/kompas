@@ -123,6 +123,7 @@ export class AppSource {
             id,
             kind: 'app',
             name,
+            group: null,
             description: entry?.description ?? null,
             gicon: entry?.icon ?? null,
             actions: actionsFor({ kind: 'app', running }),
