@@ -116,6 +116,8 @@ Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines
 - Every `Gio.Cancellable` is cancelled: the provider calls of section 6.3 (also on close) and the history read and write of section 8.2.
 - Every virtual input device (section 7.2) and extra `Gio.Settings` object (`org.gnome.shell` in section 5.7, `org.gnome.desktop.search-providers` in section 6.3) is dropped and its field set to null, after its signals are disconnected.
 
+`enable()` registers an undo for each resource as it creates it, in an `UndoList` (`src/lib/undo.ts`), and `disable()` runs the list newest first, so the order of `disable()` follows the order of `enable()`. An undo that throws is logged without user data and does not stop the rest. The same list releases the partial work when `enable()` throws (section 4.1).
+
 The order matters in three places. The shortcut goes first, so it cannot open a popup that is being destroyed. The popup goes before the paste-back module, because closing the popup ends its paste session (section 7.2). The history closes after everything that can record a pick (section 8.2). Otherwise the order is free.
 
 Ground: `Main.wm.addKeybinding` and `removeKeybinding` are in `js/ui/windowManager.js` (tag 51.2). `removeKeybinding` calls `allowKeybinding(name, Shell.ActionMode.NONE)` when the display removes the binding, so Kompas does not call `allowKeybinding` itself for a binding it added this way.
@@ -332,7 +334,7 @@ Ground: `AppMenu` (`_updateQuitItem` and its Quit action) in `js/ui/appMenu.js`,
 
 ### 7.2 Paste back
 
-Paste back is built: `PasteBack` in `src/paste-back.ts` runs it, and the plain module `src/lib/paste.ts` holds the terminal rule, the key steps, the order of sends and waits, and the log lines, with Vitest tests.
+Paste back is built: `PasteBack` in `src/paste-back.ts` runs it, and the plain module `src/lib/paste.ts` holds the terminal rule, the key steps, the order of sends and waits, and the log lines, and `src/lib/wait.ts` holds the time-limited wait (its timer and signal calls come from the adapter), all with Vitest tests.
 
 A provider result whose metadata has a non-empty `clipboardText` (Calculator and Characters give one) pastes that text into the window that had focus before the popup opened. Paste back is the default action of such a result, and Copy is its other action (section 7.1). Calculator's "Open in Calculator" result has no `clipboardText` and keeps Open.
 
