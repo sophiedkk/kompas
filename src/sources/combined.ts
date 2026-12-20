@@ -32,6 +32,16 @@ function report(message: string): void {
     console.error(logLine(message));
 }
 
+/** What a `CombinedSource` searches. `maxResults` returns the max-results setting, read on each search (section 9.1). */
+export interface CombinedSources {
+    readonly apps: AppSource;
+    readonly windows: WindowSource;
+    readonly providers: ProviderSource;
+    readonly picks: PickRecorder;
+    readonly emptyState: EmptyStateSource;
+    readonly maxResults: () => number;
+}
+
 /**
  * Apps with each matching window placed next to its app, then one group per search
  * provider, each group promoted by the pick history (docs/architecture.md section 8.1).
@@ -45,22 +55,13 @@ export class CombinedSource implements ResultSource {
     readonly #emptyState: EmptyStateSource;
     readonly #maxResults: () => number;
 
-    /** `maxResults` returns the max-results setting, read on each search (section 9.1). */
-    // eslint-disable-next-line max-params -- TODO(#104): the sources arrive as one options object
-    constructor(
-        apps: AppSource,
-        windows: WindowSource,
-        providers: ProviderSource,
-        picks: PickRecorder,
-        emptyState: EmptyStateSource,
-        maxResults: () => number,
-    ) {
-        this.#apps = apps;
-        this.#windows = windows;
-        this.#providers = providers;
-        this.#picks = picks;
-        this.#emptyState = emptyState;
-        this.#maxResults = maxResults;
+    constructor(sources: CombinedSources) {
+        this.#apps = sources.apps;
+        this.#windows = sources.windows;
+        this.#providers = sources.providers;
+        this.#picks = sources.picks;
+        this.#emptyState = sources.emptyState;
+        this.#maxResults = sources.maxResults;
     }
 
     search(query: string, update: (results: SearchResults) => void): SearchResults {

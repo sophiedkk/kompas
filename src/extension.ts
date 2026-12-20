@@ -12,6 +12,7 @@ import { HistoryStore } from './lib/history.js';
 import { logLine } from './lib/log.js';
 import { LIST_ROWS_KEY, MAX_RESULTS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { popupSize } from './lib/size.js';
+import { UndoList } from './lib/undo.js';
 import { PasteBack } from './paste-back.js';
 import { Popup } from './popup.js';
 import { ExtensionShortcuts, GnomeShortcuts, PortalShortcuts } from './shortcuts.js';
@@ -23,12 +24,9 @@ import { WindowSource } from './sources/windows.js';
 
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
-    #paster: PasteBack | null = null;
-    #apps: AppSource | null = null;
-    #providers: ProviderSource | null = null;
-    #history: HistoryStore | null = null;
-    #emptyState: EmptyStateSource | null = null;
-    #shortcutAdded = false;
+    readonly #undo = new UndoList((message) => {
+        console.error(logLine(message));
+    });
     #settings: Gio.Settings | null = null;
     #gnomeShortcuts: GnomeShortcuts | null = null;
     #extensionShortcuts: ExtensionShortcuts | null = null;
@@ -41,85 +39,140 @@ export default class KompasExtension extends Extension {
         return this.#popup;
     }
 
-    // eslint-disable-next-line max-lines-per-function -- TODO(#104): an undo list replaces the hand-written enable steps
     override enable(): void {
         // NOTE: _callExtensionEnable in js/ui/extensionSystem.js (tag 51.2) never calls
         // disable() after enable() throws, so enable() releases its own partial work.
         try {
-            this.#apps = new AppSource();
-            this.#providers = new ProviderSource();
-            const history = new HistoryStore(new GioHistoryFile(), {
-                warn: (message) => {
-                    console.warn(logLine(message));
-                },
-                error: (message) => {
-                    console.error(logLine(message));
-                },
-            });
-            this.#history = history;
-            // load() handles its own failures; this catch only keeps the promise handled.
-            history.load().catch(() => {
-                console.error(logLine('pick history: loading failed'));
-            });
-            const settings = this.getSettings();
-            this.#settings = settings;
-            const windows = new WindowSource();
-            const paster = new PasteBack();
-            this.#paster = paster;
-            this.#emptyState = new EmptyStateSource(settings, this.#apps, windows, history);
-            this.#popup = new Popup(
-                new CombinedSource(
-                    this.#apps,
-                    windows,
-                    this.#providers,
-                    history,
-                    this.#emptyState,
-                    () => settings.get_uint(MAX_RESULTS_KEY),
-                ),
-                paster,
-                () =>
-                    popupSize(settings.get_uint(POPUP_WIDTH_KEY), settings.get_uint(LIST_ROWS_KEY)),
-            );
-            // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
-            // close the open popup (js/ui/windowManager.js, tag 51.2).
-            const action = Main.wm.addKeybinding(
-                TOGGLE_KEY,
-                settings,
-                Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-                Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
-                () => {
-                    this.#popup?.toggle();
-                },
-            );
-            // NOTE: addKeybinding returns the guint of meta_display_add_keybinding
-            // (src/core/keybindings.c, Mutter 51.2), typed as a plain number.
-            const none: number = Meta.KeyBindingAction.NONE;
-            this.#shortcutAdded = action !== none;
-            if (!this.#shortcutAdded)
-                console.warn(
-                    logLine(`${TOGGLE_KEY} is already registered; running without a shortcut`),
-                );
-            this.#gnomeShortcuts = new GnomeShortcuts(() => {
-                this.#logClashes();
-            });
-            this.#extensionShortcuts = new ExtensionShortcuts(this.uuid, () => {
-                this.#logClashes();
-            });
-            this.#portalShortcuts = new PortalShortcuts(() => {
-                this.#logClashes();
-            });
-            settings.connectObject(
-                `changed::${TOGGLE_KEY}`,
-                () => {
-                    this.#logClashes();
-                },
-                this,
-            );
-            this.#logClashes();
+            this.#enableSteps();
         } catch (error) {
-            this.disable();
+            this.#undo.runAll();
             throw error;
         }
+    }
+
+    #enableSteps(): void {
+        const undo = this.#undo;
+        const apps = new AppSource();
+        undo.add('apps', () => {
+            apps.destroy();
+        });
+        const providers = new ProviderSource();
+        undo.add('providers', () => {
+            providers.destroy();
+        });
+        const history = this.#openHistory();
+        const settings = this.getSettings();
+        this.#settings = settings;
+        undo.add('settings', () => {
+            this.#settings = null;
+            this.#loggedClashes.clear();
+        });
+        const paster = new PasteBack();
+        undo.add('paste back', () => {
+            paster.destroy();
+        });
+        const windows = new WindowSource();
+        const emptyState = new EmptyStateSource(settings, apps, windows, history);
+        undo.add('empty state', () => {
+            emptyState.destroy();
+        });
+        const popup = new Popup(
+            new CombinedSource({
+                apps,
+                windows,
+                providers,
+                picks: history,
+                emptyState,
+                maxResults: () => settings.get_uint(MAX_RESULTS_KEY),
+            }),
+            paster,
+            () => popupSize(settings.get_uint(POPUP_WIDTH_KEY), settings.get_uint(LIST_ROWS_KEY)),
+        );
+        this.#popup = popup;
+        undo.add('popup', () => {
+            this.#popup = null;
+            popup.destroy();
+        });
+        this.#addShortcut(settings);
+        this.#watchClashes(settings);
+        this.#logClashes();
+    }
+
+    #openHistory(): HistoryStore {
+        const history = new HistoryStore(new GioHistoryFile(), {
+            warn: (message) => {
+                console.warn(logLine(message));
+            },
+            error: (message) => {
+                console.error(logLine(message));
+            },
+        });
+        // NOTE: docs/architecture.md section 8.2: closing cancels a pending write, which
+        // leaves the old file in place.
+        this.#undo.add('pick history', () => {
+            history.close();
+        });
+        // load() handles its own failures; this catch only keeps the promise handled.
+        history.load().catch(() => {
+            console.error(logLine('pick history: loading failed'));
+        });
+        return history;
+    }
+
+    #addShortcut(settings: Gio.Settings): void {
+        // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
+        // close the open popup (js/ui/windowManager.js, tag 51.2).
+        const action = Main.wm.addKeybinding(
+            TOGGLE_KEY,
+            settings,
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
+            () => {
+                this.#popup?.toggle();
+            },
+        );
+        // NOTE: addKeybinding returns the guint of meta_display_add_keybinding
+        // (src/core/keybindings.c, Mutter 51.2), typed as a plain number.
+        const none: number = Meta.KeyBindingAction.NONE;
+        // A name Kompas failed to register belongs to someone else, so it stays.
+        if (action === none) {
+            console.warn(
+                logLine(`${TOGGLE_KEY} is already registered; running without a shortcut`),
+            );
+            return;
+        }
+        this.#undo.add('shortcut', () => {
+            Main.wm.removeKeybinding(TOGGLE_KEY);
+        });
+    }
+
+    #watchClashes(settings: Gio.Settings): void {
+        const undo = this.#undo;
+        const check = (): void => {
+            this.#logClashes();
+        };
+        const gnome = new GnomeShortcuts(check);
+        this.#gnomeShortcuts = gnome;
+        undo.add('GNOME shortcuts', () => {
+            this.#gnomeShortcuts = null;
+            gnome.destroy();
+        });
+        const extensions = new ExtensionShortcuts(this.uuid, check);
+        this.#extensionShortcuts = extensions;
+        undo.add('extension shortcuts', () => {
+            this.#extensionShortcuts = null;
+            extensions.destroy();
+        });
+        const portal = new PortalShortcuts(check);
+        this.#portalShortcuts = portal;
+        undo.add('portal shortcuts', () => {
+            this.#portalShortcuts = null;
+            portal.destroy();
+        });
+        settings.connectObject(`changed::${TOGGLE_KEY}`, check, this);
+        undo.add('settings signal', () => {
+            settings.disconnectObject(this);
+        });
     }
 
     // NOTE: docs/architecture.md section 5.4: meta_display_grab_accelerator (keybindings.c,
@@ -143,32 +196,6 @@ export default class KompasExtension extends Extension {
     }
 
     override disable(): void {
-        // A name Kompas failed to register belongs to someone else, so it stays.
-        if (this.#shortcutAdded) Main.wm.removeKeybinding(TOGGLE_KEY);
-        this.#shortcutAdded = false;
-        this.#settings?.disconnectObject(this);
-        this.#settings = null;
-        this.#gnomeShortcuts?.destroy();
-        this.#gnomeShortcuts = null;
-        this.#extensionShortcuts?.destroy();
-        this.#extensionShortcuts = null;
-        this.#portalShortcuts?.destroy();
-        this.#portalShortcuts = null;
-        this.#loggedClashes.clear();
-        this.#popup?.destroy();
-        this.#popup = null;
-        // NOTE: docs/architecture.md section 7.2: after the popup, which ends its own session.
-        this.#paster?.destroy();
-        this.#paster = null;
-        this.#emptyState?.destroy();
-        this.#emptyState = null;
-        this.#providers?.destroy();
-        this.#providers = null;
-        // NOTE: docs/architecture.md section 8.2: closing cancels a pending write, which
-        // leaves the old file in place.
-        this.#history?.close();
-        this.#history = null;
-        this.#apps?.destroy();
-        this.#apps = null;
+        this.#undo.runAll();
     }
 }
