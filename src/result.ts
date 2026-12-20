@@ -1,6 +1,6 @@
 import type Gio from 'gi://Gio';
 
-import type { ActionId } from './lib/actions.js';
+import type { AppAction, ProviderAction, WindowAction } from './lib/actions.js';
 import type { TextRange } from './lib/match.js';
 import type { ProviderProgress } from './lib/search-status.js';
 import type { ResultGroup } from './lib/selection.js';
@@ -14,9 +14,20 @@ export interface ActionContext {
 /** What a result stands for; only a window row carries a kind icon (section 5.2). */
 export type ResultKind = 'app' | 'window' | 'provider';
 
-export interface ResultItem {
+/** The actions each kind of result offers; a result of kind `K` takes only these. */
+interface ActionsByKind {
+    readonly app: AppAction;
+    readonly window: WindowAction;
+    readonly provider: ProviderAction;
+}
+
+/**
+ * A result. `ResultItem<'app'>` offers and runs only app actions; plain `ResultItem` is any
+ * kind, which is what the popup and the combined source handle.
+ */
+export interface ResultItem<K extends ResultKind = ResultKind> {
     readonly id: string;
-    readonly kind: ResultKind;
+    readonly kind: K;
     readonly name: string;
     /** The parts of `name` the query matched, shown in bold (docs/architecture.md section 5.2). */
     readonly highlights: readonly TextRange[];
@@ -26,8 +37,8 @@ export interface ResultItem {
     /** The provider group the result belongs to, or null for an app or a window. */
     readonly group: ProviderGroup | null;
     /** The actions the result offers, the default first (docs/architecture.md section 7.1). */
-    readonly actions: readonly ActionId[];
-    activate(action: ActionId, context: ActionContext): void;
+    readonly actions: readonly ActionsByKind[K][];
+    activate(action: ActionsByKind[K], context: ActionContext): void;
 }
 
 /** A provider group as the popup shows it: its app's icon beside its name. */

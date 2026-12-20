@@ -29,20 +29,18 @@ function install_into_tree --argument-names tree
     mkdir -p $tree/data/applications
     cp $root/tests/shell/kompas-test-app.desktop $root/tests/shell/kompas-hidden-app.desktop $tree/data/applications/
     # The launch app's Exec line needs the tree's absolute path, so it is written here.
-    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Launch App' \
-        "Exec=touch $tree/home/kompas-launched" >$tree/data/applications/kompas-launch-app.desktop
+    write_desktop $tree/data/applications/kompas-launch-app.desktop 'Kompas Launch App' \
+        "Exec=touch $tree/home/kompas-launched"
     # The window app runs a Gtk 4 client from the tree; cairo rendering needs no GPU.
     # SingleMainWindow=false lets the shell open a new window of the running client.
     cp $root/tests/shell/kompas-test-window.js $tree/data/; or return 1
-    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Window App' SingleMainWindow=false \
-        "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-test-window.js" \
-        >$tree/data/applications/local.kompas.TestWindow.desktop
+    write_desktop $tree/data/applications/local.kompas.TestWindow.desktop 'Kompas Window App' SingleMainWindow=false \
+        "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-test-window.js"
     # The paste checks paste into a Gtk 4 text field and a terminal; each writes what it got to
     # a file in the throwaway home. `stty raw` hands every byte to cat as it arrives.
     cp $root/tests/shell/kompas-paste-entry.js $tree/data/; or return 1
-    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Paste Entry' \
-        "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-paste-entry.js $tree/home/kompas-paste-entry" \
-        >$tree/data/applications/local.kompas.PasteEntry.desktop
+    write_desktop $tree/data/applications/local.kompas.PasteEntry.desktop 'Kompas Paste Entry' \
+        "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-paste-entry.js $tree/home/kompas-paste-entry"
     printf '%s\n' 'stty raw -echo' "exec cat >$tree/home/kompas-paste-terminal" >$tree/data/kompas-paste-terminal.sh
     # NOTE: has_systemd in agent/ptyxis-run-context.c (Ptyxis tag 50.1) wraps each command in
     # `systemd-run --user --scope` when `systemd-run --version` works. The throwaway session has
@@ -50,37 +48,45 @@ function install_into_tree --argument-names tree
     mkdir -p $tree/bin; or return 1
     printf '%s\n' '#!/bin/sh' 'exit 1' >$tree/bin/systemd-run; and chmod +x $tree/bin/systemd-run; or return 1
     # TerminalEmulator makes Kompas paste with Ctrl+Shift+V (docs/architecture.md section 7.2).
-    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Paste Terminal' 'Categories=System;TerminalEmulator;' \
-        "Exec=env PATH=$tree/bin:"(string join : $PATH)" GSK_RENDERER=cairo GTK_A11Y=none ptyxis --standalone -- sh $tree/data/kompas-paste-terminal.sh" \
-        >$tree/data/applications/local.kompas.PasteTerminal.desktop
+    write_desktop $tree/data/applications/local.kompas.PasteTerminal.desktop 'Kompas Paste Terminal' \
+        'Categories=System;TerminalEmulator;' \
+        "Exec=env PATH=$tree/bin:"(string join : $PATH)" GSK_RENDERER=cairo GTK_A11Y=none ptyxis --standalone -- sh $tree/data/kompas-paste-terminal.sh"
     # The test extension serves both providers; Kompas reads .ini files from system data dirs only.
     set -l providers $tree/system/gnome-shell/search-providers
     mkdir -p $providers; or return 1
     write_provider $providers/kompas-test-provider.ini kompas-test-app.desktop /local/kompas/TestProvider
     write_provider $providers/kompas-slow-provider.ini kompas-launch-app.desktop /local/kompas/SlowProvider
     # The broken provider answers with a D-Bus error; nothing owns the absent provider's bus name.
-    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Provider App' Exec=true \
-        >$tree/data/applications/kompas-provider-app.desktop
+    write_desktop $tree/data/applications/kompas-provider-app.desktop 'Kompas Provider App' Exec=true
     write_provider $providers/kompas-broken-provider.ini kompas-provider-app.desktop /local/kompas/BrokenProvider
     write_provider $providers/kompas-absent-provider.ini local.kompas.TestWindow.desktop /local/kompas/AbsentProvider \
         local.kompas.AbsentProvider
     # The Files actions need a provider with the Files desktop id. An invented desktop file stands
     # in for Nautilus, and the provider takes the host's object path for Nautilus, so the first
     # data directory wins and the host's Nautilus never starts (docs/architecture.md section 6.3).
-    printf '%s\n' '[Desktop Entry]' Type=Application 'Name=Kompas Files' Exec=true \
-        >$tree/data/applications/$files_id
-    write_provider $providers/kompas-files-provider.ini $files_id (files_object_path)
+    write_desktop $tree/data/applications/$files_id 'Kompas Files' Exec=true
+    write_provider $providers/kompas-files-provider.ini $files_id $files_object_path
 end
 
 set -g files_id org.gnome.Nautilus.desktop
 
-function files_object_path
+# Reads the host's provider files once. It sets host_provider_ids to their desktop ids and
+# files_object_path to the object path of the host's Files provider.
+function scan_host_providers
+    set -g host_provider_ids
+    set -g files_object_path /org/gnome/Nautilus/SearchProvider
+    set -l found_files 0
     for file in /usr/local/share/gnome-shell/search-providers/*.ini /usr/share/gnome-shell/search-providers/*.ini
-        string match --quiet "DesktopId=$files_id" <$file; or continue
-        string replace --regex --filter '^ObjectPath=(.*)$' '$1' <$file
-        return
+        set -l id (string replace --regex --filter '^DesktopId=(.*)$' '$1' <$file)
+        set -a host_provider_ids $id
+        test $found_files -eq 0; and test "$id" = $files_id; or continue
+        set found_files 1
+        set files_object_path (string replace --regex --filter '^ObjectPath=(.*)$' '$1' <$file)
     end
-    echo /org/gnome/Nautilus/SearchProvider
+end
+
+function write_desktop --argument-names file name
+    printf '%s\n' '[Desktop Entry]' Type=Application "Name=$name" $argv[3..] >$file
 end
 
 function write_provider --argument-names file desktop_id object_path bus_name
@@ -91,18 +97,15 @@ end
 
 # The host's providers would start host apps in the throwaway session, so they are disabled.
 function disable_host_providers
-    set -l ids
-    for file in /usr/local/share/gnome-shell/search-providers/*.ini /usr/share/gnome-shell/search-providers/*.ini
-        set -a ids (string replace --regex --filter '^DesktopId=(.*)$' '$1' <$file)
-    end
     # The invented Files provider shadows the host's Nautilus provider and keeps its desktop id.
-    set ids (string match --invert -- $files_id $ids)
+    set -l ids (string match --invert -- $files_id $host_provider_ids)
     test (count $ids) -gt 0; or return 0
     set -l list (printf "'%s'," $ids | string trim --right --chars ,)
     gsettings set org.gnome.desktop.search-providers disabled "[$list]"
 end
 
 function run_inner --argument-names tree
+    scan_host_providers
     install_into_tree $tree; or return 1
     # Kompas comes first, so disabling it re-enables the test extension afterwards.
     gsettings set org.gnome.shell enabled-extensions "['$uuid', '$test_uuid']"; or return 1
@@ -170,6 +173,14 @@ function clean_tree
         unmount $target
     end
     rm -rf $tree
+end
+
+# Waits up to ten seconds for the runner to exit.
+function wait_for_runner_exit
+    for i in (seq 100)
+        test -d /proc/$runner_pid; or return 0
+        sleep 0.1
+    end
 end
 
 function log_has --argument-names pattern
@@ -270,10 +281,7 @@ if test -n "$self_test_cleanup"
     disown
     set shell_pid (cat $tree/shell.pid)
     kill -KILL $shell_pid
-    for i in (seq 100)
-        test -d /proc/$runner_pid; or break
-        sleep 0.1
-    end
+    wait_for_runner_exit
     clean_tree
     set -l left (tree_pids) (tree_mounts)
     if test -e $tree; or set -q left[1]
@@ -295,10 +303,7 @@ if test -f $tree/shell.pid
     set shell_pid (cat $tree/shell.pid)
 end
 stop_pid $shell_pid
-for i in (seq 100)
-    test -d /proc/$runner_pid; or break
-    sleep 0.1
-end
+wait_for_runner_exit
 
 string match --regex -- '^.*KOMPAS-TEST.*$' <$log
 if problems

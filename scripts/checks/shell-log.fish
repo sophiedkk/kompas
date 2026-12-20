@@ -4,12 +4,16 @@
 
 set -l root (git rev-parse --show-toplevel)
 source $root/scripts/lib/shell-log.fish
-set -l tmp (mktemp -d)
-set -l failed 0
+source $root/scripts/lib/selftest.fish
+set -g tmp (mktemp -d)
 set -l ext file:///tmp/tree/data/gnome-shell/extensions
 
-function sample --argument-names file
-    printf '%s\n' $argv[2..] >$file
+function js_error_case --argument-names name
+    kompas_js_error $tmp/$name.log
+end
+
+function shutdown_critical_case --argument-names name
+    shutdown_critical $tmp/$name.log
 end
 
 sample $tmp/stack-only.log \
@@ -44,16 +48,9 @@ sample $tmp/clean.log \
     'GNOME Shell-Message: KOMPAS-TEST PASS app-search' \
     'GNOME Shell-Message: KOMPAS-TEST DONE'
 
-for case in stack-only:0 test-extension:0 on-the-line:0 log-extension-error:0 other-extension:1 stack-ended:1 critical-in-kompas:0 critical-in-shell:1 clean:1
-    set -l name (string split : $case)[1]
-    set -l expect (string split : $case)[2]
-    kompas_js_error $tmp/$name.log
-    set -l got $status
-    if test $got -ne $expect
-        echo "FAIL shell-log $name: expected exit $expect, got $got" >&2
-        set failed 1
-    end
-end
+set -l failed 0
+expect_exits shell-log js_error_case stack-only:0 test-extension:0 on-the-line:0 log-extension-error:0 \
+    other-extension:1 stack-ended:1 critical-in-kompas:0 critical-in-shell:1 clean:1; or set failed 1
 
 sample $tmp/critical-at-exit.log \
     'GNOME Shell-Message: KOMPAS-TEST DONE' \
@@ -63,16 +60,8 @@ sample $tmp/critical-before-done.log \
     '(gnome-shell:1): Gjs-CRITICAL **: 10:00:00.000: Object MetaInputDeviceNative (0x1), has been already disposed' \
     'GNOME Shell-Message: KOMPAS-TEST DONE'
 
-for case in critical-at-exit:0 critical-before-done:1 clean:1
-    set -l name (string split : $case)[1]
-    set -l expect (string split : $case)[2]
-    shutdown_critical $tmp/$name.log
-    set -l got $status
-    if test $got -ne $expect
-        echo "FAIL shell-log shutdown_critical $name: expected exit $expect, got $got" >&2
-        set failed 1
-    end
-end
+expect_exits 'shell-log shutdown_critical' shutdown_critical_case critical-at-exit:0 critical-before-done:1 clean:1
+or set failed 1
 
 rm -rf $tmp
 test $failed -eq 0; and echo "shell-log: all cases pass"

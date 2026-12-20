@@ -1,49 +1,71 @@
-/** An action a result offers (docs/architecture.md section 7.1). */
-export type ActionId =
-    | 'open'
-    | 'new-window'
-    | 'quit'
-    | 'switch'
-    | 'close'
-    | 'show-in-files'
-    | 'copy-path'
-    | 'paste'
-    | 'copy';
+/** The actions of an app result (docs/architecture.md section 7.1). */
+export type AppAction = 'open' | 'new-window' | 'quit';
+
+/** The actions of a window result. */
+export type WindowAction = 'switch' | 'close';
+
+/** The actions of a provider result, Files results included. */
+export type ProviderAction = 'open' | 'show-in-files' | 'copy-path' | 'paste' | 'copy';
+
+/** An action any result offers, for code that handles every kind. */
+export type ActionId = AppAction | WindowAction | ProviderAction;
+
+interface AppFacts {
+    readonly kind: 'app';
+    readonly running: boolean;
+}
+
+interface WindowFacts {
+    readonly kind: 'window';
+    readonly closable: boolean;
+}
+
+interface ProviderFacts {
+    readonly kind: 'provider';
+    readonly desktopId: string;
+    /** The scheme `GLib.Uri.peek_scheme` finds in the provider's own result id. */
+    readonly scheme: string | null;
+    /** True when `Gio.File.new_for_uri(id).get_path()` gives a path. */
+    readonly hasPath: boolean;
+    readonly hasClipboardText: boolean;
+}
 
 /** What decides the actions of a result; the adapters read each fact from the shell. */
-export type ResultFacts =
-    | { readonly kind: 'app'; readonly running: boolean }
-    | { readonly kind: 'window'; readonly closable: boolean }
-    | {
-          readonly kind: 'provider';
-          readonly desktopId: string;
-          /** The scheme `GLib.Uri.peek_scheme` finds in the provider's own result id. */
-          readonly scheme: string | null;
-          /** True when `Gio.File.new_for_uri(id).get_path()` gives a path. */
-          readonly hasPath: boolean;
-          readonly hasClipboardText: boolean;
-      };
+export type ResultFacts = AppFacts | WindowFacts | ProviderFacts;
 
 // NOTE: docs/architecture.md section 7.1: Nautilus 51.2 uses the hit's URI as the result id
 // (src/nautilus-shell-search-provider.c), and Files results are this provider's.
 const FILES_DESKTOP_ID = 'org.gnome.Nautilus.desktop';
 
+function appActions(facts: AppFacts): readonly AppAction[] {
+    return facts.running ? ['open', 'new-window', 'quit'] : ['open', 'new-window'];
+}
+
+function windowActions(facts: WindowFacts): readonly WindowAction[] {
+    return facts.closable ? ['switch', 'close'] : ['switch'];
+}
+
+function providerActions(facts: ProviderFacts): readonly ProviderAction[] {
+    if (facts.desktopId === FILES_DESKTOP_ID && facts.scheme !== null)
+        return facts.hasPath ? ['open', 'show-in-files', 'copy-path'] : ['open', 'show-in-files'];
+    return facts.hasClipboardText ? ['paste', 'copy'] : ['open'];
+}
+
 /**
  * The actions of a result, the default first. An app offers Quit only while it runs, as the
  * dash's menu shows it, and a window offers Close only when it can be closed.
  */
+export function actionsFor(facts: AppFacts): readonly AppAction[];
+export function actionsFor(facts: WindowFacts): readonly WindowAction[];
+export function actionsFor(facts: ProviderFacts): readonly ProviderAction[];
 export function actionsFor(facts: ResultFacts): readonly ActionId[] {
     switch (facts.kind) {
         case 'app':
-            return facts.running ? ['open', 'new-window', 'quit'] : ['open', 'new-window'];
+            return appActions(facts);
         case 'window':
-            return facts.closable ? ['switch', 'close'] : ['switch'];
+            return windowActions(facts);
         case 'provider':
-            if (facts.desktopId === FILES_DESKTOP_ID && facts.scheme !== null)
-                return facts.hasPath
-                    ? ['open', 'show-in-files', 'copy-path']
-                    : ['open', 'show-in-files'];
-            return facts.hasClipboardText ? ['paste', 'copy'] : ['open'];
+            return providerActions(facts);
     }
 }
 
