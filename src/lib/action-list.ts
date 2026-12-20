@@ -47,3 +47,14 @@ export function onListKey(
             return mode === 'actions' ? { kind: 'show-results' } : { kind: 'close' };
     }
 }
+
+/**
+ * Why a secondary click on result `index` (-1 when that result is no longer listed) does
+ * not show its actions once the deferred swap runs in `mode`, or null when it does.
+ * No specification governs this: our own design.
+ */
+export function droppedSecondaryClick(mode: ListMode, index: number): string | null {
+    if (mode === 'actions') return 'the action list is already shown';
+    if (index === -1) return 'the result is no longer listed';
+    return null;
+}

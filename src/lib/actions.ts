@@ -48,7 +48,7 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
 }
 
 /**
- * The action Enter or a click runs. With Ctrl held it is New window where the result offers
+ * The action Enter or a click runs. With Ctrl held it is New Window where the result offers
  * one, and the default otherwise (docs/architecture.md section 7.1).
  */
 export function chosenAction(actions: readonly ActionId[], ctrl: boolean): ActionId | null {
