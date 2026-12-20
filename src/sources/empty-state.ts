@@ -2,7 +2,7 @@ import Gio from 'gi://Gio';
 
 import { EMPTY_STATE_KEY, parseEmptyState, recentItems, resolveIds } from '../lib/empty-state.js';
 import type { History } from '../lib/history.js';
-import type { ResultItem } from '../popup.js';
+import type { ResultItem } from '../result.js';
 import type { AppSource } from './apps.js';
 import type { WindowSource } from './windows.js';
 

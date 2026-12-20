@@ -21,6 +21,7 @@ import {
     sendPaste,
     showsCopiedMessage,
 } from './lib/paste.js';
+import { Waits } from './lib/wait.js';
 
 /** What the popup stores when it opens, for a paste after it closes (section 7.2, step 1). */
 export interface PasteSession {
@@ -95,7 +96,21 @@ function showCopiedMessage(): void {
  */
 export class PasteBack {
     readonly #lifetime = new Gio.Cancellable();
-    readonly #pending = new Set<() => void>();
+    readonly #waits = new Waits(
+        {
+            addTimeout: (ms, run) =>
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () =>
+                    run() ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE,
+                ),
+            removeTimeout: (id) => {
+                GLib.source_remove(id);
+            },
+            report: (message) => {
+                console.error(logLine(`paste back ${message}`));
+            },
+        },
+        { limitMs: LIMIT_MS, pollMs: POLL_MS },
+    );
     // Devices whose wait ran out: an event may still be queued, so disable() disposes them.
     readonly #kept = new Set<Clutter.VirtualInputDevice>();
 
@@ -162,7 +177,7 @@ export class PasteBack {
                 );
             },
             waitForModifier: (modifier, down) =>
-                this.#waitUntil(() => ((modifiers() & MASKS[modifier]) !== 0) === down, null),
+                this.#waits.until(() => ((modifiers() & MASKS[modifier]) !== 0) === down, null),
         })
             .then((outcome) => {
                 // NOTE: docs/architecture.md section 7.2: disable() during a paste drops the
@@ -179,7 +194,7 @@ export class PasteBack {
 
     destroy(): void {
         this.#lifetime.cancel();
-        for (const cancel of [...this.#pending]) cancel();
+        this.#waits.cancelAll();
         for (const device of this.#kept) device.run_dispose();
         this.#kept.clear();
     }
@@ -194,7 +209,7 @@ export class PasteBack {
     // NOTE: docs/architecture.md section 7.2, step 4: pushModal leaves Mutter's focus window
     // alone, so this resolves at once unless the window lost the focus meanwhile.
     #waitForFocus(window: Meta.Window): Promise<boolean> {
-        return this.#waitUntil(
+        return this.#waits.until(
             () => focusWindow() === window,
             (check) => {
                 const tracker = {};
@@ -204,74 +219,5 @@ export class PasteBack {
                 };
             },
         );
-    }
-
-    /**
-     * Resolves true once `condition` holds, false after LIMIT_MS or on destroy(). It checks on
-     * the signal `connect` subscribes to, or else polls. A condition that throws ends the wait.
-     */
-    // eslint-disable-next-line max-lines-per-function -- TODO(#104): the wait moves to src/lib/wait.ts
-    #waitUntil(
-        condition: () => boolean,
-        connect: ((check: () => void) => () => void) | null,
-    ): Promise<boolean> {
-        if (this.#lifetime.is_cancelled()) return Promise.resolve(false);
-        return new Promise((resolve) => {
-            let poll = 0;
-            let limit = 0;
-            let disconnect: (() => void) | null = null;
-            const finish = (met: boolean): void => {
-                this.#pending.delete(cancel);
-                if (poll !== 0) GLib.source_remove(poll);
-                if (limit !== 0) GLib.source_remove(limit);
-                poll = 0;
-                limit = 0;
-                disconnect?.();
-                disconnect = null;
-                resolve(met);
-            };
-            const cancel = (): void => {
-                finish(false);
-            };
-            const holds = (): boolean => {
-                try {
-                    return condition();
-                } catch (error: unknown) {
-                    console.error(logLine(`paste back wait failed: ${describeThrown(error)}`));
-                    finish(false);
-                    return false;
-                }
-            };
-            this.#pending.add(cancel);
-            if (holds()) {
-                finish(true);
-                return;
-            }
-            if (!this.#pending.has(cancel)) return;
-            limit = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LIMIT_MS, () => {
-                limit = 0;
-                finish(false);
-                return GLib.SOURCE_REMOVE;
-            });
-            if (connect !== null) {
-                disconnect = connect(() => {
-                    if (holds()) finish(true);
-                });
-            } else {
-                poll = GLib.timeout_add(GLib.PRIORITY_DEFAULT, POLL_MS, () => {
-                    // finish() must not remove this source while it runs, so the id is
-                    // cleared first and restored only when the poll goes on.
-                    const id = poll;
-                    poll = 0;
-                    if (holds()) {
-                        finish(true);
-                        return GLib.SOURCE_REMOVE;
-                    }
-                    if (!this.#pending.has(cancel)) return GLib.SOURCE_REMOVE;
-                    poll = id;
-                    return GLib.SOURCE_CONTINUE;
-                });
-            }
-        });
     }
 }

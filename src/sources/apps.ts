@@ -5,7 +5,7 @@ import Shell from 'gi://Shell';
 import { type ActionId, actionsFor } from '../lib/actions.js';
 import { type AppCandidate, matchApps, matchRanges, type TextRange } from '../lib/match.js';
 import { programName } from '../lib/program.js';
-import type { ResultItem } from '../popup.js';
+import type { ResultItem } from '../result.js';
 
 interface Entry {
     readonly candidate: AppCandidate;
