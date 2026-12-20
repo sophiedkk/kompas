@@ -20,6 +20,7 @@ import {
 import { type ActionId, chosenAction } from './lib/actions.js';
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
+import { type ProviderProgress, SETTLED, showsNoResults } from './lib/search-status.js';
 import { keepSelection, moveSelection, unchangedPrefix } from './lib/selection.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
 
@@ -56,12 +57,18 @@ function kindIconName(kind: ResultKind): string {
     }
 }
 
+/** The results listed for a query, and how far the search providers are with it. */
+export interface SearchResults {
+    readonly items: readonly ResultItem[];
+    readonly progress: ProviderProgress;
+}
+
 export interface ResultSource {
     /**
-     * Returns the results known now for `query`. Results that arrive later reach `update`
-     * as the full new list, until the next search or `stop()`.
+     * Returns the results known now for `query`. Results and provider progress that change
+     * later reach `update` as the full new list, until the next search or `stop()`.
      */
-    search(query: string, update: (items: readonly ResultItem[]) => void): readonly ResultItem[];
+    search(query: string, update: (results: SearchResults) => void): SearchResults;
     /** The popup closed: drop pending work. */
     stop(): void;
 }
@@ -119,6 +126,20 @@ function descriptionLabel(description: string | null): St.Label | null {
         // NOTE: St CSS has no opacity property (st-theme-node.c, tag 51.2), and a
         // fixed colour would ignore the theme, so the line is dimmed here.
         opacity: DESCRIPTION_OPACITY,
+    });
+}
+
+// NOTE: docs/architecture.md section 8.1: the overview's status text sits outside its result
+// list (SearchResultsView in js/ui/search.js, tag 51.2); this one is no row, so the keys skip
+// it. StLabel's accessible takes its text as its name (st-label.c, same tag).
+function noResultsLabel(): St.Label {
+    return new St.Label({
+        text: _('No results'),
+        name: 'kompas-no-results',
+        style_class: 'kompas-no-results',
+        x_align: Clutter.ActorAlign.CENTER,
+        opacity: DESCRIPTION_OPACITY,
+        visible: false,
     });
 }
 
@@ -203,9 +224,11 @@ export class Popup {
     readonly #entry: St.Entry;
     readonly #scroll: St.ScrollView;
     readonly #list: St.BoxLayout;
+    readonly #noResults: St.Label;
     #state: State = 'closed';
     #grab: Clutter.Grab | null = null;
     #items: readonly ResultItem[] = [];
+    #progress: ProviderProgress = SETTLED;
     // The selectable rows the list shows: one per result, or one per action of #actionItem.
     #rows: St.Button[] = [];
     #selected = -1;
@@ -263,8 +286,10 @@ export class Popup {
             visible: false,
             child: this.#list,
         });
+        this.#noResults = noResultsLabel();
         this.#box.add_child(this.#entry);
         this.#box.add_child(this.#scroll);
+        this.#box.add_child(this.#noResults);
         this.#root.add_child(this.#box);
 
         const keys = new Clutter.KeyController();
@@ -391,19 +416,29 @@ export class Popup {
         this.#cancelDeferred();
         this.#mode = 'results';
         this.#actionItem = null;
-        const items = this.#source.search(this.#entry.get_text(), (update) => {
+        const { items, progress } = this.#source.search(this.#entry.get_text(), (update) => {
             this.#update(update);
         });
+        this.#progress = progress;
         this.#render(items);
         this.#scroll.vadjustment.value = 0;
         this.#select(moveSelection(-1, 1, this.#rows.length));
     }
 
+    // NOTE: docs/architecture.md section 8.1: _updateSearchProgress in js/ui/search.js (tag
+    // 51.2) shows "No results" once no provider is in progress; the action list hides it.
+    #showStatus(): void {
+        this.#noResults.visible =
+            this.#mode === 'results' &&
+            showsNoResults(this.#entry.get_text(), this.#items.length, this.#progress);
+    }
+
     // NOTE: docs/architecture.md section 8.1: late results keep the selected result and the
     // scroll position, so a row does not move away under the keyboard. The action list keeps
     // its rows, and the results show the late ones when it closes.
-    #update(items: readonly ResultItem[]): void {
+    #update({ items, progress }: SearchResults): void {
         if (this.#state !== 'open') return;
+        this.#progress = progress;
         if (this.#mode === 'actions') {
             this.#items = items;
             return;
@@ -437,6 +472,7 @@ export class Popup {
         this.#rows = [...this.#rows.slice(0, keep), ...added];
         this.#scroll.visible = this.#rows.length > 0;
         this.#selected = -1;
+        this.#showStatus();
     }
 
     // NOTE: docs/architecture.md section 7.1: the action list replaces the results in place,
@@ -460,6 +496,7 @@ export class Popup {
         this.#rows = item.actions.map((action, row) => this.#makeActionRow(action, row));
         for (const row of this.#rows) this.#list.add_child(row);
         this.#scroll.visible = true;
+        this.#showStatus();
         this.#scroll.vadjustment.value = 0;
         this.#selected = -1;
         this.#select(moveSelection(-1, 1, this.#rows.length));

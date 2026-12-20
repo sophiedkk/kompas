@@ -39,6 +39,11 @@
     font-size: 0.85em;
 }
 
+/* The "No results" label (docs/architecture.md section 8.1), dimmed in code like line 2. */
+.kompas-no-results {
+    padding: 0.5em 1em;
+}
+
 /* The action list (docs/architecture.md section 7.1): the result as a header, then one
    shorter row per action. 5.9em is the row padding, both icons and their spacing, so the
    label lines up with the result's name. */

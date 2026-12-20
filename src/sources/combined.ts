@@ -3,11 +3,12 @@ import { contained } from '../lib/contain.js';
 import type { History } from '../lib/history.js';
 import { foldQuery, promote } from '../lib/history.js';
 import { logLine } from '../lib/log.js';
+import { SETTLED } from '../lib/search-status.js';
 import { placeWindows } from '../lib/windows.js';
-import type { ActionContext, ResultItem, ResultSource } from '../popup.js';
+import type { ActionContext, ResultItem, ResultSource, SearchResults } from '../popup.js';
 import type { AppSource } from './apps.js';
 import type { EmptyStateSource } from './empty-state.js';
-import type { ProviderSource } from './providers.js';
+import type { ProviderResults, ProviderSource } from './providers.js';
 import type { WindowSource } from './windows.js';
 
 /** Where a pick is recorded, and the history that ranks the next search. */
@@ -63,19 +64,26 @@ export class CombinedSource implements ResultSource {
         this.#maxResults = maxResults;
     }
 
-    search(query: string, update: (items: readonly ResultItem[]) => void): readonly ResultItem[] {
+    search(query: string, update: (results: SearchResults) => void): SearchResults {
         const local = foldQuery(query) === '' ? this.#empty() : this.#searchLocal(query);
+        const combine = ({ groups, progress }: ProviderResults): SearchResults => ({
+            items: [...local, ...this.#rank(query, groups)],
+            progress,
+        });
         // The providers are asked for an empty query too: that cancels a query for older terms.
-        const groups = contained(
-            'providers search',
-            () =>
-                this.#providers.search(query, (late) => {
-                    update([...local, ...this.#rank(query, late)]);
-                }),
-            [],
-            report,
+        // NOTE: docs/architecture.md section 8.1: a provider search that throws counts as
+        // settled, so it cannot hold the "No results" label back.
+        return combine(
+            contained(
+                'providers search',
+                () =>
+                    this.#providers.search(query, (late) => {
+                        update(combine(late));
+                    }),
+                { groups: [], progress: SETTLED },
+                report,
+            ),
         );
-        return [...local, ...this.#rank(query, groups)];
     }
 
     stop(): void {
