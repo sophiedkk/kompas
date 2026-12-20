@@ -29,6 +29,10 @@ jobs:
         run: fish scripts/checks/shell-log.fish
       - name: Shell check names and sections
         run: fish scripts/checks/shell-checks.fish
+      - name: Design record size
+        run: fish scripts/checks/doc-size.fish
+      - name: Cited sections exist
+        run: fish scripts/checks/section-cites.fish
 
   check:
     runs-on: ubuntu-24.04
