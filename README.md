@@ -14,7 +14,7 @@ The [milestones](https://github.com/sophiedkk/kompas/milestones) list what
 each release brings. Built so far:
 
 - **Popup and shortcut:** Super+/ opens a popup with a search entry, and Escape, Super+/ again or a click outside closes it.
-- **App results:** type part of an app's name, a keyword or its program name, move with Up and Down, and press Enter or click to open it. If the app is already running, Enter switches to it, and Ctrl+Enter or Ctrl+click opens a new window.
+- **App results:** type part of an app's name, a keyword, its generic name (such as "web browser") or its program name, move with Up and Down, and press Enter or click to open it. If the app is already running, Enter switches to it, and Ctrl+Enter or Ctrl+click opens a new window.
 - **Window results:** type part of an open window's title or its app's name, and press Enter or click to switch to that window, on any workspace. A matching window sits right above its app.
 - **Search provider results:** results from GNOME search providers (Files, Characters, Calculator, Settings and any app that installs one) appear in their own groups below the apps, as they arrive, honouring the providers you turned off or reordered in Settings.
 - **Result actions:** Enter runs a result's default action, and Tab, the Menu key or Shift+F10 (or a right click) replaces the list with all its actions: open, new window and quit for an app, switch and close for a window, open, show in Files and copy path for a file. Escape or the same key goes back to the results, and typing searches again.
