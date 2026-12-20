@@ -17,6 +17,10 @@ msgstr ""
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: src/paste-back.ts
+msgid "Copied to clipboard"
+msgstr ""
+
 #: src/popup.ts
 msgid "Open"
 msgstr ""
