@@ -1,0 +1,54 @@
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+
+// NOTE: docs/architecture.md section 6.3: the shell waits the GDBus default of about 25 s
+// (g-default-timeout); Kompas gives up after 5 s. Our own design.
+const CALL_TIMEOUT_MS = 5000;
+
+/** What one D-Bus method call needs; `flags` defaults to `NONE`. */
+export interface DBusCallOptions {
+    readonly name: string;
+    readonly path: string;
+    readonly interfaceName: string;
+    readonly method: string;
+    readonly parameters: GLib.Variant | null;
+    readonly replyType: string;
+    readonly flags?: Gio.DBusCallFlags;
+    readonly cancellable: Gio.Cancellable;
+}
+
+/**
+ * A method call on the session bus as a promise, shared by the shell and the preferences
+ * process, so it connects no signals. A failure rejects with the `GLib.Error`.
+ */
+export function dbusCall(options: DBusCallOptions): Promise<GLib.Variant> {
+    // NOTE: g_dbus_connection_call and g_dbus_connection_call_finish
+    // (https://docs.gtk.org/gio/method.DBusConnection.call.html): the reply type makes GDBus
+    // reject a reply of another type, and call_finish throws the call's error.
+    const connection = Gio.DBus.session;
+    return new Promise((resolve, reject) => {
+        connection.call(
+            options.name,
+            options.path,
+            options.interfaceName,
+            options.method,
+            options.parameters,
+            new GLib.VariantType(options.replyType),
+            options.flags ?? Gio.DBusCallFlags.NONE,
+            CALL_TIMEOUT_MS,
+            options.cancellable,
+            (_source, result) => {
+                try {
+                    resolve(connection.call_finish(result));
+                } catch (error: unknown) {
+                    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- a GLib.Error is no JS Error in GJS, and callers match on it
+                    reject(
+                        error instanceof GLib.Error || error instanceof Error
+                            ? error
+                            : new Error(String(error)),
+                    );
+                }
+            },
+        );
+    });
+}
