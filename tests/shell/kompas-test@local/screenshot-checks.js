@@ -19,6 +19,7 @@ import {
     windowResultId,
     withOpenPopup,
 } from './helpers.js';
+import { FAST_PROVIDER, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
 
 // scripts/test-shell.fish --screenshots sets this to an absolute folder.
 const SCREENSHOT_DIR = GLib.getenv('KOMPAS_TEST_SCREENSHOTS');
@@ -103,5 +104,45 @@ async function screenshots() {
     }
 }
 
+async function setHighContrast(enabled) {
+    const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
+    settings.set_boolean('high-contrast', enabled);
+    await waitFor(`high contrast to be ${enabled ? 'on' : 'off'}`, () => St.Settings.get().high_contrast === enabled);
+}
+
+// Section 5.2: two provider groups, so the shots show how groups stand apart, in the dark,
+// light and high-contrast style.
+async function groupScreenshots() {
+    await setAnimations(false);
+    try {
+        await withProviderQuery('kompasprobe', async (target) => {
+            await searchFor(target, 'kompasprobe', providerResultId(FAST_PROVIDER, 'probe-two'));
+            await waitFor('the slow provider to hold the query', () => testProviders.slow.pending.length > 0);
+            testProviders.slow.release();
+            await searchFor(target, 'kompasprobe', providerResultId(SLOW_PROVIDER, 'slow-one'));
+            const box = findActor('kompas-box');
+            for (const [scheme, contrast, name] of [
+                ['default', false, 'groups-dark'],
+                ['prefer-light', false, 'groups-light'],
+                ['default', true, 'groups-high-contrast'],
+            ]) {
+                await setColorScheme(scheme);
+                await setHighContrast(contrast);
+                await waitFor('the popup to be laid out', () => box.has_allocation());
+                await saveScreenshot(box, name);
+            }
+        });
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
-export const screenshotChecks = SCREENSHOT_DIR ? [['screenshots', screenshots]] : [];
+export const screenshotChecks = SCREENSHOT_DIR
+    ? [
+          ['screenshots', screenshots],
+          ['group-screenshots', groupScreenshots],
+      ]
+    : [];

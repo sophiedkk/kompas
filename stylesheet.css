@@ -84,9 +84,10 @@
 }
 
 /* The line above a provider group (docs/architecture.md section 5.2). Its colour and 1px height
-   come from the shell's .popup-separator-menu-item rules; Kompas adds the space around it. */
+   come from the shell's .popup-separator-menu-item rules; Kompas adds the space above it and
+   runs it across the list's full width, the width of a selected row. */
 .kompas-group-line {
-    margin: 0.6em 1em 0;
+    margin: 1.1em 0 0;
 }
 
 .kompas-action-row:rtl {
