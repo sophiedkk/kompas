@@ -162,3 +162,21 @@ export function orderMetas(ids: readonly string[], metas: readonly RawMeta[]): R
     }
     return ids.flatMap((id) => byId.get(id) ?? []);
 }
+
+/** The numbers of a provider's `icon-data` value `(iiibiiay)` and the length of its bytes. */
+export interface IconData {
+    readonly width: number;
+    readonly height: number;
+    readonly rowStride: number;
+    readonly hasAlpha: boolean;
+    readonly bitsPerSample: number;
+    readonly length: number;
+}
+
+// NOTE: shell_util_create_pixbuf_from_data in src/shell-util.c (GNOME Shell 51.2) refuses
+// these values with a critical warning, so Kompas checks them first and keeps the app icon.
+export function iconDataFits(data: IconData): boolean {
+    if (data.bitsPerSample !== 8 || data.width <= 0 || data.height <= 0) return false;
+    const rowMin = data.width * (data.hasAlpha ? 4 : 3);
+    return data.rowStride >= rowMin && data.length >= (data.height - 1) * data.rowStride + rowMin;
+}

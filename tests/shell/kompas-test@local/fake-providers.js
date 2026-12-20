@@ -118,6 +118,18 @@ export const FILES_URI = GLib.filename_to_uri(FILES_PATH, null);
 export const FILES_TRASH_URI = 'trash:///kompas-invented.txt';
 export const FILES_FAIL_URI = GLib.filename_to_uri(GLib.build_filenamev([GLib.get_home_dir(), 'kompas-files', 'kompas-fail.txt']), null);
 
+// Section 6.3: Characters sends its glyph only as icon-data (iiibiiay). The bad one's row
+// stride is shorter than a row, so Kompas keeps the provider's app icon.
+export const GLYPH_TERM = 'kompasglyph';
+export const GLYPH_ID = 'glyph-one';
+export const GLYPH_BAD_ID = 'glyph-bad';
+export const GLYPH_SIZE = 2;
+
+function iconData(rowStride) {
+    const pixels = new Uint8Array(rowStride * GLYPH_SIZE).fill(200);
+    return new GLib.Variant('(iiibiiay)', [GLYPH_SIZE, GLYPH_SIZE, rowStride, true, 8, 4, pixels]);
+}
+
 export const testProviders = {
     fast: makeProvider(
         [
@@ -125,10 +137,13 @@ export const testProviders = {
             [CLIP_TERM, [CLIP_ID]],
             [LATE_TERM, [LATE_ID]],
             [MARKUP_TERM, [MARKUP_ID]],
+            [GLYPH_TERM, [GLYPH_ID, GLYPH_BAD_ID]],
         ],
         false,
         (id) => {
             if (id === CLIP_ID) return { clipboardText: new GLib.Variant('s', CLIP_TEXT) };
+            if (id === GLYPH_ID) return { 'icon-data': iconData(GLYPH_SIZE * 4) };
+            if (id === GLYPH_BAD_ID) return { 'icon-data': iconData(GLYPH_SIZE * 4 - 1) };
             if (id === MARKUP_ID) return { name: new GLib.Variant('s', MARKUP_NAME) };
             return {};
         },

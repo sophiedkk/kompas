@@ -1,7 +1,9 @@
 /* eslint-disable max-lines -- TODO(#102): the D-Bus helper moves to src/dbus.ts and #toItem splits */
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import { type ActionId, actionsFor } from '../lib/actions.js';
@@ -11,6 +13,7 @@ import type { ResultGroup } from '../lib/selection.js';
 import { matchRanges } from '../lib/match.js';
 import {
     chooseProviders,
+    iconDataFits,
     isSubsearch,
     orderMetas,
     type ProviderFile,
@@ -284,23 +287,57 @@ function readMetas(reply: GLib.Variant): RawMeta[] {
     return metas;
 }
 
+function iconFromString(name: string): Gio.Icon | null {
+    try {
+        return Gio.icon_new_for_string(name);
+    } catch {
+        return null;
+    }
+}
+
+// Characters sends its glyph only this way (searchProvider.js, gnome-characters tag 51.0).
+function iconFromData(value: GLib.Variant): Gio.Icon | null {
+    const int = (index: number): number => value.get_child_value(index).get_int32();
+    const bytes = value.get_child_value(6).get_data_as_bytes().toArray();
+    const data = {
+        width: int(0),
+        height: int(1),
+        rowStride: int(2),
+        hasAlpha: value.get_child_value(3).get_boolean(),
+        bitsPerSample: int(4),
+        length: bytes.length,
+    };
+    if (!iconDataFits(data)) return null;
+    const { width, height, rowStride, hasAlpha, bitsPerSample } = data;
+    const rgb = GdkPixbuf.Colorspace.RGB;
+    return Shell.util_create_pixbuf_from_data(
+        bytes,
+        rgb,
+        hasAlpha,
+        bitsPerSample,
+        width,
+        height,
+        rowStride,
+    );
+}
+
 // NOTE: createIcon in js/ui/remoteSearch.js (tag 51.2) reads `icon` (a serialized GIcon),
-// then `gicon` (a GIcon string). Kompas skips the deprecated `icon-data` and shows the
-// provider's app icon instead.
+// then `gicon` (a GIcon string), then the deprecated `icon-data` (raw pixels). Without any
+// of them, or with a malformed one, the row shows the provider's app icon.
+function iconFromMeta(meta: GLib.Variant): Gio.Icon | null {
+    const icon = lookupValue(meta, 'icon', null);
+    if (icon !== null) return Gio.icon_deserialize(icon);
+    const name = stringKey(meta, 'gicon');
+    if (name !== null) return iconFromString(name);
+    const data = lookupValue(meta, 'icon-data', '(iiibiiay)');
+    return data === null ? null : iconFromData(data);
+}
+
 function metaIcon(reply: GLib.Variant, id: string): Gio.Icon | null {
     const list = reply.get_child_value(0);
     for (let i = 0; i < list.n_children(); i++) {
         const meta = list.get_child_value(i);
-        if (stringKey(meta, 'id') !== id) continue;
-        const icon = lookupValue(meta, 'icon', null);
-        if (icon !== null) return Gio.icon_deserialize(icon);
-        const name = stringKey(meta, 'gicon');
-        if (name === null) return null;
-        try {
-            return Gio.icon_new_for_string(name);
-        } catch {
-            return null;
-        }
+        if (stringKey(meta, 'id') === id) return iconFromMeta(meta);
     }
     return null;
 }

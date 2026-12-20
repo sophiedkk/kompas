@@ -3,6 +3,7 @@
 
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
@@ -10,6 +11,10 @@ import {
     BROKEN_ERROR,
     BROKEN_TERM,
     FAST_PROVIDER,
+    GLYPH_BAD_ID,
+    GLYPH_ID,
+    GLYPH_SIZE,
+    GLYPH_TERM,
     LATE_ID,
     LATE_TERM,
     QUIET_TERM,
@@ -23,6 +28,7 @@ import {
 import {
     APP_ID,
     assert,
+    childNamed,
     click,
     describe,
     findActor,
@@ -77,6 +83,25 @@ async function providerResults() {
         assert(parts.kind === null, `provider row kind icon: ${parts.kind}`);
         assert(parts.kindWidth > 0, `provider row kind column width: ${parts.kindWidth}`);
         assert(parts.description === 'Invented provider result', `provider row line 2: ${parts.description}`);
+    });
+}
+
+// Section 6.3: a result's icon-data becomes its icon, and a malformed one leaves the
+// provider's app icon.
+async function providerIconData() {
+    await withProviderQuery(GLYPH_TERM, async (target) => {
+        const good = providerResultId(FAST_PROVIDER, GLYPH_ID);
+        const bad = providerResultId(FAST_PROVIDER, GLYPH_BAD_ID);
+        await searchFor(target, GLYPH_TERM, bad);
+        await waitForLayout(target, [good, bad]);
+        const icon = (id) => childNamed(rowFor(target, id), 'kompas-row-icon').gicon;
+        const glyph = icon(good);
+        assert(glyph instanceof GdkPixbuf.Pixbuf, `the icon-data row shows ${glyph}`);
+        assert(glyph.get_width() === GLYPH_SIZE && glyph.get_height() === GLYPH_SIZE, `the icon is ${glyph.get_width()} by ${glyph.get_height()}`);
+        // The invented provider app has no Icon key, so its fallback is no icon at all.
+        const appIcon = Gio.DesktopAppInfo.new(FAST_PROVIDER).get_icon();
+        const fallback = appIcon === null ? icon(bad) === null : icon(bad)?.equal(appIcon);
+        assert(fallback, `the malformed icon-data row shows ${icon(bad)}, not the app icon ${appIcon}`);
     });
 }
 
@@ -346,6 +371,7 @@ async function providerHeaderClick() {
 
 export const providerChecks = [
     ['provider-results', providerResults],
+    ['provider-icon-data', providerIconData],
     ['provider-slow', providerSlow],
     ['provider-subsearch', providerSubsearch],
     ['provider-activate', providerActivate],

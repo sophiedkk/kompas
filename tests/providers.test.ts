@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     chooseProviders,
+    iconDataFits,
     isSubsearch,
     orderMetas,
     parseProviderFile,
@@ -215,5 +216,44 @@ describe('orderMetas', () => {
         expect(
             orderMetas(['a'], [meta('a', 'First'), meta('a', 'Second')]).map((m) => m.name),
         ).toEqual(['First']);
+    });
+});
+
+describe('iconDataFits', () => {
+    // A 2 by 2 RGBA image with 2 bytes of padding after each row.
+    const fits = {
+        width: 2,
+        height: 2,
+        rowStride: 10,
+        hasAlpha: true,
+        bitsPerSample: 8,
+        length: 18,
+    };
+
+    it('accepts data that fills every row', () => {
+        expect(iconDataFits({ ...fits, length: 20 })).toBe(true);
+    });
+
+    it('accepts a last row without its padding', () => {
+        expect(iconDataFits({ ...fits, length: 18 })).toBe(true);
+        expect(iconDataFits({ ...fits, length: 17 })).toBe(false);
+    });
+
+    it('counts 3 bytes a pixel without alpha', () => {
+        expect(iconDataFits({ ...fits, hasAlpha: false, rowStride: 6, length: 12 })).toBe(true);
+        expect(iconDataFits({ ...fits, hasAlpha: false, rowStride: 5, length: 12 })).toBe(false);
+    });
+
+    it('refuses a row stride shorter than a row', () => {
+        expect(iconDataFits({ ...fits, rowStride: 7 })).toBe(false);
+    });
+
+    it('refuses an empty size', () => {
+        expect(iconDataFits({ ...fits, width: 0 })).toBe(false);
+        expect(iconDataFits({ ...fits, height: -1 })).toBe(false);
+    });
+
+    it('refuses other than 8 bits a sample', () => {
+        expect(iconDataFits({ ...fits, bitsPerSample: 16 })).toBe(false);
     });
 });
