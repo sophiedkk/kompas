@@ -491,7 +491,7 @@ export class Popup {
     #showStatus(): void {
         this.#noResults.visible =
             this.#mode === 'results' &&
-            showsNoResults(this.#entry.get_text(), this.#items.length, this.#progress);
+            showsNoResults(this.#entry.text, this.#items.length, this.#progress);
     }
 
     // NOTE: docs/architecture.md section 8.1: late results keep the selected result and the
