@@ -39,10 +39,25 @@
     font-size: 0.85em;
 }
 
+/* High contrast (docs/architecture.md section 5.2): Kompas sets this class on the box, as
+   extension stylesheets have no high-contrast variant. Bold names as .list-search-result-title
+   in _search-results.scss (GNOME Shell 51.2). */
+.kompas-high-contrast .kompas-row-name {
+    font-weight: bold;
+}
+
 /* The action list (docs/architecture.md section 7.1): the result as a header, then one
    shorter row per action. 5.9em is the row padding, both icons and their spacing, so the
-   label lines up with the result's name. */
+   label lines up with the result's name. Each side padding has an :ltr and an :rtl rule,
+   as in _popovers.scss (GNOME Shell 51.2). */
 .kompas-action-row {
     height: 2.5em;
+}
+
+.kompas-action-row:ltr {
     padding-left: 5.9em;
+}
+
+.kompas-action-row:rtl {
+    padding-right: 5.9em;
 }
