@@ -194,11 +194,25 @@ export function rowFor(target, id) {
     return row;
 }
 
+// Positions and sizes read from a row are only right once the stage has allocated it.
+export async function waitForLayout(target, ids) {
+    await waitFor(`rows laid out: ${ids.join(', ')}`, () => ids.every((id) => rowFor(target, id).has_allocation()));
+}
+
+// The stage x where a part of the row starts, or null when the row lacks it.
+function startX(row, name) {
+    const part = childNamed(row, name);
+    return part === null ? null : part.get_transformed_position()[0];
+}
+
 export function rowParts(target, id) {
     const row = rowFor(target, id);
     return {
         kind: childNamed(row, 'kompas-row-kind')?.icon_name ?? null,
+        kindWidth: childNamed(row, 'kompas-row-kind')?.get_transformed_size()[0] ?? null,
         description: childNamed(row, 'kompas-row-description')?.text ?? null,
+        iconX: startX(row, 'kompas-row-icon'),
+        textX: startX(row, 'kompas-row-text'),
     };
 }
 

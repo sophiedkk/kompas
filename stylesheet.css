@@ -31,8 +31,11 @@
     icon-size: 2em;
 }
 
+/* The kind column keeps its width on rows without a kind icon: in St, `width` also sets
+   min-width and max-width (st-theme-node.c, tag 51.2). */
 .kompas-row-kind {
     icon-size: 1.1em;
+    width: 1.1em;
 }
 
 .kompas-row-description {

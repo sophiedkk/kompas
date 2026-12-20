@@ -29,7 +29,7 @@ export interface ActionContext {
     pasteBack(text: string): void;
 }
 
-/** What a result stands for; each kind has its own symbolic icon on the row. */
+/** What a result stands for; only a window row carries a kind icon (section 5.2). */
 export type ResultKind = 'app' | 'window' | 'provider';
 
 export interface ResultItem {
@@ -44,15 +44,15 @@ export interface ResultItem {
     activate(action: ActionId, context: ActionContext): void;
 }
 
-// NOTE: both names ship in adwaita-icon-theme 51.0, the theme the shell falls back to.
-function kindIconName(kind: ResultKind): string {
+// NOTE: focus-windows-symbolic ships in adwaita-icon-theme 51.0, the theme the shell falls back
+// to. Apps and provider results show none, as in the overview (docs/architecture.md section 5.2).
+function kindIconName(kind: ResultKind): string | null {
     switch (kind) {
-        case 'app':
-            return 'window-new-symbolic';
         case 'window':
             return 'focus-windows-symbolic';
+        case 'app':
         case 'provider':
-            return 'system-search-symbolic';
+            return null;
     }
 }
 
@@ -489,14 +489,16 @@ export class Popup {
             style_class: 'kompas-row-content',
             x_expand: true,
         });
-        content.add_child(
-            new St.Icon({
-                icon_name: kindIconName(item.kind),
-                name: 'kompas-row-kind',
-                style_class: 'kompas-row-kind',
-                y_align: Clutter.ActorAlign.CENTER,
-            }),
-        );
+        // NOTE: an StIcon without an icon has no child (st_icon_update, st-icon.c, tag 51.2), and
+        // the stylesheet's `width` fixes the column, so every row's icon and text line up.
+        const kind = new St.Icon({
+            name: 'kompas-row-kind',
+            style_class: 'kompas-row-kind',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const kindIcon = kindIconName(item.kind);
+        if (kindIcon !== null) kind.icon_name = kindIcon;
+        content.add_child(kind);
         content.add_child(
             new St.Icon({
                 gicon: item.gicon,
