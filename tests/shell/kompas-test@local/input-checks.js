@@ -246,6 +246,13 @@ async function waitForProviders(target) {
     await waitFor('every provider to answer', () => !target.searching);
 }
 
+// Clutter compresses queued motion events (_clutter_stage_process_queued_events, Mutter 51.2),
+// so two moves in a row can arrive as one; each hover waits for its own row to be selected.
+async function hoverRow(pointer, target, index) {
+    await moveToCentre(pointer, rowFor(target, target.resultIds[index]));
+    await waitFor(`the hovered row ${index} to be selected`, () => selectedRow() === index);
+}
+
 function rowUnderPointer(target, x, y) {
     const actor = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
     return target.resultIds.findIndex((id) => rowFor(target, id).contains(actor));
@@ -260,10 +267,9 @@ async function hoverSelectsRow() {
         const scroll = findActor('kompas-results').vadjustment;
         const before = scroll.value;
         await withPointer(async (pointer) => {
-            // The pointer may rest on row 2 from an earlier check, so it moves there from row 0.
-            await moveToCentre(pointer, rowFor(target, target.resultIds[0]));
-            await moveToCentre(pointer, rowFor(target, target.resultIds[2]));
-            await waitFor('the hovered row to be selected', () => selectedRow() === 2);
+            // The pointer may rest on row 2 from an earlier check, so it moves there from row 1.
+            await hoverRow(pointer, target, 1);
+            await hoverRow(pointer, target, 2);
         });
         assert(scroll.value === before, `a hover scrolled the list from ${before} to ${scroll.value}`);
     });
@@ -277,9 +283,8 @@ async function hoverNeedsMotion() {
         await waitForProviders(target);
         await withPointer(async (pointer) => {
             const row = rowFor(target, target.resultIds[2]);
-            await moveToCentre(pointer, rowFor(target, target.resultIds[0]));
-            await moveToCentre(pointer, row);
-            await waitFor('the hovered row to be selected', () => selectedRow() === 2);
+            await hoverRow(pointer, target, 1);
+            await hoverRow(pointer, target, 2);
             const extents = row.get_transformed_extents();
             const [x, y] = [extents.get_x() + extents.get_width() / 2, extents.get_y() + extents.get_height() / 2];
             await withKeyboard(async (keyboard) => {
