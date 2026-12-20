@@ -20,3 +20,18 @@ function kompas_js_error --argument-names log
     end <$log
     return 1
 end
+
+# Succeeds when GJS logs a critical after the test extension's DONE line, while the shell
+# exits. Such a critical names no Kompas file even when Kompas causes it, so any one counts:
+# the harness loads only Kompas and its test and fixture extensions.
+function shutdown_critical --argument-names log
+    set -l done 0
+    while read -l line
+        if string match --quiet --regex -- 'KOMPAS-TEST DONE' $line
+            set done 1
+        else if test $done -eq 1; and string match --quiet --regex -- 'Gjs-CRITICAL' $line
+            return 0
+        end
+    end <$log
+    return 1
+end

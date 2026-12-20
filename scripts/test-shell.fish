@@ -194,6 +194,10 @@ function problems
         echo "JS error from Kompas or the test extension in the log" >&2
         set found 1
     end
+    if shutdown_critical $log
+        echo "Gjs-CRITICAL after KOMPAS-TEST DONE, while the shell exited" >&2
+        set found 1
+    end
     return $found
 end
 
