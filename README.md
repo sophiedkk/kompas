@@ -1,5 +1,7 @@
 # Kompas
 
+![The Kompas popup over the desktop, searching for "bro": Tor Browser, Firefox and Chromium as app results, then a Settings group with Network and Wi-Fi, and a Characters group with Broken Bar.](docs/screenshot.png)
+
 Kompas is a keyboard launcher for GNOME Shell. You press a shortcut, type a
 few letters and pick an app, an open window or a search result from the popup. It draws its own
 popup and leaves the overview alone. The design is recorded in
