@@ -5,12 +5,17 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
     ALPHA_TITLE,
     APP_ID,
     BETA_TITLE,
+    KOMPAS_UUID,
+    assert,
     findActor,
+    kompas,
     requireTestWindows,
     searchFor,
     testWindow,
@@ -19,6 +24,7 @@ import {
     windowResultId,
     withOpenPopup,
 } from './helpers.js';
+import { FAST_PROVIDER, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
 
 // scripts/test-shell.fish --screenshots sets this to an absolute folder.
 const SCREENSHOT_DIR = GLib.getenv('KOMPAS_TEST_SCREENSHOTS');
@@ -74,12 +80,45 @@ async function setAnimations(enabled) {
     await waitFor(`animations to be ${enabled ? 'on' : 'off'}`, () => St.Settings.get().enable_animations === enabled);
 }
 
+const HISTORY_PATH = GLib.build_filenamev([GLib.get_user_data_dir(), 'kompas', 'history.json']);
+
+// Runs `between` while Kompas is disabled, then enables Kompas again.
+async function restartKompas(between) {
+    assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
+    try {
+        await waitFor('Kompas to become inactive', () => kompas().state === ExtensionState.INACTIVE);
+        between();
+    } finally {
+        Main.extensionManager.enableExtension(KOMPAS_UUID);
+        await waitFor('Kompas to become active again', () => kompas().state === ExtensionState.ACTIVE);
+    }
+}
+
+// Kompas reads its pick history on enable (docs/architecture.md section 8.2), and earlier checks
+// pick test apps under "Kompas", which pushes a test window past the last row. The shots show a
+// fresh install, so Kompas restarts with the file set aside, and the file comes back afterwards.
+async function withEmptyHistory(callback) {
+    const file = Gio.File.new_for_path(HISTORY_PATH);
+    const aside = Gio.File.new_for_path(`${HISTORY_PATH}.screenshots`);
+    const had = file.query_exists(null);
+    await restartKompas(() => {
+        if (had) file.move(aside, Gio.FileCopyFlags.OVERWRITE, null, null);
+    });
+    try {
+        await callback();
+    } finally {
+        await restartKompas(() => {
+            if (had) aside.move(file, Gio.FileCopyFlags.OVERWRITE, null, null);
+        });
+    }
+}
+
 // Section 13.2: the popup in the dark and the light style, on results of both kinds.
 async function screenshots() {
     await requireTestWindows();
     await setAnimations(false);
     try {
-        await withOpenPopup(async (target) => {
+        await withEmptyHistory(() => withOpenPopup(async (target) => {
             // "Kompas" lists both test windows and the test apps, with and without a comment.
             // More apps match than max-results lists, so the window app itself may be cut off.
             await searchFor(target, 'Kompas', APP_ID);
@@ -95,7 +134,7 @@ async function screenshots() {
                 await waitFor('the popup to be laid out', () => box.has_allocation());
                 await saveScreenshot(box, name);
             }
-        });
+        }));
     } finally {
         await setColorScheme('default');
         await setAnimations(true);
@@ -103,5 +142,45 @@ async function screenshots() {
     }
 }
 
+async function setHighContrast(enabled) {
+    const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
+    settings.set_boolean('high-contrast', enabled);
+    await waitFor(`high contrast to be ${enabled ? 'on' : 'off'}`, () => St.Settings.get().high_contrast === enabled);
+}
+
+// Section 5.2: two provider groups, so the shots show how groups stand apart, in the dark,
+// light and high-contrast style.
+async function groupScreenshots() {
+    await setAnimations(false);
+    try {
+        await withProviderQuery('kompasprobe', async (target) => {
+            await searchFor(target, 'kompasprobe', providerResultId(FAST_PROVIDER, 'probe-two'));
+            await waitFor('the slow provider to hold the query', () => testProviders.slow.pending.length > 0);
+            testProviders.slow.release();
+            await searchFor(target, 'kompasprobe', providerResultId(SLOW_PROVIDER, 'slow-one'));
+            const box = findActor('kompas-box');
+            for (const [scheme, contrast, name] of [
+                ['default', false, 'groups-dark'],
+                ['prefer-light', false, 'groups-light'],
+                ['default', true, 'groups-high-contrast'],
+            ]) {
+                await setColorScheme(scheme);
+                await setHighContrast(contrast);
+                await waitFor('the popup to be laid out', () => box.has_allocation());
+                await saveScreenshot(box, name);
+            }
+        });
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
-export const screenshotChecks = SCREENSHOT_DIR ? [['screenshots', screenshots]] : [];
+export const screenshotChecks = SCREENSHOT_DIR
+    ? [
+          ['screenshots', screenshots],
+          ['group-screenshots', groupScreenshots],
+      ]
+    : [];

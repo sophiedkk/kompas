@@ -51,7 +51,7 @@ export interface ResultItem {
     readonly description: string | null;
     readonly gicon: Gio.Icon | null;
     /** The provider group the result belongs to, or null for an app or a window. */
-    readonly group: ResultGroup | null;
+    readonly group: ProviderGroup | null;
     /** The actions the result offers, the default first (docs/architecture.md section 7.1). */
     readonly actions: readonly ActionId[];
     activate(action: ActionId, context: ActionContext): void;
@@ -181,47 +181,42 @@ function descriptionLabel(description: string | null): St.Label | null {
     });
 }
 
-interface GroupHeader {
-    readonly line: St.Bin | null;
-    readonly label: St.Label;
+/** A provider group as the popup shows it: its app's icon beside its name. */
+export interface ProviderGroup extends ResultGroup {
+    readonly gicon: Gio.Icon | null;
 }
 
-// NOTE: docs/architecture.md section 5.2: ProviderInfo in js/ui/search.js (tag 51.2) names a
-// provider by appInfo.get_name(). ATK_ROLE_HEADING is "a heading for content which follows it"
-// (atk/atkobject.h, at-spi2-core 2.62.2), and an StLabel's accessible name is its text.
-function makeHeaderLabel(name: string): St.Label {
-    return new St.Label({
-        text: name,
+// NOTE: docs/architecture.md section 5.2: ProviderInfo in js/ui/search.js (tag 51.2) shows a
+// provider's app icon and appInfo.get_name(), with that name as its accessible name. ATK_ROLE_HEADING
+// is "a heading for content which follows it" (atk/atkobject.h, at-spi2-core 2.62.2).
+function makeHeader(group: ProviderGroup, index: number): St.BoxLayout {
+    const header = new St.BoxLayout({
         name: 'kompas-group-header',
         style_class: 'kompas-group-header',
         accessible_role: Atk.Role.HEADING,
+        accessible_name: group.name,
         x_expand: true,
     });
-}
-
-// NOTE: docs/architecture.md section 5.2: the shell's separator classes give the theme's own
-// line colour in every style (PopupSeparatorMenuItem in js/ui/popupMenu.js, tag 51.2).
-function makeGroupLine(): St.Bin {
-    return new St.Bin({
-        name: 'kompas-group-line',
-        style_class: 'popup-separator-menu-item kompas-group-line',
-        accessible_role: Atk.Role.SEPARATOR,
-        x_expand: true,
-        child: new St.Widget({
-            style_class: 'popup-separator-menu-item-separator',
-            x_expand: true,
+    // The space above a group sets it apart from the one above, so the list's first group has none.
+    if (index > 0) header.add_style_class_name('kompas-group-after');
+    header.add_child(
+        new St.Icon({
+            name: 'kompas-group-icon',
+            style_class: 'kompas-group-icon',
+            gicon: group.gicon,
+            visible: group.gicon !== null,
+            y_align: Clutter.ActorAlign.CENTER,
         }),
-    });
-}
-
-// A line separates a group from the one above it, so the list's first group has none.
-function makeHeader(name: string, index: number): GroupHeader {
-    return { line: index === 0 ? null : makeGroupLine(), label: makeHeaderLabel(name) };
-}
-
-function destroyHeader(header: GroupHeader | null): void {
-    header?.line?.destroy();
-    header?.label.destroy();
+    );
+    header.add_child(
+        new St.Label({
+            name: 'kompas-group-name',
+            style_class: 'kompas-group-name',
+            text: group.name,
+            y_align: Clutter.ActorAlign.CENTER,
+        }),
+    );
+    return header;
 }
 
 // NOTE: docs/architecture.md section 8.1: the overview's status text sits outside its result
@@ -327,7 +322,7 @@ export class Popup {
     // The selectable rows the list shows: one per result, or one per action of #actionItem.
     #rows: St.Button[] = [];
     // The group header right above each result row, or null; headers are never in #rows.
-    #headers: (GroupHeader | null)[] = [];
+    #headers: (St.BoxLayout | null)[] = [];
     #selected = -1;
     #mode: ListMode = 'results';
     #actionItem: ResultItem | null = null;
@@ -589,16 +584,18 @@ export class Popup {
     #renderFrom(items: readonly ResultItem[], keep: number): void {
         this.#rows[this.#selected]?.remove_style_pseudo_class('selected');
         for (const row of this.#rows.slice(keep)) row.destroy();
-        for (const header of this.#headers.slice(keep)) destroyHeader(header);
+        for (const header of this.#headers.slice(keep)) header?.destroy();
         const names = groupHeaders(items.map((item) => item.group));
         const added = items.slice(keep).map((item, offset) => this.#makeRow(item, keep + offset));
-        const headers = names
-            .slice(keep)
-            .map((name, offset) => (name === null ? null : makeHeader(name, keep + offset)));
+        const headers = items.slice(keep).map((item, offset) => {
+            const index = keep + offset;
+            return (names[index] ?? null) === null || item.group === null
+                ? null
+                : makeHeader(item.group, index);
+        });
         added.forEach((row, offset) => {
             const header = headers[offset] ?? null;
-            if (header?.line) this.#list.add_child(header.line);
-            if (header) this.#list.add_child(header.label);
+            if (header) this.#list.add_child(header);
             this.#list.add_child(row);
         });
         this.#items = items;

@@ -9,7 +9,6 @@ import St from 'gi://St';
 import { type ActionId, actionsFor } from '../lib/actions.js';
 import { loggableId } from '../lib/contain.js';
 import { logLine } from '../lib/log.js';
-import type { ResultGroup } from '../lib/selection.js';
 import { matchRanges } from '../lib/match.js';
 import {
     chooseProviders,
@@ -26,7 +25,7 @@ import {
     uniqueByObjectPath,
 } from '../lib/providers.js';
 import type { ProviderOutcome, ProviderProgress } from '../lib/search-status.js';
-import type { ActionContext, ResultItem } from '../popup.js';
+import type { ActionContext, ProviderGroup, ResultItem } from '../popup.js';
 
 const INTERFACE = 'org.gnome.Shell.SearchProvider2';
 const SETTINGS_SCHEMA = 'org.gnome.desktop.search-providers';
@@ -43,7 +42,7 @@ const CALL_TIMEOUT_MS = 5000;
 interface Provider extends ProviderFile {
     readonly name: string;
     readonly icon: Gio.Icon | null;
-    readonly group: ResultGroup;
+    readonly group: ProviderGroup;
 }
 
 interface Answer {
@@ -123,12 +122,8 @@ function discover(settings: Gio.Settings): Provider[] {
             // NOTE: ProviderInfo in js/ui/search.js (tag 51.2) labels a provider's results
             // with appInfo.get_name(); Kompas shows the same name as the group header.
             const name = app.get_name();
-            found.push({
-                ...file,
-                name,
-                icon: app.get_icon(),
-                group: { id: file.desktopId, name },
-            });
+            const icon = app.get_icon();
+            found.push({ ...file, name, icon, group: { id: file.desktopId, name, gicon: icon } });
         }
     }
     return chooseProviders(

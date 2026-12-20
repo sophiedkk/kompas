@@ -5,3 +5,4 @@ Comment=Invented application for the headless shell test
 GenericName=Orrery Viewer
 Exec=true
 Terminal=false
+Icon=applications-science-symbolic

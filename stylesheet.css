@@ -74,19 +74,24 @@
     padding-left: 5.9em;
 }
 
-/* A provider group's name above its rows (docs/architecture.md section 5.2). Weight and size
-   are the shell's %caption_heading as gnome-shell-dark.css 51.2 compiles it for the app menu's
-   "Open Windows" header. 1.22em at this size is the row's 1em side padding. */
+/* A provider group's header above its rows (docs/architecture.md section 5.2): its app icon and
+   name in bold at the rows' text size. The 1em side padding lines the icon up with the rows' kind
+   icons, and 1em of space above a later group sets it apart from the group above. */
 .kompas-group-header {
-    font-weight: 700;
-    font-size: 0.818em;
-    padding: 0.6em 1.22em 0.3em;
+    padding: 0.6em 1em 0.2em;
+    spacing: 0.5em;
 }
 
-/* The line above a provider group (docs/architecture.md section 5.2). Its colour and 1px height
-   come from the shell's .popup-separator-menu-item rules; Kompas adds the space around it. */
-.kompas-group-line {
-    margin: 0.6em 1em 0;
+.kompas-group-header.kompas-group-after {
+    margin-top: 1em;
+}
+
+.kompas-group-icon {
+    icon-size: 1em;
+}
+
+.kompas-group-name {
+    font-weight: 700;
 }
 
 .kompas-action-row:rtl {
