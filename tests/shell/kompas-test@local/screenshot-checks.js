@@ -80,7 +80,6 @@ async function setAnimations(enabled) {
     await waitFor(`animations to be ${enabled ? 'on' : 'off'}`, () => St.Settings.get().enable_animations === enabled);
 }
 
-// Section 13.2: the popup in the dark and the light style, on results of both kinds.
 const HISTORY_PATH = GLib.build_filenamev([GLib.get_user_data_dir(), 'kompas', 'history.json']);
 
 // Runs `between` while Kompas is disabled, then enables Kompas again.
@@ -114,6 +113,7 @@ async function withEmptyHistory(callback) {
     }
 }
 
+// Section 13.2: the popup in the dark and the light style, on results of both kinds.
 async function screenshots() {
     await requireTestWindows();
     await setAnimations(false);
