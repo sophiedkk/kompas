@@ -99,8 +99,8 @@ function makeBrokenProvider() {
 export const CLIP_TERM = 'kompasclip';
 export const CLIP_ID = 'clip-one';
 export const CLIP_TEXT = 'Invented 12.75';
-// Apps match without case and the fast provider with it, so only late-results-keep-rows sends
-// this query: it finds the test app at once and one provider result later.
+// Apps match without case and the fast provider with it, so only the checks of a late group
+// send this query: it finds the test app at once and one provider result later.
 export const LATE_TERM = 'kompas test app';
 export const LATE_ID = 'late-one';
 

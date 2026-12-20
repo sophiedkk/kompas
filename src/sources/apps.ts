@@ -125,6 +125,7 @@ export class AppSource {
             id,
             kind: 'app',
             name,
+            group: null,
             highlights,
             description: entry?.description ?? null,
             gicon: entry?.icon ?? null,

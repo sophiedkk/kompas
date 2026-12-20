@@ -123,6 +123,7 @@ function toItem(entry: Entry, highlights: readonly TextRange[]): WindowItem {
         id: candidate.id,
         kind: 'window',
         name: candidate.title,
+        group: null,
         highlights,
         description: candidate.appName,
         appId: candidate.appId,

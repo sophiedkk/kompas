@@ -1,6 +1,7 @@
 // Checks for search provider results (docs/architecture.md section 6.3), served by the fakes
 // in fake-providers.js.
 
+import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -22,11 +23,15 @@ import {
 import {
     APP_ID,
     assert,
+    click,
     describe,
     findActor,
+    findActors,
     idle,
     kompasLogLines,
     listed,
+    movePointer,
+    moveToCentre,
     rowFor,
     rowParts,
     searchFor,
@@ -36,10 +41,31 @@ import {
     waitForLayout,
     withKeyboard,
     withOpenPopup,
+    withPointer,
 } from './helpers.js';
 
 const ABSENT_PROVIDER = 'local.kompas.TestWindow.desktop';
 const ABSENT_BUS_NAME = 'local.kompas.AbsentProvider';
+// The providers' app names, from the desktop files scripts/test-shell.fish writes.
+const FAST_NAME = 'Kompas Test App';
+const SLOW_NAME = 'Kompas Launch App';
+const FAST_ID = providerResultId(FAST_PROVIDER, 'probe-one');
+const SLOW_ID = providerResultId(SLOW_PROVIDER, 'slow-one');
+
+function groupHeader(name) {
+    const header = findActors('kompas-group-header').find((actor) => actor.text === name);
+    assert(header, `no ${name} header: [${findActors('kompas-group-header').map((actor) => actor.text).join(', ')}]`);
+    return header;
+}
+
+// Lists both groups for "kompasprobe": the fast one first, then the slow one, which sorts above
+// it, so the slow group's header arrives above the selected fast result.
+async function showBothGroups(target) {
+    await searchFor(target, 'kompasprobe', FAST_ID);
+    await waitFor('the slow provider to hold a query', () => testProviders.slow.pending.length > 0);
+    testProviders.slow.release();
+    await searchFor(target, 'kompasprobe', SLOW_ID);
+}
 
 // Section 5.2 and section 6.3: provider results show without a kind icon, keep the empty kind column
 // and show line 2.
@@ -214,6 +240,110 @@ async function noResultsNotForLateResult() {
     });
 }
 
+// Section 5.2: each provider group shows its provider's app name right above its first row.
+async function providerGroupHeaders() {
+    await withProviderQuery('kompasprobe', async (target) => {
+        await showBothGroups(target);
+        const texts = findActors('kompas-group-header').map((actor) => actor.text).join(', ');
+        assert(texts === `${SLOW_NAME}, ${FAST_NAME}`, `group headers: [${texts}]`);
+        for (const [name, id] of [[SLOW_NAME, SLOW_ID], [FAST_NAME, FAST_ID]]) {
+            assert(rowFor(target, id).get_previous_sibling() === groupHeader(name), `the ${name} header is not right above ${id}`);
+        }
+    });
+}
+
+// Section 5.2: apps and windows, the first group, get no header; a provider group after them does.
+async function providerHeaderAfterApps() {
+    await withOpenPopup(async (target) => {
+        await searchFor(target, LATE_TERM, APP_ID);
+        const lateId = providerResultId(FAST_PROVIDER, LATE_ID);
+        await waitFor('the fast provider group', () => target.resultIds.includes(lateId));
+        const first = findActor('kompas-results-list').get_first_child();
+        assert(first === rowFor(target, APP_ID), `the list starts with ${first?.name}, not the app row`);
+        assert(findActors('kompas-group-header').length === 1, `${findActors('kompas-group-header').length} group headers`);
+        assert(rowFor(target, lateId).get_previous_sibling() === groupHeader(FAST_NAME), 'the provider header is not above its group');
+    });
+}
+
+// Section 5.2: a header reads as a heading named after its provider.
+async function providerHeaderAccessible() {
+    await withProviderQuery('kompasprobe', async (target) => {
+        await searchFor(target, 'kompasprobe', FAST_ID);
+        const accessible = groupHeader(FAST_NAME).get_accessible();
+        assert(accessible, 'the header has no accessible object');
+        assert(accessible.get_role() === Atk.Role.HEADING, `header role: ${Atk.role_get_name(accessible.get_role())}`);
+        assert(accessible.get_name() === FAST_NAME, `header accessible name: ${accessible.get_name()}`);
+    });
+}
+
+// Section 5.6: Up and Down skip a header, and Up on the first row selects no header above it.
+// The slow group's late header leaves the fast result selected (section 8.1).
+async function providerHeaderKeys() {
+    await withProviderQuery('kompasprobe', async (target) => {
+        await showBothGroups(target);
+        const slow = target.resultIds.indexOf(SLOW_ID);
+        const fast = target.resultIds.indexOf(FAST_ID);
+        assert(slow === 0 && fast === 1, `results: [${target.resultIds.join(', ')}]`);
+        assert(selectedRow() === fast, `row ${selectedRow()} is selected after the late header, not ${FAST_ID}`);
+        await withKeyboard(async (keyboard) => {
+            tapKey(keyboard, Clutter.KEY_Up);
+            await waitFor('Up to select the slow result across the header', () => selectedRow() === slow);
+            tapKey(keyboard, Clutter.KEY_Up);
+            tapKey(keyboard, Clutter.KEY_Down);
+            await waitFor('Down to select the fast result across the header', () => selectedRow() === fast);
+        });
+        const selected = findActors('kompas-group-header').filter((actor) => actor.has_style_pseudo_class('selected'));
+        assert(selected.length === 0, 'a header is selected');
+    });
+}
+
+function centre(actor) {
+    const extents = actor.get_transformed_extents();
+    return [Math.floor(extents.get_x() + extents.get_width() / 2), Math.floor(extents.get_y() + extents.get_height() / 2)];
+}
+
+// Clicks `button` where the pointer is and waits until the popup saw the release.
+async function clickAndWait(pointer, button) {
+    const root = findActor('kompas-popup');
+    let released = false;
+    const id = root.connect('captured-event', (_actor, event) => {
+        if (event.type() === Clutter.EventType.BUTTON_RELEASE) released = true;
+        return Clutter.EVENT_PROPAGATE;
+    });
+    try {
+        click(pointer, button);
+        await waitFor(`button ${button} to reach the popup`, () => released);
+    } finally {
+        root.disconnect(id);
+    }
+    // Kompas defers a secondary click's action list to an idle callback of default priority.
+    await idle();
+}
+
+// Section 5.6: a primary or secondary click on a header does nothing.
+async function providerHeaderClick() {
+    await withProviderQuery('kompasprobe', async (target) => {
+        await showBothGroups(target);
+        const selected = selectedRow();
+        const header = groupHeader(FAST_NAME);
+        await withPointer(async (pointer) => {
+            // A pick on the row below shows the list was drawn, so the pick at the header is current.
+            await moveToCentre(pointer, rowFor(target, FAST_ID));
+            const [x, y] = centre(header);
+            await movePointer(pointer, x, y);
+            await waitFor('the header to be under the pointer', () => global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y)?.contains(header) ?? false);
+            for (const button of [Clutter.BUTTON_PRIMARY, Clutter.BUTTON_SECONDARY]) {
+                await clickAndWait(pointer, button);
+                assert(target.isOpen, `button ${button} on a header closed the popup`);
+                assert(findActors('kompas-action-header').length === 0, `button ${button} on a header showed an action list`);
+                assert(selectedRow() === selected, `button ${button} on a header moved the selection to row ${selectedRow()}`);
+            }
+        });
+        const activated = testProviders.fast.activated.length + testProviders.slow.activated.length;
+        assert(activated === 0, `a click on a header activated ${activated} results`);
+    });
+}
+
 export const providerChecks = [
     ['provider-results', providerResults],
     ['provider-slow', providerSlow],
@@ -223,6 +353,11 @@ export const providerChecks = [
     ['provider-fails', providerFails],
     ['provider-not-running', providerNotRunning],
     ['late-results-keep-rows', lateResultsKeepRows],
+    ['provider-group-headers', providerGroupHeaders],
+    ['provider-header-after-apps', providerHeaderAfterApps],
+    ['provider-header-accessible', providerHeaderAccessible],
+    ['provider-header-keys', providerHeaderKeys],
+    ['provider-header-click', providerHeaderClick],
     ['no-results-after-providers', noResultsAfterProviders],
     ['no-results-not-for-late-result', noResultsNotForLateResult],
 ];

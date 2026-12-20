@@ -18,7 +18,8 @@
     padding: 0 0.25em;
 }
 
-/* 8 rows of 3.75em each; rows carry no vertical padding or margin. */
+/* 8 rows of 3.75em each; rows carry no vertical padding or margin. Group headers take part
+   of this height (docs/architecture.md section 5.2). */
 .kompas-results {
     max-height: 30em;
 }
@@ -71,6 +72,15 @@
 
 .kompas-action-row:ltr {
     padding-left: 5.9em;
+}
+
+/* A provider group's name above its rows (docs/architecture.md section 5.2). Weight and size
+   are the shell's %caption_heading as gnome-shell-dark.css 51.2 compiles it for the app menu's
+   "Open Windows" header. 1.22em at this size is the row's 1em side padding. */
+.kompas-group-header {
+    font-weight: 700;
+    font-size: 0.818em;
+    padding: 0.6em 1.22em 0.3em;
 }
 
 .kompas-action-row:rtl {
