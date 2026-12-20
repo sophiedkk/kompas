@@ -148,7 +148,7 @@ function descriptionLabel(description: string | null): St.Label | null {
 // NOTE: docs/architecture.md section 5.2: ProviderInfo in js/ui/search.js (tag 51.2) shows a
 // provider's app icon and appInfo.get_name(), with that name as its accessible name. ATK_ROLE_HEADING
 // is "a heading for content which follows it" (atk/atkobject.h, at-spi2-core 2.62.2).
-function makeHeader(group: ProviderGroup, index: number): St.BoxLayout {
+function makeHeader(group: ProviderGroup): St.BoxLayout {
     const header = new St.BoxLayout({
         name: 'kompas-group-header',
         style_class: 'kompas-group-header',
@@ -156,8 +156,6 @@ function makeHeader(group: ProviderGroup, index: number): St.BoxLayout {
         accessible_name: group.name,
         x_expand: true,
     });
-    // The space above a group sets it apart from the one above, so the list's first group has none.
-    if (index > 0) header.add_style_class_name('kompas-group-after');
     header.add_child(
         new St.Icon({
             name: 'kompas-group-icon',
@@ -569,10 +567,9 @@ export class Popup {
         const names = groupHeaders(items.map((item) => item.group));
         const added = items.slice(keep).map((item, offset) => this.#makeRow(item, keep + offset));
         const headers = items.slice(keep).map((item, offset) => {
-            const index = keep + offset;
-            return (names[index] ?? null) === null || item.group === null
+            return (names[keep + offset] ?? null) === null || item.group === null
                 ? null
-                : makeHeader(item.group, index);
+                : makeHeader(item.group);
         });
         added.forEach((row, offset) => {
             const header = headers[offset] ?? null;
@@ -840,9 +837,9 @@ export class Popup {
     }
 
     #run(item: ResultItem, action: ActionId): void {
-        // NOTE: docs/architecture.md section 7.2: a paste takes the session, so close() does
-        // not dispose the virtual keyboard it pastes with.
-        const session = action === 'paste' ? this.#takeSession() : null;
+        // NOTE: docs/architecture.md section 7.2: taking the session keeps close() from
+        // disposing the virtual keyboard a paste needs; end() disposes it when nothing pasted.
+        const session = this.#takeSession();
         // NOTE: docs/architecture.md section 5.5: closing first lets the activated
         // window keep the focus that popModal would otherwise restore.
         this.close();

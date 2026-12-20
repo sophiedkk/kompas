@@ -5,6 +5,7 @@
 # tests/shell/kompas-test@local. Sample cases run first, so a parser that finds nothing fails.
 
 set -l root (path resolve (status dirname)/../..)
+source $root/scripts/lib/selftest.fish
 
 # Prints one line per problem and returns 1 if there is one.
 function check_dir --argument-names dir architecture
@@ -62,20 +63,15 @@ function check_dir --argument-names dir architecture
     return $failed
 end
 
-function sample --argument-names file
-    printf '%s\n' $argv[2..] >$file
-end
-
-set -l tmp (mktemp -d)
+set -g tmp (mktemp -d)
 function cleanup --on-event fish_exit --inherit-variable tmp
     rm -rf $tmp
 end
 
 sample $tmp/architecture.md '## 5. Popup' '### 5.4 Shortcut' '### 13.2 Harness'
-set -l good '// Section 5.4: the reason.' 'async function alpha() {}' '' '// Why, for section 13.2.' '// More of the reason.' 'function beta() {}'
-for case in good:0 duplicate:1 uncommented:1 unknown-section:1 undeclared:1 empty:1
-    set -l name (string split : $case)[1]
-    set -l expect (string split : $case)[2]
+set -g good '// Section 5.4: the reason.' 'async function alpha() {}' '' '// Why, for section 13.2.' '// More of the reason.' 'function beta() {}'
+
+function check_sample --argument-names name
     mkdir $tmp/$name
     switch $name
         case good
@@ -93,12 +89,10 @@ for case in good:0 duplicate:1 uncommented:1 unknown-section:1 undeclared:1 empt
             sample $tmp/$name/one.js $good
     end
     check_dir $tmp/$name $tmp/architecture.md 2>/dev/null
-    set -l got $status
-    if test $got -ne $expect
-        echo "FAIL shell-checks sample $name: expected exit $expect, got $got" >&2
-        exit 1
-    end
 end
+
+expect_exits 'shell-checks sample' check_sample good:0 duplicate:1 uncommented:1 unknown-section:1 undeclared:1 empty:1
+or exit 1
 
 # An argument names another folder of checks, as a copy to try the guard on.
 set -l dir $root/tests/shell/kompas-test@local

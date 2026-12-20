@@ -4,7 +4,7 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import { dbusCall } from '../dbus.js';
-import { type ActionId, actionsFor } from '../lib/actions.js';
+import { actionsFor, type ProviderAction } from '../lib/actions.js';
 import { loggableId } from '../lib/contain.js';
 import { logLine } from '../lib/log.js';
 import { matchRanges } from '../lib/match.js';
@@ -210,7 +210,7 @@ function chooseActions(
     provider: Provider,
     meta: ResultMeta,
     clipboardText: string | null,
-): readonly ActionId[] {
+): readonly ProviderAction[] {
     const scheme = GLib.Uri.peek_scheme(meta.id);
     return actionsFor({
         kind: 'provider',
@@ -376,7 +376,11 @@ export class ProviderSource {
         };
     }
 
-    #toItem(provider: Provider, meta: ResultMeta & IconMeta, terms: readonly string[]): ResultItem {
+    #toItem(
+        provider: Provider,
+        meta: ResultMeta & IconMeta,
+        terms: readonly string[],
+    ): ResultItem<'provider'> {
         // NOTE: provider ids are free-form, so the prefix keeps them apart from app and
         // window ids. No specification governs this: our own design.
         const id = `provider:${provider.desktopId}:${meta.id}`;
@@ -432,7 +436,7 @@ export class ProviderSource {
         meta: ResultMeta,
         clipboardText: string | null,
         activateResult: () => void,
-    ): (action: ActionId, context: ActionContext) => void {
+    ): (action: ProviderAction, context: ActionContext) => void {
         const lifetime = this.#lifetime;
         return (action, context): void => {
             switch (action) {
@@ -461,11 +465,6 @@ export class ProviderSource {
                     if (path !== null) setClipboard(path);
                     return;
                 }
-                case 'new-window':
-                case 'quit':
-                case 'switch':
-                case 'close':
-                    return;
             }
         };
     }
