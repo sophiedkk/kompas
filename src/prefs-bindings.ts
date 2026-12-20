@@ -1,6 +1,6 @@
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 
+import { dbusCall } from './dbus.js';
 import type { Binding } from './lib/accelerator.js';
 import { listedExtensions, schemasToScan } from './lib/extensions.js';
 import type { BindingSets } from './lib/shortcut-check.js';
@@ -21,7 +21,6 @@ import {
 const SHELL_NAME = 'org.gnome.Shell';
 const SHELL_PATH = '/org/gnome/Shell';
 const EXTENSIONS_INTERFACE = 'org.gnome.Shell.Extensions';
-const CALL_TIMEOUT_MS = 5000;
 
 function gnomeBindings(): Binding[] {
     const schemas = openGnomeSchemas();
@@ -44,31 +43,20 @@ function portalBindings(): Binding[] {
 // NOTE: ListExtensions in data/dbus-interfaces/org.gnome.Shell.Extensions.xml (GNOME Shell
 // tag 51.2); the extensions app calls it on org.gnome.Shell at /org/gnome/Shell
 // (js/extensionsService.js in org.gnome.Shell.Extensions.src.gresource, tag 51.2).
-function listExtensions(cancellable: Gio.Cancellable): Promise<unknown> {
-    const connection = Gio.DBus.session;
-    return new Promise((resolve, reject) => {
-        connection.call(
-            SHELL_NAME,
-            SHELL_PATH,
-            EXTENSIONS_INTERFACE,
-            'ListExtensions',
-            null,
-            new GLib.VariantType('(a{sa{sv}})'),
-            Gio.DBusCallFlags.NO_AUTO_START,
-            CALL_TIMEOUT_MS,
-            cancellable,
-            (_source, result) => {
-                try {
-                    // The reply type above makes the reply a tuple of one dictionary.
-                    const reply: unknown = connection.call_finish(result).recursiveUnpack();
-                    resolve(Array.isArray(reply) ? reply[0] : undefined);
-                } catch (error: unknown) {
-                    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- a GLib.Error is no JS Error in GJS
-                    reject(error);
-                }
-            },
-        );
+async function listExtensions(cancellable: Gio.Cancellable): Promise<unknown> {
+    const reply = await dbusCall({
+        name: SHELL_NAME,
+        path: SHELL_PATH,
+        interfaceName: EXTENSIONS_INTERFACE,
+        method: 'ListExtensions',
+        parameters: null,
+        replyType: '(a{sa{sv}})',
+        flags: Gio.DBusCallFlags.NO_AUTO_START,
+        cancellable,
     });
+    // The reply type above makes the reply a tuple of one dictionary.
+    const unpacked: unknown = reply.recursiveUnpack();
+    return Array.isArray(unpacked) ? unpacked[0] : undefined;
 }
 
 async function extensionBindings(

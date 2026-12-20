@@ -1,23 +1,19 @@
-/* eslint-disable max-lines -- TODO(#102): the D-Bus helper moves to src/dbus.ts and #toItem splits */
-import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
-import Shell from 'gi://Shell';
 import St from 'gi://St';
 
+import { dbusCall } from '../dbus.js';
 import { type ActionId, actionsFor } from '../lib/actions.js';
 import { loggableId } from '../lib/contain.js';
 import { logLine } from '../lib/log.js';
 import { matchRanges } from '../lib/match.js';
 import {
     chooseProviders,
-    iconDataFits,
     isSubsearch,
     orderMetas,
     type ProviderFile,
     parseProviderFile,
-    type RawMeta,
     type ResultMeta,
     sameTerms,
     searchTerms,
@@ -26,6 +22,7 @@ import {
 } from '../lib/providers.js';
 import type { ProviderOutcome, ProviderProgress } from '../lib/search-status.js';
 import type { ActionContext, ProviderGroup, ResultItem } from '../result.js';
+import { type IconMeta, readIds, readMetas } from './provider-metas.js';
 
 const INTERFACE = 'org.gnome.Shell.SearchProvider2';
 const SETTINGS_SCHEMA = 'org.gnome.desktop.search-providers';
@@ -35,14 +32,17 @@ const GROUP_ROWS = 5;
 // NOTE: docs/architecture.md section 6.3: js/ui/search.js (tag 51.2) waits 150 ms before
 // it calls providers; Kompas restarts the wait on each keystroke. Our own design.
 const DELAY_MS = 150;
-// NOTE: docs/architecture.md section 6.3: the shell waits the GDBus default of about 25 s
-// (g-default-timeout); Kompas gives up after 5 s. Our own design.
-const CALL_TIMEOUT_MS = 5000;
 
 interface Provider extends ProviderFile {
     readonly name: string;
     readonly icon: Gio.Icon | null;
     readonly group: ProviderGroup;
+}
+
+interface ProviderRequest {
+    readonly method: string;
+    readonly parameters: GLib.Variant;
+    readonly replyType: string;
 }
 
 interface Answer {
@@ -163,83 +163,37 @@ function isNotRunning(provider: Provider, error: unknown): boolean {
     );
 }
 
-/** A D-Bus method call on the shell's session connection, as a promise. */
-// eslint-disable-next-line max-params -- TODO(#102): one D-Bus helper with an options object replaces it
-function dbusCall(
-    busName: string,
-    objectPath: string,
-    interfaceName: string,
-    method: string,
-    parameters: GLib.Variant,
-    replyType: string,
-    flags: Gio.DBusCallFlags,
-    cancellable: Gio.Cancellable,
-): Promise<GLib.Variant> {
-    const connection = Gio.DBus.session;
-    return new Promise((resolve, reject) => {
-        connection.call(
-            busName,
-            objectPath,
-            interfaceName,
-            method,
-            parameters,
-            new GLib.VariantType(replyType),
-            flags,
-            CALL_TIMEOUT_MS,
-            cancellable,
-            (_source, result) => {
-                try {
-                    resolve(connection.call_finish(result));
-                } catch (error: unknown) {
-                    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- a GLib.Error is no JS Error in GJS, and callers match on it
-                    reject(
-                        error instanceof GLib.Error || error instanceof Error
-                            ? error
-                            : new Error(String(error)),
-                    );
-                }
-            },
-        );
-    });
-}
-
 // NOTE: docs/architecture.md section 6.3: each call goes through the shell's session
 // connection, so Kompas holds no proxy. NO_AUTO_START matches the DO_NOT_AUTO_START proxy
 // flag that js/ui/remoteSearch.js (tag 51.2) sets for AutoStart=false.
-// eslint-disable-next-line max-params -- TODO(#102): one D-Bus helper with an options object replaces it
 function call(
     provider: Provider,
-    method: string,
-    parameters: GLib.Variant,
-    replyType: string,
+    request: ProviderRequest,
     cancellable: Gio.Cancellable,
 ): Promise<GLib.Variant> {
-    return dbusCall(
-        provider.busName,
-        provider.objectPath,
-        INTERFACE,
-        method,
-        parameters,
-        replyType,
-        provider.autoStart ? Gio.DBusCallFlags.NONE : Gio.DBusCallFlags.NO_AUTO_START,
+    return dbusCall({
+        name: provider.busName,
+        path: provider.objectPath,
+        interfaceName: INTERFACE,
+        ...request,
+        flags: provider.autoStart ? Gio.DBusCallFlags.NONE : Gio.DBusCallFlags.NO_AUTO_START,
         cancellable,
-    );
+    });
 }
 
 // NOTE: docs/architecture.md section 7.1: ShowItems(uris, startup id) of
 // org.freedesktop.FileManager1 opens each URI's folder with the item selected
 // (data/freedesktop-dbus-interfaces.xml, Nautilus tag 51.2).
 function showItems(uri: string, cancellable: Gio.Cancellable): Promise<GLib.Variant> {
-    return dbusCall(
-        'org.freedesktop.FileManager1',
-        '/org/freedesktop/FileManager1',
-        'org.freedesktop.FileManager1',
-        'ShowItems',
-        new GLib.Variant('(ass)', [[uri], '']),
-        '()',
-        Gio.DBusCallFlags.NONE,
+    return dbusCall({
+        name: 'org.freedesktop.FileManager1',
+        path: '/org/freedesktop/FileManager1',
+        interfaceName: 'org.freedesktop.FileManager1',
+        method: 'ShowItems',
+        parameters: new GLib.Variant('(ass)', [[uri], '']),
+        replyType: '()',
         cancellable,
-    );
+    });
 }
 
 function setClipboard(text: string): void {
@@ -252,89 +206,19 @@ function localPath(uri: string): string | null {
     return Gio.File.new_for_uri(uri).get_path();
 }
 
-function readIds(reply: GLib.Variant): string[] {
-    return reply.get_child_value(0).get_strv();
-}
-
-// TODO(#26): @girs types lookup_value as non-null, but it returns NULL for a missing key
-// or a value of another type (glib/gvariant.c, GLib 2.90.2).
-function lookupValue(dict: GLib.Variant, key: string, type: string | null): GLib.Variant | null {
-    return dict.lookup_value(key, type === null ? null : new GLib.VariantType(type));
-}
-
-function stringKey(meta: GLib.Variant, key: string): string | null {
-    const value = lookupValue(meta, key, 's');
-    return value === null ? null : value.get_string()[0];
-}
-
-function readMetas(reply: GLib.Variant): RawMeta[] {
-    const list = reply.get_child_value(0);
-    const metas: RawMeta[] = [];
-    for (let i = 0; i < list.n_children(); i++) {
-        const meta = list.get_child_value(i);
-        metas.push({
-            id: stringKey(meta, 'id'),
-            name: stringKey(meta, 'name'),
-            description: stringKey(meta, 'description'),
-            clipboardText: stringKey(meta, 'clipboardText'),
-        });
-    }
-    return metas;
-}
-
-function iconFromString(name: string): Gio.Icon | null {
-    try {
-        return Gio.icon_new_for_string(name);
-    } catch {
-        return null;
-    }
-}
-
-// Characters sends its glyph only this way (searchProvider.js, gnome-characters tag 51.0).
-function iconFromData(value: GLib.Variant): Gio.Icon | null {
-    const int = (index: number): number => value.get_child_value(index).get_int32();
-    const bytes = value.get_child_value(6).get_data_as_bytes().toArray();
-    const data = {
-        width: int(0),
-        height: int(1),
-        rowStride: int(2),
-        hasAlpha: value.get_child_value(3).get_boolean(),
-        bitsPerSample: int(4),
-        length: bytes.length,
-    };
-    if (!iconDataFits(data)) return null;
-    const { width, height, rowStride, hasAlpha, bitsPerSample } = data;
-    const rgb = GdkPixbuf.Colorspace.RGB;
-    return Shell.util_create_pixbuf_from_data(
-        bytes,
-        rgb,
-        hasAlpha,
-        bitsPerSample,
-        width,
-        height,
-        rowStride,
-    );
-}
-
-// NOTE: createIcon in js/ui/remoteSearch.js (tag 51.2) reads `icon` (a serialized GIcon),
-// then `gicon` (a GIcon string), then the deprecated `icon-data` (raw pixels). Without any
-// of them, or with a malformed one, the row shows the provider's app icon.
-function iconFromMeta(meta: GLib.Variant): Gio.Icon | null {
-    const icon = lookupValue(meta, 'icon', null);
-    if (icon !== null) return Gio.icon_deserialize(icon);
-    const name = stringKey(meta, 'gicon');
-    if (name !== null) return iconFromString(name);
-    const data = lookupValue(meta, 'icon-data', '(iiibiiay)');
-    return data === null ? null : iconFromData(data);
-}
-
-function metaIcon(reply: GLib.Variant, id: string): Gio.Icon | null {
-    const list = reply.get_child_value(0);
-    for (let i = 0; i < list.n_children(); i++) {
-        const meta = list.get_child_value(i);
-        if (stringKey(meta, 'id') === id) return iconFromMeta(meta);
-    }
-    return null;
+function chooseActions(
+    provider: Provider,
+    meta: ResultMeta,
+    clipboardText: string | null,
+): readonly ActionId[] {
+    const scheme = GLib.Uri.peek_scheme(meta.id);
+    return actionsFor({
+        kind: 'provider',
+        desktopId: provider.desktopId,
+        scheme,
+        hasPath: scheme !== null && localPath(meta.id) !== null,
+        hasClipboardText: clipboardText !== null,
+    });
 }
 
 /**
@@ -444,11 +328,13 @@ export class ProviderSource {
         try {
             const reply = await call(
                 provider,
-                method,
-                subsearch
-                    ? new GLib.Variant('(asas)', [[...previous.ids], [...terms]])
-                    : new GLib.Variant('(as)', [[...terms]]),
-                '(as)',
+                {
+                    method,
+                    parameters: subsearch
+                        ? new GLib.Variant('(asas)', [[...previous.ids], [...terms]])
+                        : new GLib.Variant('(as)', [[...terms]]),
+                    replyType: '(as)',
+                },
                 cancellable,
             );
             if (cancellable.is_cancelled()) return 'failed';
@@ -458,14 +344,16 @@ export class ProviderSource {
             if (shown.length === 0) return 'answered';
             const metas = await call(
                 provider,
-                'GetResultMetas',
-                new GLib.Variant('(as)', [shown]),
-                '(aa{sv})',
+                {
+                    method: 'GetResultMetas',
+                    parameters: new GLib.Variant('(as)', [shown]),
+                    replyType: '(aa{sv})',
+                },
                 cancellable,
             );
             if (cancellable.is_cancelled()) return 'failed';
             const items = orderMetas(shown, readMetas(metas)).map((meta) =>
-                this.#toItem(provider, meta, metaIcon(metas, meta.id) ?? provider.icon, terms),
+                this.#toItem(provider, meta, terms),
             );
             this.#groups.set(provider, items);
             return 'answered';
@@ -488,14 +376,7 @@ export class ProviderSource {
         };
     }
 
-    // eslint-disable-next-line max-lines-per-function -- TODO(#102): the item builder splits into choosing and running an action
-    #toItem(
-        provider: Provider,
-        meta: ResultMeta,
-        gicon: Gio.Icon | null,
-        terms: readonly string[],
-    ): ResultItem {
-        const lifetime = this.#lifetime;
+    #toItem(provider: Provider, meta: ResultMeta & IconMeta, terms: readonly string[]): ResultItem {
         // NOTE: provider ids are free-form, so the prefix keeps them apart from app and
         // window ids. No specification governs this: our own design.
         const id = `provider:${provider.desktopId}:${meta.id}`;
@@ -503,32 +384,7 @@ export class ProviderSource {
         // when it is set and not empty.
         const clipboardText =
             meta.clipboardText !== null && meta.clipboardText !== '' ? meta.clipboardText : null;
-        const scheme = GLib.Uri.peek_scheme(meta.id);
-        const actions = actionsFor({
-            kind: 'provider',
-            desktopId: provider.desktopId,
-            scheme,
-            hasPath: scheme !== null && localPath(meta.id) !== null,
-            hasClipboardText: clipboardText !== null,
-        });
-        // NOTE: SearchResult.activate in js/ui/search.js (tag 51.2) calls ActivateResult
-        // with the event time, then copies clipboardText (docs/architecture.md section 7.3).
-        const activateResult = (): void => {
-            const parameters = new GLib.Variant('(sasu)', [
-                meta.id,
-                [...terms],
-                global.get_current_time(),
-            ]);
-            call(provider, 'ActivateResult', parameters, '()', lifetime).catch((error: unknown) => {
-                if (isCancelled(error)) return;
-                console.warn(
-                    logLine(
-                        `search provider ${provider.desktopId}: ActivateResult failed: ${describeError(error)}`,
-                    ),
-                );
-            });
-            if (clipboardText !== null) setClipboard(clipboardText);
-        };
+        const activate = this.#activator(provider, meta, clipboardText, terms);
         return {
             id,
             kind: 'provider',
@@ -538,42 +394,79 @@ export class ProviderSource {
             // the row bolds the terms as one query. No specification governs this: our own design.
             highlights: matchRanges(meta.name, terms.join(' ')),
             description: meta.description,
-            gicon,
-            actions,
-            activate(action: ActionId, context: ActionContext): void {
-                switch (action) {
-                    case 'open':
-                    case 'copy':
+            gicon: meta.icon ?? provider.icon,
+            actions: chooseActions(provider, meta, clipboardText),
+            activate: this.#actionRunner(id, meta, clipboardText, activate),
+        };
+    }
+
+    // NOTE: SearchResult.activate in js/ui/search.js (tag 51.2) calls ActivateResult
+    // with the event time, then copies clipboardText (docs/architecture.md section 7.3).
+    #activator(
+        provider: Provider,
+        meta: ResultMeta,
+        clipboardText: string | null,
+        terms: readonly string[],
+    ): () => void {
+        return (): void => {
+            const parameters = new GLib.Variant('(sasu)', [
+                meta.id,
+                [...terms],
+                global.get_current_time(),
+            ]);
+            const request = { method: 'ActivateResult', parameters, replyType: '()' };
+            call(provider, request, this.#lifetime).catch((error: unknown) => {
+                if (isCancelled(error)) return;
+                console.warn(
+                    logLine(
+                        `search provider ${provider.desktopId}: ActivateResult failed: ${describeError(error)}`,
+                    ),
+                );
+            });
+            if (clipboardText !== null) setClipboard(clipboardText);
+        };
+    }
+
+    #actionRunner(
+        id: string,
+        meta: ResultMeta,
+        clipboardText: string | null,
+        activateResult: () => void,
+    ): (action: ActionId, context: ActionContext) => void {
+        const lifetime = this.#lifetime;
+        return (action, context): void => {
+            switch (action) {
+                case 'open':
+                case 'copy':
+                    activateResult();
+                    return;
+                case 'paste':
+                    // NOTE: docs/architecture.md section 7.2: paste back skips
+                    // ActivateResult, which in Calculator and Characters only copies.
+                    if (clipboardText !== null) context.pasteBack(clipboardText);
+                    return;
+                case 'show-in-files':
+                    showItems(meta.id, lifetime).catch((error: unknown) => {
+                        if (isCancelled(error)) return;
+                        console.warn(
+                            logLine(
+                                `${loggableId(id)}: Show in Files failed: ${describeError(error)}; opening instead`,
+                            ),
+                        );
                         activateResult();
-                        return;
-                    case 'paste':
-                        // NOTE: docs/architecture.md section 7.2: paste back skips
-                        // ActivateResult, which in Calculator and Characters only copies.
-                        if (clipboardText !== null) context.pasteBack(clipboardText);
-                        return;
-                    case 'show-in-files':
-                        showItems(meta.id, lifetime).catch((error: unknown) => {
-                            if (isCancelled(error)) return;
-                            console.warn(
-                                logLine(
-                                    `${loggableId(id)}: Show in Files failed: ${describeError(error)}; opening instead`,
-                                ),
-                            );
-                            activateResult();
-                        });
-                        return;
-                    case 'copy-path': {
-                        const path = localPath(meta.id);
-                        if (path !== null) setClipboard(path);
-                        return;
-                    }
-                    case 'new-window':
-                    case 'quit':
-                    case 'switch':
-                    case 'close':
-                        return;
+                    });
+                    return;
+                case 'copy-path': {
+                    const path = localPath(meta.id);
+                    if (path !== null) setClipboard(path);
+                    return;
                 }
-            },
+                case 'new-window':
+                case 'quit':
+                case 'switch':
+                case 'close':
+                    return;
+            }
         };
     }
 }
