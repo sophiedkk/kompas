@@ -5,7 +5,7 @@ import Shell from 'gi://Shell';
 import { type ActionId, actionsFor } from '../lib/actions.js';
 import { matchRanges, type TextRange } from '../lib/match.js';
 import { matchWindows, type WindowCandidate } from '../lib/windows.js';
-import type { ResultItem } from '../popup.js';
+import type { ResultItem } from '../result.js';
 
 /** A window result, with the desktop id of the app that owns the window. */
 export interface WindowItem extends ResultItem {
