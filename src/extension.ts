@@ -76,9 +76,6 @@ export default class KompasExtension extends Extension {
         });
         const windows = new WindowSource();
         const emptyState = new EmptyStateSource(settings, apps, windows, history);
-        undo.add('empty state', () => {
-            emptyState.destroy();
-        });
         const popup = new Popup(
             new CombinedSource({
                 apps,

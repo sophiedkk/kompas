@@ -142,10 +142,10 @@ function listEntries(): Map<string, Entry> {
 
 /** Open windows from `Meta.Display`, listed anew on each search (docs/architecture.md section 6.2). */
 export class WindowSource {
-    search(query: string, limit: number): WindowItem[] {
+    search(query: string): WindowItem[] {
         const entries = listEntries();
         const candidates = Array.from(entries.values(), (entry) => entry.candidate);
-        return matchWindows(query, candidates, limit).flatMap((candidate) => {
+        return matchWindows(query, candidates, Infinity).flatMap((candidate) => {
             const entry = entries.get(candidate.id);
             return entry === undefined ? [] : [toItem(entry, matchRanges(candidate.title, query))];
         });

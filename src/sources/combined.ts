@@ -16,16 +16,10 @@ export interface PickRecorder {
     record(query: string, id: string): void;
 }
 
-// NOTE: docs/architecture.md section 8.1: apps and windows are one group, and each provider
-// one more; a provider id is "provider:<desktop id>:<own id>" (section 6.3).
+// NOTE: docs/architecture.md section 8.1: apps and windows (group null) are one group, and
+// each provider group, keyed by its app's desktop id, is one more.
 function groupOf(item: ResultItem): string {
-    switch (item.kind) {
-        case 'app':
-        case 'window':
-            return 'local';
-        case 'provider':
-            return item.id.slice(0, item.id.indexOf(':', 'provider:'.length));
-    }
+    return item.group?.id ?? 'local';
 }
 
 function report(message: string): void {
@@ -102,13 +96,8 @@ export class CombinedSource implements ResultSource {
         // NOTE: docs/architecture.md section 4.7: a source that throws is logged by name and
         // adds no results, so the other sources still fill the list. Section 8.1: history
         // promotes before the cut, so a picked result can rise from beyond the last row.
-        const apps = contained('apps search', () => this.#apps.search(query, Infinity), [], report);
-        const windows = contained(
-            'windows search',
-            () => this.#windows.search(query, Infinity),
-            [],
-            report,
-        );
+        const apps = contained('apps search', () => this.#apps.search(query), [], report);
+        const windows = contained('windows search', () => this.#windows.search(query), [], report);
         return this.#rank(query, placeWindows(apps, windows, Infinity)).slice(
             0,
             this.#maxResults(),

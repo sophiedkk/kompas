@@ -114,7 +114,7 @@ Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines
 - The shortcut is removed with `Main.wm.removeKeybinding(name)`.
 - The popup's modal grab is released, and the popup is removed from the chrome before it is destroyed (section 5.5).
 - Every `Gio.Cancellable` is cancelled: the provider calls of section 6.3 (also on close) and the history read and write of section 8.2.
-- Every virtual input device (section 7.2) and extra `Gio.Settings` object (`org.gnome.shell` in section 5.7, `org.gnome.desktop.search-providers` in section 6.3) is dropped and its field set to null, after its signals are disconnected.
+- Every virtual input device (section 7.2) is dropped and its field set to null, after its signals are disconnected. An extra `Gio.Settings` object (`org.gnome.shell` in section 5.7, `org.gnome.desktop.search-providers` in section 6.3) with a connected signal is disconnected on `disable()`. One without a connected signal is left to the garbage collector.
 
 `enable()` registers an undo for each resource as it creates it, in an `UndoList` (`src/lib/undo.ts`), and `disable()` runs the list newest first, so the order of `disable()` follows the order of `enable()`. An undo that throws is logged without user data and does not stop the rest. The same list releases the partial work when `enable()` throws (section 4.1).
 
@@ -137,7 +137,7 @@ Ground: `connectObject` and `disconnectObject` in `js/misc/signalTracker.js`, in
 - A handler for input or key focus changes no actors when the change can re-enter the same handler. It marks the state first, disconnects the handler, and then changes the actors, or it defers the change to an idle callback.
 - `open()` and `close()` are safe in any order, including both in the same tick.
 - `close()` sets the `closing` state before it changes any actor, so a second call returns at once.
-- The popup's state (`closed`, `open`, `closing`) is a UI state, not a lifecycle guard. The gjs.guide best practices advise against flags like `_destroyed` that guard against improper lifecycle calls: an object is destroyed once and set to null afterwards, and Kompas follows that.
+- The popup's state (`closed`, `open`, `closing`) is a UI state, not a lifecycle guard. The gjs.guide best practices advise against flags like `_destroyed` that guard against improper lifecycle calls: an object is destroyed once and set to null afterwards, and Kompas follows that. `Popup#destroyed` is the one exception: at shell exit the layout manager destroys `uiGroup`, whose `destroy` handler destroys the popup while its entry menu's BoxPointer still exists (section 5.1), and `disable()` can call `destroy()` again afterwards, so the flag makes the second call a no-op.
 
 Ground: <https://gjs.guide/extensions/review-guidelines/best-practices.html> for lifecycle flags. No specification governs the popup state: our own design, from the shell abort recorded in section 1.2.
 
