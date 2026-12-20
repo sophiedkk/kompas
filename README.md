@@ -68,6 +68,26 @@ To see the popup without installing it, `fish scripts/test-shell.fish
 After `make install`, log out and back in and turn Kompas on, as in steps 3
 and 4 of [Install](#install).
 
+### Try a build without logging out
+
+`make run` installs the build and opens a second GNOME Shell in a window, which
+loads the new Kompas as it starts. Close the window, change the code and run it
+again. It needs the `mutter-devkit` package (`sudo dnf install mutter-devkit` on
+Fedora).
+
+The window uses your own home folder, so your apps, files and Kompas's pick
+history are there. It reads a copy of your settings, so a setting you change in
+the window, such as High Contrast, leaves your own session alone. Your desktop
+may catch a shortcut before the window does; if Kompas's shortcut does not open
+the popup there, set another one in the window's Kompas settings.
+
+Two options test other layouts and languages:
+
+```sh
+make run RUN_ARGS=--rtl              # right-to-left layout
+make run RUN_ARGS="--language nl"    # Dutch text
+```
+
 ## Settings
 
 Open Kompas's settings in the Extensions app (the gear next to Kompas), or run

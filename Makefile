@@ -6,7 +6,7 @@ VOLUME ?= kompas-node-modules
 POT ?= po/$(UUID).pot
 RUN := podman run --rm --userns=keep-id -v $(CURDIR):/src:z -v $(VOLUME):/src/node_modules -w /src $(IMAGE)
 
-.PHONY: image deps build check format test pot pack zip install clean
+.PHONY: image deps build check format test pot pack zip install run clean
 
 image:
 	podman build --quiet --tag $(IMAGE) --file Containerfile . >/dev/null
@@ -46,6 +46,11 @@ zip: build pack
 
 install: zip
 	gnome-extensions install --force $(UUID).shell-extension.zip
+
+# run opens the installed build in a second GNOME Shell, in a window. RUN_ARGS passes the
+# script's options, for example RUN_ARGS=--rtl or RUN_ARGS="--language nl".
+run: install
+	fish scripts/run-devkit.fish $(RUN_ARGS)
 
 clean:
 	rm -rf dist $(UUID).shell-extension.zip
