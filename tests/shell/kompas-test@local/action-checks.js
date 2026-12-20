@@ -207,6 +207,21 @@ async function actionListBackClick() {
     });
 }
 
+// Section 5.6: moving the pointer onto an action row selects it.
+async function actionListHover() {
+    await withOpenPopup(async (target) => {
+        await searchFor(target, 'Kompas', APP_ID);
+        await withPointer(async (pointer) => {
+            await moveToCentre(pointer, rowFor(target, APP_ID));
+            click(pointer, Clutter.BUTTON_SECONDARY);
+            await waitFor('a secondary click to show the action list', () => actionHeaderName() === 'Kompas Test App');
+            assert(selectedAction() === 0, `action ${selectedAction()} is selected, expected the default`);
+            await moveToCentre(pointer, findActors('kompas-action-row')[1]);
+            await waitFor('the hovered action to be selected', () => selectedAction() === 1);
+        });
+    });
+}
+
 // Section 7.1: the running window app offers Quit, and New Window opens another window.
 async function actionAppNewWindow() {
     const windows = await requireTestWindows();
@@ -329,6 +344,7 @@ export const actionChecks = [
     ['action-list-typing', actionListTyping],
     ['action-list-secondary-click', actionListSecondaryClick],
     ['action-list-back-click', actionListBackClick],
+    ['action-list-hover', actionListHover],
     ['action-app-new-window', actionAppNewWindow],
     ['action-app-quit', actionAppQuit],
     ['action-window-close', actionWindowClose],

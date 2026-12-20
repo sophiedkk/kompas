@@ -21,7 +21,9 @@ import {
     idle,
     kompas,
     kompasLogLines,
+    listed,
     modifiers,
+    moveToCentre,
     movePointer,
     rowFor,
     searchFor,
@@ -238,12 +240,68 @@ async function activateThrows() {
     );
 }
 
+function rowUnderPointer(target, x, y) {
+    const actor = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
+    return target.resultIds.findIndex((id) => rowFor(target, id).contains(actor));
+}
+
+// Section 5.6: moving the pointer onto a row selects it without scrolling the list.
+async function hoverSelectsRow() {
+    await withOpenPopup(async (target) => {
+        await searchFor(target, 'Kompas', APP_ID);
+        assert(target.resultIds.length > 3, listed(target));
+        const scroll = findActor('kompas-results').vadjustment;
+        const before = scroll.value;
+        await withPointer(async (pointer) => {
+            // The pointer may rest on row 2 from an earlier check, so it moves there from row 0.
+            await moveToCentre(pointer, rowFor(target, target.resultIds[0]));
+            await moveToCentre(pointer, rowFor(target, target.resultIds[2]));
+            await waitFor('the hovered row to be selected', () => selectedRow() === 2);
+        });
+        assert(scroll.value === before, `a hover scrolled the list from ${before} to ${scroll.value}`);
+    });
+}
+
+// Section 5.6: only pointer motion selects. The keyboard moves the selection away from a still
+// pointer, and a new query's rows laid out under it select their first row (section 8.1).
+async function hoverNeedsMotion() {
+    await withOpenPopup(async (target) => {
+        await searchFor(target, 'Kompas', APP_ID);
+        await withPointer(async (pointer) => {
+            const row = rowFor(target, target.resultIds[2]);
+            await moveToCentre(pointer, rowFor(target, target.resultIds[0]));
+            await moveToCentre(pointer, row);
+            await waitFor('the hovered row to be selected', () => selectedRow() === 2);
+            const extents = row.get_transformed_extents();
+            const [x, y] = [extents.get_x() + extents.get_width() / 2, extents.get_y() + extents.get_height() / 2];
+            await withKeyboard(async (keyboard) => {
+                tapKey(keyboard, Clutter.KEY_Down);
+                await waitFor('Down to select the next row', () => selectedRow() === 3);
+            });
+            const old = rowFor(target, target.resultIds[2]);
+            await idle();
+            assert(selectedRow() === 3, `row ${selectedRow()} is selected after Down under a still pointer`);
+            // "Kompas P" lists other rows, so new row actors come to lie under the still pointer.
+            target.setQuery('Kompas P');
+            await waitFor('new rows for "Kompas P"', () => !target.resultIds.includes(APP_ID) && target.resultIds.length > 2);
+            await idle();
+            await idle();
+            const under = rowUnderPointer(target, x, y);
+            assert(under !== -1 && rowFor(target, target.resultIds[under]) !== old, `no new row under the pointer; ${listed(target)}`);
+            assert(under !== 0, 'the check needs another row under the pointer than the first');
+            assert(selectedRow() === 0, `row ${selectedRow()} is selected after new rows came under the pointer, expected the first`);
+        });
+    });
+}
+
 export const inputChecks = [
     ['app-search', appSearch],
     ['app-generic-name', appGenericName],
     ['launch-app', launchApp],
     ['hidden-app', hiddenApp],
     ['keyboard-navigation', keyboardNavigation],
+    ['hover-selects-row', hoverSelectsRow],
+    ['hover-needs-motion', hoverNeedsMotion],
     ['enter-activates', enterActivates],
     ['click-outside', clickOutside],
     ['eight-rows-fit', eightRowsFit],
