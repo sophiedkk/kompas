@@ -1,248 +1,37 @@
-/* eslint-disable max-lines -- TODO(#103): row building moves to src/rows.ts */
-import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
-import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {
-    droppedSecondaryClick,
-    type ListKey,
-    type ListMode,
-    onListKey,
-} from './lib/action-list.js';
+import { droppedSecondaryClick, type ListMode, onListKey } from './lib/action-list.js';
 import { type ActionId, chosenAction } from './lib/actions.js';
-import { PopupEntry } from './entry.js';
+import type { PopupEntry } from './entry.js';
+import { ctrlHeld, listKey } from './keys.js';
+import { makeFrame } from './popup-frame.js';
+import { RowList } from './row-list.js';
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
 import type { PopupSize } from './lib/size.js';
 import { type ProviderProgress, SETTLED, searching, showsNoResults } from './lib/search-status.js';
-import { splitRanges, type TextRange } from './lib/match.js';
-import { groupHeaders, keepSelection, moveSelection, unchangedPrefix } from './lib/selection.js';
+import { keepSelection, moveSelection, unchangedPrefix } from './lib/selection.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
-import type {
-    ProviderGroup,
-    ResultItem,
-    ResultKind,
-    ResultSource,
-    SearchResults,
-} from './result.js';
+import type { ResultItem, ResultSource, SearchResults } from './result.js';
+import {
+    descriptionLabels,
+    descriptionOpacity,
+    makeActionHeader,
+    makeActionRow,
+    makeResultRow,
+} from './rows.js';
 import { SignalTracker } from './signal-tracker.js';
-
-// NOTE: focus-windows-symbolic ships in adwaita-icon-theme 51.0, the theme the shell falls back
-// to. Apps and provider results show none, as in the overview (docs/architecture.md section 5.2).
-function kindIconName(kind: ResultKind): string | null {
-    switch (kind) {
-        case 'window':
-            return 'focus-windows-symbolic';
-        case 'app':
-        case 'provider':
-            return null;
-    }
-}
 
 type State = 'closed' | 'open' | 'closing';
 
-// 70% of full opacity; no specification governs this: our own design.
-const DESCRIPTION_OPACITY = 178;
-const FULL_OPACITY = 255;
 // stylesheet.css bolds the result names under this class.
 const HIGH_CONTRAST_CLASS = 'kompas-high-contrast';
-const DESCRIPTION_NAME = 'kompas-row-description';
-
-// NOTE: StSettings:high-contrast follows org.gnome.desktop.a11y.interface high-contrast
-// (st-settings.c, tag 51.2). In high contrast the shell shows descriptions in the full
-// foreground colour (.list-search-result-description in _search-results.scss, tag 51.2).
-function descriptionOpacity(): number {
-    return St.Settings.get().high_contrast ? FULL_OPACITY : DESCRIPTION_OPACITY;
-}
-
-function descriptionLabels(actor: Clutter.Actor): Clutter.Actor[] {
-    const own = actor.name === DESCRIPTION_NAME ? [actor] : [];
-    return [...own, ...actor.get_children().flatMap(descriptionLabels)];
-}
-
-// TODO(#26): @girs types get_current_event as non-null, but it returns NULL when no event
-// is being handled (clutter-event.c, Mutter 51.2).
-function currentEvent(): Clutter.Event | null {
-    return Clutter.get_current_event();
-}
-
-// NOTE: AppIcon.activate in js/ui/appDisplay.js (tag 51.2) reads Ctrl from the current
-// event the same way, for a key press and a click alike.
-function held(modifier: Clutter.ModifierType): boolean {
-    const event = currentEvent();
-    return event !== null && (event.get_state() & modifier) !== 0;
-}
-
-function ctrlHeld(): boolean {
-    return held(Clutter.ModifierType.CONTROL_MASK);
-}
-
-// NOTE: docs/architecture.md section 5.6: a hover selects once the pointer is more than this
-// far from where it was at the last keyboard or list change. Our own design.
-const HOVER_SLOP_PX = 2;
-
-const LIST_KEYS = new Map<number, ListKey>([
-    [Clutter.KEY_Up, 'up'],
-    [Clutter.KEY_Down, 'down'],
-    [Clutter.KEY_Return, 'enter'],
-    [Clutter.KEY_KP_Enter, 'enter'],
-    [Clutter.KEY_ISO_Enter, 'enter'],
-    [Clutter.KEY_Tab, 'tab'],
-    [Clutter.KEY_KP_Tab, 'tab'],
-    [Clutter.KEY_ISO_Left_Tab, 'tab'],
-    [Clutter.KEY_Menu, 'menu'],
-    [Clutter.KEY_Escape, 'escape'],
-]);
-
-// NOTE: the HIG maps a context menu to Menu and Shift+F10
-// (https://developer.gnome.org/hig/guidelines/keyboard.html); F10 alone passes through.
-function listKey(symbol: number): ListKey | undefined {
-    if (symbol === Clutter.KEY_F10) {
-        return held(Clutter.ModifierType.SHIFT_MASK) ? 'menu' : undefined;
-    }
-    return LIST_KEYS.get(symbol);
-}
-
-// NOTE: Highlighter.highlight in js/misc/util.js (tag 51.2) escapes each piece with
-// GLib.markup_escape_text and wraps a match in <b>, so a name with < or & shows as written.
-function nameMarkup(name: string, highlights: readonly TextRange[]): string {
-    return splitRanges(name, highlights)
-        .map((piece) => {
-            const escaped = GLib.markup_escape_text(piece.text, -1);
-            return piece.matched ? `<b>${escaped}</b>` : escaped;
-        })
-        .join('');
-}
-
-// NOTE: clutter_text_set_markup (clutter-text.c, Mutter 51.2) stores the parsed text, so the
-// label's text stays the plain name; a row without a match keeps plain text.
-function nameLabel(item: ResultItem): St.Label {
-    const label = new St.Label({
-        text: item.name,
-        name: 'kompas-row-name',
-        style_class: 'kompas-row-name',
-    });
-    if (item.highlights.length > 0)
-        label.clutter_text.set_markup(nameMarkup(item.name, item.highlights));
-    return label;
-}
-
-function descriptionLabel(description: string | null): St.Label | null {
-    if (description === null || description === '') return null;
-    return new St.Label({
-        text: description,
-        name: DESCRIPTION_NAME,
-        style_class: 'kompas-row-description',
-        // NOTE: St CSS has no opacity property (st-theme-node.c, tag 51.2), and a
-        // fixed colour would ignore the theme, so the line is dimmed here.
-        opacity: descriptionOpacity(),
-    });
-}
-
-// NOTE: docs/architecture.md section 5.2: ProviderInfo in js/ui/search.js (tag 51.2) shows a
-// provider's app icon and appInfo.get_name(), with that name as its accessible name. ATK_ROLE_HEADING
-// is "a heading for content which follows it" (atk/atkobject.h, at-spi2-core 2.62.2).
-function makeHeader(group: ProviderGroup): St.BoxLayout {
-    const header = new St.BoxLayout({
-        name: 'kompas-group-header',
-        style_class: 'kompas-group-header',
-        accessible_role: Atk.Role.HEADING,
-        accessible_name: group.name,
-        x_expand: true,
-    });
-    header.add_child(
-        new St.Icon({
-            name: 'kompas-group-icon',
-            style_class: 'kompas-group-icon',
-            gicon: group.gicon,
-            visible: group.gicon !== null,
-            y_align: Clutter.ActorAlign.CENTER,
-        }),
-    );
-    header.add_child(
-        new St.Label({
-            name: 'kompas-group-name',
-            style_class: 'kompas-group-name',
-            text: group.name,
-            y_align: Clutter.ActorAlign.CENTER,
-        }),
-    );
-    return header;
-}
-
-// NOTE: docs/architecture.md section 8.1: the overview's status text sits outside its result
-// list (SearchResultsView in js/ui/search.js, tag 51.2); this one is no row, so the keys skip
-// it. StLabel's accessible takes its text as its name (st-label.c, same tag).
-function noResultsLabel(): St.Label {
-    return new St.Label({
-        text: _('No results'),
-        name: 'kompas-no-results',
-        style_class: 'kompas-no-results',
-        x_align: Clutter.ActorAlign.CENTER,
-        opacity: DESCRIPTION_OPACITY,
-        visible: false,
-    });
-}
-
-/** A row's content and the labels a screen reader names the row by. */
-interface RowContent {
-    readonly content: St.BoxLayout;
-    readonly kind: St.Icon;
-    readonly name: St.Label;
-    readonly description: St.Label | null;
-}
-
-// NOTE: ListSearchResult in js/ui/search.js (tag 51.2) names a row by its title label and
-// links its second line with DESCRIBED_BY, so a screen reader reads both.
-function labelRow(row: St.Widget, name: St.Label, description: St.Label | null): void {
-    row.label_actor = name;
-    if (description === null) return;
-    row.get_accessible().add_relationship(
-        Atk.RelationType.DESCRIBED_BY,
-        description.get_accessible(),
-    );
-}
-
-// A row named by something else, such as the action list's back button, keeps its text as
-// its description, so a screen reader still reads what the row shows.
-function describeRow(row: St.Widget, labels: readonly (St.Label | null)[]): void {
-    for (const label of labels) {
-        if (label === null) continue;
-        row.get_accessible().add_relationship(
-            Atk.RelationType.DESCRIBED_BY,
-            label.get_accessible(),
-        );
-    }
-}
-
-function actionLabel(action: ActionId): string {
-    switch (action) {
-        case 'open':
-            return _('Open');
-        case 'new-window':
-            return _('New Window');
-        case 'quit':
-            return _('Quit');
-        case 'switch':
-            return _('Switch');
-        case 'close':
-            return _('Close');
-        case 'show-in-files':
-            return _('Show in Files');
-        case 'copy-path':
-            return _('Copy Path');
-        case 'paste':
-            return _('Paste');
-        case 'copy':
-            return _('Copy');
-    }
-}
 
 /** The Kompas popup: an entry with a result list below it (docs/architecture.md section 5). */
 export class Popup {
@@ -256,20 +45,14 @@ export class Popup {
     readonly #entry: PopupEntry;
     readonly #scroll: St.ScrollView;
     readonly #list: St.BoxLayout;
+    readonly #view: RowList;
     readonly #noResults: St.Label;
     #state: State = 'closed';
-    // Where the pointer was when something other than the pointer last selected a row.
-    #anchor: [number, number] = [Number.NaN, Number.NaN];
     #destroyed = false;
     #grab: Clutter.Grab | null = null;
     #items: readonly ResultItem[] = [];
     #progress: ProviderProgress = SETTLED;
-    // The selectable rows the list shows: one per result, or one per action of #actionItem.
-    #rows: St.Button[] = [];
-    // The group header right above each result row, or null; headers are never in #rows.
-    #headers: (St.BoxLayout | null)[] = [];
-    #selected = -1;
-    #mode: ListMode = 'results';
+    // The result whose action list is shown, or null while the results are shown.
     #actionItem: ResultItem | null = null;
     #session: PasteSession | null = null;
     #deferred = 0;
@@ -282,53 +65,14 @@ export class Popup {
         this.#paster = paster;
         this.#size = size;
 
-        // NOTE: docs/architecture.md section 5.5: a reactive root over the whole
-        // monitor catches the click outside, as js/ui/modalDialog.js does (tag 51.2).
-        this.#root = new St.Widget({
-            name: 'kompas-popup',
-            reactive: true,
-            visible: false,
-            layout_manager: new Clutter.BinLayout(),
-        });
-        this.#box = new St.BoxLayout({
-            name: 'kompas-box',
-            style_class: 'popup-menu-content kompas-box',
-            orientation: Clutter.Orientation.VERTICAL,
-            // NOTE: Clutter.BinLayout reads a child's alignment only when it expands, and
-            // starts a child with a fixed position there (clutter-bin-layout.c, Mutter 51.2).
-            x_expand: true,
-            y_expand: true,
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.START,
-        });
-        this.#entry = new PopupEntry(_('Type to search'));
-        // NOTE: docs/architecture.md section 5.6: an event reaches only reactive actors on its
-        // way (clutter_actor_collect_event_actors, clutter-actor.c, Mutter 51.2), and the list
-        // reads the pointer's motion over its rows.
-        this.#list = new St.BoxLayout({
-            name: 'kompas-results-list',
-            style_class: 'kompas-results-list',
-            orientation: Clutter.Orientation.VERTICAL,
-            reactive: true,
-            x_expand: true,
-        });
-        // NOTE: docs/architecture.md section 5.2: without the overlay, st_scroll_view_allocate
-        // (st-scroll-view.c, tag 51.2) narrows the list by the bar, so the bar never covers a row.
-        this.#scroll = new St.ScrollView({
-            name: 'kompas-results',
-            style_class: 'kompas-results',
-            hscrollbar_policy: St.PolicyType.NEVER,
-            vscrollbar_policy: St.PolicyType.AUTOMATIC,
-            overlay_scrollbars: false,
-            x_expand: true,
-            visible: false,
-            child: this.#list,
-        });
-        this.#noResults = noResultsLabel();
-        this.#box.add_child(this.#entry.actor);
-        this.#box.add_child(this.#scroll);
-        this.#box.add_child(this.#noResults);
-        this.#root.add_child(this.#box);
+        const frame = makeFrame();
+        this.#root = frame.root;
+        this.#box = frame.box;
+        this.#entry = frame.entry;
+        this.#list = frame.list;
+        this.#scroll = frame.scroll;
+        this.#view = new RowList(frame.list, frame.scroll);
+        this.#noResults = frame.noResults;
 
         const keys = new Clutter.KeyController();
         // NOTE: js/ui/searchController.js (tag 51.2) captures keys on its entry so
@@ -355,6 +99,11 @@ export class Popup {
         this.#signals.connect(Main.layoutManager.uiGroup, 'destroy', () => {
             this.destroy();
         });
+    }
+
+    // The mode follows #actionItem, so the two cannot disagree.
+    get #mode(): ListMode {
+        return this.#actionItem === null ? 'results' : 'actions';
     }
 
     get isOpen(): boolean {
@@ -434,7 +183,6 @@ export class Popup {
         // so the menu closes first and its popModal returns the focus to the entry.
         this.#entry.closeMenu();
         this.#cancelDeferred();
-        this.#mode = 'results';
         this.#actionItem = null;
 
         const grab = this.#grab;
@@ -465,8 +213,7 @@ export class Popup {
         Main.layoutManager.removeChrome(this.#root);
         this.#root.destroy();
         this.#items = [];
-        this.#rows = [];
-        this.#headers = [];
+        this.#view.forget();
     }
 
     #place(): void {
@@ -503,15 +250,14 @@ export class Popup {
     // Typing in the action list returns to the results and searches as usual.
     #search(): void {
         this.#cancelDeferred();
-        this.#mode = 'results';
         this.#actionItem = null;
         const { items, progress } = this.#source.search(this.#entry.text, (update) => {
             this.#update(update);
         });
         this.#progress = progress;
         this.#render(items);
-        this.#scroll.vadjustment.value = 0;
-        this.#select(moveSelection(-1, 1, this.#rows.length));
+        this.#view.scrollPosition = 0;
+        this.#view.select(moveSelection(-1, 1, this.#view.count));
     }
 
     // NOTE: docs/architecture.md section 8.1: _updateSearchProgress in js/ui/search.js (tag
@@ -532,11 +278,11 @@ export class Popup {
             this.#items = items;
             return;
         }
-        const selectedId = this.#items[this.#selected]?.id ?? null;
-        const scrolled = this.#scroll.vadjustment.value;
+        const selectedId = this.#items[this.#view.selected]?.id ?? null;
+        const scrolled = this.#view.scrollPosition;
         this.#renderFrom(items, unchangedPrefix(this.#items, items));
-        this.#scroll.vadjustment.value = scrolled;
-        this.#select(
+        this.#view.scrollPosition = scrolled;
+        this.#view.select(
             keepSelection(
                 selectedId,
                 items.map((item) => item.id),
@@ -545,91 +291,36 @@ export class Popup {
     }
 
     #render(items: readonly ResultItem[]): void {
-        this.#clearList();
+        this.#view.clear();
         this.#renderFrom(items, 0);
     }
 
-    #clearList(): void {
-        this.#list.destroy_all_children();
-        this.#rows = [];
-        this.#headers = [];
-    }
-
-    // Rows before `keep` show the same items at the same place, so they stay: a click that is
-    // under way on one of them is not lost when late results arrive (section 8.1). A header
-    // depends on its row and the row before it, so the headers before `keep` stay too.
     #renderFrom(items: readonly ResultItem[], keep: number): void {
-        this.#rows[this.#selected]?.remove_style_pseudo_class('selected');
-        for (const row of this.#rows.slice(keep)) row.destroy();
-        for (const header of this.#headers.slice(keep)) header?.destroy();
-        const names = groupHeaders(items.map((item) => item.group));
-        const added = items.slice(keep).map((item, offset) => this.#makeRow(item, keep + offset));
-        const headers = items.slice(keep).map((item, offset) => {
-            return (names[keep + offset] ?? null) === null || item.group === null
-                ? null
-                : makeHeader(item.group);
-        });
-        added.forEach((row, offset) => {
-            const header = headers[offset] ?? null;
-            if (header) this.#list.add_child(header);
-            this.#list.add_child(row);
-        });
+        this.#view.renderFrom(items, keep, (item, index) => this.#makeRow(item, index));
         this.#items = items;
-        this.#rows = [...this.#rows.slice(0, keep), ...added];
-        this.#headers = [...this.#headers.slice(0, keep), ...headers];
-        this.#scroll.visible = this.#rows.length > 0;
-        this.#selected = -1;
         this.#showStatus();
     }
 
     // NOTE: docs/architecture.md section 7.1: the action list replaces the results in place,
     // under a header row for the result. No specification governs this: our own design.
-    // The mode is set before the rows change; the rows hold no key focus (section 4.4).
+    // The action item is set before the rows change, and with it the mode; the rows hold no key focus (section 4.4).
     #showActions(index: number): void {
         const item = this.#items[index];
         if (item === undefined) return;
-        this.#mode = 'actions';
         this.#actionItem = item;
-        this.#clearList();
-        this.#list.add_child(this.#makeActionHeader(item));
-        this.#rows = item.actions.map((action, row) => this.#makeActionRow(action, row));
-        for (const row of this.#rows) this.#list.add_child(row);
-        this.#scroll.visible = true;
+        this.#view.showActions(
+            this.#makeActionHeader(item),
+            item.actions.map((action, row) => this.#makeActionRow(action, row)),
+        );
         this.#showStatus();
-        this.#scroll.vadjustment.value = 0;
-        this.#selected = -1;
-        this.#select(moveSelection(-1, 1, this.#rows.length));
-    }
-
-    // NOTE: docs/architecture.md section 7.1: the header is the back button, its arrow in the
-    // kind column so the text keeps its place. libadwaita 1.10 draws back as go-previous-symbolic,
-    // a left arrow in adwaita-icon-theme 51.0; right to left, back points right (go-next).
-    #makeActionHeader(item: ResultItem): St.Button {
-        const { content, kind, name, description } = this.#rowContent(item);
-        const header = new St.Button({
-            name: 'kompas-action-header',
-            style_class: 'popup-menu-item kompas-row kompas-action-header',
-            can_focus: false,
-            track_hover: false,
-            x_expand: true,
-            accessible_name: _('Back'),
-            child: content,
-        });
-        const rtl = this.#list.get_text_direction() === Clutter.TextDirection.RTL;
-        kind.icon_name = rtl ? 'go-next-symbolic' : 'go-previous-symbolic';
-        describeRow(header, [name, description]);
-        this.#signals.connectToOwned(header, 'clicked', () => {
-            this.#deferShowResults();
-        });
-        return header;
+        this.#view.select(moveSelection(-1, 1, this.#view.count));
     }
 
     #showResults(): void {
         const id = this.#actionItem?.id ?? null;
-        this.#mode = 'results';
         this.#actionItem = null;
         this.#render(this.#items);
-        this.#select(
+        this.#view.select(
             keepSelection(
                 id,
                 this.#items.map((item) => item.id),
@@ -637,49 +328,32 @@ export class Popup {
         );
     }
 
-    // NOTE: docs/architecture.md section 4.4: a secondary click swaps the rows from an idle
-    // callback, so the row that emitted `clicked` is not destroyed inside its own handler.
-    // close() and #search() remove the callback, so it runs only while the popup is open.
-    #deferShowActions(item: ResultItem): void {
+    // NOTE: docs/architecture.md section 4.4: the widget that emitted `clicked` is destroyed when
+    // the rows swap, so the swap runs from an idle callback. close() and #search() remove the
+    // callback, so it runs only while the popup is open. Section 4.5: a throwing `run` is logged.
+    #defer(label: string, run: () => void): void {
         this.#cancelDeferred();
         this.#deferred = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this.#deferred = 0;
-            const index = this.#items.indexOf(item);
-            const dropped = droppedSecondaryClick(this.#mode, index);
-            if (dropped !== null) console.log(logLine(`secondary click dropped: ${dropped}`));
-            else
-                contained(
-                    'showing actions',
-                    () => {
-                        this.#showActions(index);
-                    },
-                    undefined,
-                    (message) => {
-                        console.error(logLine(message));
-                    },
-                );
+            contained(label, run, undefined, (message) => {
+                console.error(logLine(message));
+            });
             return GLib.SOURCE_REMOVE;
         });
     }
 
-    // NOTE: docs/architecture.md section 4.4: the header that emitted `clicked` is destroyed
-    // when the results return, so they return from an idle callback, as #deferShowActions does.
+    #deferShowActions(item: ResultItem): void {
+        this.#defer('showing actions', () => {
+            const index = this.#items.indexOf(item);
+            const dropped = droppedSecondaryClick(this.#mode, index);
+            if (dropped !== null) console.log(logLine(`secondary click dropped: ${dropped}`));
+            else this.#showActions(index);
+        });
+    }
+
     #deferShowResults(): void {
-        this.#cancelDeferred();
-        this.#deferred = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-            this.#deferred = 0;
-            if (this.#mode === 'actions')
-                contained(
-                    'returning to the results',
-                    () => {
-                        this.#showResults();
-                    },
-                    undefined,
-                    (message) => {
-                        console.error(logLine(message));
-                    },
-                );
-            return GLib.SOURCE_REMOVE;
+        this.#defer('returning to the results', () => {
+            if (this.#mode === 'actions') this.#showResults();
         });
     }
 
@@ -688,60 +362,8 @@ export class Popup {
         this.#deferred = 0;
     }
 
-    #rowContent(item: ResultItem): RowContent {
-        const content = new St.BoxLayout({
-            name: 'kompas-row-content',
-            style_class: 'kompas-row-content',
-            x_expand: true,
-        });
-        // NOTE: an StIcon without an icon has no child (st_icon_update, st-icon.c, tag 51.2), and
-        // the stylesheet's `width` fixes the column, so every row's icon and text line up.
-        const kind = new St.Icon({
-            name: 'kompas-row-kind',
-            style_class: 'kompas-row-kind',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        const kindIcon = kindIconName(item.kind);
-        if (kindIcon !== null) kind.icon_name = kindIcon;
-        content.add_child(kind);
-        content.add_child(
-            new St.Icon({
-                gicon: item.gicon,
-                fallback_icon_name: 'application-x-executable',
-                name: 'kompas-row-icon',
-                style_class: 'kompas-row-icon',
-                y_align: Clutter.ActorAlign.CENTER,
-            }),
-        );
-        const text = new St.BoxLayout({
-            name: 'kompas-row-text',
-            style_class: 'kompas-row-text',
-            orientation: Clutter.Orientation.VERTICAL,
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        // NOTE: an St.Label ellipsizes at the end and does not wrap (st-label.c, tag 51.2),
-        // so each line stays one line.
-        const name = nameLabel(item);
-        text.add_child(name);
-        const description = descriptionLabel(item.description);
-        if (description !== null) text.add_child(description);
-        content.add_child(text);
-        return { content, kind, name, description };
-    }
-
     #makeRow(item: ResultItem, index: number): St.Button {
-        const { content, name, description } = this.#rowContent(item);
-        const row = new St.Button({
-            name: 'kompas-row',
-            style_class: 'popup-menu-item kompas-row',
-            can_focus: false,
-            track_hover: false,
-            x_expand: true,
-            button_mask: St.ButtonMask.PRIMARY | St.ButtonMask.SECONDARY,
-            child: content,
-        });
-        labelRow(row, name, description);
+        const row = makeResultRow(item);
         // NOTE: js/ui/environment.js (tag 51.2) registers Clutter.Actor as destroyable,
         // so destroying a row on the next render disconnects its handler.
         this.#signals.connectToOwned(row, 'clicked', (_row, button) => {
@@ -751,23 +373,17 @@ export class Popup {
         return row;
     }
 
+    #makeActionHeader(item: ResultItem): St.Button {
+        const rtl = this.#list.get_text_direction() === Clutter.TextDirection.RTL;
+        const header = makeActionHeader(item, rtl);
+        this.#signals.connectToOwned(header, 'clicked', () => {
+            this.#deferShowResults();
+        });
+        return header;
+    }
+
     #makeActionRow(action: ActionId, index: number): St.Button {
-        const label = new St.Label({
-            text: actionLabel(action),
-            name: 'kompas-action-label',
-            style_class: 'kompas-action-label',
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        const row = new St.Button({
-            name: 'kompas-action-row',
-            style_class: 'popup-menu-item kompas-row kompas-action-row',
-            can_focus: false,
-            track_hover: false,
-            x_expand: true,
-            child: label,
-        });
-        labelRow(row, label, null);
+        const row = makeActionRow(action);
         this.#signals.connectToOwned(row, 'clicked', () => {
             this.#runAction(index);
         });
@@ -779,46 +395,9 @@ export class Popup {
             this.#onButtonPress(event),
         );
         this.#signals.connect(this.#list, 'motion-event', (_actor, event) => {
-            this.#onPointerMotion(event);
+            this.#view.onPointerMotion(event);
             return Clutter.EVENT_PROPAGATE;
         });
-    }
-
-    /** Selects row `index`; `scroll` is false for a hover, which moves neither list nor anchor. */
-    #select(index: number, scroll = true): void {
-        if (scroll) {
-            const [x, y] = global.get_pointer();
-            this.#anchor = [x, y];
-        }
-        this.#rows[this.#selected]?.remove_style_pseudo_class('selected');
-        this.#selected = index;
-        const row = this.#rows[index];
-        if (row === undefined) return;
-        row.add_style_pseudo_class('selected');
-        if (scroll) this.#scrollTo(row);
-    }
-
-    // NOTE: docs/architecture.md section 5.6: the row under the pointer becomes the selected one,
-    // as PopupBaseMenuItem makes the hovered item active (js/ui/popupMenu.js, tag 51.2). The
-    // seat can send a 1 px motion after a click, so the pointer must leave its anchor first.
-    #onPointerMotion(event: Clutter.Event): void {
-        const [x, y] = event.get_coords();
-        const [anchorX, anchorY] = this.#anchor;
-        if (Math.hypot(x - anchorX, y - anchorY) <= HOVER_SLOP_PX) return;
-        this.#anchor = [Number.NaN, Number.NaN];
-        const actor = global.stage.get_event_actor(event);
-        if (actor === null) return;
-        const index = this.#rows.findIndex((row) => row.contains(actor));
-        if (index !== -1 && index !== this.#selected) this.#select(index, false);
-    }
-
-    #scrollTo(row: St.Button): void {
-        const adjustment = this.#scroll.vadjustment;
-        const box = row.get_allocation_box();
-        const top = adjustment.value;
-        const page = adjustment.page_size;
-        if (box.y1 < top) adjustment.value = box.y1;
-        else if (box.y2 > top + page) adjustment.value = box.y2 - page;
     }
 
     #activate(index: number, ctrl: boolean): void {
@@ -872,10 +451,10 @@ export class Popup {
         const [, symbol] = keys.get_key();
         const key = listKey(symbol);
         if (key === undefined) return Clutter.EVENT_PROPAGATE;
-        const outcome = onListKey(this.#mode, key, this.#selected, this.#rows.length);
+        const outcome = onListKey(this.#mode, key, this.#view.selected, this.#view.count);
         switch (outcome.kind) {
             case 'move':
-                this.#select(outcome.selected);
+                this.#view.select(outcome.selected);
                 break;
             case 'run':
                 if (this.#mode === 'actions') this.#runAction(outcome.selected);
