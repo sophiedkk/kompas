@@ -104,6 +104,24 @@ export function mayDispose(outcome: PasteOutcome): boolean {
     return outcome.kind !== 'stuck';
 }
 
+/**
+ * True for the four fallbacks of docs/architecture.md section 7.2, which send no keys and
+ * leave the text on the clipboard, so Kompas says so on screen. A paste shows nothing, and so
+ * does a paste a modifier wait stopped.
+ */
+export function showsCopiedMessage(outcome: PasteOutcome): boolean {
+    switch (outcome.kind) {
+        case 'no-device':
+        case 'no-window':
+        case 'no-keyboard':
+        case 'no-focus':
+            return true;
+        case 'pasted':
+        case 'stuck':
+            return false;
+    }
+}
+
 /** The log line for a paste that sent no keys or stopped, or null for a paste. Names no text. */
 export function describeOutcome(outcome: PasteOutcome, limitMs: number): string | null {
     switch (outcome.kind) {

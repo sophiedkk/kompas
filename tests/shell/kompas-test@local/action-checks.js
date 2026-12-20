@@ -52,6 +52,7 @@ import {
     withKeyboard,
     withOpenPopup,
     withPointer,
+    withoutOsd,
 } from './helpers.js';
 
 function actionHeaderName() {
@@ -227,9 +228,10 @@ async function actionWindowClose() {
 }
 
 // Section 7.3: Copy calls ActivateResult first, then copies clipboardText, as the shell does.
+// Section 7.2: a plain Copy shows no OSD.
 async function providerCopy() {
     setClipboard('kompas-test placeholder');
-    await withProviderQuery(CLIP_TERM, async (target) => {
+    await withoutOsd(() => withProviderQuery(CLIP_TERM, async (target) => {
         const id = providerResultId(FAST_PROVIDER, CLIP_ID);
         await withActionList(target, CLIP_TERM, id, `Probe ${CLIP_ID}`, async (keyboard) => {
             const labels = actionLabels().join(', ');
@@ -239,7 +241,7 @@ async function providerCopy() {
         });
         await waitFor('ActivateResult on the clipboard result', () => testProviders.fast.activated.some((call) => call.id === CLIP_ID));
         await clipboardHolds(CLIP_TEXT);
-    });
+    }));
 }
 
 // Shows the action list of a Files result, checks its labels and runs `label`, then `after`

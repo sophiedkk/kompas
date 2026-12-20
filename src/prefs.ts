@@ -23,7 +23,7 @@ import {
 } from './lib/capture.js';
 import { EMPTY_STATE_KEY, type EmptyState, parseEmptyState } from './lib/empty-state.js';
 import { logLine } from './lib/log.js';
-import { MAX_RESULTS_KEY, POPUP_SCALE_KEY, TOGGLE_KEY } from './lib/settings.js';
+import { MAX_RESULTS_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { findClashLabels } from './lib/shortcut-check.js';
 import { prefsBindingSets } from './prefs-bindings.js';
 
@@ -272,15 +272,6 @@ export default class KompasPreferences extends ExtensionPreferences {
         resultsGroup.add(maxRow);
         page.add(resultsGroup);
 
-        const lookGroup = new Adw.PreferencesGroup({ title: _('Look') });
-        const scaleRow = Adw.SpinRow.new_with_range(0.75, 1.5, 0.05);
-        scaleRow.digits = 2;
-        scaleRow.title = _('Popup size');
-        scaleRow.subtitle = _('1.00 is the shell’s text size');
-        settings.bind(POPUP_SCALE_KEY, scaleRow, 'value', Gio.SettingsBindFlags.DEFAULT);
-        lookGroup.add(scaleRow);
-        page.add(lookGroup);
-
         // eslint-disable-next-line @typescript-eslint/no-deprecated -- the host's window type
         window.add(page);
 
@@ -288,7 +279,6 @@ export default class KompasPreferences extends ExtensionPreferences {
             cancellable.cancel();
             for (const id of handlers) settings.disconnect(id);
             Gio.Settings.unbind(maxRow, 'value');
-            Gio.Settings.unbind(scaleRow, 'value');
             return false;
         });
         return Promise.resolve();
