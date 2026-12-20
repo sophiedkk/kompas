@@ -5,8 +5,33 @@ few letters and pick an app, an open window or a search result from the popup. I
 popup and leaves the overview alone. The design is recorded in
 [`docs/architecture.md`](docs/architecture.md).
 
-Kompas targets GNOME Shell 51 only. It is not on extensions.gnome.org; you
-build and install it from this repository.
+Kompas targets GNOME Shell 51 only. It is not on extensions.gnome.org: each
+[release](https://github.com/sophiedkk/kompas/releases) carries a zip you
+install yourself, or you build it from source.
+
+## Install
+
+1. Download `kompas@sophiedkk.github.io.shell-extension.zip` from the
+   [latest release](https://github.com/sophiedkk/kompas/releases/latest).
+2. Install it, from the folder you saved the zip in:
+
+   ```sh
+   gnome-extensions install --force kompas@sophiedkk.github.io.shell-extension.zip
+   ```
+
+3. Log out and back in. GNOME Shell loads an extension's code once per
+   session, so it only sees the new version after you log in again.
+4. Turn it on:
+
+   ```sh
+   gnome-extensions enable kompas@sophiedkk.github.io
+   ```
+
+5. Press Super+/ to open the popup. You can change the shortcut in the
+   [settings](#settings).
+
+To update, repeat steps 1 to 3 with the new release. To remove Kompas, run
+`gnome-extensions uninstall kompas@sophiedkk.github.io`.
 
 ## What works
 
@@ -24,7 +49,7 @@ each release brings. Built so far:
 - **Result rows:** a small icon at the start of each row tells a window from an app, and a second line shows the window's app or the app's description.
 - **Settings window:** set the shortcut, what shows before you type, the number of results and the popup size, and see when another shortcut uses the same keys.
 
-## Build and install
+## Build from source
 
 You need GNOME Shell 51, Podman, `make` and `gnome-extensions`. Node and npm
 run only inside the build container, so you don't install them on your
@@ -40,12 +65,8 @@ To see the popup without installing it, `fish scripts/test-shell.fish
 --screenshots <dir>` runs the same test and then saves `popup-dark.png` and
 `popup-light.png` in `<dir>`.
 
-GNOME Shell loads an extension's code once per session. After you install or
-reinstall Kompas, log out and back in, then turn it on:
-
-```sh
-gnome-extensions enable kompas@sophiedkk.github.io
-```
+After `make install`, log out and back in and turn Kompas on, as in steps 3
+and 4 of [Install](#install).
 
 ## Settings
 

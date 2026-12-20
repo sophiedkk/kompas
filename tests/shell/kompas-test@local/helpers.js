@@ -16,7 +16,7 @@ export const LAUNCH_ID = 'kompas-launch-app.desktop';
 export const HIDDEN_ID = 'kompas-hidden-app.desktop';
 // tests/shell/kompas-test-window.js opens these two windows for this app.
 export const WINDOW_APP_ID = 'local.kompas.TestWindow.desktop';
-const ALPHA_TITLE = 'Kompas Window Alpha';
+export const ALPHA_TITLE = 'Kompas Window Alpha';
 export const BETA_TITLE = 'Kompas Window Beta';
 const TEST_TITLES = [ALPHA_TITLE, BETA_TITLE];
 // The client starts gjs and Gtk, which takes longer than a shell-side change.

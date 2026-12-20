@@ -6,7 +6,19 @@ import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
-import { APP_ID, WINDOW_APP_ID, findActor, requireTestWindows, searchFor, waitFor, windowCleanup, withOpenPopup } from './helpers.js';
+import {
+    ALPHA_TITLE,
+    APP_ID,
+    BETA_TITLE,
+    findActor,
+    requireTestWindows,
+    searchFor,
+    testWindow,
+    waitFor,
+    windowCleanup,
+    windowResultId,
+    withOpenPopup,
+} from './helpers.js';
 
 // scripts/test-shell.fish --screenshots sets this to an absolute folder.
 const SCREENSHOT_DIR = GLib.getenv('KOMPAS_TEST_SCREENSHOTS');
@@ -69,8 +81,11 @@ async function screenshots() {
     try {
         await withOpenPopup(async (target) => {
             // "Kompas" lists both test windows and the test apps, with and without a comment.
+            // More apps match than max-results lists, so the window app itself may be cut off.
             await searchFor(target, 'Kompas', APP_ID);
-            await searchFor(target, 'Kompas', WINDOW_APP_ID);
+            for (const title of [ALPHA_TITLE, BETA_TITLE]) {
+                await searchFor(target, 'Kompas', windowResultId(testWindow(title)));
+            }
             const box = findActor('kompas-box');
             for (const [scheme, name] of [
                 ['default', 'popup-dark'],
