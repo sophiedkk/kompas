@@ -19,6 +19,7 @@ import {
 import { type ActionId, chosenAction } from './lib/actions.js';
 import { contained, loggableId } from './lib/contain.js';
 import { logLine } from './lib/log.js';
+import { splitRanges, type TextRange } from './lib/match.js';
 import { popupScaleStyle } from './lib/settings.js';
 import { keepSelection, moveSelection, unchangedPrefix } from './lib/selection.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
@@ -36,6 +37,8 @@ export interface ResultItem {
     readonly id: string;
     readonly kind: ResultKind;
     readonly name: string;
+    /** The parts of `name` the query matched, shown in bold (docs/architecture.md section 5.2). */
+    readonly highlights: readonly TextRange[];
     /** The second line of the row, or null for a one-line row. */
     readonly description: string | null;
     readonly gicon: Gio.Icon | null;
@@ -108,6 +111,30 @@ function listKey(symbol: number): ListKey | undefined {
         return held(Clutter.ModifierType.SHIFT_MASK) ? 'menu' : undefined;
     }
     return LIST_KEYS.get(symbol);
+}
+
+// NOTE: Highlighter.highlight in js/misc/util.js (tag 51.2) escapes each piece with
+// GLib.markup_escape_text and wraps a match in <b>, so a name with < or & shows as written.
+function nameMarkup(name: string, highlights: readonly TextRange[]): string {
+    return splitRanges(name, highlights)
+        .map((piece) => {
+            const escaped = GLib.markup_escape_text(piece.text, -1);
+            return piece.matched ? `<b>${escaped}</b>` : escaped;
+        })
+        .join('');
+}
+
+// NOTE: clutter_text_set_markup (clutter-text.c, Mutter 51.2) stores the parsed text, so the
+// label's text stays the plain name; a row without a match keeps plain text.
+function nameLabel(item: ResultItem): St.Label {
+    const label = new St.Label({
+        text: item.name,
+        name: 'kompas-row-name',
+        style_class: 'kompas-row-name',
+    });
+    if (item.highlights.length > 0)
+        label.clutter_text.set_markup(nameMarkup(item.name, item.highlights));
+    return label;
 }
 
 function actionLabel(action: ActionId): string {
@@ -515,13 +542,7 @@ export class Popup {
         });
         // NOTE: an St.Label ellipsizes at the end and does not wrap (st-label.c, tag 51.2),
         // so each line stays one line.
-        text.add_child(
-            new St.Label({
-                text: item.name,
-                name: 'kompas-row-name',
-                style_class: 'kompas-row-name',
-            }),
-        );
+        text.add_child(nameLabel(item));
         if (item.description !== null && item.description !== '') {
             text.add_child(
                 new St.Label({

@@ -12,6 +12,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { actionChecks } from './action-checks.js';
 import { startTestProviders } from './fake-providers.js';
 import { describe, kompas, say, waitFor } from './helpers.js';
+import { highlightChecks } from './highlight-checks.js';
 import { historyChecks } from './history-checks.js';
 import { inputChecks } from './input-checks.js';
 import { lifecycleChecks } from './lifecycle-checks.js';
@@ -26,6 +27,7 @@ const CHECKS = [
     ...inputChecks,
     ...windowChecks,
     ...providerChecks,
+    ...highlightChecks,
     ...historyChecks,
     ...settingsChecks,
     ...actionChecks,

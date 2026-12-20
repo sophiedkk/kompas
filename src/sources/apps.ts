@@ -3,7 +3,7 @@ import GioUnix from 'gi://GioUnix';
 import Shell from 'gi://Shell';
 
 import { type ActionId, actionsFor } from '../lib/actions.js';
-import { type AppCandidate, matchApps } from '../lib/match.js';
+import { type AppCandidate, matchApps, matchRanges, type TextRange } from '../lib/match.js';
 import { programName } from '../lib/program.js';
 import type { ResultItem } from '../popup.js';
 
@@ -84,7 +84,9 @@ export class AppSource {
 
     search(query: string, limit: number): ResultItem[] {
         const candidates = Array.from(this.entries.values(), (entry) => entry.candidate);
-        return matchApps(query, candidates, limit).map((candidate) => this.toItem(candidate));
+        return matchApps(query, candidates, limit).map((candidate) =>
+            this.toItem(candidate, matchRanges(candidate.name, query)),
+        );
     }
 
     /**
@@ -94,7 +96,7 @@ export class AppSource {
     itemFor(id: string): ResultItem | null {
         if (lookupApp(this.system, id) === null) return null;
         const entry = this.entries.get(id);
-        return entry === undefined ? null : this.toItem(entry.candidate);
+        return entry === undefined ? null : this.toItem(entry.candidate, []);
     }
 
     destroy(): void {
@@ -112,7 +114,7 @@ export class AppSource {
         this.entries = entries;
     }
 
-    private toItem(candidate: AppCandidate): ResultItem {
+    private toItem(candidate: AppCandidate, highlights: readonly TextRange[]): ResultItem {
         const system = this.system;
         const { id, name } = candidate;
         const entry = this.entries.get(id);
@@ -123,6 +125,7 @@ export class AppSource {
             id,
             kind: 'app',
             name,
+            highlights,
             description: entry?.description ?? null,
             gicon: entry?.icon ?? null,
             actions: actionsFor({ kind: 'app', running }),
