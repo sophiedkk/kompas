@@ -119,15 +119,18 @@ export class RowList {
     // NOTE: docs/architecture.md section 5.6: the row under the pointer becomes the selected one,
     // as PopupBaseMenuItem makes the hovered item active (js/ui/popupMenu.js, tag 51.2). The
     // seat can send a 1 px motion after a click, so the pointer must leave its anchor first.
-    onPointerMotion(event: Clutter.Event): void {
+    /** True when the motion is a hover over a row, the selected one included. */
+    onPointerMotion(event: Clutter.Event): boolean {
         const [x, y] = event.get_coords();
         const [anchorX, anchorY] = this.#anchor;
-        if (Math.hypot(x - anchorX, y - anchorY) <= HOVER_SLOP_PX) return;
+        if (Math.hypot(x - anchorX, y - anchorY) <= HOVER_SLOP_PX) return false;
         this.#anchor = [Number.NaN, Number.NaN];
         const actor = global.stage.get_event_actor(event);
-        if (actor === null) return;
+        if (actor === null) return false;
         const index = this.#rows.findIndex((row) => row.contains(actor));
-        if (index !== -1 && index !== this.#selected) this.select(index, false);
+        if (index === -1) return false;
+        if (index !== this.#selected) this.select(index, false);
+        return true;
     }
 
     #scrollTo(row: St.Button): void {

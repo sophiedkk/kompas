@@ -34,6 +34,7 @@ import {
     describe,
     findActor,
     findActors,
+    hoverUntil,
     idle,
     kompasLogLines,
     listed,
@@ -76,7 +77,7 @@ function groupHeader(name) {
 }
 
 // Lists both groups for "kompasprobe": the fast one first, then the slow one, which sorts above
-// it, so the slow group's header arrives above the selected fast result.
+// it, so the slow group's header arrives above the fast result.
 async function showBothGroups(target) {
     await searchFor(target, 'kompasprobe', FAST_ID);
     await waitFor('the slow provider to hold a query', () => testProviders.slow.pending.length > 0);
@@ -116,7 +117,8 @@ async function providerIconData() {
     });
 }
 
-// Section 6.3: a slow provider adds its group later without moving the selection.
+// Section 6.3 and section 8.1: a slow provider adds its group later, and a selection you did
+// not move follows it to the top.
 async function providerSlow() {
     await withProviderQuery('kompasprobe', async (target) => {
         const fastId = providerResultId(FAST_PROVIDER, 'probe-one');
@@ -127,8 +129,11 @@ async function providerSlow() {
         assert(selectedRow() === target.resultIds.indexOf(fastId), `row ${selectedRow()} is selected, not ${fastId}`);
         testProviders.slow.release();
         await searchFor(target, 'kompasprobe', slowId);
-        // The slow group sorts first (Kompas Launch App), and the selection stays on its result.
-        assert(selectedRow() === target.resultIds.indexOf(fastId), `the selection moved off ${fastId} to row ${selectedRow()}`);
+        // The slow group sorts first (Kompas Launch App).
+        assert(target.resultIds.indexOf(slowId) === 0, `${slowId} is not on top: ${listed(target)}`);
+        assert(selectedRow() === 0, `row ${selectedRow()} is selected, not ${slowId}`);
+        const position = findActor('kompas-results').vadjustment.value;
+        assert(position === 0, `the list is scrolled to ${position}`);
     });
 }
 
@@ -361,20 +366,22 @@ async function providerHeaderAccessible() {
 }
 
 // Section 5.6: Up and Down skip a header, and Up on the first row selects no header above it.
-// The slow group's late header leaves the fast result selected (section 8.1).
+// The slow group's late header takes the selection to the top (section 8.1).
 async function providerHeaderKeys() {
     await withProviderQuery('kompasprobe', async (target) => {
         await showBothGroups(target);
         const slow = target.resultIds.indexOf(SLOW_ID);
         const fast = target.resultIds.indexOf(FAST_ID);
         assert(slow === 0 && fast === 1, `results: [${target.resultIds.join(', ')}]`);
-        assert(selectedRow() === fast, `row ${selectedRow()} is selected after the late header, not ${FAST_ID}`);
+        assert(selectedRow() === slow, `row ${selectedRow()} is selected after the late header, not ${SLOW_ID}`);
         await withKeyboard(async (keyboard) => {
+            tapKey(keyboard, Clutter.KEY_Down);
+            await waitFor('Down to select the fast result across the header', () => selectedRow() === fast);
             tapKey(keyboard, Clutter.KEY_Up);
             await waitFor('Up to select the slow result across the header', () => selectedRow() === slow);
             tapKey(keyboard, Clutter.KEY_Up);
             tapKey(keyboard, Clutter.KEY_Down);
-            await waitFor('Down to select the fast result across the header', () => selectedRow() === fast);
+            await waitFor('Down to select the fast result again', () => selectedRow() === fast);
         });
         const selected = findActors('kompas-group-header').filter((actor) => actor.has_style_pseudo_class('selected'));
         assert(selected.length === 0, 'a header is selected');
@@ -408,11 +415,13 @@ async function clickAndWait(pointer, button) {
 async function providerHeaderClick() {
     await withProviderQuery('kompasprobe', async (target) => {
         await showBothGroups(target);
-        const selected = selectedRow();
         const header = groupHeader(FAST_NAME);
         await withPointer(async (pointer) => {
             // A pick on the row below shows the list was drawn, so the pick at the header is current.
-            await moveToCentre(pointer, rowFor(target, FAST_ID));
+            // The hover moves the selection there first, and the clicks must leave it.
+            const fast = target.resultIds.indexOf(FAST_ID);
+            await hoverUntil(pointer, rowFor(target, FAST_ID), 'the hover to select the fast result', () => selectedRow() === fast);
+            const selected = selectedRow();
             const [x, y] = centre(header);
             await movePointer(pointer, x, y);
             await waitFor('the header to be under the pointer', () => global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y)?.contains(header) ?? false);

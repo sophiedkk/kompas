@@ -4,6 +4,7 @@ import {
     groupHeaders,
     keepSelection,
     moveSelection,
+    QueryChoice,
     selectionIn,
     unchangedPrefix,
 } from '../src/lib/selection.js';
@@ -85,6 +86,64 @@ describe('selectionIn', () => {
 
     it('selects nothing in an empty list', () => {
         expect(selectionIn(null, listed(0))).toBe(-1);
+    });
+});
+
+// Section 8.1: what a list change selects, before and after you move the selection.
+describe('QueryChoice', () => {
+    const found = (...ids: string[]) => ({
+        items: ids.map((id) => ({ id })),
+        matched: ids.filter((id) => id !== 'web').length,
+    });
+    const chosen = () => {
+        const choice = new QueryChoice();
+        choice.make();
+        return choice;
+    };
+
+    it('selects a late result that lands on top until you choose', () => {
+        const next = new QueryChoice().afterChange('b', 0, found('late', 'b', 'web'));
+        expect(next.selected).toBe(0);
+    });
+
+    it('shows the top of the list until you choose', () => {
+        const next = new QueryChoice().afterChange('b', 40, found('late', 'b', 'web'));
+        expect(next.scroll).toBe(0);
+    });
+
+    it('keeps the row you chose when a late result lands above it', () => {
+        expect(chosen().afterChange('b', 0, found('late', 'a', 'b')).selected).toBe(2);
+    });
+
+    it('keeps the row you chose when it was the first one', () => {
+        expect(chosen().afterChange('a', 0, found('late', 'a')).selected).toBe(1);
+    });
+
+    it('keeps the scroll position after you choose', () => {
+        expect(chosen().afterChange('b', 40, found('late', 'b')).scroll).toBe(40);
+    });
+
+    it('selects the first result when the row you chose is gone', () => {
+        expect(chosen().afterChange('gone', 0, found('a', 'b')).selected).toBe(0);
+    });
+
+    it('starts over for a new query', () => {
+        const choice = chosen();
+        choice.reset();
+        expect(choice.afterChange('b', 40, found('late', 'b'))).toEqual({ selected: 0, scroll: 0 });
+    });
+
+    it('never selects the web search row itself', () => {
+        const next = new QueryChoice().afterChange('web', 0, found('web'));
+        expect(next.selected).toBe(-1);
+    });
+
+    it('selects a late result above the web search row', () => {
+        expect(new QueryChoice().afterChange(null, 0, found('late', 'web')).selected).toBe(0);
+    });
+
+    it('keeps the web search row you chose', () => {
+        expect(chosen().afterChange('web', 0, found('late', 'web')).selected).toBe(1);
     });
 });
 

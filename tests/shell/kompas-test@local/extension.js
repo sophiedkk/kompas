@@ -25,6 +25,7 @@ import { lifecycleChecks } from './lifecycle-checks.js';
 import { pasteChecks } from './paste-checks.js';
 import { providerChecks } from './provider-checks.js';
 import { screenshotChecks } from './screenshot-checks.js';
+import { selectionChecks } from './selection-checks.js';
 import { settingsChecks } from './settings-checks.js';
 import { styleChecks } from './style-checks.js';
 import { systemBusThrowaway, wifiChecks } from './wifi-checks.js';
@@ -37,6 +38,7 @@ const CHECKS = [
     ...entryChecks,
     ...windowChecks,
     ...providerChecks,
+    ...selectionChecks,
     ...highlightChecks,
     ...historyChecks,
     ...settingsChecks,
