@@ -7,6 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import type Gio from 'gi://Gio';
 
 import { ClashLog } from './clash-log.js';
+import { EmptyStateList } from './empty-state-list.js';
 import { GioHistoryFile } from './history-file.js';
 import { HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
@@ -17,7 +18,6 @@ import { PasteBack } from './paste-back.js';
 import { Popup } from './popup.js';
 import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
-import { EmptyStateSource } from './sources/empty-state.js';
 import { ProviderSource } from './sources/providers.js';
 import { WindowSource } from './sources/windows.js';
 
@@ -58,14 +58,12 @@ export default class KompasExtension extends Extension {
             paster.destroy();
         });
         const windows = new WindowSource();
-        const emptyState = new EmptyStateSource(settings, apps, windows, history);
+        const emptyState = new EmptyStateList(settings, history);
         const popup = new Popup(
             new CombinedSource({
-                apps,
-                windows,
-                providers,
+                sources: [apps, windows, providers],
                 picks: history,
-                emptyState,
+                emptyState: () => emptyState.list(),
                 maxResults: () => settings.get_uint(MAX_RESULTS_KEY),
             }),
             paster,

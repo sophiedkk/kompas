@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseEmptyState, RECENT_LIMIT, recentItems, resolveIds } from '../src/lib/empty-state.js';
+import {
+    emptyList,
+    parseEmptyState,
+    RECENT_LIMIT,
+    recentItems,
+    resolveIds,
+} from '../src/lib/empty-state.js';
 
 const KNOWN = new Map([
     ['org.example.Tea.desktop', 'Tea'],
@@ -102,5 +108,48 @@ describe('recentItems', () => {
         const items = recentItems(ids, resolve);
         expect(items).toHaveLength(RECENT_LIMIT);
         expect(items).toEqual(['Tea', 'Kettle', 'Mug', 'Spoon', 'Saucer']);
+    });
+});
+
+describe('emptyList', () => {
+    const recent = (): string[] => [
+        'org.example.Tea.desktop',
+        'provider:org.example.Notes.desktop:note-7',
+        'window:41',
+    ];
+    const favourites = (): string[] => ['org.example.Kettle.desktop', 'org.example.Mug.desktop'];
+
+    it('lists the recent picks without provider ids, at most 5 that resolve', () => {
+        expect(emptyList('recent', recent, favourites)).toEqual({
+            ids: ['org.example.Tea.desktop', 'window:41'],
+            limit: RECENT_LIMIT,
+        });
+    });
+
+    it('lists the favourites with no limit', () => {
+        expect(emptyList('favourites', recent, favourites)).toEqual({
+            ids: ['org.example.Kettle.desktop', 'org.example.Mug.desktop'],
+            limit: Infinity,
+        });
+    });
+
+    it('lists nothing for nothing', () => {
+        expect(emptyList('nothing', recent, favourites).ids).toEqual([]);
+    });
+
+    it('reads only the list its state needs', () => {
+        const reads: string[] = [];
+        emptyList(
+            'favourites',
+            () => {
+                reads.push('recent');
+                return [];
+            },
+            () => {
+                reads.push('favourites');
+                return [];
+            },
+        );
+        expect(reads).toEqual(['favourites']);
     });
 });

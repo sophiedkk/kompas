@@ -3,9 +3,10 @@ import GioUnix from 'gi://GioUnix';
 import Shell from 'gi://Shell';
 
 import { type AppAction, actionsFor } from '../lib/actions.js';
-import { type AppCandidate, matchApps, matchRanges, type TextRange } from '../lib/match.js';
+import { type AppCandidate, matchRanges, rankApps, type TextRange } from '../lib/match.js';
 import { programName } from '../lib/program.js';
-import type { ResultItem } from '../result.js';
+import { SETTLED } from '../lib/search-status.js';
+import type { Answer, ResultItem, Source } from '../result.js';
 
 interface Entry {
     readonly candidate: AppCandidate;
@@ -57,12 +58,21 @@ function runAppAction(app: Shell.App, action: AppAction): void {
     }
 }
 
+interface Resolved {
+    readonly running: boolean;
+    readonly item: ResultItem<'app'>;
+}
+
 /** Installed apps from `Shell.AppSystem`, filtered by `should_show()` (docs/architecture.md section 6.1). */
-export class AppSource {
+export class AppSource implements Source {
+    readonly name = 'apps';
     private readonly system = Shell.AppSystem.get_default();
     // A plain object is the signal tracker (docs/architecture.md section 4.3).
     private readonly tracker = {};
     private entries = new Map<string, Entry>();
+    private answered: Answer = { results: [], progress: SETTLED };
+    // Resolved apps, so an app that did not change is the same object (section 6.4).
+    private resolved = new Map<string, Resolved>();
 
     constructor() {
         this.refresh();
@@ -75,21 +85,43 @@ export class AppSource {
         );
     }
 
-    search(query: string): ResultItem[] {
+    open(): void {
+        // An app list follows no live state while the popup is open.
+    }
+
+    search(query: string): void {
         const candidates = Array.from(this.entries.values(), (entry) => entry.candidate);
-        return matchApps(query, candidates, Infinity).map((candidate) =>
-            this.toItem(candidate, matchRanges(candidate.name, query)),
-        );
+        this.answered = {
+            results: rankApps(query, candidates, Infinity).map(({ app, tier }) => ({
+                item: this.toItem(app, matchRanges(app.name, query)),
+                at: { kind: 'match', tier },
+            })),
+            progress: SETTLED,
+        };
+    }
+
+    answer(): Answer {
+        return this.answered;
     }
 
     /**
      * The result for the app with desktop id `id`, or null when the app system does not know
      * the id or `should_show()` hides the app (docs/architecture.md section 5.7).
      */
-    itemFor(id: string): ResultItem | null {
+    resolve(id: string): ResultItem | null {
         if (lookupApp(this.system, id) === null) return null;
         const entry = this.entries.get(id);
-        return entry === undefined ? null : this.toItem(entry.candidate, []);
+        if (entry === undefined) return null;
+        const running = this.isRunning(id);
+        const known = this.resolved.get(id);
+        if (known?.running === running) return known.item;
+        const item = this.toItem(entry.candidate, []);
+        this.resolved.set(id, { running, item });
+        return item;
+    }
+
+    close(): void {
+        this.answered = { results: [], progress: SETTLED };
     }
 
     destroy(): void {
@@ -105,15 +137,20 @@ export class AppSource {
             }
         }
         this.entries = entries;
+        this.resolved = new Map();
+    }
+
+    private isRunning(id: string): boolean {
+        // NOTE: _updateQuitItem in js/ui/appMenu.js (tag 51.2) shows Quit only while the app
+        // runs, and request_quit() refuses any other state (shell-app.c).
+        return lookupApp(this.system, id)?.state === Shell.AppState.RUNNING;
     }
 
     private toItem(candidate: AppCandidate, highlights: readonly TextRange[]): ResultItem<'app'> {
         const system = this.system;
         const { id, name } = candidate;
         const entry = this.entries.get(id);
-        // NOTE: _updateQuitItem in js/ui/appMenu.js (tag 51.2) shows Quit only while the app
-        // runs, and request_quit() refuses any other state (shell-app.c).
-        const running = lookupApp(system, id)?.state === Shell.AppState.RUNNING;
+        const running = this.isRunning(id);
         return {
             id,
             kind: 'app',

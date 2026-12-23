@@ -15,6 +15,10 @@ export function windowResultId(windowId: number): string {
     return `${WINDOW_PREFIX}${String(windowId)}`;
 }
 
+export function isWindowResultId(id: string): boolean {
+    return id.startsWith(WINDOW_PREFIX);
+}
+
 export function isProviderResultId(id: string): boolean {
     return id.startsWith(PROVIDER_PREFIX);
 }

@@ -4,9 +4,10 @@ import Shell from 'gi://Shell';
 
 import { actionsFor, type WindowAction } from '../lib/actions.js';
 import { matchRanges, type TextRange } from '../lib/match.js';
-import { windowResultId } from '../lib/result-id.js';
+import { isWindowResultId, windowResultId } from '../lib/result-id.js';
+import { SETTLED } from '../lib/search-status.js';
 import { matchWindows, type WindowCandidate } from '../lib/windows.js';
-import type { ResultItem } from '../result.js';
+import type { Answer, ResultItem, Source } from '../result.js';
 
 /** A window result, with the desktop id of the app that owns the window. */
 export interface WindowItem extends ResultItem<'window'> {
@@ -139,19 +140,53 @@ function listEntries(): Map<string, Entry> {
     return entries;
 }
 
+// What a window result shows, so a window that did not change keeps its object (section 6.4).
+function signature(entry: Entry): string {
+    const { id, title, appId, appName } = entry.candidate;
+    return JSON.stringify([id, title, appId, appName, entry.closable]);
+}
+
 /** Open windows from `Meta.Display`, listed anew on each search (docs/architecture.md section 6.2). */
-export class WindowSource {
-    search(query: string): WindowItem[] {
+export class WindowSource implements Source {
+    readonly name = 'windows';
+    #answered: Answer = { results: [], progress: SETTLED };
+    #resolved = new Map<string, { readonly signature: string; readonly item: WindowItem }>();
+
+    open(): void {
+        // A window list is read on each search and follows no live state.
+    }
+
+    search(query: string): void {
         const entries = listEntries();
         const candidates = Array.from(entries.values(), (entry) => entry.candidate);
-        return matchWindows(query, candidates, Infinity).flatMap((candidate) => {
+        const items = matchWindows(query, candidates, Infinity).flatMap((candidate) => {
             const entry = entries.get(candidate.id);
             return entry === undefined ? [] : [toItem(entry, matchRanges(candidate.title, query))];
         });
+        this.#answered = {
+            results: items.map((item) => ({ item, at: { kind: 'beside', appId: item.appId } })),
+            progress: SETTLED,
+        };
     }
 
-    /** Every open window a search could list, by result id. */
-    open(): Map<string, WindowItem> {
-        return new Map(Array.from(listEntries(), ([id, entry]) => [id, toItem(entry, [])]));
+    answer(): Answer {
+        return this.#answered;
+    }
+
+    /** The window with result id `id` if it is open and a search could list it. */
+    resolve(id: string): ResultItem | null {
+        if (!isWindowResultId(id)) return null;
+        const entry = listEntries().get(id);
+        if (entry === undefined) return null;
+        const known = this.#resolved.get(id);
+        if (known?.signature === signature(entry)) return known.item;
+        const item = toItem(entry, []);
+        this.#resolved.set(id, { signature: signature(entry), item });
+        return item;
+    }
+
+    close(): void {
+        this.#answered = { results: [], progress: SETTLED };
+        this.#resolved.clear();
     }
 }

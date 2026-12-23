@@ -2,6 +2,7 @@ import type Gio from 'gi://Gio';
 
 import type { AppAction, ProviderAction, WindowAction } from './lib/actions.js';
 import type { TextRange } from './lib/match.js';
+import type { Placed } from './lib/merge.js';
 import type { ProviderProgress } from './lib/search-status.js';
 import type { ResultGroup } from './lib/selection.js';
 
@@ -52,12 +53,45 @@ export interface SearchResults {
     readonly progress: ProviderProgress;
 }
 
-export interface ResultSource {
+/** What a source knows now for its last query, and how far it is (section 6.4). */
+export interface Answer {
+    readonly results: readonly Placed<ResultItem>[];
+    /** Only a source that waits for others, such as the search providers, reports more than settled. */
+    readonly progress: ProviderProgress;
+}
+
+/**
+ * A source of results: apps, windows, search providers, commands (docs/architecture.md
+ * section 6.4). The engine calls each member through `contained`, so one that throws adds
+ * nothing and stops no other source.
+ */
+export interface Source {
+    /** A fixed label for the log when a call throws. */
+    readonly name: string;
     /**
-     * Returns the results known now for `query`. Results and provider progress that change
-     * later reach `update` as the full new list, until the next search or `stop()`.
+     * The popup opened. Connect the signals you follow while it is open, on a tracker of
+     * your own, and keep `changed`: call it when `answer()` has something new.
+     */
+    open(changed: () => void): void;
+    /** Starts a search for `query` and drops the one before it. */
+    search(query: string): void;
+    /** What the source knows now for the last query. It starts no work. */
+    answer(): Answer;
+    /** The result with this id, or null; the empty state resolves its ids with it (section 5.7). */
+    resolve(id: string): ResultItem | null;
+    /** The popup closed: disconnect the signals of `open` and drop pending work. */
+    close(): void;
+}
+
+/** What the popup talks to: the query engine. */
+export interface Engine {
+    /** The popup opened. Call it before the first `search` of an opening. */
+    open(): void;
+    /**
+     * Returns the results known now for `query`. Results that change later reach `update`
+     * as the full new list, until the next search or `close()`.
      */
     search(query: string, update: (results: SearchResults) => void): SearchResults;
     /** The popup closed: drop pending work. */
-    stop(): void;
+    close(): void;
 }

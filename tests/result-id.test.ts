@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     isProviderResultId,
+    isWindowResultId,
     providerPart,
     providerResultId,
     windowResultId,
@@ -59,5 +60,18 @@ describe('providerPart', () => {
 
     it('returns null for an id that is no provider id', () => {
         expect(providerPart('window:42')).toBeNull();
+    });
+});
+
+describe('isWindowResultId', () => {
+    it('accepts the id of a window', () => {
+        expect(isWindowResultId(windowResultId(42))).toBe(true);
+    });
+
+    it('refuses the id of an app and of a provider result', () => {
+        expect([
+            isWindowResultId('org.invented.Tea.desktop'),
+            isWindowResultId(providerResultId('org.invented.Notes.desktop', 'window:7')),
+        ]).toEqual([false, false]);
     });
 });

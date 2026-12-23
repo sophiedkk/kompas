@@ -10,13 +10,19 @@ import {
 } from 'vitest';
 
 import type { ActionId } from '../src/lib/actions.js';
-import { History } from '../src/lib/history.js';
+import { foldQuery, History } from '../src/lib/history.js';
+import { Tier } from '../src/lib/match.js';
+import type { Placed } from '../src/lib/merge.js';
 import { SETTLED } from '../src/lib/search-status.js';
 import type { ProviderProgress } from '../src/lib/search-status.js';
-import type { ActionContext, ResultItem, SearchResults } from '../src/result.js';
-import { CombinedSource, type CombinedSources } from '../src/sources/combined.js';
-import type { ProviderResults } from '../src/sources/providers.js';
+import type { ActionContext, Answer, ResultItem, SearchResults, Source } from '../src/result.js';
+import { CombinedSource } from '../src/sources/combined.js';
 import type { WindowItem } from '../src/sources/windows.js';
+
+interface ProviderResults {
+    readonly groups: readonly ResultItem[];
+    readonly progress: ProviderProgress;
+}
 
 interface Activation {
     readonly id: string;
@@ -90,7 +96,11 @@ interface Wiring {
     readonly providerStop: Mock<() => void>;
 }
 
-/** The one place that wires a `CombinedSource` to fakes. */
+function answerOf(results: Placed<ResultItem>[], progress = SETTLED): Answer {
+    return { results, progress };
+}
+
+/** The one place that wires a `CombinedSource` to fake sources, opened as the popup opens it. */
 function build(parts: Parts = {}): Wiring {
     const history = new History();
     const recorded: [string, string][] = [];
@@ -99,23 +109,70 @@ function build(parts: Parts = {}): Wiring {
     const none: ProviderResults = { groups: [], progress: SETTLED };
     const providerSearch = vi.fn(parts.providers ?? (() => none));
     const providerStop = vi.fn();
-    // NOTE: the real sources hold GNOME objects in private fields, so a structural fake is not
-    // assignable to them. The fakes below have every public member `CombinedSource` calls.
+    const emptyItems = parts.emptyState ?? (() => []);
+    // NOTE: like the real apps and windows sources, these fakes answer an empty query with
+    // nothing and never run their search, so the engine passes every query to every source.
     // No specification governs this: our own design.
-    const sources = {
-        apps: { search: appSearch },
-        windows: { search: windowSearch },
-        providers: { search: providerSearch, stop: providerStop },
+    let apps: ResultItem[] = [];
+    const appSource: Source = {
+        name: 'apps',
+        open: () => undefined,
+        search(query) {
+            apps = foldQuery(query) === '' ? [] : appSearch(query);
+        },
+        answer: () =>
+            answerOf(apps.map((item) => ({ item, at: { kind: 'match', tier: Tier.NamePrefix } }))),
+        resolve: (id) => emptyItems().find((item) => item.id === id) ?? null,
+        close: () => undefined,
+    };
+    let windows: WindowItem[] = [];
+    const windowSource: Source = {
+        name: 'windows',
+        open: () => undefined,
+        search(query) {
+            windows = foldQuery(query) === '' ? [] : windowSearch(query);
+        },
+        answer: () =>
+            answerOf(windows.map((item) => ({ item, at: { kind: 'beside', appId: item.appId } }))),
+        resolve: () => null,
+        close: () => undefined,
+    };
+    let changed: () => void = () => undefined;
+    let current: ProviderResults = none;
+    const providerSource: Source = {
+        name: 'providers',
+        open(given) {
+            changed = given;
+        },
+        search(query) {
+            current = providerSearch(query, (late) => {
+                current = late;
+                changed();
+            });
+        },
+        answer: () =>
+            answerOf(
+                current.groups.map((item) => ({
+                    item,
+                    at: { kind: 'group', id: item.group?.id ?? '' },
+                })),
+                current.progress,
+            ),
+        resolve: () => null,
+        close: providerStop,
+    };
+    const source = new CombinedSource({
+        sources: [appSource, windowSource, providerSource],
         picks: {
             history,
             record(query: string, id: string): void {
                 recorded.push([query, id]);
             },
         },
-        emptyState: { items: parts.emptyState ?? (() => []) },
+        emptyState: () => ({ ids: emptyItems().map((item) => item.id), limit: Infinity }),
         maxResults: parts.maxResults ?? (() => 100),
-    } as unknown as CombinedSources;
-    const source = new CombinedSource(sources);
+    });
+    source.open();
     return { source, history, recorded, appSearch, windowSearch, providerSearch, providerStop };
 }
 
@@ -596,7 +653,7 @@ describe('CombinedSource failing sources', () => {
 describe('CombinedSource stop', () => {
     it('stops the providers', () => {
         const wiring = build();
-        wiring.source.stop();
+        wiring.source.close();
         expect(wiring.providerStop).toHaveBeenCalledTimes(1);
     });
 });

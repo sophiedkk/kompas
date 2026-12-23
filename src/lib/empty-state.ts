@@ -43,6 +43,10 @@ export function resolveIds<T>(
     return items;
 }
 
+function withoutProviderIds(ids: readonly string[]): string[] {
+    return ids.filter((id) => !isProviderResultId(id));
+}
+
 /**
  * The results of the most recent picks, newest first: provider results are left out, and
  * so is a pick that no longer resolves, such as a closed window (docs/architecture.md
@@ -52,9 +56,31 @@ export function recentItems<T>(
     recentIds: readonly string[],
     resolve: (id: string) => T | null,
 ): T[] {
-    return resolveIds(
-        recentIds.filter((id) => !isProviderResultId(id)),
-        resolve,
-        RECENT_LIMIT,
-    );
+    return resolveIds(withoutProviderIds(recentIds), resolve, RECENT_LIMIT);
+}
+
+/** The ids the empty state lists, and the most of them that resolve to a result it shows. */
+export interface EmptyList {
+    readonly ids: readonly string[];
+    readonly limit: number;
+}
+
+/**
+ * The ids the empty state `state` lists. The engine resolves them through the sources and
+ * keeps the first `limit` that resolve (docs/architecture.md sections 5.7 and 8.4). Each list
+ * is read only for its own state.
+ */
+export function emptyList(
+    state: EmptyState,
+    recentIds: () => readonly string[],
+    favouriteIds: () => readonly string[],
+): EmptyList {
+    switch (state) {
+        case 'recent':
+            return { ids: withoutProviderIds(recentIds()), limit: RECENT_LIMIT };
+        case 'nothing':
+            return { ids: [], limit: 0 };
+        case 'favourites':
+            return { ids: favouriteIds(), limit: Infinity };
+    }
 }

@@ -146,9 +146,9 @@ async function emptyStateFavourites() {
 // Section 5.7: an empty state that throws is logged by name and leaves the list empty; typing
 // still searches.
 async function emptyStateThrows() {
-    const { EmptyStateSource } = await import(`${kompas().dir.get_uri()}/sources/empty-state.js`);
-    const original = EmptyStateSource.prototype.items;
-    EmptyStateSource.prototype.items = () => {
+    const { EmptyStateList } = await import(`${kompas().dir.get_uri()}/empty-state-list.js`);
+    const original = EmptyStateList.prototype.list;
+    EmptyStateList.prototype.list = () => {
         throw new Error(`${THROW_MARKER}: empty state`);
     };
     const before = kompasLogLines('empty state failed');
@@ -161,7 +161,7 @@ async function emptyStateThrows() {
             await searchFor(target, 'Kompas Test', APP_ID);
         });
     } finally {
-        EmptyStateSource.prototype.items = original;
+        EmptyStateList.prototype.list = original;
     }
 }
 

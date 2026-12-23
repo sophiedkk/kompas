@@ -18,7 +18,7 @@ import type { PopupSize } from './lib/size.js';
 import { type ProviderProgress, SETTLED, searching, showsNoResults } from './lib/search-status.js';
 import { keepSelection, moveSelection, unchangedPrefix } from './lib/selection.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
-import type { ResultItem, ResultSource, SearchResults } from './result.js';
+import type { Engine, ResultItem, SearchResults } from './result.js';
 import {
     descriptionLabels,
     descriptionOpacity,
@@ -35,7 +35,7 @@ const HIGH_CONTRAST_CLASS = 'kompas-high-contrast';
 
 /** The Kompas popup: an entry with a result list below it (docs/architecture.md section 5). */
 export class Popup {
-    readonly #source: ResultSource;
+    readonly #source: Engine;
     readonly #paster: PasteBack;
     readonly #size: () => PopupSize;
     readonly #signals = new SignalTracker();
@@ -62,7 +62,7 @@ export class Popup {
 
     /** `paster` runs paste back (section 7.2). */
     /** `size` returns the popup's size from its settings, read on each open (section 9.1). */
-    constructor(source: ResultSource, paster: PasteBack, size: () => PopupSize) {
+    constructor(source: Engine, paster: PasteBack, size: () => PopupSize) {
         this.#source = source;
         this.#paster = paster;
         this.#size = size;
@@ -141,6 +141,7 @@ export class Popup {
         this.#root.show();
         this.#resize();
         this.#place();
+        this.#source.open();
         // set_text('') emits text-changed, which searches, only when the text changes.
         if (this.#entry.text === '') this.#search();
         else this.#entry.actor.set_text('');
@@ -192,7 +193,7 @@ export class Popup {
         if (grab !== null) Popup.#popIfHeld(grab);
 
         this.#root.hide();
-        this.#source.stop();
+        this.#source.close();
         this.#paster.end(this.#takeSession());
         this.#state = 'closed';
     }
