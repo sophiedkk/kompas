@@ -300,6 +300,11 @@ msgstr "Inschakelen"
 msgid "Turn Off"
 msgstr "Uitschakelen"
 
+#: src/sources/calculator.ts
+msgctxt "percentage of a number"
+msgid "of"
+msgstr "van"
+
 #: src/sources/commands.ts
 msgid "Turn on"
 msgstr "Inschakelen"

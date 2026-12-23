@@ -9,6 +9,7 @@ import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as OsdWindow from 'resource:///org/gnome/shell/ui/osdWindow.js';
 
+import { ANSWER_ID } from './answer-checks.js';
 import { CAFFEINE_ID, runCaffeine, withSessionManager } from './caffeine-checks.js';
 import { AIRPLANE, BLUETOOTH, run, withRadios } from './radio-helpers.js';
 import { WIFI_ICON, WIFI_ID, runWifi, withNetworkManager } from './wifi-checks.js';
@@ -422,6 +423,34 @@ async function scrollScreenshots() {
     }
 }
 
+// Section 10.6: the answer row above its query, in the dark, light and high-contrast style.
+async function answerScreenshots() {
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            for (const [scheme, contrast, name] of [
+                ['default', false, 'answer-dark'],
+                ['prefer-light', false, 'answer-light'],
+                ['default', true, 'answer-high-contrast'],
+            ]) {
+                await setColorScheme(scheme);
+                await setHighContrast(contrast);
+                await withOpenPopup(async (target) => {
+                    await searchFor(target, '15% of 80', ANSWER_ID);
+                    await waitFor('the providers to answer', () => !target.searching);
+                    const box = findActor('kompas-box');
+                    await waitFor('the popup to be laid out', () => rowFor(target, ANSWER_ID).has_allocation() && box.has_allocation());
+                    await saveScreenshot(box, name);
+                });
+            }
+        });
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
@@ -435,5 +464,6 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['wifi-screenshots', wifiScreenshots],
           ['radio-screenshots', radioScreenshots],
           ['web-screenshots', webScreenshots],
+          ['answer-screenshots', answerScreenshots],
       ]
     : [];

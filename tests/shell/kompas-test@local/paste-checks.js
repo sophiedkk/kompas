@@ -34,9 +34,9 @@ import {
     withoutOsd,
 } from './helpers.js';
 
-const PASTE_ENTRY_APP = 'local.kompas.PasteEntry.desktop';
+export const PASTE_ENTRY_APP = 'local.kompas.PasteEntry.desktop';
 const PASTE_TERMINAL_APP = 'local.kompas.PasteTerminal.desktop';
-const PASTE_ENTRY_FILE = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-paste-entry']);
+export const PASTE_ENTRY_FILE = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-paste-entry']);
 const PASTE_TERMINAL_FILE = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-paste-terminal']);
 const PASTE_TEXT = '12.75';
 const FOCUS_LIMIT_MS = 1000;
@@ -75,12 +75,12 @@ function pressCombo(keyboard, [modifiers, keyval]) {
     for (const modifier of [...modifiers].reverse()) sendKey(keyboard, modifier, Clutter.KeyState.RELEASED);
 }
 
-function seatKeyboards() {
+export function seatKeyboards() {
     const seat = global.stage.context.get_backend().get_default_seat();
     return seat.list_devices().filter((device) => device.get_device_type() === Clutter.InputDeviceType.KEYBOARD_DEVICE).length;
 }
 
-function hasSeatKeyboard() {
+export function hasSeatKeyboard() {
     return seatKeyboards() > 0;
 }
 
@@ -96,7 +96,7 @@ async function withSeatKeyboard(body) {
 
 // Launches the app and returns its new window once it has the focus. The window is killed
 // afterwards: the terminal would ask before it closes with cat still running.
-async function withPasteTarget(appId, body) {
+export async function withPasteTarget(appId, body) {
     const app = Shell.AppSystem.get_default().lookup_app(appId);
     assert(app, `${appId} is not installed`);
     const before = new Set(global.display.list_all_windows());
@@ -118,7 +118,7 @@ async function withPasteTarget(appId, body) {
     }
 }
 
-async function arrives(path, before, expected) {
+export async function arrives(path, before, expected) {
     try {
         await waitFor(`${JSON.stringify(expected)} to arrive`, () => readText(path).slice(before.length) === expected);
     } catch (error) {
@@ -127,7 +127,7 @@ async function arrives(path, before, expected) {
 }
 
 // Removes the entry's file, so it holds only the text of the check that runs.
-function clearPasteEntryFile() {
+export function clearPasteEntryFile() {
     const file = Gio.File.new_for_path(PASTE_ENTRY_FILE);
     if (file.query_exists(null)) file.delete(null);
 }

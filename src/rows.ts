@@ -20,6 +20,7 @@ function kindIconName(kind: ResultKind): string | null {
         case 'provider':
         case 'command':
         case 'web':
+        case 'answer':
             return null;
     }
 }
@@ -58,7 +59,9 @@ function nameLabel(item: ResultItem): St.Label {
     const label = new St.Label({
         text: item.name,
         name: 'kompas-row-name',
-        style_class: 'kompas-row-name',
+        // The answer is the large line of its row (docs/architecture.md section 10.6).
+        style_class:
+            item.kind === 'answer' ? 'kompas-row-name kompas-row-answer' : 'kompas-row-name',
     });
     if (item.highlights.length > 0)
         label.clutter_text.set_markup(nameMarkup(item.name, item.highlights));
@@ -170,14 +173,16 @@ function describeRow(row: St.Widget, labels: readonly St.Label[]): void {
 }
 
 /**
- * The label of an action in the action list. A blocked command's label comes from its result,
- * and its second line shows the same one (docs/architecture.md section 10.1).
+ * The label of an action in the action list. A blocked command's label and the answer row's
+ * "Open in Calculator" come from the result (docs/architecture.md sections 10.1 and 10.6).
  */
 // eslint-disable-next-line complexity -- one case per action, each with its own label
-function actionLabel(action: ActionId, blockLabel = ''): string {
+function actionLabel(action: ActionId, item: ResultItem): string {
     switch (action) {
         case 'show-block':
-            return blockLabel;
+            return item.blockLabel ?? '';
+        case 'open-calculator':
+            return item.calculatorLabel ?? '';
         case 'open':
         case 'search-web':
             return _('Open');
@@ -194,8 +199,10 @@ function actionLabel(action: ActionId, blockLabel = ''): string {
         case 'copy-path':
             return _('Copy Path');
         case 'paste':
+        case 'paste-answer':
             return _('Paste');
         case 'copy':
+        case 'copy-answer':
             return _('Copy');
         case 'turn-on':
             return _('Turn On');
@@ -339,7 +346,7 @@ export function makeActionHeader(item: ResultItem, rtl: boolean): St.Button {
 /** An action row; the caller connects its `clicked` signal. */
 export function makeActionRow(action: ActionId, item: ResultItem): St.Button {
     const label = new St.Label({
-        text: actionLabel(action, item.blockLabel),
+        text: actionLabel(action, item),
         name: 'kompas-action-label',
         style_class: 'kompas-action-label',
         x_expand: true,

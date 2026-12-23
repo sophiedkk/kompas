@@ -579,16 +579,16 @@ Ground: `_callExtensionDisable`, `_callExtensionDisableWithRebase` and `_extensi
 
 A calculation, or a unit or currency conversion, shows its answer as the first row of the list, selected, so Enter pastes it (owner decision 2026-12-23). GNOME Calculator's search provider computes it, so Kompas has no calculator of its own and still connects to nothing. A currency answer uses the rates Calculator last stored. The provider never downloads them, so without stored rates there is no answer until you open Calculator.
 
-**The row.** Line 1 is the answer in large bold text, line 2 is what you typed. The result has the kind `answer`. Its default action is Paste back (section 7.2), and the action list also has Copy, and Open in Calculator with the label Calculator gives it. The three actions are the row's own (`paste-answer`, `copy-answer`, `open-calculator`), and none is recorded, so no calculation reaches the history file. Kompas pastes the text as Calculator writes it, with a real minus sign (U+2212) and "×10⁻²³" for a power of ten.
+**The row.** Line 1 is the answer in bold at 1.6em, line 2 is what you typed, and the icon is Calculator's. The result has the kind `answer`. Its default action is Paste back (section 7.2), and the action list also has Copy, and Open in Calculator with the label Calculator gives it. The three actions are the row's own (`paste-answer`, `copy-answer`, `open-calculator`), and none is recorded, so no calculation reaches the history file. Kompas pastes the text as Calculator writes it, with a real minus sign (U+2212) and "×10⁻²³" for a power of ten.
 
 **When it shows.** Calculator also answers names, because it knows constants and multiplies without a sign: "g" gives 9.80665, "4k" gives 5.522596×10⁻²³ and "k-9" gives −9. A row like that must not push an app off the top. So `asksForAnswer` in `src/lib/answer.ts` takes only these shapes:
 
-- An operator (`+ - − * × / ÷ ^`) with a digit, a closing bracket, `%`, `!` or a superscript on its left.
+- An operator (`+ - − * × / ÷ ^`) with a digit, a closing bracket, `%`, `!` or a superscript on its left. A hyphen between a digit and a word is part of a name, as in "7-zip".
 - A digit followed by `!`, a `√`, or a name of two or more letters followed by an opening bracket, such as "sqrt(2)".
 - A percentage of a number, such as "15% of 80".
-- A number, a unit, a word of two or more letters and another unit. Any word will do, because Calculator translates "in" and "to", and it refuses the words it does not know.
+- The whole text is a number, a unit, a word of two or more letters and another unit. Any word will do, because Calculator translates "in" and "to", and it refuses the words it does not know.
 
-A date in digits, a number group that starts with 0 and has a hyphen (a phone number), and text that starts with `!` (section 10.7) are none of these. Any other query leaves Calculator's result in its group, as section 6.3 lists it.
+Text with a date in digits, a number group that starts with 0 and has a hyphen (a phone number), and text that starts with `!` (section 10.7) are none of these. Any other query leaves Calculator's result in its group, as section 6.3 lists it.
 
 **The source.** `AnswerSource` (`src/sources/answer.ts`) is a source of its own (section 6.4). It takes the provider with the bus name `org.gnome.Calculator.SearchProvider` from the list of section 6.3, so nothing shows when Calculator is missing or turned off in Settings. For a query of these shapes it calls the provider at once, without the 150 ms delay, because one local call replaces a wait you would notice, and the provider source leaves Calculator out. Each keystroke drops the old answer, so Enter never pastes the answer to an earlier text. The answer can still land after the apps and move them down one row. An answer is the result with a non-empty `clipboardText`; the one whose id starts with `open-in-calculator-` gives the last action.
 

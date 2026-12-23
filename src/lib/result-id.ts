@@ -9,6 +9,9 @@ const COMMAND_PREFIX = 'command:';
 /** The id of the web search row: fixed, so no query reaches a log (section 10.3). */
 export const WEB_SEARCH_ID = 'web-search';
 
+/** The id of the answer row: fixed, so no calculation reaches a log (section 10.6). */
+export const ANSWER_ID = 'answer';
+
 /** The id of a search provider result: `provider:<desktop id>:<result id>`. */
 export function providerResultId(desktopId: string, resultId: string): string {
     return `${PROVIDER_PREFIX}${desktopId}:${resultId}`;

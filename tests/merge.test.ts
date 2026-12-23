@@ -160,3 +160,34 @@ describe('list', () => {
         expect(list(arrange([answer]), { limit: 0, score: noScore })).toEqual([]);
     });
 });
+
+describe('a first result', () => {
+    const answer = placed('answer', { kind: 'first' });
+    const apps = [matching('app-1', Tier.NamePrefix), matching('app-2', Tier.NamePrefix)];
+
+    it('goes above the by-match results of an earlier source', () => {
+        const arranged = arrange([apps, [answer]]);
+        expect(ids(list(arranged, { limit: 8, score: noScore }))).toEqual([
+            'answer',
+            'app-1',
+            'app-2',
+        ]);
+    });
+
+    it('stays outside the cut', () => {
+        const arranged = arrange([apps, [answer]]);
+        expect(ids(list(arranged, { limit: 1, score: noScore }))).toEqual(['answer', 'app-1']);
+    });
+
+    it('keeps its place whatever the history says', () => {
+        const other = placed('second', { kind: 'first' });
+        const arranged = arrange([apps, [answer, other]]);
+        const score = (item: Item): number => (item.id === 'second' || item.id === 'app-2' ? 5 : 0);
+        expect(ids(list(arranged, { limit: 8, score }))).toEqual([
+            'answer',
+            'second',
+            'app-2',
+            'app-1',
+        ]);
+    });
+});

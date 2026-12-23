@@ -69,6 +69,12 @@ function install_into_tree --argument-names tree
     # data directory wins and the host's Nautilus never starts (docs/architecture.md section 6.3).
     write_desktop $tree/data/applications/$files_id 'Kompas Files' Exec=true
     write_provider $providers/kompas-files-provider.ini $files_id $files_object_path
+    # The answer row takes the provider with Calculator's bus name. An invented desktop file and
+    # provider file shadow Calculator's, on the host's object path, so the host's Calculator never
+    # starts; the test extension owns the bus name (docs/architecture.md section 10.6).
+    write_desktop $tree/data/applications/$calculator_id 'Invented Tally' Icon=accessories-calculator Exec=true
+    write_provider $providers/kompas-calculator-provider.ini $calculator_id $calculator_object_path \
+        org.gnome.Calculator.SearchProvider
 end
 
 # The invented app the web search opens (docs/architecture.md section 13.2). It adds each
@@ -87,19 +93,28 @@ function install_web_handler --argument-names tree
 end
 
 set -g files_id org.gnome.Nautilus.desktop
+set -g calculator_id org.gnome.Calculator.desktop
 
-# Reads the host's provider files once. It sets host_provider_ids to their desktop ids and
-# files_object_path to the object path of the host's Files provider.
+# Reads the host's provider files once. It sets host_provider_ids to their desktop ids, and
+# files_object_path and calculator_object_path to the object paths of the host's Files and
+# Calculator providers.
 function scan_host_providers
     set -g host_provider_ids
     set -g files_object_path /org/gnome/Nautilus/SearchProvider
+    set -g calculator_object_path /org/gnome/Calculator/SearchProvider
     set -l found_files 0
+    set -l found_calculator 0
     for file in /usr/local/share/gnome-shell/search-providers/*.ini /usr/share/gnome-shell/search-providers/*.ini
         set -l id (string replace --regex --filter '^DesktopId=(.*)$' '$1' <$file)
         set -a host_provider_ids $id
-        test $found_files -eq 0; and test "$id" = $files_id; or continue
-        set found_files 1
-        set files_object_path (string replace --regex --filter '^ObjectPath=(.*)$' '$1' <$file)
+        set -l object_path (string replace --regex --filter '^ObjectPath=(.*)$' '$1' <$file)
+        if test $found_files -eq 0; and test "$id" = $files_id
+            set found_files 1
+            set files_object_path $object_path
+        else if test $found_calculator -eq 0; and test "$id" = $calculator_id
+            set found_calculator 1
+            set calculator_object_path $object_path
+        end
     end
 end
 
@@ -115,8 +130,8 @@ end
 
 # The host's providers would start host apps in the throwaway session, so they are disabled.
 function disable_host_providers
-    # The invented Files provider shadows the host's Nautilus provider and keeps its desktop id.
-    set -l ids (string match --invert -- $files_id $host_provider_ids)
+    # The invented Files and Calculator providers shadow the host's and keep their desktop ids.
+    set -l ids (string match --invert -- $files_id $host_provider_ids | string match --invert -- $calculator_id)
     test (count $ids) -gt 0; or return 0
     set -l list (printf "'%s'," $ids | string trim --right --chars ,)
     gsettings set org.gnome.desktop.search-providers disabled "[$list]"

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 17:21+0100\n"
+"POT-Creation-Date: 2026-12-23 18:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -317,6 +317,11 @@ msgstr ""
 
 #: src/rows.ts
 msgid "Back"
+msgstr ""
+
+#: src/sources/calculator.ts
+msgctxt "percentage of a number"
+msgid "of"
 msgstr ""
 
 #: src/sources/commands.ts

@@ -19,8 +19,15 @@ export type CommandAction = 'open' | 'show-block' | SwitchAction;
 /** The one action of the web search row, which its own name keeps out of the history. */
 export type WebAction = 'search-web';
 
+/**
+ * The actions of the answer row, which their own names keep out of the history
+ * (docs/architecture.md section 10.6).
+ */
+export type AnswerAction = 'paste-answer' | 'copy-answer' | 'open-calculator';
+
 /** An action any result offers, for code that handles every kind. */
-export type ActionId = AppAction | WindowAction | ProviderAction | CommandAction | WebAction;
+export type ActionId =
+    AppAction | WindowAction | ProviderAction | CommandAction | WebAction | AnswerAction;
 
 /**
  * What a command is now: a switch that is `on` or `off`, `blocked` when a hardware switch
@@ -54,8 +61,14 @@ interface CommandFacts {
     readonly state: CommandState;
 }
 
+interface AnswerFacts {
+    readonly kind: 'answer';
+    /** True when Calculator offered to open the calculation. */
+    readonly canOpen: boolean;
+}
+
 /** What decides the actions of a result; the adapters read each fact from the shell. */
-export type ResultFacts = AppFacts | WindowFacts | ProviderFacts | CommandFacts;
+export type ResultFacts = AppFacts | WindowFacts | ProviderFacts | CommandFacts | AnswerFacts;
 
 // NOTE: docs/architecture.md section 7.1: Nautilus 51.2 uses the hit's URI as the result id
 // (src/nautilus-shell-search-provider.c), and Files results are this provider's.
@@ -88,6 +101,12 @@ function commandActions(facts: CommandFacts): readonly CommandAction[] {
     }
 }
 
+function answerActions(facts: AnswerFacts): readonly AnswerAction[] {
+    return facts.canOpen
+        ? ['paste-answer', 'copy-answer', 'open-calculator']
+        : ['paste-answer', 'copy-answer'];
+}
+
 /**
  * The actions of a result, the default first. An app offers Quit only while it runs, as the
  * dash's menu shows it, and a window offers Close only when it can be closed. A command that
@@ -99,6 +118,7 @@ export function actionsFor(facts: AppFacts): readonly AppAction[];
 export function actionsFor(facts: WindowFacts): readonly WindowAction[];
 export function actionsFor(facts: ProviderFacts): readonly ProviderAction[];
 export function actionsFor(facts: CommandFacts): readonly CommandAction[];
+export function actionsFor(facts: AnswerFacts): readonly AnswerAction[];
 export function actionsFor(facts: ResultFacts): readonly ActionId[] {
     switch (facts.kind) {
         case 'app':
@@ -109,6 +129,8 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
             return providerActions(facts);
         case 'command':
             return commandActions(facts);
+        case 'answer':
+            return answerActions(facts);
     }
 }
 
@@ -129,7 +151,7 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
 /**
  * True when running `action` counts as a pick for the history (docs/architecture.md section
  * 8.2). Quit and Close end the thing you picked, and a blocked command does nothing, so none
- * of them raises it. A web search is never recorded.
+ * of them raises it. A web search and an answer are never recorded.
  */
 // eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
@@ -138,6 +160,9 @@ export function recordsPick(action: ActionId): boolean {
         case 'close':
         case 'search-web':
         case 'show-block':
+        case 'paste-answer':
+        case 'copy-answer':
+        case 'open-calculator':
             return false;
         case 'open':
         case 'new-window':

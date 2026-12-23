@@ -166,3 +166,27 @@ describe('recordsPick for a command', () => {
         expect(recordsPick('turn-off')).toBe(true);
     });
 });
+
+describe('the answer row', () => {
+    it('offers Paste, Copy and Open in Calculator', () => {
+        expect(actionsFor({ kind: 'answer', canOpen: true })).toEqual([
+            'paste-answer',
+            'copy-answer',
+            'open-calculator',
+        ]);
+    });
+
+    it('leaves out Open in Calculator when Calculator offers none', () => {
+        expect(actionsFor({ kind: 'answer', canOpen: false })).toEqual([
+            'paste-answer',
+            'copy-answer',
+        ]);
+    });
+
+    it.each(['paste-answer', 'copy-answer', 'open-calculator'] as const)(
+        'records no pick for %s',
+        (action) => {
+            expect(recordsPick(action)).toBe(false);
+        },
+    );
+});

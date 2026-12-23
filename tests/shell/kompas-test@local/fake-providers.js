@@ -10,7 +10,7 @@ import { assert, waitFor, withOpenPopup } from './helpers.js';
 const PROVIDER_BUS_NAME = 'local.kompas.TestProvider';
 export const FAST_PROVIDER = 'kompas-test-app.desktop';
 export const SLOW_PROVIDER = 'kompas-launch-app.desktop';
-const PROVIDER_XML = `<node><interface name="org.gnome.Shell.SearchProvider2">
+export const PROVIDER_XML = `<node><interface name="org.gnome.Shell.SearchProvider2">
 <method name="GetInitialResultSet"><arg type="as" direction="in"/><arg type="as" direction="out"/></method>
 <method name="GetSubsearchResultSet"><arg type="as" direction="in"/><arg type="as" direction="in"/><arg type="as" direction="out"/></method>
 <method name="GetResultMetas"><arg type="as" direction="in"/><arg type="aa{sv}" direction="out"/></method>
@@ -185,11 +185,11 @@ fileManager.exported = Gio.DBusExportedObject.wrapJSObject(FILE_MANAGER_XML, {
     },
 });
 
-// scripts/test-shell.fish gives the Files provider the host's object path for Nautilus.
-function filesObjectPath() {
-    const paths = GLib.get_system_data_dirs().map((dir) => GLib.build_filenamev([dir, 'gnome-shell', 'search-providers', 'kompas-files-provider.ini']));
+// scripts/test-shell.fish gives the Files and Calculator providers the host's object paths.
+export function providerObjectPath(name) {
+    const paths = GLib.get_system_data_dirs().map((dir) => GLib.build_filenamev([dir, 'gnome-shell', 'search-providers', name]));
     const path = paths.find((candidate) => GLib.file_test(candidate, GLib.FileTest.EXISTS));
-    assert(path, `no kompas-files-provider.ini in ${paths.join(', ')}`);
+    assert(path, `no ${name} in ${paths.join(', ')}`);
     const file = new GLib.KeyFile();
     file.load_from_file(path, GLib.KeyFileFlags.NONE);
     return file.get_string('Shell Search Provider', 'ObjectPath');
@@ -201,7 +201,7 @@ export async function startTestProviders() {
     testProviders.fast.exported.export(Gio.DBus.session, '/local/kompas/TestProvider');
     testProviders.slow.exported.export(Gio.DBus.session, '/local/kompas/SlowProvider');
     brokenProvider.export(Gio.DBus.session, '/local/kompas/BrokenProvider');
-    testProviders.files.exported.export(Gio.DBus.session, filesObjectPath());
+    testProviders.files.exported.export(Gio.DBus.session, providerObjectPath('kompas-files-provider.ini'));
     fileManager.exported.export(Gio.DBus.session, '/org/freedesktop/FileManager1');
     for (const name of [PROVIDER_BUS_NAME, FILE_MANAGER_NAME]) {
         let owned = false;
