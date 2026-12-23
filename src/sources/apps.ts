@@ -158,6 +158,7 @@ export class AppSource implements Source {
             group: null,
             highlights,
             description: entry?.description ?? null,
+            badge: null,
             gicon: entry?.icon ?? null,
             actions: actionsFor({ kind: 'app', running }),
             activate(action: AppAction): void {

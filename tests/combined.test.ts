@@ -62,6 +62,7 @@ function result(
         name: id,
         highlights: [],
         description: null,
+        badge: null,
         gicon: null,
         group,
         actions: [],

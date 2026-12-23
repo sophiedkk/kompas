@@ -1,13 +1,14 @@
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import type { ActionId } from './lib/actions.js';
 import { splitRanges, type TextRange } from './lib/match.js';
-import type { ProviderGroup, ResultItem, ResultKind } from './result.js';
+import type { ProviderGroup, ResultItem, ResultKind, RowBadge } from './result.js';
 
 // NOTE: focus-windows-symbolic ships in adwaita-icon-theme 51.0, the theme the shell falls back
 // to. Apps and provider results show none, as in the overview (docs/architecture.md section 5.2).
@@ -17,6 +18,7 @@ function kindIconName(kind: ResultKind): string | null {
             return 'focus-windows-symbolic';
         case 'app':
         case 'provider':
+        case 'command':
             return null;
     }
 }
@@ -119,30 +121,46 @@ export function noResultsLabel(): St.Label {
     });
 }
 
+// NOTE: docs/architecture.md section 10.1: the badge is a label at the end of the row. It sets
+// no ellipsis, so its minimum width is its text and the second line shrinks instead (an
+// St.Label ellipsizes by default, st-label.c, tag 51.2). A box lays out right to left in a
+// right-to-left list, so the end of the row follows the text direction. Its colours are the
+// shell's own `.button` and `.button.default` (gnome-shell-dark.css, tag 51.2).
+function badgeLabel(badge: RowBadge | null): St.Label | null {
+    if (badge === null) return null;
+    const label = new St.Label({
+        text: badge.text,
+        name: 'kompas-row-badge',
+        style_class: badge.active ? 'kompas-row-badge button default' : 'kompas-row-badge button',
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+    // NOTE: st_widget_update_insensitive (st-widget.c, tag 51.2) marks every actor that is not
+    // reactive, and the shell fades the text of `.button:insensitive`; a badge is not disabled.
+    label.remove_style_pseudo_class('insensitive');
+    return label;
+}
+
 /** A row's content and the labels a screen reader names the row by. */
 interface RowContent {
     readonly content: St.BoxLayout;
     readonly kind: St.Icon;
     readonly name: St.Label;
-    readonly description: St.Label | null;
+    /** The second line and the badge, which a screen reader reads as the row's description. */
+    readonly described: readonly St.Label[];
 }
 
 // NOTE: ListSearchResult in js/ui/search.js (tag 51.2) names a row by its title label and
 // links its second line with DESCRIBED_BY, so a screen reader reads both.
-function labelRow(row: St.Widget, name: St.Label, description: St.Label | null): void {
+function labelRow(row: St.Widget, name: St.Label, described: readonly St.Label[]): void {
     row.label_actor = name;
-    if (description === null) return;
-    row.get_accessible().add_relationship(
-        Atk.RelationType.DESCRIBED_BY,
-        description.get_accessible(),
-    );
+    describeRow(row, described);
 }
 
 // A row named by something else, such as the action list's back button, keeps its text as
 // its description, so a screen reader still reads what the row shows.
-function describeRow(row: St.Widget, labels: readonly (St.Label | null)[]): void {
+function describeRow(row: St.Widget, labels: readonly St.Label[]): void {
     for (const label of labels) {
-        if (label === null) continue;
         row.get_accessible().add_relationship(
             Atk.RelationType.DESCRIBED_BY,
             label.get_accessible(),
@@ -170,6 +188,10 @@ function actionLabel(action: ActionId): string {
             return _('Paste');
         case 'copy':
             return _('Copy');
+        case 'turn-on':
+            return _('Turn On');
+        case 'turn-off':
+            return _('Turn Off');
     }
 }
 
@@ -212,12 +234,15 @@ function rowContent(item: ResultItem): RowContent {
     const description = descriptionLabel(item.description);
     if (description !== null) text.add_child(description);
     content.add_child(text);
-    return { content, kind, name, description };
+    const badge = badgeLabel(item.badge);
+    if (badge !== null) content.add_child(badge);
+    const described = [description, badge].filter((label) => label !== null);
+    return { content, kind, name, described };
 }
 
 /** A result row; the caller connects its `clicked` signal. */
 export function makeResultRow(item: ResultItem): St.Button {
-    const { content, name, description } = rowContent(item);
+    const { content, name, described } = rowContent(item);
     const row = new St.Button({
         name: 'kompas-row',
         style_class: 'popup-menu-item kompas-row',
@@ -227,7 +252,7 @@ export function makeResultRow(item: ResultItem): St.Button {
         button_mask: St.ButtonMask.PRIMARY | St.ButtonMask.SECONDARY,
         child: content,
     });
-    labelRow(row, name, description);
+    labelRow(row, name, described);
     return row;
 }
 
@@ -236,7 +261,7 @@ export function makeResultRow(item: ResultItem): St.Button {
 // a left arrow in adwaita-icon-theme 51.0; right to left, back points right (go-next).
 /** The action list's header and back button; the caller connects its `clicked` signal. */
 export function makeActionHeader(item: ResultItem, rtl: boolean): St.Button {
-    const { content, kind, name, description } = rowContent(item);
+    const { content, kind, name, described } = rowContent(item);
     const header = new St.Button({
         name: 'kompas-action-header',
         style_class: 'popup-menu-item kompas-row kompas-action-header',
@@ -247,7 +272,7 @@ export function makeActionHeader(item: ResultItem, rtl: boolean): St.Button {
         child: content,
     });
     kind.icon_name = rtl ? 'go-next-symbolic' : 'go-previous-symbolic';
-    describeRow(header, [name, description]);
+    describeRow(header, [name, ...described]);
     return header;
 }
 
@@ -268,6 +293,6 @@ export function makeActionRow(action: ActionId): St.Button {
         x_expand: true,
         child: label,
     });
-    labelRow(row, label, null);
+    labelRow(row, label, []);
     return row;
 }

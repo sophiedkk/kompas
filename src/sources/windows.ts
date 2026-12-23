@@ -118,6 +118,7 @@ function toItem(entry: Entry, highlights: readonly TextRange[]): WindowItem {
         group: null,
         highlights,
         description: candidate.appName,
+        badge: null,
         appId: candidate.appId,
         gicon: entry.icon,
         actions: actionsFor({ kind: 'window', closable: entry.closable }),

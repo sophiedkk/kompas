@@ -1,6 +1,6 @@
 import type Gio from 'gi://Gio';
 
-import type { AppAction, ProviderAction, WindowAction } from './lib/actions.js';
+import type { AppAction, CommandAction, ProviderAction, WindowAction } from './lib/actions.js';
 import type { TextRange } from './lib/match.js';
 import type { Placed } from './lib/merge.js';
 import type { ProviderProgress } from './lib/search-status.js';
@@ -13,13 +13,14 @@ export interface ActionContext {
 }
 
 /** What a result stands for; only a window row carries a kind icon (section 5.2). */
-export type ResultKind = 'app' | 'window' | 'provider';
+export type ResultKind = 'app' | 'window' | 'provider' | 'command';
 
 /** The actions each kind of result offers; a result of kind `K` takes only these. */
 interface ActionsByKind {
     readonly app: AppAction;
     readonly window: WindowAction;
     readonly provider: ProviderAction;
+    readonly command: CommandAction;
 }
 
 /**
@@ -34,12 +35,20 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     readonly highlights: readonly TextRange[];
     /** The second line of the row, or null for a one-line row. */
     readonly description: string | null;
+    /** The state shown at the end of the row, or null for a row without one (section 10.1). */
+    readonly badge: RowBadge | null;
     readonly gicon: Gio.Icon | null;
     /** The provider group the result belongs to, or null for an app or a window. */
     readonly group: ProviderGroup | null;
     /** The actions the result offers, the default first (docs/architecture.md section 7.1). */
     readonly actions: readonly ActionsByKind[K][];
     activate(action: ActionsByKind[K], context: ActionContext): void;
+}
+
+/** A badge at the end of a row: its text, and whether it shows an active state (section 10.1). */
+export interface RowBadge {
+    readonly text: string;
+    readonly active: boolean;
 }
 
 /** A provider group as the popup shows it: its app's icon beside its name. */

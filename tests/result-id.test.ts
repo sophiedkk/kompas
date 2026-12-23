@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+    commandResultId,
     isProviderResultId,
     isWindowResultId,
     providerPart,
@@ -73,5 +74,16 @@ describe('isWindowResultId', () => {
             isWindowResultId('org.invented.Tea.desktop'),
             isWindowResultId(providerResultId('org.invented.Notes.desktop', 'window:7')),
         ]).toEqual([false, false]);
+    });
+});
+
+describe('commandResultId', () => {
+    it('joins the fixed name after the prefix', () => {
+        expect(commandResultId('dark-style')).toBe('command:dark-style');
+    });
+
+    it('is not a window or provider id', () => {
+        const id = commandResultId('dark-style');
+        expect(isWindowResultId(id) || isProviderResultId(id)).toBe(false);
     });
 });

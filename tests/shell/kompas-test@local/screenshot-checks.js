@@ -15,15 +15,20 @@ import {
     HISTORY_PATH,
     KOMPAS_UUID,
     assert,
+    childNamed,
     findActor,
     kompas,
     requireTestWindows,
+    rowFor,
     searchFor,
+    selectResult,
+    setColorScheme,
     setHighContrast,
     testWindow,
     waitFor,
     windowCleanup,
     windowResultId,
+    withKeyboard,
     withOpenPopup,
 } from './helpers.js';
 import { FAST_PROVIDER, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
@@ -54,24 +59,6 @@ function saveScreenshot(actor, name) {
             }
         });
     });
-}
-
-// The user session mode prefers dark; prefer-light gives the light style
-// (getStyleVariant in js/ui/main.js, tag 51.2).
-async function setColorScheme(scheme) {
-    const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
-    if (settings.get_string('color-scheme') === scheme) return;
-    const context = St.ThemeContext.get_for_stage(global.stage);
-    let reloaded = false;
-    const id = context.connect('changed', () => {
-        reloaded = true;
-    });
-    try {
-        settings.set_string('color-scheme', scheme);
-        await waitFor(`the theme to reload for ${scheme}`, () => reloaded);
-    } finally {
-        context.disconnect(id);
-    }
 }
 
 // NOTE: st_widget_recompute_style (st-widget.c, tag 51.2) animates a style change, such as
@@ -171,10 +158,51 @@ async function groupScreenshots() {
     }
 }
 
+// Section 10.1: the command row selected and not selected, in the dark style with the badge On,
+// in the light style with the badge Off and in high contrast with both, below the invented app
+// that ties with it (section 8.1). The popup opens after the style changed, so its icons are drawn
+// in the style the shot shows.
+async function commandScreenshots() {
+    const commandId = 'command:dark-style';
+    const badge = (target) => childNamed(rowFor(target, commandId), 'kompas-row-badge')?.text;
+    // Searching selects the first row, the app; a selected command row takes one Down.
+    const shoot = (shown, name, selected) =>
+        withOpenPopup(async (target) => {
+            await searchFor(target, 'dark', commandId);
+            if (selected) await withKeyboard((keyboard) => selectResult(keyboard, target, commandId));
+            await waitFor(`the badge to show ${shown}`, () => badge(target) === shown);
+            const box = findActor('kompas-box');
+            await waitFor('the popup to be laid out', () => box.has_allocation());
+            await saveScreenshot(box, name);
+        });
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            await setColorScheme('prefer-dark');
+            await shoot('On', 'command-dark', true);
+            await shoot('On', 'command-dark-unselected', false);
+            await setColorScheme('prefer-light');
+            await shoot('Off', 'command-light', true);
+            await shoot('Off', 'command-light-unselected', false);
+            await setColorScheme('default');
+            await setHighContrast(true);
+            await shoot('Off', 'command-high-contrast', true);
+            await shoot('Off', 'command-high-contrast-unselected', false);
+            await setColorScheme('prefer-dark');
+            await shoot('On', 'command-high-contrast-on', true);
+        });
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
           ['screenshots', screenshots],
           ['group-screenshots', groupScreenshots],
+          ['command-screenshots', commandScreenshots],
       ]
     : [];

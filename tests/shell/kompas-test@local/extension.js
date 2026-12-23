@@ -10,6 +10,7 @@ import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { actionChecks } from './action-checks.js';
+import { commandChecks } from './command-checks.js';
 import { entryChecks } from './entry-checks.js';
 import { startTestProviders } from './fake-providers.js';
 import { describe, kompas, say, waitFor } from './helpers.js';
@@ -36,6 +37,7 @@ const CHECKS = [
     ...styleChecks,
     ...actionChecks,
     ...pasteChecks,
+    ...commandChecks,
     ...screenshotChecks,
 ];
 

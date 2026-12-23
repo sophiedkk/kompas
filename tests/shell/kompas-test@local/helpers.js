@@ -469,6 +469,30 @@ export async function setHighContrast(enabled) {
     await waitFor(`high contrast to be ${enabled ? 'on' : 'off'}`, () => St.Settings.get().high_contrast === enabled);
 }
 
+// The user session mode prefers dark; prefer-light gives the light style (getStyleVariant in
+// js/ui/main.js, tag 51.2). The shell reloads its theme only when the style changes between
+// light and dark, so only such a change waits for the reload.
+export async function setColorScheme(scheme) {
+    const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+    const old = settings.get_string('color-scheme');
+    if (old === scheme) return;
+    if ((old === 'prefer-light') === (scheme === 'prefer-light')) {
+        settings.set_string('color-scheme', scheme);
+        return;
+    }
+    const context = St.ThemeContext.get_for_stage(global.stage);
+    let reloaded = false;
+    const id = context.connect('changed', () => {
+        reloaded = true;
+    });
+    try {
+        settings.set_string('color-scheme', scheme);
+        await waitFor(`the theme to reload for ${scheme}`, () => reloaded);
+    } finally {
+        context.disconnect(id);
+    }
+}
+
 const MEDIA_KEYS = 'org.gnome.settings-daemon.plugins.media-keys';
 const CUSTOM_KEYS = ['name', 'command', 'binding'];
 

@@ -1,9 +1,10 @@
 // NOTE: provider ids are free-form, so a prefix keeps them apart from app ids (which end in
-// ".desktop") and window ids (which end in digits). No specification governs this: our own
-// design. The strings are stored in the pick history file (docs/architecture.md section 8.2),
+// ".desktop"), window ids (which end in digits) and command ids. No specification governs
+// this: our own design. The strings are stored in the pick history file (docs/architecture.md section 8.2),
 // so they never change.
 const PROVIDER_PREFIX = 'provider:';
 const WINDOW_PREFIX = 'window:';
+const COMMAND_PREFIX = 'command:';
 
 /** The id of a search provider result: `provider:<desktop id>:<result id>`. */
 export function providerResultId(desktopId: string, resultId: string): string {
@@ -13,6 +14,11 @@ export function providerResultId(desktopId: string, resultId: string): string {
 /** The id of an open window, from its Meta window id. */
 export function windowResultId(windowId: number): string {
     return `${WINDOW_PREFIX}${String(windowId)}`;
+}
+
+/** The id of a command result: `command:<name>`, with the command's fixed name. */
+export function commandResultId(name: string): string {
+    return `${COMMAND_PREFIX}${name}`;
 }
 
 export function isWindowResultId(id: string): boolean {

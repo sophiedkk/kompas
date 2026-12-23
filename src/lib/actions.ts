@@ -7,8 +7,17 @@ export type WindowAction = 'switch' | 'close';
 /** The actions of a provider result, Files results included. */
 export type ProviderAction = 'open' | 'show-in-files' | 'copy-path' | 'paste' | 'copy';
 
+/** The actions of a command result: explicit, never a toggle (docs/architecture.md section 10.1). */
+export type CommandAction = 'turn-on' | 'turn-off';
+
 /** An action any result offers, for code that handles every kind. */
-export type ActionId = AppAction | WindowAction | ProviderAction;
+export type ActionId = AppAction | WindowAction | ProviderAction | CommandAction;
+
+/**
+ * What a command is now: a switch that is `on` or `off`, or `none` for a command that only
+ * acts and has no state to show. A command that is not to be listed has no state at all.
+ */
+export type CommandState = 'on' | 'off' | 'none';
 
 interface AppFacts {
     readonly kind: 'app';
@@ -30,8 +39,13 @@ interface ProviderFacts {
     readonly hasClipboardText: boolean;
 }
 
+interface CommandFacts {
+    readonly kind: 'command';
+    readonly state: CommandState;
+}
+
 /** What decides the actions of a result; the adapters read each fact from the shell. */
-export type ResultFacts = AppFacts | WindowFacts | ProviderFacts;
+export type ResultFacts = AppFacts | WindowFacts | ProviderFacts | CommandFacts;
 
 // NOTE: docs/architecture.md section 7.1: Nautilus 51.2 uses the hit's URI as the result id
 // (src/nautilus-shell-search-provider.c), and Files results are this provider's.
@@ -51,13 +65,29 @@ function providerActions(facts: ProviderFacts): readonly ProviderAction[] {
     return facts.hasClipboardText ? ['paste', 'copy'] : ['open'];
 }
 
+// TODO(#219): a command without a state offers its own action (`open`); until that issue adds it,
+// such a command offers none.
+function commandActions(facts: CommandFacts): readonly CommandAction[] {
+    switch (facts.state) {
+        case 'on':
+            return ['turn-off'];
+        case 'off':
+            return ['turn-on'];
+        case 'none':
+            return [];
+    }
+}
+
 /**
  * The actions of a result, the default first. An app offers Quit only while it runs, as the
- * dash's menu shows it, and a window offers Close only when it can be closed.
+ * dash's menu shows it, and a window offers Close only when it can be closed. A command offers
+ * the one action that leads away from its state, so a state that changes while the list is
+ * open cannot turn the choice around (docs/architecture.md section 10.1).
  */
 export function actionsFor(facts: AppFacts): readonly AppAction[];
 export function actionsFor(facts: WindowFacts): readonly WindowAction[];
 export function actionsFor(facts: ProviderFacts): readonly ProviderAction[];
+export function actionsFor(facts: CommandFacts): readonly CommandAction[];
 export function actionsFor(facts: ResultFacts): readonly ActionId[] {
     switch (facts.kind) {
         case 'app':
@@ -66,6 +96,8 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
             return windowActions(facts);
         case 'provider':
             return providerActions(facts);
+        case 'command':
+            return commandActions(facts);
     }
 }
 
@@ -94,6 +126,8 @@ export function recordsPick(action: ActionId): boolean {
         case 'copy-path':
         case 'paste':
         case 'copy':
+        case 'turn-on':
+        case 'turn-off':
             return true;
     }
 }
