@@ -451,7 +451,7 @@ Ground: <https://gjs.guide/extensions/development/preferences.html>; <https://gj
 
 ## 10. Commands
 
-A command is a result that changes a setting of the session instead of opening something. Each command module is a source for the query engine (section 6) and its own result kind with its own actions (section 7.1). The decisions in this section are the owner's (2026-12-20, issue #19), from a design round with mockups and a check of each route against its source.
+A command is a result that changes a setting of the session, or opens Kompas's own preferences (section 10.2). Each command module is a source for the query engine (section 6) and its own result kind with its own actions (section 7.1). The decisions in this section are the owner's (2026-12-20, issue #19), from a design round with mockups and a check of each route against its source.
 
 ### 10.1 Command rows
 
@@ -474,6 +474,8 @@ Each command does what the shell's own quick settings toggle does, through the p
 - **Wi-Fi:** sets the `WirelessEnabled` property of NetworkManager with `NM.Client.dbus_set_property`, on a client Kompas creates with `NM.Client.new_async`, as the toggle does (`js/ui/status/network.js`, tag 51.2). It is on when `wireless-enabled` is true, and `wireless-hardware-enabled` false means a hardware switch blocks it. NetworkManager authorizes the write with `org.freedesktop.NetworkManager.enable-disable-wifi`, which allows an active local session without a password (NetworkManager 1.58.1 policy).
 - **Bluetooth:** sets `BluetoothAirplaneMode` on `org.gnome.SettingsDaemon.Rfkill` and powers the default adapter on through `GnomeBluetooth.Client` when it is off, as `toggleActive` does (`js/ui/status/bluetooth.js`, tag 51.2). It is on when the adapter is powered. It is listed only when `BluetoothHasAirplaneMode` is true, and `BluetoothHardwareAirplaneMode` means a hardware switch blocks it.
 - **Airplane mode:** sets the `AirplaneMode` property of the same Rfkill service, as `js/ui/status/rfkill.js` (tag 51.2) does, and is listed when `HasAirplaneMode` and `ShouldShowAirplaneMode` are true; `HardwareAirplaneMode` means a hardware switch holds it.
+
+One command opens a window instead of switching something. **Kompas preferences** matches its name and the keywords "settings" and "preferences", has no badge, and its second line reads "Open". Enter closes the popup and calls the extension's `openPreferences()`, which asks the shell's extensions service to open the preferences window (`openPreferences` in `js/extensions/extension.js` and `openExtensionPrefs` in `js/ui/extensionSystem.js`, tag 51.2). It needs no OSD, because the window opens (owner decision 2026-12-23).
 
 Every signal a command row connects for its state belongs to the open popup's tracker (section 4.3), and every client and proxy a module creates is released in `disable()` (section 4.2).
 
@@ -583,7 +585,7 @@ Ground: the `needs` context and its `result` values in <https://docs.github.com/
 | v0.1.0 | Apps |
 | v0.2.0 | Open windows, search providers, actions (section 7), pick history ranking (section 8), configurable empty state, preferences window |
 | v0.3.0 | No new features: build limits on complexity and the refactors that keep the code within them |
-| v0.4.0 | Commands: dark style, caffeine, Wi-Fi, Bluetooth, airplane mode, and a web search row (section 10) |
+| v0.4.0 | Commands: dark style, caffeine, Wi-Fi, Bluetooth, airplane mode, Kompas preferences, and a web search row (section 10) |
 
 Language mode (section 11) follows v0.4.0 and has no release number yet.
 
