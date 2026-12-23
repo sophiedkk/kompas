@@ -11,11 +11,13 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { actionChecks } from './action-checks.js';
 import { actionsButtonChecks } from './actions-button-checks.js';
+import { answerChecks } from './answer-checks.js';
 import { airplaneChecks } from './airplane-checks.js';
 import { bluetoothChecks } from './bluetooth-checks.js';
 import { caffeineChecks } from './caffeine-checks.js';
 import { commandChecks } from './command-checks.js';
 import { entryChecks } from './entry-checks.js';
+import { startFakeCalculator } from './fake-calculator.js';
 import { startTestProviders } from './fake-providers.js';
 import { describe, kompas, say, waitFor } from './helpers.js';
 import { highlightChecks } from './highlight-checks.js';
@@ -38,6 +40,7 @@ const CHECKS = [
     ...entryChecks,
     ...windowChecks,
     ...providerChecks,
+    ...answerChecks,
     ...selectionChecks,
     ...highlightChecks,
     ...historyChecks,
@@ -96,6 +99,7 @@ async function runChecks() {
         return;
     }
     await startTestProviders();
+    await startFakeCalculator();
 
     for (const [name, check] of checks) {
         try {

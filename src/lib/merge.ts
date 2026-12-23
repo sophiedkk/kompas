@@ -7,6 +7,11 @@ import { placeWindows } from './windows.js';
  * engine never looks at what kind of result it is.
  */
 export type Position =
+    /**
+     * Before the by-match results, outside the cut to `max-results`, never promoted, and
+     * counted as a result (section 6.4).
+     */
+    | { readonly kind: 'first' }
     /** Among the other results that match, by tier; a tie goes to the earlier source. */
     | { readonly kind: 'match'; readonly tier: Tier }
     /** Right before the by-match result with this id, or after all of them when none has it. */
@@ -27,6 +32,7 @@ export interface Placed<T> {
 
 /** The results of every source, placed but not yet ranked by the pick history. */
 export interface Arranged<T> {
+    readonly first: T[];
     /** By-match results by tier, each window beside its app (section 8.1). */
     readonly local: T[];
     /** The group results, each group in the order its source gave it. */
@@ -67,6 +73,7 @@ function byTierThenSource<T>(a: Entry<T>, b: Entry<T>): number {
 export function arrange<T extends { readonly id: string }>(
     answers: readonly (readonly Placed<T>[])[],
 ): Arranged<T> {
+    const first: T[] = [];
     const matched: Entry<T>[] = [];
     const beside: Beside<T>[] = [];
     const groups: Grouped<T>[] = [];
@@ -74,6 +81,9 @@ export function arrange<T extends { readonly id: string }>(
     answers.forEach((answer, source) => {
         for (const { item, at } of answer) {
             switch (at.kind) {
+                case 'first':
+                    first.push(item);
+                    break;
                 case 'match':
                     matched.push({ item, tier: at.tier, source });
                     break;
@@ -93,7 +103,7 @@ export function arrange<T extends { readonly id: string }>(
     matched.sort(byTierThenSource);
     const apps: Keyed<T>[] = matched.map(({ item }) => ({ id: item.id, item }));
     const local = placeWindows(apps, beside, Infinity).map((entry) => entry.item);
-    return { local, groups, last };
+    return { first, local, groups, last };
 }
 
 /** What `list` needs to rank and cut the arranged results. */
@@ -107,9 +117,9 @@ export interface ListOptions<T> {
 }
 
 /**
- * The final list: the by-match results promoted by the history and then cut to `limit`, so a
- * picked result can rise from beyond the cut; each group promoted inside itself; the last
- * results as they are (docs/architecture.md section 8.1).
+ * The final list: the first results as they are; the by-match results promoted by the history
+ * and then cut to `limit`, so a picked result can rise from beyond the cut; each group promoted
+ * inside itself; the last results as they are (docs/architecture.md section 8.1).
  */
 export function list<T extends { readonly id: string }>(
     arranged: Arranged<T>,
@@ -123,5 +133,5 @@ export function list<T extends { readonly id: string }>(
         ({ group }) => group,
         ({ item }) => options.score(item),
     ).map(({ item }) => item);
-    return [...local, ...groups, ...arranged.last];
+    return [...arranged.first, ...local, ...groups, ...arranged.last];
 }

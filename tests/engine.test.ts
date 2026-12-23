@@ -790,3 +790,25 @@ describe('engine places', () => {
         });
     });
 });
+
+// Section 6.4: a first result is a result of the query, so the engine counts it.
+describe('a first result', () => {
+    it('is listed on top and counted as a result', () => {
+        const source = new Fake('invented');
+        source.results = [
+            byMatch('app'),
+            at({ kind: 'first' }, 'answer'),
+            at({ kind: 'last' }, 'web'),
+        ];
+        const engine = new CombinedSource({
+            sources: [source],
+            picks: { history: new History(), record: () => undefined },
+            emptyState: () => ({ ids: [], limit: 0 }),
+            maxResults: () => 8,
+        });
+        engine.open();
+        const found = engine.search('2+2', () => undefined);
+        expect(found.items.map((result) => result.id)).toEqual(['answer', 'app', 'web']);
+        expect(found.matched).toBe(2);
+    });
+});

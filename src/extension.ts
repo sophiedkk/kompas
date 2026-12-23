@@ -26,6 +26,7 @@ import { showOsd } from './osd.js';
 import { PasteBack } from './paste-back.js';
 import { Popup } from './popup.js';
 import { Rfkill } from './rfkill.js';
+import { AnswerSource } from './sources/answer.js';
 import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
 import { CommandSource } from './sources/commands.js';
@@ -65,6 +66,10 @@ export default class KompasExtension extends Extension {
         undo.add('providers', () => {
             providers.destroy();
         });
+        const answer = new AnswerSource();
+        undo.add('answer', () => {
+            answer.destroy();
+        });
         const history = this.#openHistory();
         const settings = this.getSettings();
         const paster = new PasteBack();
@@ -80,7 +85,7 @@ export default class KompasExtension extends Extension {
         // NOTE: docs/architecture.md section 6.4: commands come after the apps, so an app wins a tie.
         const popup = new Popup(
             new CombinedSource({
-                sources: [apps, commands, windows, providers, web],
+                sources: [apps, commands, windows, answer, providers, web],
                 picks: history,
                 emptyState: () => emptyState.list(),
                 maxResults: () => settings.get_uint(MAX_RESULTS_KEY),

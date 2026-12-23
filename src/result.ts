@@ -1,6 +1,7 @@
 import type Gio from 'gi://Gio';
 
 import type {
+    AnswerAction,
     AppAction,
     CommandAction,
     ProviderAction,
@@ -19,7 +20,7 @@ export interface ActionContext {
 }
 
 /** What a result stands for; only a window row carries a kind icon (section 5.2). */
-export type ResultKind = 'app' | 'window' | 'provider' | 'command' | 'web';
+export type ResultKind = 'app' | 'window' | 'provider' | 'command' | 'web' | 'answer';
 
 /** The actions each kind of result offers; a result of kind `K` takes only these. */
 interface ActionsByKind {
@@ -28,6 +29,7 @@ interface ActionsByKind {
     readonly provider: ProviderAction;
     readonly command: CommandAction;
     readonly web: WebAction;
+    readonly answer: AnswerAction;
 }
 
 /**
@@ -51,6 +53,8 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     readonly actions: readonly ActionsByKind[K][];
     /** The label of `show-block`, for a command that a hardware switch can block (section 10.1). */
     readonly blockLabel?: string;
+    /** The label of `open-calculator`, as Calculator words it (section 10.6). */
+    readonly calculatorLabel?: string;
     activate(action: ActionsByKind[K], context: ActionContext): void;
 }
 

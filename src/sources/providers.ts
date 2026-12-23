@@ -1,32 +1,35 @@
 import Gio from 'gi://Gio';
-import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
-import St from 'gi://St';
 
 import { dbusCall, dbusErrorName } from '../dbus.js';
 import { actionsFor, type ProviderAction } from '../lib/actions.js';
 import { loggableId } from '../lib/contain.js';
-import { error, logLine, warn } from '../lib/log.js';
+import { error, warn } from '../lib/log.js';
 import { matchRanges } from '../lib/match.js';
 import {
-    chooseProviders,
     isSubsearch,
     orderMetas,
-    type ProviderFile,
-    parseProviderFile,
     type ResultMeta,
     sameTerms,
     searchTerms,
     shownIds,
-    uniqueByObjectPath,
 } from '../lib/providers.js';
 import { providerResultId } from '../lib/result-id.js';
 import type { ProviderOutcome } from '../lib/search-status.js';
-import type { ActionContext, Answer, ProviderGroup, ResultItem, Source } from '../result.js';
+import type { ActionContext, Answer, ResultItem, Source } from '../result.js';
+import { asksCalculator, CALCULATOR_BUS_NAME } from './calculator.js';
+import {
+    activateResult,
+    callProvider,
+    discoverProviders,
+    isCancelled,
+    isNotRunning,
+    type Provider,
+    SETTINGS_SCHEMA,
+    setClipboard,
+} from './provider-client.js';
 import { type IconMeta, readIds, readMetas } from './provider-metas.js';
 
-const INTERFACE = 'org.gnome.Shell.SearchProvider2';
-const SETTINGS_SCHEMA = 'org.gnome.desktop.search-providers';
 // NOTE: MAX_LIST_SEARCH_RESULTS_ROWS in js/ui/search.js (tag 51.2): the overview shows
 // 5 rows per list provider, and Kompas gives each provider group as many.
 const GROUP_ROWS = 5;
@@ -34,136 +37,9 @@ const GROUP_ROWS = 5;
 // it calls providers; Kompas restarts the wait on each keystroke. Our own design.
 const DELAY_MS = 150;
 
-interface Provider extends ProviderFile {
-    readonly name: string;
-    readonly icon: Gio.Icon | null;
-    readonly group: ProviderGroup;
-}
-
-interface ProviderRequest {
-    readonly method: string;
-    readonly parameters: GLib.Variant;
-    readonly replyType: string;
-}
-
 interface ResultSet {
     readonly terms: readonly string[];
     readonly ids: readonly string[];
-}
-
-// TODO(#26): @girs types DesktopAppInfo.new as non-null, but it returns NULL for an
-// unknown desktop id (gio/gdesktopappinfo.c, GLib 2.90.2).
-function lookupDesktopApp(desktopId: string): GioUnix.DesktopAppInfo | null {
-    return GioUnix.DesktopAppInfo.new(desktopId);
-}
-
-function readDirectory(path: string): string[] {
-    const names: string[] = [];
-    let enumerator: Gio.FileEnumerator;
-    try {
-        enumerator = Gio.File.new_for_path(path).enumerate_children(
-            'standard::name',
-            Gio.FileQueryInfoFlags.NONE,
-            null,
-        );
-    } catch {
-        return names;
-    }
-    try {
-        for (
-            let info = enumerator.next_file(null);
-            info !== null;
-            info = enumerator.next_file(null)
-        )
-            names.push(info.get_name());
-    } finally {
-        enumerator.close(null);
-    }
-    return names.sort().map((name) => GLib.build_filenamev([path, name]));
-}
-
-function readProviderFile(path: string): ProviderFile | null {
-    let text: string;
-    try {
-        const [, bytes] = GLib.file_get_contents(path);
-        text = new TextDecoder().decode(bytes);
-    } catch {
-        text = '';
-    }
-    const result = parseProviderFile(text);
-    switch (result.kind) {
-        case 'provider':
-            return result.provider;
-        case 'skipped':
-            if (result.reason !== 'not a search provider')
-                console.debug(logLine(`skipped search provider ${path}: ${result.reason}`));
-            return null;
-    }
-}
-
-// NOTE: loadRemoteSearchProviders in js/ui/remoteSearch.js and collectFromDatadirs in
-// js/misc/fileUtils.js (tag 51.2): system data directories only, and a provider whose
-// desktop file is missing or hidden is skipped. File names are sorted: our own design.
-function discover(settings: Gio.Settings): Provider[] {
-    const found: Provider[] = [];
-    for (const dir of GLib.get_system_data_dirs()) {
-        for (const path of readDirectory(
-            GLib.build_filenamev([dir, 'gnome-shell', 'search-providers']),
-        )) {
-            const file = readProviderFile(path);
-            if (file === null) continue;
-            const app = lookupDesktopApp(file.desktopId);
-            if (!app?.should_show()) continue;
-            // NOTE: ProviderInfo in js/ui/search.js (tag 51.2) labels a provider's results
-            // with appInfo.get_name(); Kompas shows the same name as the group header.
-            const name = app.get_name();
-            const icon = app.get_icon();
-            found.push({ ...file, name, icon, group: { id: file.desktopId, name, gicon: icon } });
-        }
-    }
-    return chooseProviders(
-        uniqueByObjectPath(found),
-        {
-            disableExternal: settings.get_boolean('disable-external'),
-            disabled: settings.get_strv('disabled'),
-            enabled: settings.get_strv('enabled'),
-            sortOrder: settings.get_strv('sort-order'),
-        },
-        GLib.utf8_collate,
-    );
-}
-
-function isCancelled(error: unknown): boolean {
-    return error instanceof GLib.Error && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
-}
-
-// NOTE: an AutoStart=false provider that is not running has no owner, and the bus answers
-// NameHasNoOwner or ServiceUnknown (dbus-specification, "Message Bus Messages").
-function isNotRunning(provider: Provider, error: unknown): boolean {
-    return (
-        !provider.autoStart &&
-        error instanceof GLib.Error &&
-        (error.matches(Gio.DBusError, Gio.DBusError.NAME_HAS_NO_OWNER) ||
-            error.matches(Gio.DBusError, Gio.DBusError.SERVICE_UNKNOWN))
-    );
-}
-
-// NOTE: docs/architecture.md section 6.3: each call goes through the shell's session
-// connection, so Kompas holds no proxy. NO_AUTO_START matches the DO_NOT_AUTO_START proxy
-// flag that js/ui/remoteSearch.js (tag 51.2) sets for AutoStart=false.
-function call(
-    provider: Provider,
-    request: ProviderRequest,
-    cancellable: Gio.Cancellable,
-): Promise<GLib.Variant> {
-    return dbusCall({
-        name: provider.busName,
-        path: provider.objectPath,
-        interfaceName: INTERFACE,
-        ...request,
-        flags: provider.autoStart ? Gio.DBusCallFlags.NONE : Gio.DBusCallFlags.NO_AUTO_START,
-        cancellable,
-    });
 }
 
 // NOTE: docs/architecture.md section 7.1: ShowItems(uris, startup id) of
@@ -179,10 +55,6 @@ function showItems(uri: string, cancellable: Gio.Cancellable): Promise<GLib.Vari
         replyType: '()',
         cancellable,
     });
-}
-
-function setClipboard(text: string): void {
-    St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
 }
 
 // NOTE: docs/architecture.md section 7.1: a Files result offers Copy Path only when its URI
@@ -299,11 +171,17 @@ export class ProviderSource implements Source {
     }
 
     #start(): void {
-        this.#providers ??= discover(this.#settings);
+        this.#providers ??= discoverProviders(this.#settings);
         const cancellable = new Gio.Cancellable();
         this.#query = cancellable;
-        for (const provider of this.#providers) this.#outcomes.set(provider, 'pending');
-        for (const provider of this.#providers)
+        // NOTE: docs/architecture.md section 10.6: the answer row shows Calculator's result
+        // for a calculation, so its group does not repeat it.
+        const answered = asksCalculator(this.#terms.join(' '));
+        const asked = this.#providers.filter(
+            (provider) => !(answered && provider.busName === CALCULATOR_BUS_NAME),
+        );
+        for (const provider of asked) this.#outcomes.set(provider, 'pending');
+        for (const provider of asked)
             this.#ask(provider, this.#terms, cancellable)
                 .then((outcome) => {
                     this.#settle(provider, outcome, cancellable);
@@ -331,7 +209,7 @@ export class ProviderSource implements Source {
         const subsearch = previous !== undefined && isSubsearch(previous.terms, terms);
         const method = subsearch ? 'GetSubsearchResultSet' : 'GetInitialResultSet';
         try {
-            const reply = await call(
+            const reply = await callProvider(
                 provider,
                 {
                     method,
@@ -347,7 +225,7 @@ export class ProviderSource implements Source {
             this.#answers.set(provider, { terms, ids });
             const shown = shownIds(ids, GROUP_ROWS);
             if (shown.length === 0) return 'answered';
-            const metas = await call(
+            const metas = await callProvider(
                 provider,
                 {
                     method: 'GetResultMetas',
@@ -382,7 +260,13 @@ export class ProviderSource implements Source {
         // when it is set and not empty.
         const clipboardText =
             meta.clipboardText !== null && meta.clipboardText !== '' ? meta.clipboardText : null;
-        const activate = this.#activator(provider, meta, clipboardText, terms);
+        const lifetime = this.#lifetime;
+        // NOTE: SearchResult.activate in js/ui/search.js (tag 51.2) calls ActivateResult,
+        // then copies clipboardText (docs/architecture.md section 7.3).
+        const activate = (): void => {
+            activateResult(provider, { id: meta.id, terms }, lifetime);
+            if (clipboardText !== null) setClipboard(clipboardText);
+        };
         return {
             id,
             kind: 'provider',
@@ -396,31 +280,6 @@ export class ProviderSource implements Source {
             gicon: meta.icon ?? provider.icon,
             actions: chooseActions(provider, meta, clipboardText),
             activate: this.#actionRunner(id, meta, clipboardText, activate),
-        };
-    }
-
-    // NOTE: SearchResult.activate in js/ui/search.js (tag 51.2) calls ActivateResult
-    // with the event time, then copies clipboardText (docs/architecture.md section 7.3).
-    #activator(
-        provider: Provider,
-        meta: ResultMeta,
-        clipboardText: string | null,
-        terms: readonly string[],
-    ): () => void {
-        return (): void => {
-            const parameters = new GLib.Variant('(sasu)', [
-                meta.id,
-                [...terms],
-                global.get_current_time(),
-            ]);
-            const request = { method: 'ActivateResult', parameters, replyType: '()' };
-            call(provider, request, this.#lifetime).catch((thrown: unknown) => {
-                if (isCancelled(thrown)) return;
-                warn(
-                    `search provider ${provider.desktopId}: ActivateResult failed: ${dbusErrorName(thrown)}`,
-                );
-            });
-            if (clipboardText !== null) setClipboard(clipboardText);
         };
     }
 

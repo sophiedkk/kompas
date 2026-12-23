@@ -46,6 +46,13 @@
     font-size: 0.85em;
 }
 
+/* The answer's line (docs/architecture.md section 10.6). It has to fit a row of the fixed height
+   above the query, which a shell check measures. */
+.kompas-row-name.kompas-row-answer {
+    font-size: 1.6em;
+    font-weight: bold;
+}
+
 /* The state badge at the end of a command row (docs/architecture.md section 10.1). The label also
    has the shell's own classes `button` (a neutral surface mixed from the theme's text colour) and,
    while the state is on, `default` (the accent colour behind the accent text colour), so the colours
