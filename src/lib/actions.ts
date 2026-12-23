@@ -11,10 +11,16 @@ export type ProviderAction = 'open' | 'show-in-files' | 'copy-path' | 'paste' | 
 export type SwitchAction = 'turn-on' | 'turn-off';
 
 /**
- * The actions of a command result; a command without a state only offers `open`, and one that
- * a hardware switch blocks only `show-block`, which says which switch.
+ * The action of a power command (docs/architecture.md section 10.8), which its own name keeps
+ * out of the history.
  */
-export type CommandAction = 'open' | 'show-block' | SwitchAction;
+export type PowerAction = 'run-power';
+
+/**
+ * The actions of a command result; a command without a state only offers `open` or an action of
+ * its own, and one that a hardware switch blocks only `show-block`, which says which switch.
+ */
+export type CommandAction = 'open' | 'show-block' | PowerAction | SwitchAction;
 
 /** The one action of the web search row, which its own name keeps out of the history. */
 export type WebAction = 'search-web';
@@ -52,6 +58,8 @@ interface ProviderFacts {
 interface CommandFacts {
     readonly kind: 'command';
     readonly state: CommandState;
+    /** The action of a command without a state, when it is not `open`. */
+    readonly ownAction?: PowerAction | undefined;
 }
 
 /** What decides the actions of a result; the adapters read each fact from the shell. */
@@ -84,7 +92,7 @@ function commandActions(facts: CommandFacts): readonly CommandAction[] {
         case 'blocked':
             return ['show-block'];
         case 'none':
-            return ['open'];
+            return [facts.ownAction ?? 'open'];
     }
 }
 
@@ -92,8 +100,8 @@ function commandActions(facts: CommandFacts): readonly CommandAction[] {
  * The actions of a result, the default first. An app offers Quit only while it runs, as the
  * dash's menu shows it, and a window offers Close only when it can be closed. A command that
  * switches offers the one action that leads away from its state, so a state that changes while
- * the list is open cannot turn the choice around; one without a state offers `open`, and a
- * blocked one `show-block` (docs/architecture.md section 10.1).
+ * the list is open cannot turn the choice around; one without a state offers `open` or its own
+ * action, and a blocked one `show-block` (docs/architecture.md section 10.1).
  */
 export function actionsFor(facts: AppFacts): readonly AppAction[];
 export function actionsFor(facts: WindowFacts): readonly WindowAction[];
@@ -129,7 +137,8 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
 /**
  * True when running `action` counts as a pick for the history (docs/architecture.md section
  * 8.2). Quit and Close end the thing you picked, and a blocked command does nothing, so none
- * of them raises it. A web search is never recorded.
+ * of them raises it. A web search is never recorded, and nor is a power command, which the
+ * recent list would then run on Enter (section 10.8).
  */
 // eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
@@ -138,6 +147,7 @@ export function recordsPick(action: ActionId): boolean {
         case 'close':
         case 'search-web':
         case 'show-block':
+        case 'run-power':
             return false;
         case 'open':
         case 'new-window':

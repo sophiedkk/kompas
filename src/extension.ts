@@ -13,6 +13,7 @@ import { Bluetooth } from './commands/bluetooth.js';
 import { Caffeine } from './commands/caffeine.js';
 import type { CommandModule } from './commands/command.js';
 import { DarkStyle } from './commands/dark-style.js';
+import { powerCommands } from './commands/power.js';
 import { Preferences } from './commands/preferences.js';
 import { Wifi } from './commands/wifi.js';
 import { GioHistoryFile } from './history-file.js';
@@ -124,6 +125,7 @@ export default class KompasExtension extends Extension {
                 new Bluetooth(rfkill),
                 new AirplaneMode(rfkill),
                 preferences,
+                ...powerCommands(),
             ],
             (module, action) => {
                 reports.follow(module, action);

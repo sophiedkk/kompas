@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 17:21+0100\n"
+"POT-Creation-Date: 2026-12-23 18:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -115,6 +115,62 @@ msgstr ""
 
 #: src/commands/dark-style.ts
 msgid "dark mode;night;theme;appearance;color scheme;light mode;"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "Lock Screen"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "lock screen"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "Suspend"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "suspend;sleep"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "Log Out"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "logout;log out;sign off"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "Restart"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "reboot;restart;"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "Power Off"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "power off;poweroff;shutdown;halt;stop"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "Locks right away"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "Suspends without asking"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "Asks first"
+msgstr ""
+
+#: src/commands/power.ts
+msgid "Without asking"
 msgstr ""
 
 #: src/commands/preferences.ts
