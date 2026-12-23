@@ -1,0 +1,602 @@
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    type Mock,
+    type MockInstance,
+    vi,
+} from 'vitest';
+
+import type { ActionId } from '../src/lib/actions.js';
+import { History } from '../src/lib/history.js';
+import { SETTLED } from '../src/lib/search-status.js';
+import type { ProviderProgress } from '../src/lib/search-status.js';
+import type { ActionContext, ResultItem, SearchResults } from '../src/result.js';
+import { CombinedSource, type CombinedSources } from '../src/sources/combined.js';
+import type { ProviderResults } from '../src/sources/providers.js';
+import type { WindowItem } from '../src/sources/windows.js';
+
+interface Activation {
+    readonly id: string;
+    readonly action: ActionId;
+}
+
+const CONTEXT: ActionContext = { pasteBack: () => undefined };
+const PENDING: ProviderProgress = { starting: false, outcomes: ['pending'] };
+const ANSWERED: ProviderProgress = { starting: false, outcomes: ['answered'] };
+
+function app(id: string, activations: Activation[] = []): ResultItem {
+    return result(id, 'app', null, activations);
+}
+
+function windowOf(id: string, appId: string | null, activations: Activation[] = []): WindowItem {
+    return { ...result(id, 'window', null, activations), kind: 'window', actions: [], appId };
+}
+
+function providerItem(id: string, groupId: string, activations: Activation[] = []): ResultItem {
+    return result(
+        id,
+        'provider',
+        { id: groupId, name: `Group ${groupId}`, gicon: null },
+        activations,
+    );
+}
+
+function result(
+    id: string,
+    kind: ResultItem['kind'],
+    group: ResultItem['group'],
+    activations: Activation[],
+): ResultItem {
+    return {
+        id,
+        kind,
+        name: id,
+        highlights: [],
+        description: null,
+        gicon: null,
+        group,
+        actions: [],
+        activate(action: ActionId): void {
+            activations.push({ id, action });
+        },
+    };
+}
+
+function ids(results: SearchResults): string[] {
+    return results.items.map((item) => item.id);
+}
+
+interface Parts {
+    apps?: (query: string) => ResultItem[];
+    windows?: (query: string) => WindowItem[];
+    providers?: (query: string, listener: (results: ProviderResults) => void) => ProviderResults;
+    emptyState?: () => readonly ResultItem[];
+    maxResults?: () => number;
+}
+
+interface Wiring {
+    readonly source: CombinedSource;
+    readonly history: History;
+    /** Every `[query, id]` the picks recorder received, in order. */
+    readonly recorded: [string, string][];
+    readonly appSearch: Mock<(query: string) => ResultItem[]>;
+    readonly windowSearch: Mock<(query: string) => WindowItem[]>;
+    readonly providerSearch: Mock<
+        (query: string, listener: (results: ProviderResults) => void) => ProviderResults
+    >;
+    readonly providerStop: Mock<() => void>;
+}
+
+/** The one place that wires a `CombinedSource` to fakes. */
+function build(parts: Parts = {}): Wiring {
+    const history = new History();
+    const recorded: [string, string][] = [];
+    const appSearch = vi.fn(parts.apps ?? (() => []));
+    const windowSearch = vi.fn(parts.windows ?? (() => []));
+    const none: ProviderResults = { groups: [], progress: SETTLED };
+    const providerSearch = vi.fn(parts.providers ?? (() => none));
+    const providerStop = vi.fn();
+    // NOTE: the real sources hold GNOME objects in private fields, so a structural fake is not
+    // assignable to them. The fakes below have every public member `CombinedSource` calls.
+    // No specification governs this: our own design.
+    const sources = {
+        apps: { search: appSearch },
+        windows: { search: windowSearch },
+        providers: { search: providerSearch, stop: providerStop },
+        picks: {
+            history,
+            record(query: string, id: string): void {
+                recorded.push([query, id]);
+            },
+        },
+        emptyState: { items: parts.emptyState ?? (() => []) },
+        maxResults: parts.maxResults ?? (() => 100),
+    } as unknown as CombinedSources;
+    const source = new CombinedSource(sources);
+    return { source, history, recorded, appSearch, windowSearch, providerSearch, providerStop };
+}
+
+function search(wiring: Wiring, query: string): SearchResults {
+    return wiring.source.search(query, () => undefined);
+}
+
+function pick(history: History, query: string, id: string, times = 1): void {
+    for (let i = 0; i < times; i++) history.record(query, id, Date.now());
+}
+
+function activate(results: SearchResults, id: string, action: ActionId): void {
+    const item = results.items.find((candidate) => candidate.id === id);
+    if (item === undefined) throw new Error(`no result ${id}`);
+    item.activate(action, CONTEXT);
+}
+
+let errors: MockInstance<typeof console.error>;
+
+beforeEach(() => {
+    errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+describe('CombinedSource order', () => {
+    it('lists a window right before the app that owns it', () => {
+        const wiring = build({
+            apps: () => [app('alpha.desktop'), app('beta.desktop')],
+            windows: () => [windowOf('win-beta', 'beta.desktop')],
+        });
+        expect(ids(search(wiring, 'a'))).toEqual(['alpha.desktop', 'win-beta', 'beta.desktop']);
+    });
+
+    it('lists the windows of an unlisted app after all apps', () => {
+        const wiring = build({
+            apps: () => [app('alpha.desktop'), app('beta.desktop')],
+            windows: () => [windowOf('win-stray', 'gamma.desktop'), windowOf('win-none', null)],
+        });
+        expect(ids(search(wiring, 'a'))).toEqual([
+            'alpha.desktop',
+            'beta.desktop',
+            'win-stray',
+            'win-none',
+        ]);
+    });
+
+    it('lists the provider groups after the apps and windows, in the order given', () => {
+        const wiring = build({
+            apps: () => [app('alpha.desktop')],
+            windows: () => [windowOf('win-alpha', 'alpha.desktop')],
+            providers: () => ({
+                groups: [providerItem('one', 'g1'), providerItem('two', 'g2')],
+                progress: SETTLED,
+            }),
+        });
+        expect(ids(search(wiring, 'a'))).toEqual(['win-alpha', 'alpha.desktop', 'one', 'two']);
+    });
+
+    it('asks the providers for the typed query', () => {
+        const wiring = build();
+        search(wiring, 'Tea');
+        expect(wiring.providerSearch.mock.calls[0]?.[0]).toBe('Tea');
+    });
+
+    it('asks the apps and the windows for the typed query', () => {
+        const wiring = build();
+        search(wiring, 'Tea');
+        expect([
+            wiring.appSearch.mock.calls[0]?.[0],
+            wiring.windowSearch.mock.calls[0]?.[0],
+        ]).toEqual(['Tea', 'Tea']);
+    });
+});
+
+describe('CombinedSource promotion', () => {
+    it('raises a picked app above its neighbours', () => {
+        const wiring = build({ apps: () => [app('a1'), app('a2'), app('a3')] });
+        pick(wiring.history, 'a', 'a3');
+        expect(ids(search(wiring, 'a'))).toEqual(['a3', 'a1', 'a2']);
+    });
+
+    it('orders two picked apps by score', () => {
+        const wiring = build({ apps: () => [app('a1'), app('a2'), app('a3')] });
+        pick(wiring.history, 'a', 'a2');
+        pick(wiring.history, 'a', 'a3', 2);
+        expect(ids(search(wiring, 'a'))).toEqual(['a3', 'a2', 'a1']);
+    });
+
+    it('scores a pick by the prefix of the query that recorded it', () => {
+        const wiring = build({ apps: () => [app('a1'), app('a2')] });
+        pick(wiring.history, 'tea', 'a2');
+        expect(ids(search(wiring, 'co'))).toEqual(['a1', 'a2']);
+    });
+
+    it('promotes before the cut, so a pick from beyond the last row rises into it', () => {
+        const wiring = build({
+            apps: () => [app('a1'), app('a2'), app('a3'), app('a4')],
+            maxResults: () => 2,
+        });
+        pick(wiring.history, 'a', 'a4');
+        expect(ids(search(wiring, 'a'))).toEqual(['a4', 'a1']);
+    });
+
+    it('cuts the apps and windows to max-results', () => {
+        const wiring = build({
+            apps: () => [app('a1'), app('a2'), app('a3')],
+            windows: () => [windowOf('w1', 'a1')],
+            maxResults: () => 3,
+        });
+        expect(ids(search(wiring, 'a'))).toEqual(['w1', 'a1', 'a2']);
+    });
+
+    it('reads max-results again on each search', () => {
+        let limit = 1;
+        const wiring = build({
+            apps: () => [app('a1'), app('a2')],
+            maxResults: () => limit,
+        });
+        search(wiring, 'a');
+        limit = 2;
+        expect(ids(search(wiring, 'a'))).toEqual(['a1', 'a2']);
+    });
+
+    it('does not cut the provider groups to max-results', () => {
+        const wiring = build({
+            apps: () => [app('a1'), app('a2')],
+            providers: () => ({
+                groups: [
+                    providerItem('p1', 'g1'),
+                    providerItem('p2', 'g1'),
+                    providerItem('p3', 'g2'),
+                ],
+                progress: SETTLED,
+            }),
+            maxResults: () => 1,
+        });
+        expect(ids(search(wiring, 'a'))).toEqual(['a1', 'p1', 'p2', 'p3']);
+    });
+
+    it('promotes inside a provider group', () => {
+        const wiring = build({
+            providers: () => ({
+                groups: [providerItem('p1', 'g1'), providerItem('p2', 'g1')],
+                progress: SETTLED,
+            }),
+        });
+        pick(wiring.history, 'a', 'p2');
+        expect(ids(search(wiring, 'a'))).toEqual(['p2', 'p1']);
+    });
+
+    it('does not move a picked provider result across its group', () => {
+        const wiring = build({
+            apps: () => [app('a1')],
+            providers: () => ({
+                groups: [providerItem('p1', 'g1'), providerItem('p2', 'g2')],
+                progress: SETTLED,
+            }),
+        });
+        pick(wiring.history, 'a', 'p2');
+        expect(ids(search(wiring, 'a'))).toEqual(['a1', 'p1', 'p2']);
+    });
+
+    it('does not move a picked app into the provider groups', () => {
+        const wiring = build({
+            apps: () => [app('a1'), app('a2')],
+            providers: () => ({ groups: [providerItem('p1', 'g1')], progress: SETTLED }),
+        });
+        pick(wiring.history, 'a', 'a2', 3);
+        pick(wiring.history, 'a', 'p1');
+        expect(ids(search(wiring, 'a'))).toEqual(['a2', 'a1', 'p1']);
+    });
+});
+
+describe('CombinedSource late provider results', () => {
+    function lateWiring(parts: Parts = {}): {
+        wiring: Wiring;
+        late: (results: ProviderResults) => void;
+        updates: SearchResults[];
+        first: SearchResults;
+    } {
+        let listener: (results: ProviderResults) => void = () => undefined;
+        const wiring = build({
+            ...parts,
+            providers: (_query, given) => {
+                listener = given;
+                return { groups: [], progress: PENDING };
+            },
+        });
+        const updates: SearchResults[] = [];
+        const first = wiring.source.search('a', (results) => {
+            updates.push(results);
+        });
+        return {
+            wiring,
+            late: (results) => {
+                listener(results);
+            },
+            updates,
+            first,
+        };
+    }
+
+    it('returns the local results and the pending progress at once', () => {
+        const { first } = lateWiring({ apps: () => [app('a1')] });
+        expect([ids(first), first.progress]).toEqual([['a1'], PENDING]);
+    });
+
+    it('sends the full list, local results first, when a group arrives', () => {
+        const { late, updates } = lateWiring({ apps: () => [app('a1')] });
+        late({ groups: [providerItem('p1', 'g1')], progress: ANSWERED });
+        expect(updates.map(ids)).toEqual([['a1', 'p1']]);
+    });
+
+    it('sends the progress of the update', () => {
+        const { late, updates } = lateWiring();
+        late({ groups: [], progress: ANSWERED });
+        expect(updates[0]?.progress).toEqual(ANSWERED);
+    });
+
+    it('promotes the late groups by the history', () => {
+        const { late, updates, wiring } = lateWiring();
+        pick(wiring.history, 'a', 'p2');
+        late({ groups: [providerItem('p1', 'g1'), providerItem('p2', 'g1')], progress: ANSWERED });
+        expect(updates.map(ids)).toEqual([['p2', 'p1']]);
+    });
+
+    it('does not search the apps and windows again', () => {
+        const { late, wiring } = lateWiring();
+        late({ groups: [], progress: ANSWERED });
+        expect([wiring.appSearch.mock.calls.length, wiring.windowSearch.mock.calls.length]).toEqual(
+            [1, 1],
+        );
+    });
+
+    it('records a pick from a late group under the query of the search', () => {
+        const { late, updates, wiring } = lateWiring();
+        late({ groups: [providerItem('p1', 'g1')], progress: ANSWERED });
+        const update = updates[0];
+        if (update === undefined) throw new Error('no update');
+        activate(update, 'p1', 'open');
+        expect(wiring.recorded).toEqual([['a', 'p1']]);
+    });
+});
+
+describe('CombinedSource empty state', () => {
+    it('lists the empty-state items for an empty query', () => {
+        const wiring = build({ emptyState: () => [app('fav1'), app('fav2')] });
+        expect(ids(search(wiring, ''))).toEqual(['fav1', 'fav2']);
+    });
+
+    it('treats a query of spaces as empty', () => {
+        const wiring = build({ emptyState: () => [app('fav1')] });
+        expect(ids(search(wiring, '   '))).toEqual(['fav1']);
+    });
+
+    it('does not search the apps or the windows for an empty query', () => {
+        const wiring = build({ apps: () => [app('a1')] });
+        search(wiring, '');
+        expect([wiring.appSearch.mock.calls.length, wiring.windowSearch.mock.calls.length]).toEqual(
+            [0, 0],
+        );
+    });
+
+    it('does not list the empty-state items for a typed query', () => {
+        const wiring = build({ emptyState: () => [app('fav1')] });
+        expect(ids(search(wiring, 'a'))).toEqual([]);
+    });
+
+    it('does not cut the empty-state items to max-results', () => {
+        const wiring = build({
+            emptyState: () => [app('fav1'), app('fav2'), app('fav3')],
+            maxResults: () => 1,
+        });
+        expect(ids(search(wiring, ''))).toEqual(['fav1', 'fav2', 'fav3']);
+    });
+
+    it('asks the providers for the empty query', () => {
+        const wiring = build();
+        search(wiring, '');
+        expect(wiring.providerSearch.mock.calls[0]?.[0]).toBe('');
+    });
+
+    it('lists the groups of the providers after the empty-state items', () => {
+        const wiring = build({
+            emptyState: () => [app('fav1')],
+            providers: () => ({ groups: [providerItem('p1', 'g1')], progress: SETTLED }),
+        });
+        expect(ids(search(wiring, ''))).toEqual(['fav1', 'p1']);
+    });
+
+    it('keeps the order of the empty-state items', () => {
+        const wiring = build({ emptyState: () => [app('fav2'), app('fav1')] });
+        pick(wiring.history, '', 'fav1', 3);
+        expect(ids(search(wiring, ''))).toEqual(['fav2', 'fav1']);
+    });
+
+    it('records a pick from the empty state under the empty prefix', () => {
+        const wiring = build({ emptyState: () => [app('fav1')] });
+        activate(search(wiring, ''), 'fav1', 'open');
+        expect(wiring.recorded).toEqual([['', 'fav1']]);
+    });
+
+    it('records a pick from a query of spaces under the empty prefix', () => {
+        const wiring = build({ emptyState: () => [app('fav1')] });
+        activate(search(wiring, '  '), 'fav1', 'open');
+        expect(wiring.recorded).toEqual([['', 'fav1']]);
+    });
+});
+
+describe('CombinedSource picks', () => {
+    it('records an app pick under the query that listed it', () => {
+        const wiring = build({ apps: () => [app('a1')] });
+        activate(search(wiring, 'Tea'), 'a1', 'open');
+        expect(wiring.recorded).toEqual([['Tea', 'a1']]);
+    });
+
+    it('records a window pick under the query that listed it', () => {
+        const wiring = build({ windows: () => [windowOf('w1', null)] });
+        activate(search(wiring, 'tea'), 'w1', 'switch');
+        expect(wiring.recorded).toEqual([['tea', 'w1']]);
+    });
+
+    it('records a provider pick under the query that listed it', () => {
+        const wiring = build({
+            providers: () => ({ groups: [providerItem('p1', 'g1')], progress: SETTLED }),
+        });
+        activate(search(wiring, 'tea'), 'p1', 'open');
+        expect(wiring.recorded).toEqual([['tea', 'p1']]);
+    });
+
+    it('records under the query of the search that listed the result, not the latest one', () => {
+        const wiring = build({ apps: () => [app('a1')] });
+        const older = search(wiring, 'te');
+        search(wiring, 'tea');
+        activate(older, 'a1', 'open');
+        expect(wiring.recorded).toEqual([['te', 'a1']]);
+    });
+
+    it('records New Window', () => {
+        const wiring = build({ apps: () => [app('a1')] });
+        activate(search(wiring, 'a'), 'a1', 'new-window');
+        expect(wiring.recorded).toEqual([['a', 'a1']]);
+    });
+
+    it('does not record Quit', () => {
+        const wiring = build({ apps: () => [app('a1')] });
+        activate(search(wiring, 'a'), 'a1', 'quit');
+        expect(wiring.recorded).toEqual([]);
+    });
+
+    it('does not record Close', () => {
+        const wiring = build({ windows: () => [windowOf('w1', null)] });
+        activate(search(wiring, 'a'), 'w1', 'close');
+        expect(wiring.recorded).toEqual([]);
+    });
+
+    it('runs the action of the item it wraps, also for Quit', () => {
+        const activations: Activation[] = [];
+        const wiring = build({ apps: () => [app('a1', activations)] });
+        activate(search(wiring, 'a'), 'a1', 'quit');
+        expect(activations).toEqual([{ id: 'a1', action: 'quit' }]);
+    });
+
+    it('passes the action context on to the item', () => {
+        const contexts: ActionContext[] = [];
+        const item: ResultItem = {
+            ...app('a1'),
+            activate: (_action, context) => {
+                contexts.push(context);
+            },
+        };
+        const wiring = build({ apps: () => [item] });
+        activate(search(wiring, 'a'), 'a1', 'open');
+        expect(contexts).toEqual([CONTEXT]);
+    });
+
+    it('keeps the fields of the item it wraps', () => {
+        const wiring = build({ apps: () => [app('a1')] });
+        expect(search(wiring, 'a').items[0]).toMatchObject({ id: 'a1', kind: 'app', name: 'a1' });
+    });
+});
+
+describe('CombinedSource failing sources', () => {
+    function boom(): never {
+        throw new TypeError('invented failure');
+    }
+
+    function logged(): string[] {
+        return errors.mock.calls.map((call) => String(call[0]));
+    }
+
+    it('lists the windows and providers when the apps search throws', () => {
+        const wiring = build({
+            apps: boom,
+            windows: () => [windowOf('w1', null)],
+            providers: () => ({ groups: [providerItem('p1', 'g1')], progress: SETTLED }),
+        });
+        expect(ids(search(wiring, 'a'))).toEqual(['w1', 'p1']);
+    });
+
+    it('logs the apps search by name when it throws', () => {
+        const wiring = build({ apps: boom });
+        search(wiring, 'a');
+        expect(logged()).toEqual([
+            expect.stringContaining('[Kompas] apps search failed: TypeError'),
+        ]);
+    });
+
+    it('lists the apps and providers when the windows search throws', () => {
+        const wiring = build({
+            apps: () => [app('a1')],
+            windows: boom,
+            providers: () => ({ groups: [providerItem('p1', 'g1')], progress: SETTLED }),
+        });
+        expect(ids(search(wiring, 'a'))).toEqual(['a1', 'p1']);
+    });
+
+    it('logs the windows search by name when it throws', () => {
+        const wiring = build({ windows: boom });
+        search(wiring, 'a');
+        expect(logged()).toEqual([
+            expect.stringContaining('[Kompas] windows search failed: TypeError'),
+        ]);
+    });
+
+    it('lists the apps and windows when the providers search throws', () => {
+        const wiring = build({
+            apps: () => [app('a1')],
+            windows: () => [windowOf('w1', 'a1')],
+            providers: boom,
+        });
+        expect(ids(search(wiring, 'a'))).toEqual(['w1', 'a1']);
+    });
+
+    it('reports settled progress when the providers search throws', () => {
+        const wiring = build({ providers: boom });
+        expect(search(wiring, 'a').progress).toEqual(SETTLED);
+    });
+
+    it('logs the providers search by name when it throws', () => {
+        const wiring = build({ providers: boom });
+        search(wiring, 'a');
+        expect(logged()).toEqual([
+            expect.stringContaining('[Kompas] providers search failed: TypeError'),
+        ]);
+    });
+
+    it('lists the provider groups when the empty state throws', () => {
+        const wiring = build({
+            emptyState: boom,
+            providers: () => ({ groups: [providerItem('p1', 'g1')], progress: SETTLED }),
+        });
+        expect(ids(search(wiring, ''))).toEqual(['p1']);
+    });
+
+    it('logs the empty state by name when it throws', () => {
+        const wiring = build({ emptyState: boom });
+        search(wiring, '');
+        expect(logged()).toEqual([
+            expect.stringContaining('[Kompas] empty state failed: TypeError'),
+        ]);
+    });
+
+    it('leaves the typed text out of the log', () => {
+        const wiring = build({
+            apps: () => {
+                throw new TypeError('typed kompas query');
+            },
+        });
+        search(wiring, 'typed kompas query');
+        expect(logged().join('\n')).not.toContain('typed kompas query');
+    });
+});
+
+describe('CombinedSource stop', () => {
+    it('stops the providers', () => {
+        const wiring = build();
+        wiring.source.stop();
+        expect(wiring.providerStop).toHaveBeenCalledTimes(1);
+    });
+});
