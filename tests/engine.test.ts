@@ -18,6 +18,7 @@ function item(id: string): ResultItem {
         name: id,
         highlights: [],
         description: null,
+        badge: null,
         gicon: null,
         group: null,
         actions: [],

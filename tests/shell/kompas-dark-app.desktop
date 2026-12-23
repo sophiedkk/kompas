@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Darkroom Photos
+Comment=Invented application that ties with the Dark Style command
+Exec=true
+Terminal=false
+Icon=applications-graphics-symbolic

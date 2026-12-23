@@ -402,6 +402,7 @@ export class ProviderSource implements Source {
             // the row bolds the terms as one query. No specification governs this: our own design.
             highlights: matchRanges(meta.name, terms.join(' ')),
             description: meta.description,
+            badge: null,
             gicon: meta.icon ?? provider.icon,
             actions: chooseActions(provider, meta, clipboardText),
             activate: this.#actionRunner(id, meta, clipboardText, activate),

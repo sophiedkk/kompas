@@ -8,6 +8,7 @@ import type Gio from 'gi://Gio';
 
 import { ClashLog } from './clash-log.js';
 import { EmptyStateList } from './empty-state-list.js';
+import { DarkStyle } from './commands/dark-style.js';
 import { GioHistoryFile } from './history-file.js';
 import { HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
@@ -18,6 +19,7 @@ import { PasteBack } from './paste-back.js';
 import { Popup } from './popup.js';
 import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
+import { CommandSource } from './sources/commands.js';
 import { ProviderSource } from './sources/providers.js';
 import { WindowSource } from './sources/windows.js';
 
@@ -47,6 +49,11 @@ export default class KompasExtension extends Extension {
         undo.add('apps', () => {
             apps.destroy();
         });
+        // NOTE: docs/architecture.md section 6.4: commands come after the apps, so an app wins a tie.
+        const commands = new CommandSource([new DarkStyle()]);
+        undo.add('commands', () => {
+            commands.destroy();
+        });
         const providers = new ProviderSource();
         undo.add('providers', () => {
             providers.destroy();
@@ -61,7 +68,7 @@ export default class KompasExtension extends Extension {
         const emptyState = new EmptyStateList(settings, history);
         const popup = new Popup(
             new CombinedSource({
-                sources: [apps, windows, providers],
+                sources: [apps, commands, windows, providers],
                 picks: history,
                 emptyState: () => emptyState.list(),
                 maxResults: () => settings.get_uint(MAX_RESULTS_KEY),

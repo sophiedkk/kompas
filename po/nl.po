@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-20 18:36+0100\n"
-"PO-Revision-Date: 2026-12-20 11:00+0100\n"
+"PO-Revision-Date: 2026-12-23 15:50+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
 "Language: nl\n"
@@ -13,6 +13,14 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/commands/dark-style.ts
+msgid "Dark Style"
+msgstr "Donkere modus"
+
+#: src/commands/dark-style.ts
+msgid "dark mode;night;theme;appearance;color scheme;light mode;"
+msgstr "donkere modus;donkere stijl;nacht;thema;weergave;kleurenschema;lichte modus;"
 
 #: src/paste-back.ts
 msgid "Copied to clipboard"
@@ -151,3 +159,27 @@ msgstr "Hoogte van de lijst"
 #: src/prefs.ts
 msgid "Results shown before the list scrolls"
 msgstr "Resultaten die je ziet voordat de lijst scrolt"
+
+#: src/rows.ts
+msgid "Turn On"
+msgstr "Inschakelen"
+
+#: src/rows.ts
+msgid "Turn Off"
+msgstr "Uitschakelen"
+
+#: src/sources/commands.ts
+msgid "Turn on"
+msgstr "Inschakelen"
+
+#: src/sources/commands.ts
+msgid "Turn off"
+msgstr "Uitschakelen"
+
+#: src/sources/commands.ts
+msgid "On"
+msgstr "Aan"
+
+#: src/sources/commands.ts
+msgid "Off"
+msgstr "Uit"

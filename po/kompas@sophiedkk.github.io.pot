@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 21:02+0100\n"
+"POT-Creation-Date: 2026-12-23 15:47+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,14 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+#: src/commands/dark-style.ts
+msgid "Dark Style"
+msgstr ""
+
+#: src/commands/dark-style.ts
+msgid "dark mode;night;theme;appearance;color scheme;light mode;"
+msgstr ""
 
 #: src/paste-back.ts
 msgid "Copied to clipboard"
@@ -150,5 +158,29 @@ msgid "Copy"
 msgstr ""
 
 #: src/rows.ts
+msgid "Turn On"
+msgstr ""
+
+#: src/rows.ts
+msgid "Turn Off"
+msgstr ""
+
+#: src/rows.ts
 msgid "Back"
+msgstr ""
+
+#: src/sources/commands.ts
+msgid "Turn on"
+msgstr ""
+
+#: src/sources/commands.ts
+msgid "Turn off"
+msgstr ""
+
+#: src/sources/commands.ts
+msgid "On"
+msgstr ""
+
+#: src/sources/commands.ts
+msgid "Off"
 msgstr ""

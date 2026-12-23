@@ -15,15 +15,19 @@ import {
     HISTORY_PATH,
     KOMPAS_UUID,
     assert,
+    childNamed,
     findActor,
     kompas,
     requireTestWindows,
+    rowFor,
     searchFor,
+    selectResult,
     setHighContrast,
     testWindow,
     waitFor,
     windowCleanup,
     windowResultId,
+    withKeyboard,
     withOpenPopup,
 } from './helpers.js';
 import { FAST_PROVIDER, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
@@ -171,10 +175,43 @@ async function groupScreenshots() {
     }
 }
 
+// Section 10.1: the command row selected in the dark style with the badge On, and in the light
+// style with the badge Off, below the invented app that ties with it (section 8.1). The popup
+// opens after the style changed, so its icons are drawn in the style the shot shows.
+async function commandScreenshots() {
+    const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+    const commandId = 'command:dark-style';
+    const badge = (target) => childNamed(rowFor(target, commandId), 'kompas-row-badge')?.text;
+    const shoot = (shown, name) =>
+        withOpenPopup(async (target) => {
+            await searchFor(target, 'dark', commandId);
+            await withKeyboard((keyboard) => selectResult(keyboard, target, commandId));
+            await waitFor(`the badge to show ${shown}`, () => badge(target) === shown);
+            const box = findActor('kompas-box');
+            await waitFor('the popup to be laid out', () => box.has_allocation());
+            await saveScreenshot(box, name);
+        });
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            settings.set_string('color-scheme', 'prefer-dark');
+            await shoot('On', 'command-dark');
+            await setColorScheme('prefer-light');
+            await shoot('Off', 'command-light');
+        });
+    } finally {
+        // Only a change between the light and the dark theme reloads the theme.
+        if (settings.get_string('color-scheme') === 'prefer-light') await setColorScheme('default');
+        else settings.set_string('color-scheme', 'default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
           ['screenshots', screenshots],
           ['group-screenshots', groupScreenshots],
+          ['command-screenshots', commandScreenshots],
       ]
     : [];

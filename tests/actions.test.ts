@@ -102,3 +102,39 @@ describe('recordsPick', () => {
         expect(recordsPick('close')).toBe(false);
     });
 });
+
+describe('actionsFor a command', () => {
+    it('offers Turn off to a command that is on', () => {
+        expect(actionsFor({ kind: 'command', state: 'on' })).toEqual(['turn-off']);
+    });
+
+    it('offers Turn on to a command that is off', () => {
+        expect(actionsFor({ kind: 'command', state: 'off' })).toEqual(['turn-on']);
+    });
+
+    it('never offers a toggle', () => {
+        const offered = [
+            ...actionsFor({ kind: 'command', state: 'on' }),
+            ...actionsFor({ kind: 'command', state: 'off' }),
+        ];
+        expect(offered.every((action) => action.startsWith('turn-'))).toBe(true);
+    });
+
+    it('offers a command without a state no action yet', () => {
+        expect(actionsFor({ kind: 'command', state: 'none' })).toEqual([]);
+    });
+
+    it('runs the default of a command with Ctrl held', () => {
+        expect(chosenAction(['turn-on'], true)).toBe('turn-on');
+    });
+});
+
+describe('recordsPick for a command', () => {
+    it('records Turn on', () => {
+        expect(recordsPick('turn-on')).toBe(true);
+    });
+
+    it('records Turn off', () => {
+        expect(recordsPick('turn-off')).toBe(true);
+    });
+});
