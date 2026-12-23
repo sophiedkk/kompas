@@ -11,6 +11,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { actionChecks } from './action-checks.js';
 import { actionsButtonChecks } from './actions-button-checks.js';
+import { airplaneChecks } from './airplane-checks.js';
+import { bluetoothChecks } from './bluetooth-checks.js';
 import { caffeineChecks } from './caffeine-checks.js';
 import { commandChecks } from './command-checks.js';
 import { entryChecks } from './entry-checks.js';
@@ -45,6 +47,8 @@ const CHECKS = [
     ...commandChecks,
     ...caffeineChecks,
     ...wifiChecks,
+    ...airplaneChecks,
+    ...bluetoothChecks,
     ...webChecks,
     ...screenshotChecks,
 ];
