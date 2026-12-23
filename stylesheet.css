@@ -143,3 +143,13 @@
 .kompas-action-row:rtl {
     padding-right: 5.9em;
 }
+
+/* Space between the rows and the scroll bar (docs/architecture.md section 5.2): padding of the
+   bar itself, so a list without a bar keeps its width. */
+.kompas-results StScrollBar:ltr {
+    padding-left: 0.5em;
+}
+
+.kompas-results StScrollBar:rtl {
+    padding-right: 0.5em;
+}
