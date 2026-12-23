@@ -1,5 +1,6 @@
-// Checks for command rows and the dark style command (docs/architecture.md sections 10.1 and
-// 10.2). Each check sets `color-scheme` to the value it tests and restores the old one.
+// Checks for command rows, the dark style command and the preferences command
+// (docs/architecture.md sections 10.1 and 10.2). A dark style check sets `color-scheme` to the
+// value it tests and restores the old one.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -12,14 +13,18 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {
     APP_ID,
     KOMPAS_UUID,
+    PREFS_LIMIT_MS,
     accessibleParts,
     assert,
     childNamed,
+    closePrefsWindows,
     findActor,
     findActors,
     idle,
     kompas,
     listed,
+    passDisplay,
+    prefsWindows,
     requirePopup,
     rowFor,
     rowParts,
@@ -28,6 +33,7 @@ import {
     selectedRow,
     setColorScheme,
     setHighContrast,
+    settings,
     tapKey,
     waitFor,
     waitForLayout,
@@ -35,10 +41,14 @@ import {
     withEmptyState,
     withKeyboard,
     withOpenPopup,
+    withSetting,
 } from './helpers.js';
 
 const COMMAND_ID = 'command:dark-style';
 const DARK_APP_ID = 'kompas-dark-app.desktop';
+const PREFS_ID = 'command:preferences';
+const PREFS_ICON = 'preferences-system-symbolic';
+const SETTINGS_APP_ID = 'kompas-settings-app.desktop';
 const SCHEMA = 'org.gnome.desktop.interface';
 const KEY = 'color-scheme';
 const ICON = 'dark-mode-symbolic';
@@ -371,6 +381,78 @@ async function commandSignals() {
     }
 }
 
+// Section 10.1 and section 10.2: the preferences row has its name, the second line "Open", no
+// badge and its icon, and the action list offers Open alone.
+async function preferencesRow() {
+    await withOpenPopup(async (target) => {
+        await searchFor(target, 'preferences', PREFS_ID);
+        await waitForLayout(target, [PREFS_ID]);
+        const row = rowFor(target, PREFS_ID);
+        const name = childNamed(row, 'kompas-row-name').text;
+        assert(name === 'Kompas Preferences', `the name is "${name}"`);
+        assert(secondLine(target, PREFS_ID) === 'Open', `the second line is ${secondLine(target, PREFS_ID)}`);
+        assert(badgeText(target, PREFS_ID) === null, `the row has the badge ${badgeText(target, PREFS_ID)}`);
+        const icon = childNamed(row, 'kompas-row-icon').gicon.get_names();
+        assert(icon.includes(PREFS_ICON), `the row icon is [${icon.join(', ')}]`);
+        await withKeyboard(async (keyboard) => {
+            await selectResult(keyboard, target, PREFS_ID);
+            tapKey(keyboard, Clutter.KEY_Tab);
+            await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
+            assert(actionLabels().join(', ') === 'Open', `the action list shows [${actionLabels().join(', ')}]`);
+        });
+    });
+}
+
+// Section 10.2 and section 6.1: "kompas", "settings" and "preferences" each list the command,
+// and for "settings" the apps whose names start with it come first. Many apps match "kompas",
+// and the host may add its own for "settings", so the list is at its longest.
+async function preferencesQueries() {
+    await withSetting(settings(), 'max-results', new GLib.Variant('u', 20), async () => {
+        for (const query of ['kompas', 'settings', 'preferences']) {
+            await withOpenPopup(async (target) => {
+                await searchFor(target, query, PREFS_ID);
+                if (query !== 'settings') return;
+                await waitForLayout(target, [PREFS_ID, SETTINGS_APP_ID]);
+                const ids = [...target.resultIds];
+                assert(ids.indexOf(SETTINGS_APP_ID) < ids.indexOf(PREFS_ID), `the command lists before ${SETTINGS_APP_ID}: [${ids.join(', ')}]`);
+                const first = childNamed(rowFor(target, ids[0]), 'kompas-row-name').text;
+                assert(first.startsWith('Settings'), `the first result for "settings" is "${first}": [${ids.join(', ')}]`);
+            });
+        }
+    });
+}
+
+// Section 10.2 and section 5.5: Enter closes the popup and then calls openPreferences(), which
+// calls OpenExtensionPrefs on org.gnome.Shell.Extensions; the window it opens is Kompas's. The
+// check records the popup's state at the call and passes the call on.
+async function preferencesEnter() {
+    await passDisplay(Gio.DBus.session);
+    const { stateObj } = kompas();
+    const calls = [];
+    stateObj.openPreferences = () => {
+        calls.push(stateObj.popup.isOpen);
+        Object.getPrototypeOf(stateObj).openPreferences.call(stateObj);
+    };
+    try {
+        await withOpenPopup(async (target) => {
+            await searchFor(target, 'preferences', PREFS_ID);
+            await withKeyboard(async (keyboard) => {
+                await selectResult(keyboard, target, PREFS_ID);
+                tapKey(keyboard, Clutter.KEY_Return);
+            });
+            await waitFor('the popup to close after Enter', () => !target.isOpen);
+        });
+        await waitFor('the preferences window to map', () => prefsWindows().length > 0, PREFS_LIMIT_MS);
+        assert(calls.length === 1 && calls[0] === false, `openPreferences() ran with the popup open: [${calls.join(', ')}]`);
+        const [window] = prefsWindows();
+        await waitFor('the window title', () => (window.get_title() ?? '') !== '');
+        assert(window.get_title() === 'Kompas', `the preferences window is titled "${window.get_title()}"`);
+    } finally {
+        delete stateObj.openPreferences;
+        await closePrefsWindows();
+    }
+}
+
 export const commandChecks = [
     ['command-row', commandRow],
     ['command-badge-end', commandBadgeEnd],
@@ -381,4 +463,7 @@ export const commandChecks = [
     ['command-actions', commandActions],
     ['command-empty-state', commandEmptyState],
     ['command-signals', commandSignals],
+    ['preferences-row', preferencesRow],
+    ['preferences-queries', preferencesQueries],
+    ['preferences-enter', preferencesEnter],
 ];

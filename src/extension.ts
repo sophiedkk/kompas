@@ -9,6 +9,7 @@ import type Gio from 'gi://Gio';
 import { ClashLog } from './clash-log.js';
 import { EmptyStateList } from './empty-state-list.js';
 import { DarkStyle } from './commands/dark-style.js';
+import { Preferences } from './commands/preferences.js';
 import { GioHistoryFile } from './history-file.js';
 import { HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
@@ -50,7 +51,10 @@ export default class KompasExtension extends Extension {
             apps.destroy();
         });
         // NOTE: docs/architecture.md section 6.4: commands come after the apps, so an app wins a tie.
-        const commands = new CommandSource([new DarkStyle()]);
+        const preferences = new Preferences(() => {
+            this.openPreferences();
+        });
+        const commands = new CommandSource([new DarkStyle(), preferences]);
         undo.add('commands', () => {
             commands.destroy();
         });

@@ -198,11 +198,31 @@ async function commandScreenshots() {
     }
 }
 
+// Section 10.2: the selected preferences row, with its second line and without a badge.
+async function preferencesScreenshot() {
+    const commandId = 'command:preferences';
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(() =>
+            withOpenPopup(async (target) => {
+                await searchFor(target, 'preferences', commandId);
+                await withKeyboard((keyboard) => selectResult(keyboard, target, commandId));
+                const box = findActor('kompas-box');
+                await waitFor('the popup to be laid out', () => box.has_allocation());
+                await saveScreenshot(box, 'preferences-command');
+            }),
+        );
+    } finally {
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
           ['screenshots', screenshots],
           ['group-screenshots', groupScreenshots],
           ['command-screenshots', commandScreenshots],
+          ['preferences-screenshot', preferencesScreenshot],
       ]
     : [];

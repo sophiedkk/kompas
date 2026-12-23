@@ -120,8 +120,8 @@ describe('actionsFor a command', () => {
         expect(offered.every((action) => action.startsWith('turn-'))).toBe(true);
     });
 
-    it('offers a command without a state no action yet', () => {
-        expect(actionsFor({ kind: 'command', state: 'none' })).toEqual([]);
+    it('offers a command without a state only Open', () => {
+        expect(actionsFor({ kind: 'command', state: 'none' })).toEqual(['open']);
     });
 
     it('runs the default of a command with Ctrl held', () => {
