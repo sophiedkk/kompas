@@ -1,3 +1,5 @@
+import { providerPart } from './result-id.js';
+
 /** Receives one log message; the caller adds the prefix and picks the level. */
 export type Report = (message: string) => void;
 
@@ -50,8 +52,5 @@ export function contained<T>(label: string, run: () => T, fallback: T, report: R
 export function loggableId(id: string): string {
     // NOTE: GetInitialResultSet in data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml
     // (tag 51.2): identifiers "may be chosen freely by the provider".
-    const prefix = 'provider:';
-    if (!id.startsWith(prefix)) return id;
-    const end = id.indexOf(':', prefix.length);
-    return end === -1 ? id : id.slice(0, end);
+    return providerPart(id) ?? id;
 }

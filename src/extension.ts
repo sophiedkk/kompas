@@ -6,8 +6,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type Gio from 'gi://Gio';
 
+import { ClashLog } from './clash-log.js';
 import { GioHistoryFile } from './history-file.js';
-import { findClashes } from './lib/accelerator.js';
 import { HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
 import { LIST_ROWS_KEY, MAX_RESULTS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
@@ -15,12 +15,6 @@ import { popupSize } from './lib/size.js';
 import { UndoList } from './lib/undo.js';
 import { PasteBack } from './paste-back.js';
 import { Popup } from './popup.js';
-import {
-    ExtensionShortcuts,
-    GnomeShortcuts,
-    PortalShortcuts,
-    type ShortcutWatcher,
-} from './shortcuts.js';
 import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
 import { EmptyStateSource } from './sources/empty-state.js';
@@ -30,10 +24,6 @@ import { WindowSource } from './sources/windows.js';
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
     readonly #undo = new UndoList(error);
-    #settings: Gio.Settings | null = null;
-    readonly #shortcutWatchers: ShortcutWatcher[] = [];
-    // Each clash is logged once per enable: "<accelerator>\n<source>".
-    readonly #loggedClashes = new Set<string>();
 
     /** Test hook: the headless harness reads it through `Main.extensionManager.lookup(uuid).stateObj.popup`. */
     get popup(): Popup | null {
@@ -63,11 +53,6 @@ export default class KompasExtension extends Extension {
         });
         const history = this.#openHistory();
         const settings = this.getSettings();
-        this.#settings = settings;
-        undo.add('settings', () => {
-            this.#settings = null;
-            this.#loggedClashes.clear();
-        });
         const paster = new PasteBack();
         undo.add('paste back', () => {
             paster.destroy();
@@ -92,8 +77,10 @@ export default class KompasExtension extends Extension {
             popup.destroy();
         });
         this.#addShortcut(settings);
-        this.#watchClashes(settings);
-        this.#logClashes();
+        const clashes = new ClashLog(settings, this.uuid);
+        undo.add('clash log', () => {
+            clashes.destroy();
+        });
     }
 
     #openHistory(): HistoryStore {
@@ -133,42 +120,6 @@ export default class KompasExtension extends Extension {
         this.#undo.add('shortcut', () => {
             Main.wm.removeKeybinding(TOGGLE_KEY);
         });
-    }
-
-    #watchClashes(settings: Gio.Settings): void {
-        const undo = this.#undo;
-        const check = (): void => {
-            this.#logClashes();
-        };
-        this.#watch('GNOME shortcuts', new GnomeShortcuts(check));
-        this.#watch('extension shortcuts', new ExtensionShortcuts(this.uuid, check));
-        this.#watch('portal shortcuts', new PortalShortcuts(check));
-        settings.connectObject(`changed::${TOGGLE_KEY}`, check, this);
-        undo.add('settings signal', () => {
-            settings.disconnectObject(this);
-        });
-    }
-
-    #watch(label: string, watcher: ShortcutWatcher): void {
-        this.#shortcutWatchers.push(watcher);
-        this.#undo.add(label, () => {
-            this.#shortcutWatchers.splice(this.#shortcutWatchers.indexOf(watcher), 1);
-            watcher.destroy();
-        });
-    }
-
-    // NOTE: docs/architecture.md section 5.4: meta_display_grab_accelerator (keybindings.c,
-    // Mutter 51.2) refuses a keystroke Kompas holds, so a clashing GNOME shortcut goes silent.
-    #logClashes(): void {
-        if (this.#settings === null) return;
-        const own = this.#settings.get_strv(TOGGLE_KEY);
-        const bindings = this.#shortcutWatchers.flatMap((watcher) => watcher.bindings());
-        for (const clash of findClashes(own, bindings)) {
-            const id = `${clash.accelerator}\n${clash.source}`;
-            if (this.#loggedClashes.has(id)) continue;
-            this.#loggedClashes.add(id);
-            warn(`${clash.accelerator} of ${TOGGLE_KEY} is also bound by ${clash.source}`);
-        }
     }
 
     override disable(): void {

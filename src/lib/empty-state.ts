@@ -1,3 +1,5 @@
+import { isProviderResultId } from './result-id.js';
+
 /** The settings key, shared by the schema and the code (docs/architecture.md section 9.1). */
 export const EMPTY_STATE_KEY = 'empty-state';
 
@@ -9,9 +11,6 @@ export const EMPTY_STATES: readonly EmptyState[] = ['recent', 'nothing', 'favour
 
 /** The most picks the `recent` empty state shows (docs/architecture.md section 8.4). */
 export const RECENT_LIMIT = 5;
-
-// NOTE: docs/architecture.md section 6.3: a provider result id starts with this.
-const PROVIDER_PREFIX = 'provider:';
 
 function isEmptyState(value: string): value is EmptyState {
     return EMPTY_STATES.some((state) => state === value);
@@ -54,7 +53,7 @@ export function recentItems<T>(
     resolve: (id: string) => T | null,
 ): T[] {
     return resolveIds(
-        recentIds.filter((id) => !id.startsWith(PROVIDER_PREFIX)),
+        recentIds.filter((id) => !isProviderResultId(id)),
         resolve,
         RECENT_LIMIT,
     );
