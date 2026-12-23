@@ -30,8 +30,8 @@ Kompas never touches overview actors and draws its own popup (section 5). The ov
 
 ### 1.3 Non-goals
 
-- Publishing on extensions.gnome.org. Kompas is installed from a zip for now.
-- Web search, or anything that sends data off the machine. The optional language mode (section 11) talks to localhost only.
+- Publishing on extensions.gnome.org. Its review guidelines say "Extensions must not be AI-generated" (<https://gjs.guide/extensions/review-guidelines/review-guidelines.html>). They allow AI as a learning aid or a development tool such as code completion, and most of Kompas is written with an AI assistant, as the README says. Kompas is installed from a zip.
+- Sending data off the machine. The web search row (section 10.3) hands an address to your browser when you pick it, and Kompas itself connects to nothing. The optional language mode (section 11) talks to localhost only.
 - GNOME Shell versions before 51.
 
 Ground: No specification governs this: our own design.
@@ -81,9 +81,9 @@ flowchart TD
 ### 3.2 Component roles
 
 - **Popup UI:** draws the entry and the result list with Kompas's own `St` widgets and handles the keyboard. A preview pane is added later.
-- **Query engine:** sends the typed text to each source, merges the answers, ranks them and hands the list to the popup.
+- **Query engine:** `CombinedSource` sends the typed text to each source, merges the answers, ranks them and hands the list to the popup. Sources share one interface (section 6.4).
 - **Pick history:** one JSON file that records what you picked for which prefix (section 8).
-- **Action runner:** runs the default or chosen action of a result: open, copy, or paste back into the previous window (section 7).
+- **Action runner:** a role, not a module. The popup closes and calls the result's own `activate` with the chosen action: open, copy, or paste back into the previous window (section 7).
 - **Command modules:** results that run a built-in command, from v0.4.0 (section 10).
 - **Language mode:** an optional local model that maps a sentence to one of Kompas's own commands (section 11). It is off by default.
 - **Preferences window:** a libadwaita window that edits the settings (section 9).
@@ -295,6 +295,37 @@ Kompas calls providers 150 ms after the last keystroke, and a new query cancels 
 
 Ground: the interface and its five methods (`GetInitialResultSet`, `GetSubsearchResultSet`, `GetResultMetas`, `ActivateResult` and `LaunchSearch`) are defined in `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml` (tag 51.2). The file keys, the desktop-file check, the duplicate rule, the proxy flags, the settings keys and the sort rule are in `js/ui/remoteSearch.js` (tag 51.2), which Kompas reads as a reference and does not import. The directory scan matches `collectFromDatadirs('search-providers', false)` in that file and `js/misc/fileUtils.js`. The key-file reading follows `g_key_file_parse_line` and `g_key_file_parse_value_as_boolean` in `glib/gkeyfile.c` (GLib tag 2.90.2). `createIcon`, `filterResults` and the `special:` ids are in `js/ui/remoteSearch.js`, and `MAX_LIST_SEARCH_RESULTS_ROWS` and `SearchResult.activate` (clipboard text) in `js/ui/search.js` (tag 51.2). The bus errors are in the D-Bus specification, section "Message Bus Messages". The subsearch test, the 150 ms delay and the cancellation are in `js/ui/search.js` (tag 51.2); the default timeout is <https://docs.gtk.org/gio/property.DBusProxy.g-default-timeout.html>. Using version 2 providers only is our own design, and so are the non-blocking merge, the restarted delay, the place of `special:` ids and the result id.
 
+### 6.4 The source interface
+
+Apps, windows, search providers and commands are sources, and each implements one interface, so a new source adds a module and one entry in the list that `extension.ts` hands to `CombinedSource`, the engine. The engine names no concrete source.
+
+- **`name`:** a fixed label for the log when a call throws (section 4.7).
+- **`open(changed)`:** the popup opened. The source connects the signals it follows while the popup is open, on a tracker of its own (section 4.3), and keeps `changed`. It runs before the first search of that opening.
+- **`search(query)`:** starts a search and drops the one before it.
+- **`answer()`:** returns what the source knows now for the last query, and whether it still waits for more. It starts no work.
+- **`resolve(id)`:** returns the result with that id, or null, for the empty state (section 5.7). Providers always return null (section 8.4).
+- **`close()`:** the popup closed. The source disconnects the signals of `open` and drops pending work.
+
+A source calls `changed()` when its answer changed: a provider answered, or a command's state switched. The engine then asks that source only, keeps the last answer of every other source, merges again and passes the full list to the popup, which updates it as section 8.1 says for a late group. So a late provider cannot reorder the apps. While the empty state shows, the engine resolves the ids it already lists again instead, so a recent command shows its new state.
+
+These rules hold for every source, and the engine enforces the ones about calls:
+
+- Each opening gets its own `changed`. One from an earlier opening, after `close()` or before the first search does nothing. One that runs inside `open()` or `search()` is not passed on, because the engine reads `answer()` right after.
+- Closing can happen at any step of opening (section 4.4). The engine marks itself closed before it closes the sources, and checks that mark before it opens each next source. `close()` is safe to call twice and without an `open`.
+- Every call runs through `contained` (section 4.7), so a source that throws adds nothing and keeps no other source from opening, answering or closing.
+- A source returns the same object for a result that did not change, and the engine wraps each object once to record picks. The popup compares rows by identity (section 8.1), so an unchanged row keeps its actor and a click under way.
+
+Each result says where it goes, so the engine does not look at its kind:
+
+- **By match:** apps and commands, with the match tier of section 6.1.
+- **Beside an app:** windows, with the id of the app that owns them (section 6.2).
+- **In a group:** provider results, with their group (section 6.3).
+- **Last:** the web search row (section 10.3), outside the cut to `max-results` and never promoted.
+
+Which picks are recorded stays a rule per action (section 7.1). Destroying a source is not part of the interface: whoever creates a source registers its `destroy()` as an undo step (section 4.2).
+
+Ground: no specification governs this interface: our own design.
+
 ## 7. Actions
 
 ### 7.1 Default and other actions
@@ -367,15 +398,17 @@ Ground: `SearchResult.activate()` in `js/ui/search.js` and `getResultMetas` in `
 
 ### 8.1 Ranking
 
-Results appear in groups: apps first in their order from section 6.1, each matching window next to the app that owns it (section 6.2), then the results of each provider as one group, in provider order from section 6.3 and in the order the provider returned them. Apps and windows together take up to `max-results` rows, and each provider group up to 5 more, so the list scrolls when providers answer.
+Results appear in groups: apps first in their order from section 6.1, each matching window next to the app that owns it (section 6.2), then the results of each provider as one group, in provider order from section 6.3 and in the order the provider returned them. Apps, commands and windows together take up to `max-results` rows, and each provider group up to 5 more, so the list scrolls when providers answer.
 
 Provider groups arrive after the apps and windows. Each arrival rebuilds the list for the same query from the first result that changed: rows before it keep their actors, so a click under way on an app or window row is not lost. It keeps the selected result selected when it is still listed (else the first row), and keeps the scroll position, so a late group does not move the selection away under the keyboard. A group for older terms never reaches the list.
 
-Windows are placed by one rule. For each app result in order, the matching windows of that app come first, in their order from section 6.2, and then the app. So a matching window ranks above the app that owns it. Windows whose app is not among the app results, and windows without an app, follow after all apps in their order from section 6.2. The placed list is then cut to `max-results`, so many windows of one app can push apps after it off the list.
+Commands (section 10.1) rank among the apps by the name and keyword tiers of section 6.1. Within a tier apps come before commands, and commands sort by folded name, then id (owner decision 2026-12-23).
+
+Windows are placed by one rule. For each app result in order, the matching windows of that app come first, in their order from section 6.2, and then the app. So a matching window ranks above the app that owns it. Windows whose app is not among the app results, and windows without an app, follow after all apps and commands in their order from section 6.2. The placed list is then cut to `max-results`, so many windows of one app can push apps after it off the list.
 
 The pick history only promotes. Within a group, results with a history score come first, highest score first, and the rest keep their order. A history entry applies when its stored prefix starts with the typed query, after both are folded as in section 6.1. A result's score is the sum of the scores (section 8.3) of every entry for it that applies. A result you picked more often for the same typed prefix ranks higher, and so does a result you picked more recently.
 
-Apps and windows form one group, so a picked window can rise above other apps and above its own app. History promotes that group before the cut to `max-results`: Kompas asks the app and window sources for every match, places the windows, promotes, and then cuts, so a picked result can rise from beyond the last row. Each provider's results form a group of their own, told apart by the provider's desktop id in the result id (section 6.3), and a provider group is promoted after each arrival, so provider groups keep their provider order. Activating a result records a pick under the query that listed it.
+Apps, commands and windows form one group, so a picked window can rise above other apps and above its own app. History promotes that group before the cut to `max-results`: Kompas asks the app and window sources for every match, places the windows, promotes, and then cuts, so a picked result can rise from beyond the last row. Each provider's results form a group of their own, told apart by the provider's desktop id in the result id (section 6.3), and a provider group is promoted after each arrival, so provider groups keep their provider order. Activating a result records a pick under the query that listed it.
 
 **No results.** When a query lists no result, a dimmed "No results" label shows below the entry once no search provider is still running for it. The rule is `showsNoResults` in `src/lib/search-status.ts`: the query does not fold to nothing (section 5.7), no app, window or provider result is listed, and every provider asked for the query has answered or failed. A provider is running from the new query until it settles: during the 150 ms delay of section 6.3, before any provider is asked, and then until its `GetInitialResultSet` and, when it found ids, its `GetResultMetas` returned. A call that fails, a provider that is not running and a call that hits the 5 second timeout of section 6.3 all count as failed. With no provider enabled, or a provider search that throws (section 4.7), the query settles when the delay ends. `ProviderSource` reports each provider's outcome through the same listener that brings late groups, and an outcome for older terms is dropped as their groups are, through the cancelled `Gio.Cancellable`. So the label does not flicker while you type: each keystroke starts a new delay, which hides it at once, and a late result hides it as it arrives. The empty query shows no label, whatever `empty-state` lists, and neither does the action list.
 
@@ -455,44 +488,67 @@ A command is a result that changes a setting of the session, or opens Kompas's o
 
 ### 10.1 Command rows
 
-A command row looks like an app row: an icon, the command's name with the matched part in bold (section 5.2), and a second line. Commands match their name and a short list of keywords, as apps match theirs (section 6.1), and they rank with apps and windows in the first group, by match and pick history (section 8). They get no group header and no prefix of their own: search stays global, and no typed prefix limits a search to one source (owner decision 2026-12-19 on #19; <https://developer.gnome.org/hig/patterns/nav/search.html>).
+A command row looks like an app row: an icon, the command's name with the matched part in bold (section 5.2), and a second line. Commands match their name and a short list of keywords, as apps match theirs (section 6.1), and they rank among the apps in the first group, by match and pick history (section 8.1). They get no group header and no prefix of their own: search stays global, and no typed prefix limits a search to one source (owner decision 2026-12-19 on #19; <https://developer.gnome.org/hig/patterns/nav/search.html>). A recent command shows in the empty state `recent` as a recent app does.
 
-A command that switches something on or off shows its current state as a small badge at the end of the row, "On" or "Off", and its second line names what Enter does ("Turn on", "Turn off"). A switch would suggest that you click the switch itself, while Enter and a click act on the whole row. The row reads its state when the popup opens and follows the state's change signal while the popup is open, so a change made in quick settings shows at once.
+A command that switches something on or off shows its current state as a small badge at the end of the row, "On" or "Off", and its second line names what Enter does ("Turn on", "Turn off"). A switch would suggest that you click the switch itself, while Enter and a click act on the whole row. The row follows the state while the popup is open (section 6.4), so a change made in quick settings shows at once. A screen reader reads the badge with the second line, as the row's description (section 5.2).
 
-Enter or a click runs the command and closes the popup, as every other result does (section 5.5). A command whose effect you cannot see on screen (caffeine, Wi-Fi, Bluetooth, airplane mode) shows the shell's OSD on the primary monitor with the command's icon and its new state, as the paste back fallback does (section 7.2); the dark style needs none, because the screen changes. A command picked from the popup is recorded in the pick history like any result.
+A command offers explicit actions, `turn-on` or `turn-off`, and never "toggle", so a state that changes while the action list is open cannot turn your choice around. Enter or a click runs the command and closes the popup, as every other result does (section 5.5). A pick is recorded in the history like any result.
 
-A command whose service is missing is not listed: Wi-Fi without NetworkManager, Bluetooth without a Bluetooth airplane mode, and airplane mode when the settings daemon does not offer it. A command that a hardware switch blocks is listed with the badge "Blocked", and Enter shows an OSD that names the switch instead of acting.
+A command whose effect you cannot see on screen (caffeine, Wi-Fi, Bluetooth, airplane mode) shows the shell's OSD on the primary monitor with the command's icon and its new state, as the paste back fallback does (section 7.2). The OSD waits until the state has switched, for at most 2 seconds. When the call fails or the state does not follow, the OSD says that it did not work, such as "Could not turn on Wi-Fi", and the log gets the D-Bus error name only (section 4.7). Dark style needs no OSD, because the screen changes.
 
-Ground: the HIG search pattern above; `Main.osdWindowManager.showOne` in `js/ui/osdWindowManager.js` (tag 51.2). No specification governs the row, the badge, the OSD choice or the hardware rule: our own design.
+A command whose service or hardware is missing is not listed (section 10.2). A command that a hardware switch blocks is listed with the badge "Blocked", which goes before "Off", and Enter shows an OSD that names the switch instead of acting. The shell greys out or hides its own toggle then.
+
+The name and the keywords are translated. The keywords are one string with the words separated by semicolons, as in a desktop file, and the English name and keywords match as well, so a command found in a manual or online works in every language.
+
+Ground: the HIG search pattern above; `showOne(monitorIndex, icon, label)` of `OsdWindowManager` in `js/ui/osdWindow.js` (tag 51.2), which takes a `Gio.Icon` and hides the level bar when no level is given; the `Keywords` format in the Desktop Entry Specification, section 6. No specification governs the row, the badge, the OSD texts, the 2 seconds or the hardware rule: our own design.
 
 ### 10.2 Routes
 
-Each command does what the shell's own quick settings toggle does, through the public service the toggle uses, never through the toggle's actor or its private members.
+Each command changes the state that the shell's own quick settings toggle changes, through D-Bus or GSettings, never through the toggle's actor or its private members.
 
-- **Dark style:** writes the `color-scheme` key of `org.gnome.desktop.interface`: `prefer-dark` to turn it on and `default` to turn it off, as the toggle does (`_toggleMode` in `js/ui/status/darkMode.js`, tag 51.2). It is on when the key is `prefer-dark`, and the row watches `changed::color-scheme`. The shell (`StSettings`, `src/st/st-settings.c`) and apps (the `org.freedesktop.appearance` portal key, xdg-desktop-portal-gnome 51.0 `src/settings.c`) follow the key. Kompas keeps no state.
-- **Caffeine:** keeps the session from going idle, so the screen neither dims nor blanks. Kompas calls `org.gnome.SessionManager.Inhibit` on the session bus with flags 8 (idle) and keeps the cookie it returns; turning caffeine off calls `Uninhibit(cookie)`. The shell's own interface XML holds no `Inhibit`, so Kompas declares the two methods itself. gnome-session drops an inhibitor when its caller's bus name goes away (`gsm-inhibitor.c`, gnome-session 51.0), but Kompas calls on the shell's own connection, which outlives `disable()`. So `disable()` calls `Uninhibit`, and caffeine is off after every enable and after a shell restart. The row's state is whether Kompas holds a cookie; `IsInhibited(8)` is not used, because it is true for any app's inhibitor.
-- **Wi-Fi:** sets the `WirelessEnabled` property of NetworkManager with `NM.Client.dbus_set_property`, on a client Kompas creates with `NM.Client.new_async`, as the toggle does (`js/ui/status/network.js`, tag 51.2). It is on when `wireless-enabled` is true, and `wireless-hardware-enabled` false means a hardware switch blocks it. NetworkManager authorizes the write with `org.freedesktop.NetworkManager.enable-disable-wifi`, which allows an active local session without a password (NetworkManager 1.58.1 policy).
-- **Bluetooth:** sets `BluetoothAirplaneMode` on `org.gnome.SettingsDaemon.Rfkill` and powers the default adapter on through `GnomeBluetooth.Client` when it is off, as `toggleActive` does (`js/ui/status/bluetooth.js`, tag 51.2). It is on when the adapter is powered. It is listed only when `BluetoothHasAirplaneMode` is true, and `BluetoothHardwareAirplaneMode` means a hardware switch blocks it.
-- **Airplane mode:** sets the `AirplaneMode` property of the same Rfkill service, as `js/ui/status/rfkill.js` (tag 51.2) does, and is listed when `HasAirplaneMode` and `ShouldShowAirplaneMode` are true; `HardwareAirplaneMode` means a hardware switch holds it.
+- **Dark style:** writes the `color-scheme` key of `org.gnome.desktop.interface`: `prefer-dark` to turn it on and `default` to turn it off, as the toggle does (`_toggleMode` in `js/ui/status/darkMode.js`, tag 51.2). It is on when the key is `prefer-dark`, and the row watches `changed::color-scheme`. The toggle also fades the screen with the shell's internal `screenTransition`, which Kompas leaves out. The shell (`StSettings`, `src/st/st-settings.c`) and apps (the `org.freedesktop.appearance` portal key, xdg-desktop-portal-gnome 51.0 `src/settings.c`) follow the key. Icon: `dark-mode-symbolic`, from the shell's own resources.
+- **Caffeine:** keeps the session from going idle, so the screen neither dims nor blanks, with `Inhibit(app_id, 0, reason, 8)` on `org.gnome.SessionManager`, where 8 is the idle flag, and `Uninhibit(cookie)` to end it. The reason must not be empty. The shell's own interface XML holds no `Inhibit`, so Kompas makes both calls itself. The state is whether Kompas holds a cookie; `IsInhibited(8)` is not used, because it is true for any app's inhibitor. Section 10.5 covers the cookie's lifetime. Icon: `preferences-desktop-screensaver-symbolic`.
+- **Wi-Fi:** sets `WirelessEnabled` on `org.freedesktop.NetworkManager` on the system bus. It is on when that property is true, blocked when `WirelessHardwareEnabled` is false, and listed when `NetworkingEnabled` is true and `RadioFlags` has bit 1, a Wi-Fi device or rfkill switch. NetworkManager authorizes the write with `org.freedesktop.NetworkManager.enable-disable-wifi`, which allows an active local session without a password. Icon: `network-wireless-symbolic`.
+- **Bluetooth:** sets `BluetoothAirplaneMode` on `org.gnome.SettingsDaemon.Rfkill` on the session bus, and to turn it on also sets `Powered` on the default adapter's `org.bluez.Adapter1` object on the system bus when it is still off, as the shell does (`toggleActive` in `js/ui/status/bluetooth.js`, tag 51.2). The default adapter is the highest numbered one, as in GNOME (README of gnome-bluetooth 47.2). The command is on when that adapter is powered. It is listed when `BluetoothHasAirplaneMode` is true, and blocked when `BluetoothHardwareAirplaneMode` is. Icon: `bluetooth-active-symbolic`.
+- **Airplane mode:** sets `AirplaneMode` on the same Rfkill service, as `js/ui/status/rfkill.js` (tag 51.2) does. It is listed when `HasAirplaneMode` and `ShouldShowAirplaneMode` are true, and blocked when `HardwareAirplaneMode` is. Icon: `airplane-mode-symbolic`.
+- **Kompas preferences:** opens a window instead of switching something, so it has no badge, its second line reads "Open", and it needs no OSD (owner decision 2026-12-23). Its keywords are "settings" and "preferences". Enter closes the popup and calls `openPreferences()`, which `extension.ts` hands to the command as a callback (`js/extensions/extension.js` and `openExtensionPrefs` in `js/ui/extensionSystem.js`, tag 51.2). When a preferences window is open already, the shell's service refuses a second one and does not raise the first. Icon: `preferences-system-symbolic`.
 
-One command opens a window instead of switching something. **Kompas preferences** matches its name and the keywords "settings" and "preferences", has no badge, and its second line reads "Open". Enter closes the popup and calls the extension's `openPreferences()`, which asks the shell's extensions service to open the preferences window (`openPreferences` in `js/extensions/extension.js` and `openExtensionPrefs` in `js/ui/extensionSystem.js`, tag 51.2). It needs no OSD, because the window opens (owner decision 2026-12-23).
+The shell uses libnm and GnomeBluetooth for Wi-Fi and Bluetooth. Kompas calls the services directly: a second `NM.Client` would mirror every NetworkManager object inside the shell process, gnome-bluetooth's README says its library has nothing for application developers, and a missing typelib would keep the extension from loading.
 
-Every signal a command row connects for its state belongs to the open popup's tracker (section 4.3), and every client and proxy a module creates is released in `disable()` (section 4.2).
-
-Ground: the source files named above; `data/dbus-interfaces/org.gnome.SettingsDaemon.Rfkill.xml` and `org.gnome.SessionManager.xml` (GNOME Shell 51.2); `org.gnome.SessionManager.xml` (gnome-session 51.0) for `Inhibit`, `Uninhibit` and the flag values.
+Ground: the source files named above; `data/dbus-interfaces/org.gnome.SettingsDaemon.Rfkill.xml` (GNOME Shell 51.2) and `plugins/rfkill/gsd-rfkill-manager.c` (gnome-settings-daemon 51.1); `org.gnome.SessionManager.xml` (gnome-session 51.0) for `Inhibit`, `Uninhibit` and the flag values; `introspection/org.freedesktop.NetworkManager.xml` and `NMRadioFlags` in `nm-dbus-interface.h` (NetworkManager 1.58.1); the default policy in BlueZ's `bluetooth.conf`, which lets every user call `org.bluez`. No specification governs calling the services directly: our own design.
 
 ### 10.3 Web search
 
-Every query that does not fold to nothing (section 5.7) ends with one more row, below the last provider group: "Search the web for" and the query. Enter opens the search in the default browser with `Gio.AppInfo.launch_default_for_uri` and a launch context from `global.create_app_launch_context`, as the shell opens a link. GNOME has no setting for a search engine outside its own browser, so Kompas has a setting, a URL with `%s` for the query, DuckDuckGo by default; the query is percent-encoded into it. The row is never promoted by pick history, so it never pushes a real match down, and it is not recorded.
+Every query that does not fold to nothing (section 5.7) ends with one more row, below the last provider group: "Search the web for" and the query. Enter opens the search in the default browser. The row is not recorded and never promoted, and its id is fixed, so no query reaches a log.
 
-Ground: <https://docs.gtk.org/gio/type_func.AppInfo.launch_default_for_uri.html>; `_onClick` in `js/ui/messageList.js` (tag 51.2); `default-search-engine` is a key of `org.gnome.epiphany` only (epiphany 51.3). No specification governs the row's place or the URL setting: our own design.
+**Never by accident.** Kompas never selects this row for you (owner decision 2026-12-23): when nothing else matches, no row is selected, Enter does nothing, and Down selects the web row. So a typo and Enter send nothing to a search engine. The row does not count as a result for the "No results" label (section 8.1), which then shows between the entry and the row. When a late provider result arrives and no row is selected, the first result is selected; a web row you selected stays selected.
+
+**The address.** GNOME has no setting for a search engine outside its own browser, so Kompas has the key `web-search-url`, a string with `%s` for the query and the default `https://duckduckgo.com/?q=%s`, with a row in the preferences window. A value is used when it holds `%s` exactly once and, with the query filled in, parses as an `http` or `https` address; otherwise Kompas logs that the setting is invalid, without its value, and uses the default. The trimmed query is encoded with `GLib.Uri.escape_string(query, null, false)`, which escapes everything but unreserved characters.
+
+**Opening it.** Kompas calls `Gio.AppInfo.launch_default_for_uri_async` with a context from `global.create_app_launch_context(global.get_current_time(), -1)`. A failure is logged by its error domain and code, because the message can hold the address.
+
+Ground: <https://docs.gtk.org/gio/type_func.AppInfo.launch_default_for_uri_async.html>; <https://docs.gtk.org/glib/type_func.Uri.escape_string.html>; `create_app_launch_context` in `js/ui/status/network.js` (tag 51.2); `default-search-engine` is a key of `org.gnome.epiphany` only (epiphany 51.3). No specification governs the row's place, its selection or the setting: our own design.
 
 ### 10.4 Not in v0.4.0
 
-- **Clipboard history:** GNOME keeps none (`St.Clipboard` only gets and sets content, tag 51.2). Kompas would have to record every copy through `Meta.Selection`'s `owner-changed` signal, passwords included; the only marker for a password, `x-kde-passwordManagerHint`, is a KDE convention that GNOME does not use. Dropped.
+- **Clipboard history:** GNOME keeps none (`St.Clipboard` only gets and sets content, tag 51.2). Kompas would have to record every copy through `Meta.Selection`'s `owner-changed` signal, passwords included; the only marker for a password, `x-kde-passwordManagerHint`, is a KDE convention that GNOME does not use. So it comes as an option that is off by default, and while it is off Kompas records nothing (owner decision 2026-12-23). What it keeps, for how long and which apps it skips waits for its own design round.
 - **Terminal and send to phone:** ddterm (`Toggle` on `com.github.amezin.ddterm.Extension`, v64.1.0) and GSConnect (the `shareText`, `shareUri` and `shareFile` actions of each device, v74) both support GNOME Shell 51, but each works only with that extension installed. They wait for a later release; a command for either is listed only while its extension is active.
 
 Ground: `src/st/st-clipboard.h` (GNOME Shell 51.2) and `meta-selection.c` (Mutter 51.2); the D-Bus interface files of ddterm and GSConnect at those tags. No specification governs the scope: our own design.
+
+### 10.5 Services and their lifetime
+
+Kompas creates its D-Bus proxies when it is enabled, with the flag `DO_NOT_AUTO_START`, so it starts no service. A proxy arrives asynchronously, and its command is not listed until then. When it arrives, or its service starts or stops, the module calls `changed()`, and the command enters or leaves the list by its rank with the selection kept. A module connects the signals it needs for an open list in `open()` and disconnects them in `close()`, on its own tracker (section 6.4).
+
+`destroy()` cancels the creation calls through the module's own `Gio.Cancellable` and drops the proxies. Each enable builds new modules, so a proxy that still arrives belongs to a destroyed module, which ignores it.
+
+**The caffeine cookie.** gnome-session drops an inhibitor when its caller's bus name goes away, but Kompas calls on the shell's own connection, which outlives `disable()`. So `destroy()` sends `Uninhibit` without waiting for the reply, because the shell refuses a `disable()` that returns a promise. An `Inhibit` call is never cancelled: cancelling drops the reply and with it the cookie, while the inhibitor stays. A cookie that arrives after `destroy()` is given back at once. Calls run one after another, so a second switch waits for the first reply.
+
+**The lock screen.** GNOME disables Kompas while the screen is locked, because `metadata.json` names no `session-modes` and the default is `user` only. So caffeine ends when you lock the screen and stays off after you unlock it (owner decision 2026-12-23). It also ends when the shell disables an extension that was enabled before Kompas, because the shell then disables and enables every later one again.
+
+**Tests.** The harness sets `DBUS_SYSTEM_BUS_ADDRESS` to its throwaway bus, so no check reaches the host's NetworkManager or BlueZ, and runs fakes of the services there. An invented app handles `https`, so no check starts a browser.
+
+Ground: `_callExtensionDisable`, `_callExtensionDisableWithRebase` and `_extensionSupportsSessionMode` in `js/ui/extensionSystem.js` and `js/ui/sessionMode.js` (tag 51.2); `gsm-inhibitor.c` (gnome-session 51.0) for the bus name; `g_dbus_connection_call` in `gio/gdbusconnection.c` and `DBUS_SYSTEM_BUS_ADDRESS` in `gio/gdbusaddress.c` (GLib 2.90.2). No specification governs the module lifetime: our own design.
 
 ## 11. Language mode
 
@@ -586,6 +642,11 @@ Ground: the `needs` context and its `result` values in <https://docs.github.com/
 | v0.2.0 | Open windows, search providers, actions (section 7), pick history ranking (section 8), configurable empty state, preferences window |
 | v0.3.0 | No new features: build limits on complexity and the refactors that keep the code within them |
 | v0.4.0 | Commands: dark style, caffeine, Wi-Fi, Bluetooth, airplane mode, Kompas preferences, and a web search row (section 10) |
+| v0.5.0 | Answers: calculation and unit conversion, web search keywords, quicklinks, power commands |
+| v0.6.0 | Files: better file search, preview pane |
+| v0.7.0 | Snippets, aliases, hotkeys for single items, clipboard history as an option that is off by default |
+| v0.8.0 | Scripts: your own commands, run as separate programs outside the shell process |
+| v1.0.0 | Measured speed, accessibility, a full manual test round |
 
 Language mode (section 11) follows v0.4.0 and has no release number yet.
 
