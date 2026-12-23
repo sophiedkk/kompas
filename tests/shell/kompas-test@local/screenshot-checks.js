@@ -31,6 +31,7 @@ import {
     selectResult,
     setColorScheme,
     setHighContrast,
+    settings,
     testWindow,
     waitFor,
     windowCleanup,
@@ -39,6 +40,7 @@ import {
     withOpenPopup,
     withOsd,
     withPointer,
+    withSetting,
 } from './helpers.js';
 import { FAST_PROVIDER, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
 
@@ -395,11 +397,37 @@ async function webScreenshots() {
     }
 }
 
+// Section 5.2: a list that scrolls, with the scroll bar beside the rows, in the
+// dark and the light style.
+async function scrollScreenshots() {
+    await setAnimations(false);
+    try {
+        await withSetting(settings(), 'list-rows', new GLib.Variant('u', 5), () =>
+            withProviderQuery('kompasprobe', async (target) => {
+                await searchFor(target, 'kompasprobe', providerResultId(FAST_PROVIDER, 'probe-two'));
+                await waitFor('the slow provider to hold the query', () => testProviders.slow.pending.length > 0);
+                testProviders.slow.release();
+                await searchFor(target, 'kompasprobe', providerResultId(SLOW_PROVIDER, 'slow-one'));
+                const box = findActor('kompas-box');
+                await waitFor('the list to scroll', () => findActor('kompas-results').vscrollbar_visible && box.has_allocation());
+                await saveScreenshot(box, 'scroll-dark');
+                await setColorScheme('prefer-light');
+                await waitFor('the popup to be laid out', () => box.has_allocation());
+                await saveScreenshot(box, 'scroll-light');
+            }),
+        );
+    } finally {
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
           ['screenshots', screenshots],
           ['group-screenshots', groupScreenshots],
+          ['scroll-screenshots', scrollScreenshots],
           ['command-screenshots', commandScreenshots],
           ['actions-button-screenshots', actionsButtonScreenshots],
           ['preferences-screenshot', preferencesScreenshot],
