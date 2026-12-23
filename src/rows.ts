@@ -20,6 +20,7 @@ function kindIconName(kind: ResultKind): string | null {
         case 'provider':
         case 'command':
         case 'web':
+        case 'link':
         case 'answer':
             return null;
     }
@@ -188,6 +189,7 @@ function actionLabel(action: ActionId, item: ResultItem): string {
             return item.name;
         case 'open':
         case 'search-web':
+        case 'search-link':
             return _('Open');
         case 'new-window':
             return _('New Window');

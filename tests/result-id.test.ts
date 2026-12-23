@@ -4,6 +4,7 @@ import {
     commandResultId,
     isProviderResultId,
     isWindowResultId,
+    linkResultId,
     providerPart,
     providerResultId,
     windowResultId,
@@ -85,5 +86,11 @@ describe('commandResultId', () => {
     it('is not a window or provider id', () => {
         const id = commandResultId('dark-style');
         expect(isWindowResultId(id) || isProviderResultId(id)).toBe(false);
+    });
+});
+
+describe('linkResultId', () => {
+    it('takes the first 16 digits of the checksum', () => {
+        expect(linkResultId('0123456789abcdef0123456789abcdef')).toBe('link:0123456789abcdef');
     });
 });

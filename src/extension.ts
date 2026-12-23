@@ -32,6 +32,7 @@ import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
 import { CommandSource } from './sources/commands.js';
 import { ProviderSource } from './sources/providers.js';
+import { QuickLinkSource } from './sources/quick-links.js';
 import { WebSearchSource } from './sources/web-search.js';
 import { WindowSource } from './sources/windows.js';
 import { glibWaitHost } from './wait-host.js';
@@ -82,11 +83,15 @@ export default class KompasExtension extends Extension {
         undo.add('web search', () => {
             web.destroy();
         });
+        const links = new QuickLinkSource(settings);
+        undo.add('quick links', () => {
+            links.destroy();
+        });
         const emptyState = new EmptyStateList(settings, history);
-        // NOTE: docs/architecture.md section 6.4: commands come after the apps, so an app wins a tie.
+        // NOTE: docs/architecture.md section 6.4: commands, then quick links, come after the apps, which win a tie.
         const popup = new Popup(
             new CombinedSource({
-                sources: [apps, commands, windows, answer, providers, web],
+                sources: [apps, commands, links, windows, answer, providers, web],
                 picks: history,
                 emptyState: () => emptyState.list(),
                 maxResults: () => settings.get_uint(MAX_RESULTS_KEY),

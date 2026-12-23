@@ -1,25 +1,18 @@
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { addressParts } from '../address-parts.js';
 import { foldQuery } from '../lib/history.js';
-import { error, warn } from '../lib/log.js';
+import { warn } from '../lib/log.js';
 import { WEB_SEARCH_ID } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
 import { WEB_SEARCH_URL_KEY } from '../lib/settings.js';
 import { searchAddress, searchLabel } from '../lib/web-search.js';
+import { openAddress } from '../open-address.js';
 import type { Answer, ResultItem, Source } from '../result.js';
 
 const NOTHING: Answer = { results: [], progress: SETTLED };
-
-// The domain and code only: a message can hold the address, and with it the query.
-function domainAndCode(thrown: unknown): string {
-    if (thrown instanceof GLib.Error)
-        return `${GLib.quark_to_string(thrown.domain)} ${String(thrown.code)}`;
-    return 'unknown error';
-}
 
 /**
  * The "Search the web for" row (docs/architecture.md section 10.3): one result, placed last,
@@ -96,18 +89,7 @@ export class WebSearchSource implements Source {
                 warn(`web search: the ${WEB_SEARCH_URL_KEY} setting is invalid; using the default`);
             },
         );
-        // NOTE: docs/architecture.md section 10.3: the context is the one network.js makes
-        // (js/ui/status/network.js, tag 51.2), so the browser gets a startup notification.
-        const context = global.create_app_launch_context(global.get_current_time(), -1);
-        const cancellable = this.#cancellable;
-        Gio.AppInfo.launch_default_for_uri_async(address, context, cancellable, (_app, result) => {
-            try {
-                Gio.AppInfo.launch_default_for_uri_finish(result);
-            } catch (thrown: unknown) {
-                if (!cancellable.is_cancelled())
-                    error(`web search: cannot open the address (${domainAndCode(thrown)})`);
-            }
-        });
+        openAddress(address, this.#cancellable, 'web search');
     }
 
     #defaultTemplate(): string {

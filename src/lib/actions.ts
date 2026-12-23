@@ -26,6 +26,12 @@ export type CommandAction = 'open' | 'show-block' | PowerAction | SwitchAction;
 export type WebAction = 'search-web';
 
 /**
+ * The actions of a quick link: `open` for a link, and for the search through one `search-link`,
+ * which its own name keeps out of the history (docs/architecture.md section 10.7).
+ */
+export type LinkAction = 'open' | 'search-link';
+
+/**
  * The actions of the answer row, which their own names keep out of the history
  * (docs/architecture.md section 10.6).
  */
@@ -33,7 +39,13 @@ export type AnswerAction = 'paste-answer' | 'copy-answer' | 'open-calculator';
 
 /** An action any result offers, for code that handles every kind. */
 export type ActionId =
-    AppAction | WindowAction | ProviderAction | CommandAction | WebAction | AnswerAction;
+    | AppAction
+    | WindowAction
+    | ProviderAction
+    | CommandAction
+    | WebAction
+    | LinkAction
+    | AnswerAction;
 
 /**
  * What a command is now: a switch that is `on` or `off`, `blocked` when a hardware switch
@@ -159,8 +171,8 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
 /**
  * True when running `action` counts as a pick for the history (docs/architecture.md section
  * 8.2). Quit and Close end the thing you picked, and a blocked command does nothing, so none
- * of them raises it. A web search and an answer are never recorded, and nor is a power command,
- * which the recent list would then run on Enter (section 10.8).
+ * of them raises it. A web search, a search through a quick link and an answer are never recorded,
+ * and nor is a power command, which the recent list would then run on Enter (section 10.8).
  */
 // eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
@@ -168,6 +180,7 @@ export function recordsPick(action: ActionId): boolean {
         case 'quit':
         case 'close':
         case 'search-web':
+        case 'search-link':
         case 'show-block':
         case 'paste-answer':
         case 'copy-answer':

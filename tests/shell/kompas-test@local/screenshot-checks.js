@@ -12,6 +12,7 @@ import * as OsdWindow from 'resource:///org/gnome/shell/ui/osdWindow.js';
 import { ANSWER_ID } from './answer-checks.js';
 import { CAFFEINE_ID, runCaffeine, withSessionManager } from './caffeine-checks.js';
 import { COMMANDS as POWER_COMMANDS, withPower } from './power-checks.js';
+import { linkId } from './quick-link-checks.js';
 import { AIRPLANE, BLUETOOTH, run, withRadios } from './radio-helpers.js';
 import { WIFI_ICON, WIFI_ID, runWifi, withNetworkManager } from './wifi-checks.js';
 
@@ -478,6 +479,35 @@ async function powerScreenshots() {
     }
 }
 
+// Section 10.7: the search through a link, the links behind `!` and a link found by name, in the
+// dark and the light style.
+async function quickLinkScreenshots() {
+    const wikipedia = linkId('https://en.wikipedia.org/w/index.php?search=%s');
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            for (const [scheme, suffix] of [['default', 'dark'], ['prefer-light', 'light']]) {
+                await setColorScheme(scheme);
+                for (const [query, id, name] of [
+                    ['!w lighthouse', 'link-search', 'link-search'],
+                    ['!', wikipedia, 'link-list'],
+                    ['wikipedia', wikipedia, 'link-name'],
+                ]) {
+                    await withOpenPopup(async (target) => {
+                        await searchFor(target, query, id);
+                        const box = findActor('kompas-box');
+                        await waitFor('the popup to be laid out', () => rowFor(target, id).has_allocation() && box.has_allocation());
+                        await saveScreenshot(box, `${name}-${suffix}`);
+                    });
+                }
+            }
+        });
+    } finally {
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
@@ -493,5 +523,6 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['web-screenshots', webScreenshots],
           ['answer-screenshots', answerScreenshots],
           ['power-screenshots', powerScreenshots],
+          ['quick-link-screenshots', quickLinkScreenshots],
       ]
     : [];
