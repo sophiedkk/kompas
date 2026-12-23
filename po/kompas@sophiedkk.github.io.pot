@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 17:10+0100\n"
+"POT-Creation-Date: 2026-12-23 17:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,70 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+#: src/commands/airplane-mode.ts
+msgid "Airplane Mode"
+msgstr ""
+
+#: src/commands/airplane-mode.ts
+msgid "flight mode;aeroplane;offline;wireless;radio;"
+msgstr ""
+
+#: src/commands/airplane-mode.ts
+msgid "Airplane mode on"
+msgstr ""
+
+#: src/commands/airplane-mode.ts
+msgid "Airplane mode off"
+msgstr ""
+
+#: src/commands/airplane-mode.ts
+msgid "Could not turn on airplane mode"
+msgstr ""
+
+#: src/commands/airplane-mode.ts
+msgid "Could not turn off airplane mode"
+msgstr ""
+
+#: src/commands/airplane-mode.ts
+msgid "Turned on by a hardware switch"
+msgstr ""
+
+#: src/commands/airplane-mode.ts
+msgid "Airplane mode is turned on by a hardware switch"
+msgstr ""
+
+#: src/commands/bluetooth.ts
+msgid "Bluetooth"
+msgstr ""
+
+#: src/commands/bluetooth.ts
+msgid "wireless;headphones;headset;"
+msgstr ""
+
+#: src/commands/bluetooth.ts
+msgid "Bluetooth on"
+msgstr ""
+
+#: src/commands/bluetooth.ts
+msgid "Bluetooth off"
+msgstr ""
+
+#: src/commands/bluetooth.ts
+msgid "Could not turn on Bluetooth"
+msgstr ""
+
+#: src/commands/bluetooth.ts
+msgid "Could not turn off Bluetooth"
+msgstr ""
+
+#: src/commands/bluetooth.ts src/commands/wifi.ts
+msgid "Turned off by a hardware switch"
+msgstr ""
+
+#: src/commands/bluetooth.ts
+msgid "Bluetooth is turned off by a hardware switch"
+msgstr ""
 
 #: src/commands/caffeine.ts
 msgid "Caffeine is turned on"
@@ -83,10 +147,6 @@ msgstr ""
 
 #: src/commands/wifi.ts
 msgid "Could not turn off Wi-Fi"
-msgstr ""
-
-#: src/commands/wifi.ts
-msgid "Turned off by a hardware switch"
 msgstr ""
 
 #: src/commands/wifi.ts

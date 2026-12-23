@@ -4,7 +4,7 @@ import { type WaitHost, Waits } from './wait.js';
 
 // NOTE: docs/architecture.md section 10.1: the OSD waits at most 2 seconds. The state is read
 // every 50 ms. No specification governs either: our own design.
-const LIMIT_MS = 2000;
+export const SWITCH_LIMIT_MS = 2000;
 const POLL_MS = 50;
 
 /** The OSD texts of a command whose effect you cannot see, as whole translated sentences. */
@@ -48,7 +48,7 @@ export class SwitchReports<T extends Switched> {
     constructor(host: WaitHost, show: (target: T, text: string) => void) {
         this.#host = host;
         this.#show = show;
-        this.#waits = new Waits(host, { limitMs: LIMIT_MS, pollMs: POLL_MS });
+        this.#waits = new Waits(host, { limitMs: SWITCH_LIMIT_MS, pollMs: POLL_MS });
     }
 
     follow(target: T, action: CommandAction): void {

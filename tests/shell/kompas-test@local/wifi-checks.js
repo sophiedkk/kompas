@@ -273,7 +273,7 @@ async function wifiDisableDuringCreation() {
     const original = SignalTracker.prototype.connect;
     const proxies = [];
     SignalTracker.prototype.connect = function (emitter, signal, handler) {
-        if (emitter instanceof Gio.DBusProxy) proxies.push(signal);
+        if (emitter instanceof Gio.DBusProxy && emitter.g_name === NETWORK_MANAGER_NAME) proxies.push(signal);
         return original.call(this, emitter, signal, handler);
     };
     let fake = null;

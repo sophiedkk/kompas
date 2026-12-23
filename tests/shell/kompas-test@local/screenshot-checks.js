@@ -10,6 +10,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as OsdWindow from 'resource:///org/gnome/shell/ui/osdWindow.js';
 
 import { CAFFEINE_ID, runCaffeine, withSessionManager } from './caffeine-checks.js';
+import { AIRPLANE, BLUETOOTH, run, withRadios } from './radio-helpers.js';
 import { WIFI_ICON, WIFI_ID, runWifi, withNetworkManager } from './wifi-checks.js';
 
 import {
@@ -325,6 +326,48 @@ async function wifiScreenshots() {
     }
 }
 
+// Section 10.1: the selected Bluetooth and airplane mode rows on and off in the dark style,
+// airplane mode blocked in the light style, and the OSD of each.
+async function radioScreenshots() {
+    const shoot = (command, badge, name) =>
+        withOpenPopup(async (target) => {
+            await searchFor(target, command.query, command.id);
+            await withKeyboard((keyboard) => selectResult(keyboard, target, command.id));
+            await waitFor(`the badge to show ${badge}`, () => childNamed(rowFor(target, command.id), 'kompas-row-badge')?.text === badge);
+            const box = findActor('kompas-box');
+            await waitFor('the popup to be laid out', () => box.has_allocation());
+            await saveScreenshot(box, name);
+        });
+    const shootOsd = async (name) => {
+        const osd = Main.layoutManager.uiGroup.get_children().find((actor) => actor instanceof OsdWindow.OsdWindow && actor.visible);
+        await waitFor('the OSD to be laid out', () => osd.get_first_child().has_allocation() && osd.opacity === 255);
+        await saveScreenshot(osd.get_first_child(), name);
+    };
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(() =>
+            withRadios({ bluez: { adapters: { 0: true } } }, async (radios) => {
+                await setColorScheme('prefer-dark');
+                await shoot(BLUETOOTH, 'On', 'bluetooth-on-dark');
+                radios.bluez.change(0, false);
+                await shoot(BLUETOOTH, 'Off', 'bluetooth-off-dark');
+                await withOsd('Bluetooth on', BLUETOOTH.icon, () => run(BLUETOOTH));
+                await shootOsd('bluetooth-osd');
+                await shoot(AIRPLANE, 'Off', 'airplane-off-dark');
+                await withOsd('Airplane mode on', AIRPLANE.icon, () => run(AIRPLANE));
+                await shootOsd('airplane-osd');
+                await shoot(AIRPLANE, 'On', 'airplane-on-dark');
+                radios.rfkill.change('HardwareAirplaneMode', true);
+                await setColorScheme('prefer-light');
+                await shoot(AIRPLANE, 'Blocked', 'airplane-blocked-light');
+            }),
+        );
+    } finally {
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Section 10.3: the web row below the results, and alone below "No results" for a long query,
 // in the dark and the light style.
 async function webScreenshots() {
@@ -362,6 +405,7 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['preferences-screenshot', preferencesScreenshot],
           ['caffeine-screenshots', caffeineScreenshots],
           ['wifi-screenshots', wifiScreenshots],
+          ['radio-screenshots', radioScreenshots],
           ['web-screenshots', webScreenshots],
       ]
     : [];

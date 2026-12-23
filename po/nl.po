@@ -14,6 +14,70 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: src/commands/airplane-mode.ts
+msgid "Airplane Mode"
+msgstr "Vliegtuigstand"
+
+#: src/commands/airplane-mode.ts
+msgid "flight mode;aeroplane;offline;wireless;radio;"
+msgstr "vliegtuigstand;vliegtuigmodus;offline;draadloos;radio;"
+
+#: src/commands/airplane-mode.ts
+msgid "Airplane mode on"
+msgstr "Vliegtuigstand aan"
+
+#: src/commands/airplane-mode.ts
+msgid "Airplane mode off"
+msgstr "Vliegtuigstand uit"
+
+#: src/commands/airplane-mode.ts
+msgid "Could not turn on airplane mode"
+msgstr "Vliegtuigstand aanzetten is niet gelukt"
+
+#: src/commands/airplane-mode.ts
+msgid "Could not turn off airplane mode"
+msgstr "Vliegtuigstand uitzetten is niet gelukt"
+
+#: src/commands/airplane-mode.ts
+msgid "Turned on by a hardware switch"
+msgstr "Aangezet met een hardwareschakelaar"
+
+#: src/commands/airplane-mode.ts
+msgid "Airplane mode is turned on by a hardware switch"
+msgstr "Vliegtuigstand is aangezet met een hardwareschakelaar"
+
+#: src/commands/bluetooth.ts
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+#: src/commands/bluetooth.ts
+msgid "wireless;headphones;headset;"
+msgstr "draadloos;koptelefoon;headset;"
+
+#: src/commands/bluetooth.ts
+msgid "Bluetooth on"
+msgstr "Bluetooth aan"
+
+#: src/commands/bluetooth.ts
+msgid "Bluetooth off"
+msgstr "Bluetooth uit"
+
+#: src/commands/bluetooth.ts
+msgid "Could not turn on Bluetooth"
+msgstr "Bluetooth aanzetten is niet gelukt"
+
+#: src/commands/bluetooth.ts
+msgid "Could not turn off Bluetooth"
+msgstr "Bluetooth uitzetten is niet gelukt"
+
+#: src/commands/bluetooth.ts src/commands/wifi.ts
+msgid "Turned off by a hardware switch"
+msgstr "Uitgezet met een hardwareschakelaar"
+
+#: src/commands/bluetooth.ts
+msgid "Bluetooth is turned off by a hardware switch"
+msgstr "Bluetooth is uitgezet met een hardwareschakelaar"
+
 #: src/commands/caffeine.ts
 msgid "Caffeine is turned on"
 msgstr "Cafeïne staat aan"
@@ -81,10 +145,6 @@ msgstr "Wi-Fi aanzetten is niet gelukt"
 #: src/commands/wifi.ts
 msgid "Could not turn off Wi-Fi"
 msgstr "Wi-Fi uitzetten is niet gelukt"
-
-#: src/commands/wifi.ts
-msgid "Turned off by a hardware switch"
-msgstr "Uitgezet met een hardwareschakelaar"
 
 #: src/commands/wifi.ts
 msgid "Wi-Fi is turned off by a hardware switch"

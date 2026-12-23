@@ -8,6 +8,8 @@ import type Gio from 'gi://Gio';
 
 import { ClashLog } from './clash-log.js';
 import { EmptyStateList } from './empty-state-list.js';
+import { AirplaneMode } from './commands/airplane-mode.js';
+import { Bluetooth } from './commands/bluetooth.js';
 import { Caffeine } from './commands/caffeine.js';
 import type { CommandModule } from './commands/command.js';
 import { DarkStyle } from './commands/dark-style.js';
@@ -23,6 +25,7 @@ import { UndoList } from './lib/undo.js';
 import { showOsd } from './osd.js';
 import { PasteBack } from './paste-back.js';
 import { Popup } from './popup.js';
+import { Rfkill } from './rfkill.js';
 import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
 import { CommandSource } from './sources/commands.js';
@@ -107,8 +110,21 @@ export default class KompasExtension extends Extension {
         const preferences = new Preferences(() => {
             this.openPreferences();
         });
+        // NOTE: docs/architecture.md section 10.5: registered before the commands that share
+        // it, so it goes after them.
+        const rfkill = new Rfkill();
+        this.#undo.add('rfkill', () => {
+            rfkill.destroy();
+        });
         const commands = new CommandSource(
-            [new DarkStyle(), new Caffeine(this.uuid), new Wifi(), preferences],
+            [
+                new DarkStyle(),
+                new Caffeine(this.uuid),
+                new Wifi(),
+                new Bluetooth(rfkill),
+                new AirplaneMode(rfkill),
+                preferences,
+            ],
             (module, action) => {
                 reports.follow(module, action);
             },
