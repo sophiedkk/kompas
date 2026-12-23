@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+    isProviderResultId,
+    providerPart,
+    providerResultId,
+    windowResultId,
+} from '../src/lib/result-id.js';
+
+describe('providerResultId', () => {
+    it('joins the desktop id and the result id after the prefix', () => {
+        expect(providerResultId('org.invented.Notes.desktop', 'note-7')).toBe(
+            'provider:org.invented.Notes.desktop:note-7',
+        );
+    });
+
+    it('keeps colons in the result id', () => {
+        expect(providerResultId('org.invented.Calc.desktop', 'a:b:c')).toBe(
+            'provider:org.invented.Calc.desktop:a:b:c',
+        );
+    });
+});
+
+describe('windowResultId', () => {
+    it('writes the window id in decimal after the prefix', () => {
+        expect(windowResultId(42)).toBe('window:42');
+    });
+});
+
+describe('isProviderResultId', () => {
+    it('recognises a provider id', () => {
+        expect(isProviderResultId('provider:org.invented.Notes.desktop:note-7')).toBe(true);
+    });
+
+    it('rejects window and app ids', () => {
+        expect(isProviderResultId('window:42')).toBe(false);
+        expect(isProviderResultId('org.invented.Notes.desktop')).toBe(false);
+    });
+});
+
+describe('providerPart', () => {
+    it('cuts the result id at the first colon after the desktop id', () => {
+        expect(providerPart('provider:org.invented.Calc.desktop:12+30')).toBe(
+            'provider:org.invented.Calc.desktop',
+        );
+    });
+
+    it('cuts a result id that holds colons', () => {
+        expect(providerPart(providerResultId('org.invented.Calc.desktop', 'a:b:c'))).toBe(
+            'provider:org.invented.Calc.desktop',
+        );
+    });
+
+    it('returns an id without a result id whole', () => {
+        expect(providerPart('provider:org.invented.Calc.desktop')).toBe(
+            'provider:org.invented.Calc.desktop',
+        );
+    });
+
+    it('returns null for an id that is no provider id', () => {
+        expect(providerPart('window:42')).toBeNull();
+    });
+});
