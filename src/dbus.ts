@@ -5,8 +5,13 @@ import GLib from 'gi://GLib';
 // (g-default-timeout); Kompas gives up after 5 s. Our own design.
 const CALL_TIMEOUT_MS = 5000;
 
+/** The message bus a call or a proxy goes to. */
+export type Bus = 'session' | 'system';
+
 /** What one D-Bus method call needs; `flags` defaults to `NONE`. */
 export interface DBusCallOptions {
+    /** Defaults to the session bus. */
+    readonly bus?: Bus;
     readonly name: string;
     readonly path: string;
     readonly interfaceName: string;
@@ -21,14 +26,14 @@ export interface DBusCallOptions {
 }
 
 /**
- * A method call on the session bus as a promise, shared by the shell and the preferences
+ * A method call on a message bus as a promise, shared by the shell and the preferences
  * process, so it connects no signals. A failure rejects with the `GLib.Error`.
  */
 export function dbusCall(options: DBusCallOptions): Promise<GLib.Variant> {
     // NOTE: g_dbus_connection_call and g_dbus_connection_call_finish
     // (https://docs.gtk.org/gio/method.DBusConnection.call.html): the reply type makes GDBus
     // reject a reply of another type, and call_finish throws the call's error.
-    const connection = Gio.DBus.session;
+    const connection = options.bus === 'system' ? Gio.DBus.system : Gio.DBus.session;
     return new Promise((resolve, reject) => {
         connection.call(
             options.name,

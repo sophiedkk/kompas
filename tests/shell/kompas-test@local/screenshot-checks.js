@@ -10,6 +10,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as OsdWindow from 'resource:///org/gnome/shell/ui/osdWindow.js';
 
 import { CAFFEINE_ID, runCaffeine, withSessionManager } from './caffeine-checks.js';
+import { WIFI_ICON, WIFI_ID, runWifi, withNetworkManager } from './wifi-checks.js';
 
 import {
     ALPHA_TITLE,
@@ -288,6 +289,42 @@ async function caffeineScreenshots() {
     }
 }
 
+// Section 10.1: the selected Wi-Fi row on, off and blocked in the dark style, blocked in the light
+// style, and the OSD that names the hardware switch.
+async function wifiScreenshots() {
+    const shoot = (badge, name) =>
+        withOpenPopup(async (target) => {
+            await searchFor(target, 'wi-fi', WIFI_ID);
+            await withKeyboard((keyboard) => selectResult(keyboard, target, WIFI_ID));
+            await waitFor(`the badge to show ${badge}`, () => childNamed(rowFor(target, WIFI_ID), 'kompas-row-badge')?.text === badge);
+            const box = findActor('kompas-box');
+            await waitFor('the popup to be laid out', () => box.has_allocation());
+            await saveScreenshot(box, name);
+        });
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(() =>
+            withNetworkManager({}, async (fake) => {
+                await setColorScheme('prefer-dark');
+                await shoot('On', 'wifi-on-dark');
+                fake.change('WirelessEnabled', false);
+                await shoot('Off', 'wifi-off-dark');
+                fake.change('WirelessHardwareEnabled', false);
+                await shoot('Blocked', 'wifi-blocked-dark');
+                await withOsd('Wi-Fi is turned off by a hardware switch', WIFI_ICON, runWifi);
+                const osd = Main.layoutManager.uiGroup.get_children().find((actor) => actor instanceof OsdWindow.OsdWindow && actor.visible);
+                await waitFor('the OSD to be laid out', () => osd.get_first_child().has_allocation() && osd.opacity === 255);
+                await saveScreenshot(osd.get_first_child(), 'wifi-blocked-osd');
+                await setColorScheme('prefer-light');
+                await shoot('Blocked', 'wifi-blocked-light');
+            }),
+        );
+    } finally {
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Section 10.3: the web row below the results, and alone below "No results" for a long query,
 // in the dark and the light style.
 async function webScreenshots() {
@@ -324,6 +361,7 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['actions-button-screenshots', actionsButtonScreenshots],
           ['preferences-screenshot', preferencesScreenshot],
           ['caffeine-screenshots', caffeineScreenshots],
+          ['wifi-screenshots', wifiScreenshots],
           ['web-screenshots', webScreenshots],
       ]
     : [];

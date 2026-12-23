@@ -10,8 +10,11 @@ export type ProviderAction = 'open' | 'show-in-files' | 'copy-path' | 'paste' | 
 /** The actions of a command that switches: explicit, never a toggle (docs/architecture.md section 10.1). */
 export type SwitchAction = 'turn-on' | 'turn-off';
 
-/** The actions of a command result; a command without a state only offers `open`. */
-export type CommandAction = 'open' | SwitchAction;
+/**
+ * The actions of a command result; a command without a state only offers `open`, and one that
+ * a hardware switch blocks only `show-block`, which says which switch.
+ */
+export type CommandAction = 'open' | 'show-block' | SwitchAction;
 
 /** The one action of the web search row, which its own name keeps out of the history. */
 export type WebAction = 'search-web';
@@ -20,10 +23,11 @@ export type WebAction = 'search-web';
 export type ActionId = AppAction | WindowAction | ProviderAction | CommandAction | WebAction;
 
 /**
- * What a command is now: a switch that is `on` or `off`, or `none` for a command that only
- * acts and has no state to show. A command that is not to be listed has no state at all.
+ * What a command is now: a switch that is `on` or `off`, `blocked` when a hardware switch
+ * holds it, or `none` for a command that only acts and has no state to show. A command that is
+ * not to be listed has no state at all.
  */
-export type CommandState = 'on' | 'off' | 'none';
+export type CommandState = 'on' | 'off' | 'blocked' | 'none';
 
 interface AppFacts {
     readonly kind: 'app';
@@ -77,6 +81,8 @@ function commandActions(facts: CommandFacts): readonly CommandAction[] {
             return ['turn-off'];
         case 'off':
             return ['turn-on'];
+        case 'blocked':
+            return ['show-block'];
         case 'none':
             return ['open'];
     }
@@ -86,8 +92,8 @@ function commandActions(facts: CommandFacts): readonly CommandAction[] {
  * The actions of a result, the default first. An app offers Quit only while it runs, as the
  * dash's menu shows it, and a window offers Close only when it can be closed. A command that
  * switches offers the one action that leads away from its state, so a state that changes while
- * the list is open cannot turn the choice around; one without a state offers `open`
- * (docs/architecture.md section 10.1).
+ * the list is open cannot turn the choice around; one without a state offers `open`, and a
+ * blocked one `show-block` (docs/architecture.md section 10.1).
  */
 export function actionsFor(facts: AppFacts): readonly AppAction[];
 export function actionsFor(facts: WindowFacts): readonly WindowAction[];
@@ -122,8 +128,8 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
 
 /**
  * True when running `action` counts as a pick for the history (docs/architecture.md section
- * 8.2). Quit and Close end the thing you picked, so they do not raise it, and a web search
- * is never recorded.
+ * 8.2). Quit and Close end the thing you picked, and a blocked command does nothing, so none
+ * of them raises it. A web search is never recorded.
  */
 // eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
@@ -131,6 +137,7 @@ export function recordsPick(action: ActionId): boolean {
         case 'quit':
         case 'close':
         case 'search-web':
+        case 'show-block':
             return false;
         case 'open':
         case 'new-window':

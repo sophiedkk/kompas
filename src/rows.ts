@@ -169,9 +169,15 @@ function describeRow(row: St.Widget, labels: readonly St.Label[]): void {
     }
 }
 
+/**
+ * The label of an action in the action list. A blocked command's label comes from its result,
+ * and its second line shows the same one (docs/architecture.md section 10.1).
+ */
 // eslint-disable-next-line complexity -- one case per action, each with its own label
-function actionLabel(action: ActionId): string {
+function actionLabel(action: ActionId, blockLabel = ''): string {
     switch (action) {
+        case 'show-block':
+            return blockLabel;
         case 'open':
         case 'search-web':
             return _('Open');
@@ -331,9 +337,9 @@ export function makeActionHeader(item: ResultItem, rtl: boolean): St.Button {
 }
 
 /** An action row; the caller connects its `clicked` signal. */
-export function makeActionRow(action: ActionId): St.Button {
+export function makeActionRow(action: ActionId, item: ResultItem): St.Button {
     const label = new St.Label({
-        text: actionLabel(action),
+        text: actionLabel(action, item.blockLabel),
         name: 'kompas-action-label',
         style_class: 'kompas-action-label',
         x_expand: true,

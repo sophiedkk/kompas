@@ -46,8 +46,8 @@ export class DarkStyle implements CommandModule {
     }
 
     run(action: CommandAction): void {
-        // A command with a state never offers `open`.
-        if (action === 'open') return;
+        // A command with a state offers no other action, and nothing blocks a setting.
+        if (action !== 'turn-on' && action !== 'turn-off') return;
         const written = writeColorScheme(
             {
                 isWritable: (key) => this.#settings.is_writable(key),

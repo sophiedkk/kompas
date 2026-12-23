@@ -131,8 +131,8 @@ export class Caffeine implements CommandModule {
     }
 
     run(action: CommandAction): void {
-        // A command with a state never offers `open`.
-        if (action === 'open') return;
+        // A command with a state offers no other action, and nothing blocks an inhibitor.
+        if (action !== 'turn-on' && action !== 'turn-off') return;
         this.#inhibitor.set(action === 'turn-on');
     }
 

@@ -305,7 +305,7 @@ export class Popup {
         this.#actionItem = item;
         this.#view.showActions(
             this.#makeActionHeader(item),
-            item.actions.map((action, row) => this.#makeActionRow(action, row)),
+            item.actions.map((action, row) => this.#makeActionRow(item, action, row)),
         );
         this.#showStatus();
         this.#view.select(moveSelection(-1, 1, this.#view.count));
@@ -370,8 +370,8 @@ export class Popup {
         return header;
     }
 
-    #makeActionRow(action: ActionId, index: number): St.Button {
-        const row = makeActionRow(action);
+    #makeActionRow(item: ResultItem, action: ActionId, index: number): St.Button {
+        const row = makeActionRow(action, item);
         this.#signals.connectToOwned(row, 'clicked', () => {
             this.#runAction(index);
         });

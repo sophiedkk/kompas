@@ -142,6 +142,31 @@ describe('SwitchReports', () => {
         expect(host.active).toBe(0);
     });
 
+    it('names the hardware switch at once for a blocked command', () => {
+        const { host, shown, target, reports } = setUp();
+        const blocked = { ...target, block: { label: 'Invented', message: 'Invented blocked' } };
+        reports.follow(blocked, 'show-block');
+        expect(shown).toEqual(['Invented blocked']);
+        expect(host.active).toBe(0);
+    });
+
+    it('says nothing for a blocked action of a command without block texts', () => {
+        const { host, shown, target, reports } = setUp();
+        reports.follow(target, 'show-block');
+        expect(shown).toEqual([]);
+        expect(host.active).toBe(0);
+    });
+
+    it('drops the wait of an earlier switch once the blocked message shows', async () => {
+        const { host, shown, target, reports } = setUp();
+        const block = { label: 'Invented', message: 'Invented blocked' };
+        const blockable = Object.assign(target, { block });
+        reports.follow(blockable, 'turn-on');
+        reports.follow(blockable, 'show-block');
+        await host.advance(2000);
+        expect(shown).toEqual(['Invented blocked']);
+    });
+
     it('removes its timers and says nothing on destroy()', async () => {
         const { host, shown, target, reports } = setUp();
         reports.follow(target, 'turn-on');

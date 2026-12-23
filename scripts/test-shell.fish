@@ -122,7 +122,19 @@ function disable_host_providers
     gsettings set org.gnome.desktop.search-providers disabled "[$list]"
 end
 
+# NOTE: g_dbus_address_get_for_bus_sync (gio/gdbusaddress.c, GLib tag 2.90.2) takes the system
+# bus from this variable, so the shell, and the services the bus activates, never reach the
+# host's NetworkManager or BlueZ (docs/architecture.md section 10.5).
+function use_throwaway_system_bus
+    test -n "$DBUS_SESSION_BUS_ADDRESS"; or return 1
+    set -gx DBUS_SYSTEM_BUS_ADDRESS $DBUS_SESSION_BUS_ADDRESS
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.UpdateActivationEnvironment \
+        "{'DBUS_SYSTEM_BUS_ADDRESS': '$DBUS_SYSTEM_BUS_ADDRESS'}" >/dev/null
+end
+
 function run_inner --argument-names tree
+    use_throwaway_system_bus; or return 1
     scan_host_providers
     install_into_tree $tree; or return 1
     # Kompas comes first, so disabling it re-enables the test extension afterwards.
