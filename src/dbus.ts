@@ -14,7 +14,10 @@ export interface DBusCallOptions {
     readonly parameters: GLib.Variant | null;
     readonly replyType: string;
     readonly flags?: Gio.DBusCallFlags;
-    readonly cancellable: Gio.Cancellable;
+    /** Null for a call that must not be cancelled, because cancelling drops its reply. */
+    readonly cancellable: Gio.Cancellable | null;
+    /** Defaults to 5 s; `GLib.MAXINT32` waits for the reply without a limit. */
+    readonly timeoutMs?: number;
 }
 
 /**
@@ -35,7 +38,7 @@ export function dbusCall(options: DBusCallOptions): Promise<GLib.Variant> {
             options.parameters,
             new GLib.VariantType(options.replyType),
             options.flags ?? Gio.DBusCallFlags.NONE,
-            CALL_TIMEOUT_MS,
+            options.timeoutMs ?? CALL_TIMEOUT_MS,
             options.cancellable,
             (_source, result) => {
                 try {
@@ -51,4 +54,16 @@ export function dbusCall(options: DBusCallOptions): Promise<GLib.Variant> {
             },
         );
     });
+}
+
+/**
+ * A D-Bus error as Kompas may log it: its D-Bus error name, or the GLib domain and code. Never
+ * the message, which a service may build from typed text (docs/architecture.md section 4.6).
+ */
+export function dbusErrorName(error: unknown): string {
+    if (!(error instanceof GLib.Error)) return 'unknown error';
+    return (
+        Gio.DBusError.get_remote_error(error) ??
+        `${GLib.quark_to_string(error.domain)} ${String(error.code)}`
+    );
 }

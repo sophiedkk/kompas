@@ -14,6 +14,34 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: src/commands/caffeine.ts
+msgid "Caffeine is turned on"
+msgstr "Cafeïne staat aan"
+
+#: src/commands/caffeine.ts
+msgid "Caffeine"
+msgstr "Cafeïne"
+
+#: src/commands/caffeine.ts
+msgid "keep awake;screen;sleep;idle;"
+msgstr "wakker houden;scherm;slapen;slaapstand;inactief;koffie;"
+
+#: src/commands/caffeine.ts
+msgid "Caffeine on"
+msgstr "Cafeïne aan"
+
+#: src/commands/caffeine.ts
+msgid "Caffeine off"
+msgstr "Cafeïne uit"
+
+#: src/commands/caffeine.ts
+msgid "Could not turn on Caffeine"
+msgstr "Cafeïne aanzetten is niet gelukt"
+
+#: src/commands/caffeine.ts
+msgid "Could not turn off Caffeine"
+msgstr "Cafeïne uitzetten is niet gelukt"
+
 #: src/commands/dark-style.ts
 msgid "Dark Style"
 msgstr "Donkere modus"

@@ -19,6 +19,7 @@ export class Preferences implements CommandModule {
         ...splitKeywords(ENGLISH_KEYWORDS),
     ];
     readonly icon = new Gio.ThemedIcon({ name: ICON_NAME });
+    readonly texts = null;
     readonly #openPreferences: () => void;
 
     constructor(openPreferences: () => void) {

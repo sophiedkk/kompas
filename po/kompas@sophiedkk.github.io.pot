@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 16:30+0100\n"
+"POT-Creation-Date: 2026-12-23 16:38+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,34 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+#: src/commands/caffeine.ts
+msgid "Caffeine is turned on"
+msgstr ""
+
+#: src/commands/caffeine.ts
+msgid "Caffeine"
+msgstr ""
+
+#: src/commands/caffeine.ts
+msgid "keep awake;screen;sleep;idle;"
+msgstr ""
+
+#: src/commands/caffeine.ts
+msgid "Caffeine on"
+msgstr ""
+
+#: src/commands/caffeine.ts
+msgid "Caffeine off"
+msgstr ""
+
+#: src/commands/caffeine.ts
+msgid "Could not turn on Caffeine"
+msgstr ""
+
+#: src/commands/caffeine.ts
+msgid "Could not turn off Caffeine"
+msgstr ""
 
 #: src/commands/dark-style.ts
 msgid "Dark Style"

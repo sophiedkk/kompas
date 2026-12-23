@@ -8,6 +8,8 @@ import type Gio from 'gi://Gio';
 
 import { ClashLog } from './clash-log.js';
 import { EmptyStateList } from './empty-state-list.js';
+import { Caffeine } from './commands/caffeine.js';
+import type { CommandModule } from './commands/command.js';
 import { DarkStyle } from './commands/dark-style.js';
 import { Preferences } from './commands/preferences.js';
 import { GioHistoryFile } from './history-file.js';
@@ -15,7 +17,9 @@ import { HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
 import { LIST_ROWS_KEY, MAX_RESULTS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { popupSize } from './lib/size.js';
+import { SwitchReports } from './lib/switch-report.js';
 import { UndoList } from './lib/undo.js';
+import { showOsd } from './osd.js';
 import { PasteBack } from './paste-back.js';
 import { Popup } from './popup.js';
 import { AppSource } from './sources/apps.js';
@@ -23,6 +27,7 @@ import { CombinedSource } from './sources/combined.js';
 import { CommandSource } from './sources/commands.js';
 import { ProviderSource } from './sources/providers.js';
 import { WindowSource } from './sources/windows.js';
+import { glibWaitHost } from './wait-host.js';
 
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
@@ -50,14 +55,7 @@ export default class KompasExtension extends Extension {
         undo.add('apps', () => {
             apps.destroy();
         });
-        // NOTE: docs/architecture.md section 6.4: commands come after the apps, so an app wins a tie.
-        const preferences = new Preferences(() => {
-            this.openPreferences();
-        });
-        const commands = new CommandSource([new DarkStyle(), preferences]);
-        undo.add('commands', () => {
-            commands.destroy();
-        });
+        const commands = this.#addCommands();
         const providers = new ProviderSource();
         undo.add('providers', () => {
             providers.destroy();
@@ -70,6 +68,7 @@ export default class KompasExtension extends Extension {
         });
         const windows = new WindowSource();
         const emptyState = new EmptyStateList(settings, history);
+        // NOTE: docs/architecture.md section 6.4: commands come after the apps, so an app wins a tie.
         const popup = new Popup(
             new CombinedSource({
                 sources: [apps, commands, windows, providers],
@@ -90,6 +89,32 @@ export default class KompasExtension extends Extension {
         undo.add('clash log', () => {
             clashes.destroy();
         });
+    }
+
+    #addCommands(): CommandSource {
+        const reports = new SwitchReports<CommandModule>(
+            glibWaitHost('command OSD'),
+            (module, text) => {
+                if (module.icon !== null) showOsd(module.icon, text);
+            },
+        );
+        const preferences = new Preferences(() => {
+            this.openPreferences();
+        });
+        const commands = new CommandSource(
+            [new DarkStyle(), new Caffeine(this.uuid), preferences],
+            (module, action) => {
+                reports.follow(module, action);
+            },
+        );
+        this.#undo.add('commands', () => {
+            commands.destroy();
+        });
+        // Added last, so it goes first and no wait reads a destroyed module.
+        this.#undo.add('command OSD', () => {
+            reports.destroy();
+        });
+        return commands;
     }
 
     #openHistory(): HistoryStore {
