@@ -34,7 +34,7 @@ const SHELL_SCHEMA = 'org.gnome.shell';
 const FAVOURITES_KEY = 'favorite-apps';
 const UNKNOWN_APP_ID = 'kompas-unknown-app.desktop';
 
-function historyEntries() {
+export function historyEntries() {
     if (!GLib.file_test(HISTORY_PATH, GLib.FileTest.EXISTS)) return [];
     const [, bytes] = GLib.file_get_contents(HISTORY_PATH);
     return JSON.parse(new TextDecoder().decode(bytes)).entries;

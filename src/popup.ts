@@ -15,10 +15,10 @@ import { RowList } from './row-list.js';
 import { contained, loggableId } from './lib/contain.js';
 import { error, logLine } from './lib/log.js';
 import type { PopupSize } from './lib/size.js';
-import { type ProviderProgress, SETTLED, searching, showsNoResults } from './lib/search-status.js';
-import { keepSelection, moveSelection, unchangedPrefix } from './lib/selection.js';
+import { searching, showsNoResults } from './lib/search-status.js';
+import { moveSelection, selectionIn, unchangedPrefix } from './lib/selection.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
-import type { Engine, ResultItem, SearchResults } from './result.js';
+import { type Engine, NOTHING_FOUND, type ResultItem, type SearchResults } from './result.js';
 import {
     descriptionLabels,
     descriptionOpacity,
@@ -52,8 +52,7 @@ export class Popup {
     // from uiGroup's destroy at shell exit and again from disable().
     #destroyed = false;
     #grab: Clutter.Grab | null = null;
-    #items: readonly ResultItem[] = [];
-    #progress: ProviderProgress = SETTLED;
+    #found: SearchResults = NOTHING_FOUND;
     // The result whose action list is shown, or null while the results are shown.
     #actionItem: ResultItem | null = null;
     #session: PasteSession | null = null;
@@ -115,12 +114,12 @@ export class Popup {
     }
 
     get resultIds(): readonly string[] {
-        return this.#items.map((item) => item.id);
+        return this.#found.items.map((item) => item.id);
     }
 
     /** True while a provider asked for the current query has not answered (section 8.1). */
     get searching(): boolean {
-        return searching(this.#progress);
+        return searching(this.#found.progress);
     }
 
     open(): void {
@@ -217,7 +216,7 @@ export class Popup {
         this.#entry.destroy();
         Main.layoutManager.removeChrome(this.#root);
         this.#root.destroy();
-        this.#items = [];
+        this.#found = NOTHING_FOUND;
         this.#view.forget();
     }
 
@@ -256,13 +255,12 @@ export class Popup {
     #search(): void {
         this.#cancelDeferred();
         this.#actionItem = null;
-        const { items, progress } = this.#source.search(this.#entry.text, (update) => {
+        this.#found = this.#source.search(this.#entry.text, (update) => {
             this.#update(update);
         });
-        this.#progress = progress;
-        this.#render(items);
+        this.#render();
         this.#view.scrollPosition = 0;
-        this.#view.select(moveSelection(-1, 1, this.#view.count));
+        this.#view.select(selectionIn(null, this.#found));
     }
 
     // NOTE: docs/architecture.md section 8.1: _updateSearchProgress in js/ui/search.js (tag
@@ -270,39 +268,31 @@ export class Popup {
     #showStatus(): void {
         this.#noResults.visible =
             this.#mode === 'results' &&
-            showsNoResults(this.#entry.text, this.#items.length, this.#progress);
+            showsNoResults(this.#entry.text, this.#found.matched, this.#found.progress);
     }
 
     // NOTE: docs/architecture.md section 8.1: late results keep the selected result and the
     // scroll position, so a row does not move away under the keyboard. The action list keeps
     // its rows, and the results show the late ones when it closes.
-    #update({ items, progress }: SearchResults): void {
+    #update(found: SearchResults): void {
         if (this.#state !== 'open') return;
-        this.#progress = progress;
-        if (this.#mode === 'actions') {
-            this.#items = items;
-            return;
-        }
-        const selectedId = this.#items[this.#view.selected]?.id ?? null;
+        const previous = this.#found.items;
+        const selectedId = previous[this.#view.selected]?.id ?? null;
+        this.#found = found;
+        if (this.#mode === 'actions') return;
         const scrolled = this.#view.scrollPosition;
-        this.#renderFrom(items, unchangedPrefix(this.#items, items));
+        this.#renderFrom(unchangedPrefix(previous, found.items));
         this.#view.scrollPosition = scrolled;
-        this.#view.select(
-            keepSelection(
-                selectedId,
-                items.map((item) => item.id),
-            ),
-        );
+        this.#view.select(selectionIn(selectedId, found));
     }
 
-    #render(items: readonly ResultItem[]): void {
+    #render(): void {
         this.#view.clear();
-        this.#renderFrom(items, 0);
+        this.#renderFrom(0);
     }
 
-    #renderFrom(items: readonly ResultItem[], keep: number): void {
-        this.#view.renderFrom(items, keep, (item, index) => this.#makeRow(item, index));
-        this.#items = items;
+    #renderFrom(keep: number): void {
+        this.#view.renderFrom(this.#found.items, keep, (item, index) => this.#makeRow(item, index));
         this.#showStatus();
     }
 
@@ -310,7 +300,7 @@ export class Popup {
     // under a header row for the result. No specification governs this: our own design.
     // The action item is set before the rows change, and with it the mode; the rows hold no key focus (section 4.4).
     #showActions(index: number): void {
-        const item = this.#items[index];
+        const item = this.#found.items[index];
         if (item === undefined) return;
         this.#actionItem = item;
         this.#view.showActions(
@@ -324,13 +314,8 @@ export class Popup {
     #showResults(): void {
         const id = this.#actionItem?.id ?? null;
         this.#actionItem = null;
-        this.#render(this.#items);
-        this.#view.select(
-            keepSelection(
-                id,
-                this.#items.map((item) => item.id),
-            ),
-        );
+        this.#render();
+        this.#view.select(selectionIn(id, this.#found));
     }
 
     // NOTE: docs/architecture.md section 4.4: the widget that emitted `clicked` is destroyed when
@@ -347,7 +332,7 @@ export class Popup {
 
     #deferShowActions(item: ResultItem): void {
         this.#defer('showing actions', () => {
-            const index = this.#items.indexOf(item);
+            const index = this.#found.items.indexOf(item);
             const dropped = droppedSecondaryClick(this.#mode, index);
             if (dropped !== null) console.log(logLine(`secondary click dropped: ${dropped}`));
             else this.#showActions(index);
@@ -404,7 +389,7 @@ export class Popup {
     }
 
     #activate(index: number, ctrl: boolean): void {
-        const item = this.#items[index];
+        const item = this.#found.items[index];
         if (item === undefined) return;
         const action = chosenAction(item.actions, ctrl);
         if (action !== null) this.#run(item, action);

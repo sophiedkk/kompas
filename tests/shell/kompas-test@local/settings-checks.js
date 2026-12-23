@@ -20,6 +20,7 @@ import {
     rowFor,
     searchFor,
     selectedRow,
+    WEB_ID,
     setFixtureState,
     settings,
     waitFor,
@@ -59,7 +60,8 @@ async function textScaling() {
 function localResults() {
     return withOpenPopup(async (target) => {
         await searchFor(target, LOCAL_QUERY, LOCAL_ID);
-        return target.resultIds.filter((id) => !id.startsWith('provider:'));
+        // Section 10.3: the web row is outside the cut.
+        return target.resultIds.filter((id) => !id.startsWith('provider:') && id !== WEB_ID);
     });
 }
 

@@ -27,6 +27,7 @@ import {
     searchFor,
     selectResult,
     selectedRow,
+    WEB_ID,
     sendButton,
     sendKey,
     setColorScheme,
@@ -116,8 +117,9 @@ async function buttonSelectedRow() {
         await searchAndSettle(target, 'app', COMMAND_ID);
         const single = target.resultIds.indexOf(COMMAND_ID);
         assert(single > 1 && target.resultIds.includes(APP_ID), `unexpected results: [${target.resultIds.join(', ')}]`);
-        const without = findActors('kompas-row').flatMap((row, index) => (buttonOf(row) === null ? [index] : []));
-        assert(without.join() === String(single), `rows [${without.join()}] have no button, expected only the command's ${single}`);
+        const without = findActors('kompas-row').flatMap((row, index) => (buttonOf(row) === null ? [target.resultIds[index]] : []));
+        assert(without.join() === [COMMAND_ID, WEB_ID].join(), `rows [${without.join()}] have no button, expected only the command's and the web row`);
+        assert(buttonOf(rowFor(target, WEB_ID)) === null, 'the web search row has an actions button');
         assert(shownButtons().join() === '0', `after a search, buttons show on rows [${shownButtons().join()}]`);
         await withKeyboard(async (keyboard) => {
             for (let row = 1; row <= single; row++) {

@@ -16,8 +16,11 @@ export type SwitchAction = 'turn-on' | 'turn-off';
  */
 export type CommandAction = 'open' | 'show-block' | SwitchAction;
 
+/** The one action of the web search row, which its own name keeps out of the history. */
+export type WebAction = 'search-web';
+
 /** An action any result offers, for code that handles every kind. */
-export type ActionId = AppAction | WindowAction | ProviderAction | CommandAction;
+export type ActionId = AppAction | WindowAction | ProviderAction | CommandAction | WebAction;
 
 /**
  * What a command is now: a switch that is `on` or `off`, `blocked` when a hardware switch
@@ -123,27 +126,28 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
     return actions.length > 1;
 }
 
-// A table, so a new action breaks the build until it says whether it is a pick.
-const RECORDS_PICK: Readonly<Record<ActionId, boolean>> = {
-    open: true,
-    'new-window': true,
-    switch: true,
-    'show-in-files': true,
-    'copy-path': true,
-    paste: true,
-    copy: true,
-    'turn-on': true,
-    'turn-off': true,
-    quit: false,
-    close: false,
-    'show-block': false,
-};
-
 /**
  * True when running `action` counts as a pick for the history (docs/architecture.md section
  * 8.2). Quit and Close end the thing you picked, and a blocked command does nothing, so none
- * of them raises it.
+ * of them raises it. A web search is never recorded.
  */
+// eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
-    return RECORDS_PICK[action];
+    switch (action) {
+        case 'quit':
+        case 'close':
+        case 'search-web':
+        case 'show-block':
+            return false;
+        case 'open':
+        case 'new-window':
+        case 'switch':
+        case 'show-in-files':
+        case 'copy-path':
+        case 'paste':
+        case 'copy':
+        case 'turn-on':
+        case 'turn-off':
+            return true;
+    }
 }

@@ -19,6 +19,7 @@ function kindIconName(kind: ResultKind): string | null {
         case 'app':
         case 'provider':
         case 'command':
+        case 'web':
             return null;
     }
 }
@@ -172,23 +173,35 @@ function describeRow(row: St.Widget, labels: readonly St.Label[]): void {
  * The label of an action in the action list. A blocked command's label comes from its result,
  * and its second line shows the same one (docs/architecture.md section 10.1).
  */
+// eslint-disable-next-line complexity -- one case per action, each with its own label
 export function actionLabel(action: ActionId, blockLabel = ''): string {
-    // A table, so a new action breaks the build until it has a label.
-    const labels: Readonly<Record<ActionId, string>> = {
-        open: _('Open'),
-        'new-window': _('New Window'),
-        quit: _('Quit'),
-        switch: _('Switch'),
-        close: _('Close'),
-        'show-in-files': _('Show in Files'),
-        'copy-path': _('Copy Path'),
-        paste: _('Paste'),
-        copy: _('Copy'),
-        'turn-on': _('Turn On'),
-        'turn-off': _('Turn Off'),
-        'show-block': blockLabel,
-    };
-    return labels[action];
+    switch (action) {
+        case 'show-block':
+            return blockLabel;
+        case 'open':
+        case 'search-web':
+            return _('Open');
+        case 'new-window':
+            return _('New Window');
+        case 'quit':
+            return _('Quit');
+        case 'switch':
+            return _('Switch');
+        case 'close':
+            return _('Close');
+        case 'show-in-files':
+            return _('Show in Files');
+        case 'copy-path':
+            return _('Copy Path');
+        case 'paste':
+            return _('Paste');
+        case 'copy':
+            return _('Copy');
+        case 'turn-on':
+            return _('Turn On');
+        case 'turn-off':
+            return _('Turn Off');
+    }
 }
 
 function rowContent(item: ResultItem): RowContent {

@@ -33,6 +33,7 @@ function install_into_tree --argument-names tree
     # The launch app's Exec line needs the tree's absolute path, so it is written here.
     write_desktop $tree/data/applications/kompas-launch-app.desktop 'Kompas Launch App' \
         "Exec=touch $tree/home/kompas-launched"
+    install_web_handler $tree; or return 1
     # The window app runs a Gtk 4 client from the tree; cairo rendering needs no GPU.
     # SingleMainWindow=false lets the shell open a new window of the running client.
     cp $root/tests/shell/kompas-test-window.js $tree/data/; or return 1
@@ -68,6 +69,21 @@ function install_into_tree --argument-names tree
     # data directory wins and the host's Nautilus never starts (docs/architecture.md section 6.3).
     write_desktop $tree/data/applications/$files_id 'Kompas Files' Exec=true
     write_provider $providers/kompas-files-provider.ini $files_id $files_object_path
+end
+
+# The invented app the web search opens (docs/architecture.md section 13.2). It adds each
+# argument it gets to a file in the throwaway home, and it is the default for http and https
+# before the shell starts, so no check can start a real browser. NoDisplay keeps it out of the
+# app results.
+function install_web_handler --argument-names tree
+    set -l handler $tree/data/kompas-web-handler.sh
+    printf '%s\n' '#!/bin/sh' "printf '%s\\n' \"\$@\" >>$tree/home/kompas-web-opened" >$handler
+    chmod +x $handler; or return 1
+    write_desktop $tree/data/applications/kompas-web-handler.desktop 'Kompas Web Handler' NoDisplay=true \
+        'MimeType=x-scheme-handler/http;x-scheme-handler/https;' "Exec=$handler %u"
+    mkdir -p $tree/config; or return 1
+    printf '%s\n' '[Default Applications]' x-scheme-handler/http=kompas-web-handler.desktop \
+        x-scheme-handler/https=kompas-web-handler.desktop >$tree/config/mimeapps.list
 end
 
 set -g files_id org.gnome.Nautilus.desktop

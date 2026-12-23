@@ -27,6 +27,7 @@ import { AppSource } from './sources/apps.js';
 import { CombinedSource } from './sources/combined.js';
 import { CommandSource } from './sources/commands.js';
 import { ProviderSource } from './sources/providers.js';
+import { WebSearchSource } from './sources/web-search.js';
 import { WindowSource } from './sources/windows.js';
 import { glibWaitHost } from './wait-host.js';
 
@@ -68,11 +69,15 @@ export default class KompasExtension extends Extension {
             paster.destroy();
         });
         const windows = new WindowSource();
+        const web = new WebSearchSource(settings);
+        undo.add('web search', () => {
+            web.destroy();
+        });
         const emptyState = new EmptyStateList(settings, history);
         // NOTE: docs/architecture.md section 6.4: commands come after the apps, so an app wins a tie.
         const popup = new Popup(
             new CombinedSource({
-                sources: [apps, commands, windows, providers],
+                sources: [apps, commands, windows, providers, web],
                 picks: history,
                 emptyState: () => emptyState.list(),
                 maxResults: () => settings.get_uint(MAX_RESULTS_KEY),

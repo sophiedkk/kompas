@@ -73,6 +73,10 @@ export class RowList {
                 : makeHeader(item.group);
         });
         added.forEach((row, offset) => {
+            const at = keep + offset;
+            const followsGroup =
+                items[at]?.group === null && (items[at - 1]?.group ?? null) !== null;
+            if (followsGroup) row.add_style_class_name('kompas-after-group');
             const header = headers[offset] ?? null;
             if (header) this.#list.add_child(header);
             this.#list.add_child(row);

@@ -1,9 +1,15 @@
 import type Gio from 'gi://Gio';
 
-import type { AppAction, CommandAction, ProviderAction, WindowAction } from './lib/actions.js';
+import type {
+    AppAction,
+    CommandAction,
+    ProviderAction,
+    WebAction,
+    WindowAction,
+} from './lib/actions.js';
 import type { TextRange } from './lib/match.js';
 import type { Placed } from './lib/merge.js';
-import type { ProviderProgress } from './lib/search-status.js';
+import { type ProviderProgress, SETTLED } from './lib/search-status.js';
 import type { ResultGroup } from './lib/selection.js';
 
 /** What an action may ask of the popup while it runs. */
@@ -13,7 +19,7 @@ export interface ActionContext {
 }
 
 /** What a result stands for; only a window row carries a kind icon (section 5.2). */
-export type ResultKind = 'app' | 'window' | 'provider' | 'command';
+export type ResultKind = 'app' | 'window' | 'provider' | 'command' | 'web';
 
 /** The actions each kind of result offers; a result of kind `K` takes only these. */
 interface ActionsByKind {
@@ -21,6 +27,7 @@ interface ActionsByKind {
     readonly window: WindowAction;
     readonly provider: ProviderAction;
     readonly command: CommandAction;
+    readonly web: WebAction;
 }
 
 /**
@@ -61,8 +68,13 @@ export interface ProviderGroup extends ResultGroup {
 /** The results listed for a query, and how far the search providers are with it. */
 export interface SearchResults {
     readonly items: readonly ResultItem[];
+    /** How many leading items are results of the query; the rest are only offered (section 10.3). */
+    readonly matched: number;
     readonly progress: ProviderProgress;
 }
+
+/** The results before any search. */
+export const NOTHING_FOUND: SearchResults = { items: [], matched: 0, progress: SETTLED };
 
 /** What a source knows now for its last query, and how far it is (section 6.4). */
 export interface Answer {
