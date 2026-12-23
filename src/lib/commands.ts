@@ -72,12 +72,12 @@ export function rankCommands<T extends CommandCandidate>(
 }
 
 /** The badge a command row shows at its end, or null for a command without a state. */
-export function badgeOf(state: CommandState): 'on' | 'off' | null {
+export function badgeOf(state: CommandState): 'on' | 'off' | 'blocked' | null {
     switch (state) {
         case 'on':
-            return 'on';
         case 'off':
-            return 'off';
+        case 'blocked':
+            return state;
         case 'none':
             return null;
     }

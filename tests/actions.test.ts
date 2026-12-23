@@ -143,6 +143,16 @@ describe('actionsFor a command', () => {
     });
 });
 
+describe('a blocked command', () => {
+    it('offers only the action that names the switch', () => {
+        expect(actionsFor({ kind: 'command', state: 'blocked' })).toEqual(['show-block']);
+    });
+
+    it('records no pick for it', () => {
+        expect(recordsPick('show-block')).toBe(false);
+    });
+});
+
 describe('recordsPick for a command', () => {
     it('records Turn on', () => {
         expect(recordsPick('turn-on')).toBe(true);

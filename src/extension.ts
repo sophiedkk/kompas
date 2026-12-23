@@ -12,6 +12,7 @@ import { Caffeine } from './commands/caffeine.js';
 import type { CommandModule } from './commands/command.js';
 import { DarkStyle } from './commands/dark-style.js';
 import { Preferences } from './commands/preferences.js';
+import { Wifi } from './commands/wifi.js';
 import { GioHistoryFile } from './history-file.js';
 import { HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
@@ -102,7 +103,7 @@ export default class KompasExtension extends Extension {
             this.openPreferences();
         });
         const commands = new CommandSource(
-            [new DarkStyle(), new Caffeine(this.uuid), preferences],
+            [new DarkStyle(), new Caffeine(this.uuid), new Wifi(), preferences],
             (module, action) => {
                 reports.follow(module, action);
             },

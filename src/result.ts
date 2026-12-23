@@ -42,6 +42,8 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     readonly group: ProviderGroup | null;
     /** The actions the result offers, the default first (docs/architecture.md section 7.1). */
     readonly actions: readonly ActionsByKind[K][];
+    /** The label of `show-block`, for a command that a hardware switch can block (section 10.1). */
+    readonly blockLabel?: string;
     activate(action: ActionsByKind[K], context: ActionContext): void;
 }
 

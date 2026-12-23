@@ -149,6 +149,10 @@ describe('badgeOf', () => {
         expect(badgeOf('off')).toBe('off');
     });
 
+    it('shows Blocked for a command that a switch holds', () => {
+        expect(badgeOf('blocked')).toBe('blocked');
+    });
+
     it('shows no badge for a command without a state', () => {
         expect(badgeOf('none')).toBeNull();
     });
@@ -161,6 +165,10 @@ describe('secondLineOf', () => {
 
     it('names Turn on for a command that is off', () => {
         expect(secondLineOf('off')).toBe('turn-on');
+    });
+
+    it('names the switch for a blocked command', () => {
+        expect(secondLineOf('blocked')).toBe('show-block');
     });
 
     it('names Open for a command without a state', () => {

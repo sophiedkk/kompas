@@ -15,17 +15,27 @@ export interface SwitchTexts {
     readonly couldNotTurnOff: string;
 }
 
+/** What a blocked command says instead of switching. */
+export interface BlockTexts {
+    /** The second line and the action list row, such as which switch holds it. */
+    readonly label: string;
+    /** The OSD sentence, which names the command. */
+    readonly message: string;
+}
+
 /** What a command tells about itself after a switch. */
 export interface Switched {
     readonly id: string;
     /** The texts, or null for a command that shows no OSD. */
     readonly texts: SwitchTexts | null;
+    /** Only a command that a hardware switch can block has these. */
+    readonly block?: BlockTexts;
     state(): CommandState | null;
 }
 
 /**
  * Says how a switch ended (docs/architecture.md section 10.1): once the command has the new
- * state, or once the time limit passed without it.
+ * state, or once the time limit passed without it. A blocked command is told of at once.
  */
 export class SwitchReports<T extends Switched> {
     readonly #waits: Waits;
@@ -42,11 +52,16 @@ export class SwitchReports<T extends Switched> {
     }
 
     follow(target: T, action: CommandAction): void {
-        const texts = target.texts;
-        if (texts === null || action === 'open') return;
-        const on = action === 'turn-on';
+        if (action === 'open') return;
         const turn = (this.#latest.get(target.id) ?? 0) + 1;
         this.#latest.set(target.id, turn);
+        if (action === 'show-block') {
+            if (target.block !== undefined) this.#show(target, target.block.message);
+            return;
+        }
+        const texts = target.texts;
+        if (texts === null) return;
+        const on = action === 'turn-on';
         this.#waits
             .until(() => target.state() === (on ? 'on' : 'off'), null)
             .then((met) => {

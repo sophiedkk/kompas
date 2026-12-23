@@ -25,6 +25,7 @@ import { providerChecks } from './provider-checks.js';
 import { screenshotChecks } from './screenshot-checks.js';
 import { settingsChecks } from './settings-checks.js';
 import { styleChecks } from './style-checks.js';
+import { systemBusThrowaway, wifiChecks } from './wifi-checks.js';
 import { windowChecks } from './window-checks.js';
 
 const CHECKS = [
@@ -42,6 +43,7 @@ const CHECKS = [
     ...pasteChecks,
     ...commandChecks,
     ...caffeineChecks,
+    ...wifiChecks,
     ...screenshotChecks,
 ];
 
@@ -52,6 +54,19 @@ function selectedChecks() {
     const selected = CHECKS.filter(([name]) => name === only);
     if (selected.length === 0) throw new Error(`KOMPAS_TEST_ONLY names no check: ${only}`);
     return selected;
+}
+
+// Runs before every other check, and alone when it fails: a check that switches Wi-Fi on the
+// host's system bus would switch the developer's own (docs/architecture.md section 10.5).
+async function systemBusIsSafe() {
+    try {
+        await systemBusThrowaway();
+        say('PASS system-bus-throwaway');
+        return true;
+    } catch (error) {
+        say(`FAIL system-bus-throwaway: ${describe(error)}`);
+        return false;
+    }
 }
 
 async function runChecks() {
@@ -68,6 +83,10 @@ async function runChecks() {
     Main.overview.hide();
     await waitFor('the overview to hide', () => !Main.overview.visible && !Main.overview.animationInProgress);
     await waitFor('Kompas to be active', () => kompas()?.state === ExtensionState.ACTIVE);
+    if (!(await systemBusIsSafe())) {
+        say('DONE');
+        return;
+    }
     await startTestProviders();
 
     for (const [name, check] of checks) {

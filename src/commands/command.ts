@@ -1,7 +1,9 @@
 import type Gio from 'gi://Gio';
 
 import type { CommandAction, CommandState } from '../lib/actions.js';
-import type { SwitchTexts } from '../lib/switch-report.js';
+import type { BlockTexts, SwitchTexts } from '../lib/switch-report.js';
+
+export type { BlockTexts };
 
 /**
  * A command that a `CommandSource` lists (docs/architecture.md section 10.1). Each command is
@@ -23,8 +25,10 @@ export interface CommandModule {
      * or null for no OSD (section 10.1). The OSD waits until `state()` follows.
      */
     readonly texts: SwitchTexts | null;
+    /** The texts of the `blocked` state, for a command that a hardware switch can block. */
+    readonly block?: BlockTexts;
     /**
-     * The state now: `on` or `off`, `none` for a command that only acts, or null when the
+     * The state now: `on`, `off` or `blocked`, `none` for a command that only acts, or null when the
      * command is not to be listed, such as a service that is missing (section 10.2).
      */
     state(): CommandState | null;

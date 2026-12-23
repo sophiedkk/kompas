@@ -10,8 +10,9 @@ import { matchRanges, type TextRange } from '../lib/match.js';
 import { commandResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
 import type { Answer, ResultItem, RowBadge, Source } from '../result.js';
+import { actionLabel } from '../rows.js';
 
-function secondLineText(action: CommandAction | null): string | null {
+function secondLineText(module: CommandModule, action: CommandAction | null): string | null {
     switch (action) {
         case 'open':
             return _('Open');
@@ -19,6 +20,8 @@ function secondLineText(action: CommandAction | null): string | null {
             return _('Turn on');
         case 'turn-off':
             return _('Turn off');
+        case 'show-block':
+            return actionLabel(action, module.block?.label);
         case null:
             return null;
     }
@@ -30,6 +33,8 @@ function badgeOfState(state: CommandState): RowBadge | null {
             return { text: _('On'), active: true };
         case 'off':
             return { text: _('Off'), active: false };
+        case 'blocked':
+            return { text: _('Blocked'), active: false };
         case null:
             return null;
     }
@@ -147,7 +152,8 @@ export class CommandSource implements Source {
             name: module.name,
             group: null,
             highlights,
-            description: secondLineText(secondLineOf(state)),
+            description: secondLineText(module, secondLineOf(state)),
+            ...(module.block === undefined ? {} : { blockLabel: module.block.label }),
             badge: badgeOfState(state),
             gicon: module.icon,
             actions: actionsFor({ kind: 'command', state }),

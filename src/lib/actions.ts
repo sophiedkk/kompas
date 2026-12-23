@@ -10,17 +10,21 @@ export type ProviderAction = 'open' | 'show-in-files' | 'copy-path' | 'paste' | 
 /** The actions of a command that switches: explicit, never a toggle (docs/architecture.md section 10.1). */
 export type SwitchAction = 'turn-on' | 'turn-off';
 
-/** The actions of a command result; a command without a state only offers `open`. */
-export type CommandAction = 'open' | SwitchAction;
+/**
+ * The actions of a command result; a command without a state only offers `open`, and one that
+ * a hardware switch blocks only `show-block`, which says which switch.
+ */
+export type CommandAction = 'open' | 'show-block' | SwitchAction;
 
 /** An action any result offers, for code that handles every kind. */
 export type ActionId = AppAction | WindowAction | ProviderAction | CommandAction;
 
 /**
- * What a command is now: a switch that is `on` or `off`, or `none` for a command that only
- * acts and has no state to show. A command that is not to be listed has no state at all.
+ * What a command is now: a switch that is `on` or `off`, `blocked` when a hardware switch
+ * holds it, or `none` for a command that only acts and has no state to show. A command that is
+ * not to be listed has no state at all.
  */
-export type CommandState = 'on' | 'off' | 'none';
+export type CommandState = 'on' | 'off' | 'blocked' | 'none';
 
 interface AppFacts {
     readonly kind: 'app';
@@ -74,6 +78,8 @@ function commandActions(facts: CommandFacts): readonly CommandAction[] {
             return ['turn-off'];
         case 'off':
             return ['turn-on'];
+        case 'blocked':
+            return ['show-block'];
         case 'none':
             return ['open'];
     }
@@ -83,8 +89,8 @@ function commandActions(facts: CommandFacts): readonly CommandAction[] {
  * The actions of a result, the default first. An app offers Quit only while it runs, as the
  * dash's menu shows it, and a window offers Close only when it can be closed. A command that
  * switches offers the one action that leads away from its state, so a state that changes while
- * the list is open cannot turn the choice around; one without a state offers `open`
- * (docs/architecture.md section 10.1).
+ * the list is open cannot turn the choice around; one without a state offers `open`, and a
+ * blocked one `show-block` (docs/architecture.md section 10.1).
  */
 export function actionsFor(facts: AppFacts): readonly AppAction[];
 export function actionsFor(facts: WindowFacts): readonly WindowAction[];
@@ -117,24 +123,27 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
     return actions.length > 1;
 }
 
+// A table, so a new action breaks the build until it says whether it is a pick.
+const RECORDS_PICK: Readonly<Record<ActionId, boolean>> = {
+    open: true,
+    'new-window': true,
+    switch: true,
+    'show-in-files': true,
+    'copy-path': true,
+    paste: true,
+    copy: true,
+    'turn-on': true,
+    'turn-off': true,
+    quit: false,
+    close: false,
+    'show-block': false,
+};
+
 /**
  * True when running `action` counts as a pick for the history (docs/architecture.md section
- * 8.2). Quit and Close end the thing you picked, so they do not raise it.
+ * 8.2). Quit and Close end the thing you picked, and a blocked command does nothing, so none
+ * of them raises it.
  */
 export function recordsPick(action: ActionId): boolean {
-    switch (action) {
-        case 'quit':
-        case 'close':
-            return false;
-        case 'open':
-        case 'new-window':
-        case 'switch':
-        case 'show-in-files':
-        case 'copy-path':
-        case 'paste':
-        case 'copy':
-        case 'turn-on':
-        case 'turn-off':
-            return true;
-    }
+    return RECORDS_PICK[action];
 }
