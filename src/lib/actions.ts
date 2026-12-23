@@ -7,8 +7,11 @@ export type WindowAction = 'switch' | 'close';
 /** The actions of a provider result, Files results included. */
 export type ProviderAction = 'open' | 'show-in-files' | 'copy-path' | 'paste' | 'copy';
 
-/** The actions of a command result: explicit, never a toggle (docs/architecture.md section 10.1). */
-export type CommandAction = 'turn-on' | 'turn-off';
+/** The actions of a command that switches: explicit, never a toggle (docs/architecture.md section 10.1). */
+export type SwitchAction = 'turn-on' | 'turn-off';
+
+/** The actions of a command result; a command without a state only offers `open`. */
+export type CommandAction = 'open' | SwitchAction;
 
 /** An action any result offers, for code that handles every kind. */
 export type ActionId = AppAction | WindowAction | ProviderAction | CommandAction;
@@ -65,8 +68,6 @@ function providerActions(facts: ProviderFacts): readonly ProviderAction[] {
     return facts.hasClipboardText ? ['paste', 'copy'] : ['open'];
 }
 
-// TODO(#219): a command without a state offers its own action (`open`); until that issue adds it,
-// such a command offers none.
 function commandActions(facts: CommandFacts): readonly CommandAction[] {
     switch (facts.state) {
         case 'on':
@@ -74,15 +75,16 @@ function commandActions(facts: CommandFacts): readonly CommandAction[] {
         case 'off':
             return ['turn-on'];
         case 'none':
-            return [];
+            return ['open'];
     }
 }
 
 /**
  * The actions of a result, the default first. An app offers Quit only while it runs, as the
- * dash's menu shows it, and a window offers Close only when it can be closed. A command offers
- * the one action that leads away from its state, so a state that changes while the list is
- * open cannot turn the choice around (docs/architecture.md section 10.1).
+ * dash's menu shows it, and a window offers Close only when it can be closed. A command that
+ * switches offers the one action that leads away from its state, so a state that changes while
+ * the list is open cannot turn the choice around; one without a state offers `open`
+ * (docs/architecture.md section 10.1).
  */
 export function actionsFor(facts: AppFacts): readonly AppAction[];
 export function actionsFor(facts: WindowFacts): readonly WindowAction[];

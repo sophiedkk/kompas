@@ -163,7 +163,7 @@ describe('secondLineOf', () => {
         expect(secondLineOf('off')).toBe('turn-on');
     });
 
-    it('names nothing for a command that offers no action', () => {
-        expect(secondLineOf('none')).toBeNull();
+    it('names Open for a command without a state', () => {
+        expect(secondLineOf('none')).toBe('open');
     });
 });

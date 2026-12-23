@@ -22,6 +22,14 @@ msgstr "Donkere modus"
 msgid "dark mode;night;theme;appearance;color scheme;light mode;"
 msgstr "donkere modus;donkere stijl;nacht;thema;weergave;kleurenschema;lichte modus;"
 
+#: src/commands/preferences.ts
+msgid "Kompas Preferences"
+msgstr "Kompas-voorkeuren"
+
+#: src/commands/preferences.ts
+msgid "settings;preferences;"
+msgstr "instellingen;voorkeuren;"
+
 #: src/paste-back.ts
 msgid "Copied to clipboard"
 msgstr "Gekopieerd naar klembord"
@@ -30,7 +38,7 @@ msgstr "Gekopieerd naar klembord"
 msgid "No results"
 msgstr "Geen resultaten"
 
-#: src/popup.ts
+#: src/rows.ts src/sources/commands.ts
 msgid "Open"
 msgstr "Openen"
 

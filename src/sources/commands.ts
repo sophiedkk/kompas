@@ -13,6 +13,8 @@ import type { Answer, ResultItem, RowBadge, Source } from '../result.js';
 
 function secondLineText(action: CommandAction | null): string | null {
     switch (action) {
+        case 'open':
+            return _('Open');
         case 'turn-on':
             return _('Turn on');
         case 'turn-off':

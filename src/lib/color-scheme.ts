@@ -1,4 +1,4 @@
-import type { CommandAction, CommandState } from './actions.js';
+import type { CommandState, SwitchAction } from './actions.js';
 
 /** The `org.gnome.desktop.interface` key that dark style reads and writes. */
 export const COLOR_SCHEME_KEY = 'color-scheme';
@@ -7,7 +7,7 @@ export const COLOR_SCHEME_KEY = 'color-scheme';
 // on and 'default' to turn it off, and the toggle is on when the key is 'prefer-dark'. The key
 // also takes 'prefer-light', which counts as off.
 /** The value of `color-scheme` that `action` writes. */
-export function colorSchemeFor(action: CommandAction): 'prefer-dark' | 'default' {
+export function colorSchemeFor(action: SwitchAction): 'prefer-dark' | 'default' {
     switch (action) {
         case 'turn-on':
             return 'prefer-dark';
@@ -32,7 +32,7 @@ export interface ColorSchemeStore {
  * the case when an administrator locks it (`g_settings_is_writable`, GLib 2.90.2). The write
  * sets the value whatever the key holds now, so it never turns a state around.
  */
-export function writeColorScheme(store: ColorSchemeStore, action: CommandAction): boolean {
+export function writeColorScheme(store: ColorSchemeStore, action: SwitchAction): boolean {
     if (!store.isWritable(COLOR_SCHEME_KEY)) return false;
     return store.setString(COLOR_SCHEME_KEY, colorSchemeFor(action));
 }

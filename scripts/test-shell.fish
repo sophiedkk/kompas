@@ -28,7 +28,8 @@ function install_into_tree --argument-names tree
     glib-compile-schemas --strict $extensions/kompas-clash@local/schemas; or return 1
     mkdir -p $tree/data/applications
     cp $root/tests/shell/kompas-test-app.desktop $root/tests/shell/kompas-hidden-app.desktop \
-        $root/tests/shell/kompas-dark-app.desktop $tree/data/applications/
+        $root/tests/shell/kompas-dark-app.desktop $root/tests/shell/kompas-settings-app.desktop \
+        $tree/data/applications/
     # The launch app's Exec line needs the tree's absolute path, so it is written here.
     write_desktop $tree/data/applications/kompas-launch-app.desktop 'Kompas Launch App' \
         "Exec=touch $tree/home/kompas-launched"

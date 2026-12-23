@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 16:30+0100\n"
+"POT-Creation-Date: 2026-12-23 16:42+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -23,6 +23,14 @@ msgstr ""
 
 #: src/commands/dark-style.ts
 msgid "dark mode;night;theme;appearance;color scheme;light mode;"
+msgstr ""
+
+#: src/commands/preferences.ts
+msgid "Kompas Preferences"
+msgstr ""
+
+#: src/commands/preferences.ts
+msgid "settings;preferences;"
 msgstr ""
 
 #: src/paste-back.ts
@@ -121,7 +129,7 @@ msgstr ""
 msgid "No results"
 msgstr ""
 
-#: src/rows.ts
+#: src/rows.ts src/sources/commands.ts
 msgid "Open"
 msgstr ""
 

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Settings Sample
+Comment=Invented application that ranks above the preferences command
+Exec=true
+Terminal=false
+Icon=applications-system-symbolic
