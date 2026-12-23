@@ -18,6 +18,7 @@ import {
     childNamed,
     findActor,
     kompas,
+    moveToCentre,
     requireTestWindows,
     rowFor,
     searchFor,
@@ -30,6 +31,7 @@ import {
     windowResultId,
     withKeyboard,
     withOpenPopup,
+    withPointer,
 } from './helpers.js';
 import { FAST_PROVIDER, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
 
@@ -198,11 +200,52 @@ async function commandScreenshots() {
     }
 }
 
+// Section 5.2: the selected app row with its actions button, in the dark, light and high-contrast
+// style, then with the pointer on the button.
+async function actionsButtonScreenshots() {
+    const shoot = (name, hover) =>
+        withOpenPopup(async (target) => {
+            await searchFor(target, 'Kompas Test', APP_ID);
+            const box = findActor('kompas-box');
+            const button = childNamed(rowFor(target, APP_ID), 'kompas-row-actions');
+            await waitFor('the button to be laid out', () => button.visible && button.has_allocation());
+            if (!hover) {
+                await saveScreenshot(box, name);
+                return;
+            }
+            await withPointer(async (pointer) => {
+                await moveToCentre(pointer, button);
+                await waitFor('the button to show hover', () => button.has_style_pseudo_class('hover'));
+                await saveScreenshot(box, name);
+            });
+        });
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            for (const [scheme, contrast, name] of [
+                ['default', false, 'actions-dark'],
+                ['prefer-light', false, 'actions-light'],
+                ['default', true, 'actions-high-contrast'],
+            ]) {
+                await setColorScheme(scheme);
+                await setHighContrast(contrast);
+                await shoot(name, false);
+                await shoot(`${name}-hover`, true);
+            }
+        });
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
           ['screenshots', screenshots],
           ['group-screenshots', groupScreenshots],
           ['command-screenshots', commandScreenshots],
+          ['actions-button-screenshots', actionsButtonScreenshots],
       ]
     : [];
