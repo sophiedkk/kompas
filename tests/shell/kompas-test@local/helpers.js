@@ -616,15 +616,22 @@ export async function withoutOsd(body) {
     assert(shown.length === 0, `an OSD shows ${JSON.stringify(shown)}`);
 }
 
-// Runs `body` and waits for the one OSD of a paste-back fallback, which never names `text`.
-export async function withCopiedMessage(text, body) {
+// Runs `body` and waits for the one OSD with `label`, which shows `icon`. It returns what the
+// OSD says (section 10.1).
+export async function withOsd(label, icon, body) {
     await noOsdShows();
     await body();
-    await waitFor(`the "${COPIED_LABEL}" OSD`, () => shownOsds().some((osd) => osd.label === COPIED_LABEL));
+    await waitFor(`the "${label}" OSD`, () => shownOsds().some((osd) => osd.label === label));
     const shown = shownOsds();
     assert(shown.length === 1, `${shown.length} OSD windows show ${JSON.stringify(shown)}`);
-    assert(shown[0].icons.includes(COPIED_ICON), `the OSD shows the icons ${JSON.stringify(shown[0].icons)}`);
-    assert(!shown[0].label.includes(text), 'the OSD shows the copied text');
+    assert(shown[0].icons.includes(icon), `the OSD shows the icons ${JSON.stringify(shown[0].icons)}`);
+    return shown[0].label;
+}
+
+// Runs `body` and waits for the one OSD of a paste-back fallback, which never names `text`.
+export async function withCopiedMessage(text, body) {
+    const label = await withOsd(COPIED_LABEL, COPIED_ICON, body);
+    assert(!label.includes(text), 'the OSD shows the copied text');
 }
 
 export const PREFS_APP = 'org.gnome.Shell.Extensions';

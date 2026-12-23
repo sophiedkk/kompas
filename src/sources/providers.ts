@@ -3,7 +3,7 @@ import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
-import { dbusCall } from '../dbus.js';
+import { dbusCall, dbusErrorName } from '../dbus.js';
 import { actionsFor, type ProviderAction } from '../lib/actions.js';
 import { loggableId } from '../lib/contain.js';
 import { error, logLine, warn } from '../lib/log.js';
@@ -137,16 +137,6 @@ function isCancelled(error: unknown): boolean {
     return error instanceof GLib.Error && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
 }
 
-// The D-Bus error name, or the GLib domain and code: never the message, which a provider
-// may build from the typed terms (docs/architecture.md section 4.6).
-function describeError(error: unknown): string {
-    if (!(error instanceof GLib.Error)) return 'unknown error';
-    return (
-        Gio.DBusError.get_remote_error(error) ??
-        `${GLib.quark_to_string(error.domain)} ${String(error.code)}`
-    );
-}
-
 // NOTE: an AutoStart=false provider that is not running has no owner, and the bus answers
 // NameHasNoOwner or ServiceUnknown (dbus-specification, "Message Bus Messages").
 function isNotRunning(provider: Provider, error: unknown): boolean {
@@ -256,7 +246,7 @@ export class ProviderSource implements Source {
                 try {
                     this.#start();
                 } catch (thrown: unknown) {
-                    error(`search provider query failed: ${describeError(thrown)}`);
+                    error(`search provider query failed: ${dbusErrorName(thrown)}`);
                 }
                 // NOTE: docs/architecture.md section 8.1: with no provider to ask, or none
                 // left after a failed start, the query is settled now.
@@ -319,7 +309,7 @@ export class ProviderSource implements Source {
                     this.#settle(provider, outcome, cancellable);
                 })
                 .catch((thrown: unknown) => {
-                    error(`search provider ${provider.desktopId}: ${describeError(thrown)}`);
+                    error(`search provider ${provider.desktopId}: ${dbusErrorName(thrown)}`);
                 });
     }
 
@@ -376,7 +366,7 @@ export class ProviderSource implements Source {
             if (cancellable.is_cancelled() || isCancelled(thrown) || isNotRunning(provider, thrown))
                 return 'failed';
             warn(
-                `search provider ${provider.desktopId}: ${method} failed: ${describeError(thrown)}`,
+                `search provider ${provider.desktopId}: ${method} failed: ${dbusErrorName(thrown)}`,
             );
             return 'failed';
         }
@@ -427,7 +417,7 @@ export class ProviderSource implements Source {
             call(provider, request, this.#lifetime).catch((thrown: unknown) => {
                 if (isCancelled(thrown)) return;
                 warn(
-                    `search provider ${provider.desktopId}: ActivateResult failed: ${describeError(thrown)}`,
+                    `search provider ${provider.desktopId}: ActivateResult failed: ${dbusErrorName(thrown)}`,
                 );
             });
             if (clipboardText !== null) setClipboard(clipboardText);
@@ -456,7 +446,7 @@ export class ProviderSource implements Source {
                     showItems(meta.id, lifetime).catch((thrown: unknown) => {
                         if (isCancelled(thrown)) return;
                         warn(
-                            `${loggableId(id)}: Show in Files failed: ${describeError(thrown)}; opening instead`,
+                            `${loggableId(id)}: Show in Files failed: ${dbusErrorName(thrown)}; opening instead`,
                         );
                         activateResult();
                     });

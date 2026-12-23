@@ -42,6 +42,7 @@ function badgeOfState(state: CommandState): RowBadge | null {
 export class CommandSource implements Source {
     readonly name = 'commands';
     readonly #modules: readonly CommandModule[];
+    readonly #ran: (module: CommandModule, action: CommandAction) => void;
     #changed: (() => void) | null = null;
     #query: string | null = null;
     #answered: Answer = { results: [], progress: SETTLED };
@@ -53,8 +54,13 @@ export class CommandSource implements Source {
         { readonly key: string; readonly item: ResultItem<'command'> }
     >();
 
-    constructor(modules: readonly CommandModule[]) {
+    /** `ran` hears of each action after its module ran it. */
+    constructor(
+        modules: readonly CommandModule[],
+        ran: (module: CommandModule, action: CommandAction) => void,
+    ) {
         this.#modules = modules;
+        this.#ran = ran;
     }
 
     open(changed: () => void): void {
@@ -134,6 +140,7 @@ export class CommandSource implements Source {
         const key = JSON.stringify([state, highlights]);
         const known = this.#items.get(id);
         if (known?.key === key) return known.item;
+        const ran = this.#ran;
         const item: ResultItem<'command'> = {
             id,
             kind: 'command',
@@ -146,6 +153,7 @@ export class CommandSource implements Source {
             actions: actionsFor({ kind: 'command', state }),
             activate(action: CommandAction): void {
                 module.run(action);
+                ran(module, action);
             },
         };
         this.#items.set(id, { key, item });

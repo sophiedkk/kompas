@@ -29,6 +29,7 @@ export class DarkStyle implements CommandModule {
         ...splitKeywords(ENGLISH_KEYWORDS),
     ];
     readonly icon = new Gio.ThemedIcon({ name: ICON_NAME });
+    readonly texts = null;
     readonly #settings = new Gio.Settings({ schema_id: SCHEMA });
     readonly #tracker = new SignalTracker();
 
