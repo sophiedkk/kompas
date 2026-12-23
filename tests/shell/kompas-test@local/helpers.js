@@ -604,3 +604,51 @@ export async function withCopiedMessage(text, body) {
     assert(shown[0].icons.includes(COPIED_ICON), `the OSD shows the icons ${JSON.stringify(shown[0].icons)}`);
     assert(!shown[0].label.includes(text), 'the OSD shows the copied text');
 }
+
+export const PREFS_APP = 'org.gnome.Shell.Extensions';
+// The preferences process starts gjs, Gtk and libadwaita, like the window client.
+export const PREFS_LIMIT_MS = 30000;
+
+export function prefsWindows() {
+    return global
+        .get_window_actors()
+        .map((actor) => actor.meta_window)
+        .filter((window) => window.get_gtk_application_id() === PREFS_APP || window.get_wm_class() === PREFS_APP);
+}
+
+export async function closePrefsWindows() {
+    for (const window of prefsWindows()) window.delete(global.display.get_current_time_roundtrip());
+    await waitFor('the preferences window to close', () => prefsWindows().length === 0, PREFS_LIMIT_MS);
+}
+
+// The activated preferences service needs the compositor's display, which a desktop
+// session passes to the bus; the harness has no session manager, so the check does.
+export function passDisplay(connection) {
+    const names = ['WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR'];
+    const environment = {};
+    for (const name of names) {
+        const value = GLib.getenv(name);
+        if (value !== null) environment[name] = value;
+    }
+    return new Promise((resolve, reject) => {
+        connection.call(
+            'org.freedesktop.DBus',
+            '/org/freedesktop/DBus',
+            'org.freedesktop.DBus',
+            'UpdateActivationEnvironment',
+            new GLib.Variant('(a{ss})', [environment]),
+            null,
+            Gio.DBusCallFlags.NONE,
+            -1,
+            null,
+            (source, result) => {
+                try {
+                    source.call_finish(result);
+                    resolve();
+                } catch (error) {
+                    reject(error);
+                }
+            },
+        );
+    });
+}

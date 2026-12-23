@@ -8,9 +8,14 @@ import St from 'gi://St';
 
 import {
     KOMPAS_UUID,
+    PREFS_APP,
+    PREFS_LIMIT_MS,
     assert,
+    closePrefsWindows,
     findActor,
     kompas,
+    passDisplay,
+    prefsWindows,
     requireTestWindows,
     rowFor,
     searchFor,
@@ -26,9 +31,6 @@ import {
 } from './helpers.js';
 
 const KOMPAS_NAME = 'Kompas';
-const PREFS_APP = 'org.gnome.Shell.Extensions';
-// The preferences process starts gjs, Gtk and libadwaita, like the window client.
-const PREFS_LIMIT_MS = 30000;
 const LOCAL_QUERY = 'Kompas';
 const LOCAL_ID = 'kompas-test-app.desktop';
 
@@ -121,13 +123,6 @@ async function scrollbarBesideRows() {
     }
 }
 
-function prefsWindows() {
-    return global
-        .get_window_actors()
-        .map((actor) => actor.meta_window)
-        .filter((window) => window.get_gtk_application_id() === PREFS_APP || window.get_wm_class() === PREFS_APP);
-}
-
 function callShell(connection, method, parameters, replyType) {
     return new Promise((resolve, reject) => {
         connection.call(
@@ -151,38 +146,6 @@ function callShell(connection, method, parameters, replyType) {
     });
 }
 
-// The activated preferences service needs the compositor's display, which a desktop
-// session passes to the bus; the harness has no session manager, so the check does.
-function passDisplay(connection) {
-    const names = ['WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR'];
-    const environment = {};
-    for (const name of names) {
-        const value = GLib.getenv(name);
-        if (value !== null) environment[name] = value;
-    }
-    return new Promise((resolve, reject) => {
-        connection.call(
-            'org.freedesktop.DBus',
-            '/org/freedesktop/DBus',
-            'org.freedesktop.DBus',
-            'UpdateActivationEnvironment',
-            new GLib.Variant('(a{ss})', [environment]),
-            null,
-            Gio.DBusCallFlags.NONE,
-            -1,
-            null,
-            (source, result) => {
-                try {
-                    source.call_finish(result);
-                    resolve();
-                } catch (error) {
-                    reject(error);
-                }
-            },
-        );
-    });
-}
-
 // Section 9.2.
 // NOTE: OpenExtensionPrefs in js/extensionsService.js (org.gnome.Shell.Extensions, tag 51.2)
 // shows the window only after fillPreferencesWindow returned, and a failure replaces the
@@ -197,8 +160,7 @@ async function prefsWindow() {
         await waitFor('the window title', () => (window.get_title() ?? '') !== '');
         assert(window.get_title() === KOMPAS_NAME, `the preferences window is titled "${window.get_title()}"`);
     } finally {
-        window.delete(global.display.get_current_time_roundtrip());
-        await waitFor('the preferences window to close', () => prefsWindows().length === 0, PREFS_LIMIT_MS);
+        await closePrefsWindows();
     }
 }
 
