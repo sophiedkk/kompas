@@ -102,7 +102,8 @@ function rightEdge(actor) {
     return extents.get_x() + extents.get_width();
 }
 
-// Section 5.2: while the list scrolls, the scroll bar sits beside the rows, not over them.
+// Section 5.2: while the list scrolls, the scroll bar sits beside the rows, not over them, with
+// space between the two in both text directions. A direction set on the popup's root reaches it all.
 // St keeps the bar as a child of the scroll view with no public getter (st-scroll-view.c).
 async function scrollbarBesideRows() {
     await requireTestWindows();
@@ -118,6 +119,20 @@ async function scrollbarBesideRows() {
                 await waitFor('the bar and the row to be laid out', () => bar.has_allocation() && row.has_allocation() && bar.width > 0);
                 const barLeft = bar.get_transformed_extents().get_x();
                 assert(rightEdge(row) <= barLeft + 0.5, `the selected row ends at ${rightEdge(row)} px, under the bar at ${barLeft} px`);
+                const trough = bar.get_first_child();
+                const root = findActor('kompas-popup');
+                const space = (rtl) => {
+                    const [rows, handle] = [row, trough].map((actor) => actor.get_transformed_extents());
+                    return rtl ? rows.get_x() - handle.get_x() - handle.get_width() : handle.get_x() - rows.get_x() - rows.get_width();
+                };
+                await waitFor('space before the scroll bar, left to right', () => space(false) >= 5);
+                const direction = root.get_text_direction();
+                root.set_text_direction(Clutter.TextDirection.RTL);
+                try {
+                    await waitFor('space after the scroll bar, right to left', () => space(true) >= 5);
+                } finally {
+                    root.set_text_direction(direction);
+                }
             });
         });
     } finally {
