@@ -19,10 +19,6 @@ export function isProviderResultId(id: string): boolean {
     return id.startsWith(PROVIDER_PREFIX);
 }
 
-export function isWindowResultId(id: string): boolean {
-    return id.startsWith(WINDOW_PREFIX);
-}
-
 /**
  * The `provider:<desktop id>` part of a provider result id, or null for any other id. The
  * result id after it is chosen by the provider and can hold colons, so it is cut at the

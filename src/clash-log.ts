@@ -39,11 +39,11 @@ export class ClashLog {
             this.#undo.add('settings signal', () => {
                 settings.disconnectObject(this);
             });
+            this.#log();
         } catch (thrown) {
             this.destroy();
             throw thrown;
         }
-        this.#log();
     }
 
     destroy(): void {

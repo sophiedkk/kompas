@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
     isProviderResultId,
-    isWindowResultId,
     providerPart,
     providerResultId,
     windowResultId,
@@ -36,17 +35,6 @@ describe('isProviderResultId', () => {
     it('rejects window and app ids', () => {
         expect(isProviderResultId('window:42')).toBe(false);
         expect(isProviderResultId('org.invented.Notes.desktop')).toBe(false);
-    });
-});
-
-describe('isWindowResultId', () => {
-    it('recognises a window id', () => {
-        expect(isWindowResultId('window:42')).toBe(true);
-    });
-
-    it('rejects provider and app ids', () => {
-        expect(isWindowResultId('provider:org.invented.Notes.desktop:window:1')).toBe(false);
-        expect(isWindowResultId('org.invented.Notes.desktop')).toBe(false);
     });
 });
 
