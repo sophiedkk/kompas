@@ -58,6 +58,38 @@ msgstr "Kompas-voorkeuren"
 msgid "settings;preferences;"
 msgstr "instellingen;voorkeuren;"
 
+#: src/commands/wifi.ts
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+#: src/commands/wifi.ts
+msgid "wifi;wireless;network;internet;wlan;"
+msgstr "wifi;draadloos;netwerk;internet;wlan;"
+
+#: src/commands/wifi.ts
+msgid "Wi-Fi on"
+msgstr "Wi-Fi aan"
+
+#: src/commands/wifi.ts
+msgid "Wi-Fi off"
+msgstr "Wi-Fi uit"
+
+#: src/commands/wifi.ts
+msgid "Could not turn on Wi-Fi"
+msgstr "Wi-Fi aanzetten is niet gelukt"
+
+#: src/commands/wifi.ts
+msgid "Could not turn off Wi-Fi"
+msgstr "Wi-Fi uitzetten is niet gelukt"
+
+#: src/commands/wifi.ts
+msgid "Turned off by a hardware switch"
+msgstr "Uitgezet met een hardwareschakelaar"
+
+#: src/commands/wifi.ts
+msgid "Wi-Fi is turned off by a hardware switch"
+msgstr "Wi-Fi is uitgezet met een hardwareschakelaar"
+
 #: src/paste-back.ts
 msgid "Copied to clipboard"
 msgstr "Gekopieerd naar klembord"
@@ -223,6 +255,10 @@ msgstr "Aan"
 #: src/sources/commands.ts
 msgid "Off"
 msgstr "Uit"
+
+#: src/sources/commands.ts
+msgid "Blocked"
+msgstr "Geblokkeerd"
 
 #: src/sources/web-search.ts
 #, javascript-format
