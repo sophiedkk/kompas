@@ -131,12 +131,13 @@ function badgeLabel(badge: RowBadge | null): St.Label | null {
     const label = new St.Label({
         text: badge.text,
         name: 'kompas-row-badge',
-        style_class: badge.active
-            ? 'kompas-row-badge kompas-row-badge-active button default'
-            : 'kompas-row-badge button',
+        style_class: badge.active ? 'kompas-row-badge button default' : 'kompas-row-badge button',
         y_align: Clutter.ActorAlign.CENTER,
     });
     label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+    // NOTE: st_widget_update_insensitive (st-widget.c, tag 51.2) marks every actor that is not
+    // reactive, and the shell fades the text of `.button:insensitive`; a badge is not disabled.
+    label.remove_style_pseudo_class('insensitive');
     return label;
 }
 

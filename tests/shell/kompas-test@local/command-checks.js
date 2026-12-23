@@ -150,8 +150,16 @@ function luminance(color) {
     return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue);
 }
 
-function contrast(a, b) {
-    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+// `color` as it looks on the opaque `background`.
+function blend(color, background) {
+    const part = color.alpha / 255;
+    const mix = (channel) => color[channel] * part + background[channel] * (1 - part);
+    return { red: mix('red'), green: mix('green'), blue: mix('blue') };
+}
+
+function contrast(text, background) {
+    const shown = blend(text, background);
+    const [high, low] = [luminance(shown), luminance(background)].sort((x, y) => y - x);
     return (high + 0.05) / (low + 0.05);
 }
 
@@ -159,8 +167,8 @@ function contrast(a, b) {
 // surface, as the shell's `.button.default` and `.button` are, so the two get different style
 // classes and different backgrounds, and the text reads against its own background (3:1, the
 // WCAG 2.x minimum for large text and for UI components; the shell's own accent pair is 4.2:1
-// in the default blue) on a selected and an unselected row, in dark, light and high contrast. "On" needs prefer-dark, which is a dark
-// theme, so it has no light case.
+// in the default blue) on a selected and an unselected row, in dark, light and high contrast.
+// "On" needs prefer-dark, which is a dark theme, so it has no light case.
 async function commandBadgeStates() {
     const cases = [
         { scheme: 'default', high: false, state: 'off' },
@@ -187,6 +195,7 @@ async function commandBadgeStates() {
                         const classes = badge.style_class.split(' ');
                         assert(classes.includes('default') === (state === 'on'), `the ${label} has the classes ${badge.style_class}`);
                         const node = badge.get_theme_node();
+                        assert(node.get_background_color().alpha === 255, `the ${label} has a see-through background`);
                         const ratio = contrast(node.get_foreground_color(), node.get_background_color());
                         assert(ratio >= 3, `the ${label} has a text contrast of ${ratio.toFixed(2)}`);
                         const { red, green, blue, alpha } = node.get_background_color();
