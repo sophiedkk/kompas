@@ -13,11 +13,11 @@ import {
     childNamed,
     findActor,
     findActors,
+    hoverUntil,
     idle,
     kompasLogLines,
     listed,
     logLines,
-    moveToCentre,
     rowFor,
     searchFor,
     selectedRow,
@@ -235,8 +235,7 @@ async function webRowHover() {
     await withOpenPopup(async (target) => {
         await listWebRowAlone(target, QUERY);
         await withPointer(async (pointer) => {
-            await moveToCentre(pointer, rowFor(target, WEB_ID));
-            await waitFor('the hover to select the web row', () => selectedRow() === 0);
+            await hoverUntil(pointer, rowFor(target, WEB_ID), 'the hover to select the web row', () => selectedRow() === 0);
         });
         assert(findActors('kompas-row').length === 1, listed(target));
     });

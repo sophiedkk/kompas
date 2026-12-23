@@ -18,6 +18,7 @@ import {
     describe,
     findActor,
     firstRow,
+    hoverUntil,
     idle,
     kompas,
     kompasLogLines,
@@ -289,8 +290,10 @@ async function hoverSelectsRow() {
         const before = scroll.value;
         await withPointer(async (pointer) => {
             // The pointer may rest on row 2 from an earlier check, so it moves there from row 1.
-            await hoverRow(pointer, target, 1);
-            await hoverRow(pointer, target, 2);
+            for (const index of [1, 2]) {
+                const row = rowFor(target, target.resultIds[index]);
+                await hoverUntil(pointer, row, `the hovered row ${index} to be selected`, () => selectedRow() === index);
+            }
         });
         assert(scroll.value === before, `a hover scrolled the list from ${before} to ${scroll.value}`);
     });
