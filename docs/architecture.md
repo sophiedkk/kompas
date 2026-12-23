@@ -30,8 +30,8 @@ Kompas never touches overview actors and draws its own popup (section 5). The ov
 
 ### 1.3 Non-goals
 
-- Publishing on extensions.gnome.org. Kompas is installed from a zip for now.
-- Web search, or anything that sends data off the machine. The optional language mode (section 11) talks to localhost only.
+- Publishing on extensions.gnome.org. Its review guidelines say "Extensions must not be AI-generated" (<https://gjs.guide/extensions/review-guidelines/review-guidelines.html>), and most of Kompas is written with an AI assistant, as the README says. Kompas is installed from a zip.
+- Sending data off the machine. The web search row (section 10.3) hands an address to your browser when you pick it, and Kompas itself connects to nothing. The optional language mode (section 11) talks to localhost only.
 - GNOME Shell versions before 51.
 
 Ground: No specification governs this: our own design.
@@ -81,9 +81,9 @@ flowchart TD
 ### 3.2 Component roles
 
 - **Popup UI:** draws the entry and the result list with Kompas's own `St` widgets and handles the keyboard. A preview pane is added later.
-- **Query engine:** sends the typed text to each source, merges the answers, ranks them and hands the list to the popup.
+- **Query engine:** `CombinedSource` sends the typed text to each source, merges the answers, ranks them and hands the list to the popup. Sources share one interface (section 6.4).
 - **Pick history:** one JSON file that records what you picked for which prefix (section 8).
-- **Action runner:** runs the default or chosen action of a result: open, copy, or paste back into the previous window (section 7).
+- **Action runner:** a role, not a module. The popup closes and calls the result's own `activate` with the chosen action: open, copy, or paste back into the previous window (section 7).
 - **Command modules:** results that run a built-in command, from v0.4.0 (section 10).
 - **Language mode:** an optional local model that maps a sentence to one of Kompas's own commands (section 11). It is off by default.
 - **Preferences window:** a libadwaita window that edits the settings (section 9).
@@ -295,6 +295,31 @@ Kompas calls providers 150 ms after the last keystroke, and a new query cancels 
 
 Ground: the interface and its five methods (`GetInitialResultSet`, `GetSubsearchResultSet`, `GetResultMetas`, `ActivateResult` and `LaunchSearch`) are defined in `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml` (tag 51.2). The file keys, the desktop-file check, the duplicate rule, the proxy flags, the settings keys and the sort rule are in `js/ui/remoteSearch.js` (tag 51.2), which Kompas reads as a reference and does not import. The directory scan matches `collectFromDatadirs('search-providers', false)` in that file and `js/misc/fileUtils.js`. The key-file reading follows `g_key_file_parse_line` and `g_key_file_parse_value_as_boolean` in `glib/gkeyfile.c` (GLib tag 2.90.2). `createIcon`, `filterResults` and the `special:` ids are in `js/ui/remoteSearch.js`, and `MAX_LIST_SEARCH_RESULTS_ROWS` and `SearchResult.activate` (clipboard text) in `js/ui/search.js` (tag 51.2). The bus errors are in the D-Bus specification, section "Message Bus Messages". The subsearch test, the 150 ms delay and the cancellation are in `js/ui/search.js` (tag 51.2); the default timeout is <https://docs.gtk.org/gio/property.DBusProxy.g-default-timeout.html>. Using version 2 providers only is our own design, and so are the non-blocking merge, the restarted delay, the place of `special:` ids and the result id.
 
+### 6.4 The source interface
+
+Apps, windows, search providers and commands are sources, and each implements one interface, so a new source adds a module and one entry in the list that `extension.ts` hands to `CombinedSource`. The engine names no concrete source.
+
+- **`name`:** a fixed label for the log when a call throws (section 4.7).
+- **`open(changed)`:** the popup opened. The source connects the signals it follows while the popup is open, on a tracker of its own (section 4.3), and keeps `changed`. It runs before the first search of that opening.
+- **`search(query)`:** starts a search and drops the one before it.
+- **`answer()`:** returns what the source knows now for the last query, and whether it is still waiting for more. It starts no work.
+- **`close()`:** the popup closed. The source disconnects the signals of `open` and drops pending work.
+
+A source calls `changed()` when its answer for the last query changed: a provider answered, or a command's state switched. The engine then calls `answer()` on that source only, keeps the last answer of every other source, merges again and passes the full list to the popup, which updates it as section 8.1 says for a late group. So a late provider cannot reorder the apps, and a window that opens meanwhile does not move the rows. After `close()`, or from an earlier opening, `changed()` does nothing.
+
+A source may be told to close from inside its own `changed()`, because the popup can close at any step of opening (section 4.4). `close()` is safe to call twice, and without an `open`.
+
+Each result says where it goes, so the engine does not look at its kind:
+
+- **By match:** apps and commands, with the match tier of section 6.1.
+- **Beside an app:** windows, with the id of the app that owns them (section 6.2).
+- **In a group:** provider results, with their group (section 6.3).
+- **Last:** the web search row (section 10.3).
+
+Each result also says whether a pick of it is recorded (section 8.4). Destroying a source is not part of the interface: whoever creates a source registers its `destroy()` as an undo step (section 4.2).
+
+Ground: no specification governs this interface: our own design. The shell's own search has the same split between asking and answering (`getInitialResultSet` and `getResultMetas` in `js/ui/search.js`, tag 51.2).
+
 ## 7. Actions
 
 ### 7.1 Default and other actions
@@ -367,15 +392,17 @@ Ground: `SearchResult.activate()` in `js/ui/search.js` and `getResultMetas` in `
 
 ### 8.1 Ranking
 
-Results appear in groups: apps first in their order from section 6.1, each matching window next to the app that owns it (section 6.2), then the results of each provider as one group, in provider order from section 6.3 and in the order the provider returned them. Apps and windows together take up to `max-results` rows, and each provider group up to 5 more, so the list scrolls when providers answer.
+Results appear in groups: apps first in their order from section 6.1, each matching window next to the app that owns it (section 6.2), then the results of each provider as one group, in provider order from section 6.3 and in the order the provider returned them. Apps, commands and windows together take up to `max-results` rows, and each provider group up to 5 more, so the list scrolls when providers answer.
 
 Provider groups arrive after the apps and windows. Each arrival rebuilds the list for the same query from the first result that changed: rows before it keep their actors, so a click under way on an app or window row is not lost. It keeps the selected result selected when it is still listed (else the first row), and keeps the scroll position, so a late group does not move the selection away under the keyboard. A group for older terms never reaches the list.
 
-Windows are placed by one rule. For each app result in order, the matching windows of that app come first, in their order from section 6.2, and then the app. So a matching window ranks above the app that owns it. Windows whose app is not among the app results, and windows without an app, follow after all apps in their order from section 6.2. The placed list is then cut to `max-results`, so many windows of one app can push apps after it off the list.
+Commands (section 10.1) rank among the apps with the same tiers: the name starts with the query, a word of the name starts with it, the name contains it, a keyword contains it. Within a tier apps come before commands, and each keeps the order of section 6.1. A command has no generic name or program name (owner decision 2026-12-23).
+
+Windows are placed by one rule. For each app result in order, the matching windows of that app come first, in their order from section 6.2, and then the app. So a matching window ranks above the app that owns it. Windows whose app is not among the app results, and windows without an app, follow after all apps and commands in their order from section 6.2. The placed list is then cut to `max-results`, so many windows of one app can push apps after it off the list.
 
 The pick history only promotes. Within a group, results with a history score come first, highest score first, and the rest keep their order. A history entry applies when its stored prefix starts with the typed query, after both are folded as in section 6.1. A result's score is the sum of the scores (section 8.3) of every entry for it that applies. A result you picked more often for the same typed prefix ranks higher, and so does a result you picked more recently.
 
-Apps and windows form one group, so a picked window can rise above other apps and above its own app. History promotes that group before the cut to `max-results`: Kompas asks the app and window sources for every match, places the windows, promotes, and then cuts, so a picked result can rise from beyond the last row. Each provider's results form a group of their own, told apart by the provider's desktop id in the result id (section 6.3), and a provider group is promoted after each arrival, so provider groups keep their provider order. Activating a result records a pick under the query that listed it.
+Apps, commands and windows form one group, so a picked window can rise above other apps and above its own app. History promotes that group before the cut to `max-results`: Kompas asks the app and window sources for every match, places the windows, promotes, and then cuts, so a picked result can rise from beyond the last row. Each provider's results form a group of their own, told apart by the provider's desktop id in the result id (section 6.3), and a provider group is promoted after each arrival, so provider groups keep their provider order. Activating a result records a pick under the query that listed it.
 
 **No results.** When a query lists no result, a dimmed "No results" label shows below the entry once no search provider is still running for it. The rule is `showsNoResults` in `src/lib/search-status.ts`: the query does not fold to nothing (section 5.7), no app, window or provider result is listed, and every provider asked for the query has answered or failed. A provider is running from the new query until it settles: during the 150 ms delay of section 6.3, before any provider is asked, and then until its `GetInitialResultSet` and, when it found ids, its `GetResultMetas` returned. A call that fails, a provider that is not running and a call that hits the 5 second timeout of section 6.3 all count as failed. With no provider enabled, or a provider search that throws (section 4.7), the query settles when the delay ends. `ProviderSource` reports each provider's outcome through the same listener that brings late groups, and an outcome for older terms is dropped as their groups are, through the cancelled `Gio.Cancellable`. So the label does not flicker while you type: each keystroke starts a new delay, which hides it at once, and a late result hides it as it arrives. The empty query shows no label, whatever `empty-state` lists, and neither does the action list.
 
@@ -455,7 +482,7 @@ A command is a result that changes a setting of the session, or opens Kompas's o
 
 ### 10.1 Command rows
 
-A command row looks like an app row: an icon, the command's name with the matched part in bold (section 5.2), and a second line. Commands match their name and a short list of keywords, as apps match theirs (section 6.1), and they rank with apps and windows in the first group, by match and pick history (section 8). They get no group header and no prefix of their own: search stays global, and no typed prefix limits a search to one source (owner decision 2026-12-19 on #19; <https://developer.gnome.org/hig/patterns/nav/search.html>).
+A command row looks like an app row: an icon, the command's name with the matched part in bold (section 5.2), and a second line. Commands match their name and a short list of keywords, as apps match theirs (section 6.1), and they rank among the apps in the first group, by match and pick history (section 8.1). They get no group header and no prefix of their own: search stays global, and no typed prefix limits a search to one source (owner decision 2026-12-19 on #19; <https://developer.gnome.org/hig/patterns/nav/search.html>).
 
 A command that switches something on or off shows its current state as a small badge at the end of the row, "On" or "Off", and its second line names what Enter does ("Turn on", "Turn off"). A switch would suggest that you click the switch itself, while Enter and a click act on the whole row. The row reads its state when the popup opens and follows the state's change signal while the popup is open, so a change made in quick settings shows at once.
 
@@ -477,19 +504,19 @@ Each command does what the shell's own quick settings toggle does, through the p
 
 One command opens a window instead of switching something. **Kompas preferences** matches its name and the keywords "settings" and "preferences", has no badge, and its second line reads "Open". Enter closes the popup and calls the extension's `openPreferences()`, which asks the shell's extensions service to open the preferences window (`openPreferences` in `js/extensions/extension.js` and `openExtensionPrefs` in `js/ui/extensionSystem.js`, tag 51.2). It needs no OSD, because the window opens (owner decision 2026-12-23).
 
-Every signal a command row connects for its state belongs to the open popup's tracker (section 4.3), and every client and proxy a module creates is released in `disable()` (section 4.2).
+A command module connects the signals of its state in `open()` and disconnects them in `close()`, on its own tracker (section 6.4), and calls `changed()` when the state switches. The clients and proxies live longer: a module creates them once, passes its own `Gio.Cancellable` to the asynchronous call, and `disable()` cancels it and releases them (section 4.2). A client that arrives after `disable()` is dropped. Until a client arrives its command is not listed, and `changed()` adds it when it does.
 
 Ground: the source files named above; `data/dbus-interfaces/org.gnome.SettingsDaemon.Rfkill.xml` and `org.gnome.SessionManager.xml` (GNOME Shell 51.2); `org.gnome.SessionManager.xml` (gnome-session 51.0) for `Inhibit`, `Uninhibit` and the flag values.
 
 ### 10.3 Web search
 
-Every query that does not fold to nothing (section 5.7) ends with one more row, below the last provider group: "Search the web for" and the query. Enter opens the search in the default browser with `Gio.AppInfo.launch_default_for_uri` and a launch context from `global.create_app_launch_context`, as the shell opens a link. GNOME has no setting for a search engine outside its own browser, so Kompas has a setting, a URL with `%s` for the query, DuckDuckGo by default; the query is percent-encoded into it. The row is never promoted by pick history, so it never pushes a real match down, and it is not recorded.
+Every query that does not fold to nothing (section 5.7) ends with one more row, below the last provider group: "Search the web for" and the query. Enter opens the search in the default browser with `Gio.AppInfo.launch_default_for_uri` and a launch context from `global.create_app_launch_context`, as the shell opens a link. GNOME has no setting for a search engine outside its own browser, so Kompas has a setting, a URL with `%s` for the query, DuckDuckGo by default; the query is percent-encoded into it. The row takes the place "last" of section 6.4. It is never promoted by pick history, so it never pushes a real match down, and it is not recorded.
 
 Ground: <https://docs.gtk.org/gio/type_func.AppInfo.launch_default_for_uri.html>; `_onClick` in `js/ui/messageList.js` (tag 51.2); `default-search-engine` is a key of `org.gnome.epiphany` only (epiphany 51.3). No specification governs the row's place or the URL setting: our own design.
 
 ### 10.4 Not in v0.4.0
 
-- **Clipboard history:** GNOME keeps none (`St.Clipboard` only gets and sets content, tag 51.2). Kompas would have to record every copy through `Meta.Selection`'s `owner-changed` signal, passwords included; the only marker for a password, `x-kde-passwordManagerHint`, is a KDE convention that GNOME does not use. Dropped.
+- **Clipboard history:** GNOME keeps none (`St.Clipboard` only gets and sets content, tag 51.2). Kompas would have to record every copy through `Meta.Selection`'s `owner-changed` signal, passwords included; the only marker for a password, `x-kde-passwordManagerHint`, is a KDE convention that GNOME does not use. So it comes as an option that is off by default, and while it is off Kompas records nothing (owner decision 2026-12-23). What it keeps, for how long and which apps it skips waits for its own design round.
 - **Terminal and send to phone:** ddterm (`Toggle` on `com.github.amezin.ddterm.Extension`, v64.1.0) and GSConnect (the `shareText`, `shareUri` and `shareFile` actions of each device, v74) both support GNOME Shell 51, but each works only with that extension installed. They wait for a later release; a command for either is listed only while its extension is active.
 
 Ground: `src/st/st-clipboard.h` (GNOME Shell 51.2) and `meta-selection.c` (Mutter 51.2); the D-Bus interface files of ddterm and GSConnect at those tags. No specification governs the scope: our own design.
@@ -586,6 +613,11 @@ Ground: the `needs` context and its `result` values in <https://docs.github.com/
 | v0.2.0 | Open windows, search providers, actions (section 7), pick history ranking (section 8), configurable empty state, preferences window |
 | v0.3.0 | No new features: build limits on complexity and the refactors that keep the code within them |
 | v0.4.0 | Commands: dark style, caffeine, Wi-Fi, Bluetooth, airplane mode, Kompas preferences, and a web search row (section 10) |
+| v0.5.0 | Answers: calculation and unit conversion, web search keywords, quicklinks, power commands |
+| v0.6.0 | Files: better file search, preview pane |
+| v0.7.0 | Snippets, aliases, hotkeys for single items, clipboard history as an option that is off by default |
+| v0.8.0 | Scripts: your own commands, run as separate programs outside the shell process |
+| v1.0.0 | Measured speed, accessibility, a full manual test round |
 
 Language mode (section 11) follows v0.4.0 and has no release number yet.
 
