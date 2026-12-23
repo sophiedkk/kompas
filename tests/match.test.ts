@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type AppCandidate, matchApps, matchRanges, splitRanges } from '../src/lib/match.js';
+import { type AppCandidate, matchRanges, rankApps, splitRanges, Tier } from '../src/lib/match.js';
 
 function app(name: string, extra: Partial<AppCandidate> = {}): AppCandidate {
     return {
@@ -11,6 +11,10 @@ function app(name: string, extra: Partial<AppCandidate> = {}): AppCandidate {
         executable: null,
         ...extra,
     };
+}
+
+function matchApps(query: string, apps: readonly AppCandidate[], limit: number): AppCandidate[] {
+    return rankApps(query, apps, limit).map((ranked) => ranked.app);
 }
 
 function names(query: string, apps: readonly AppCandidate[], limit = 8): string[] {
@@ -279,5 +283,28 @@ describe('splitRanges', () => {
             { text: '<b> & ', matched: false },
             { text: 'Notes', matched: true },
         ]);
+    });
+});
+
+describe('rankApps', () => {
+    it('gives each app the tier of its best match, in the order of matchApps', () => {
+        const apps = [
+            app('Subnote'),
+            app('Pro Notebook'),
+            app('Notebook'),
+            app('Pad', { keywords: ['note'] }),
+        ];
+        expect(rankApps('note', apps, 8).map(({ app: found, tier }) => [found.name, tier])).toEqual(
+            [
+                ['Notebook', Tier.NamePrefix],
+                ['Pro Notebook', Tier.NameWordStart],
+                ['Subnote', Tier.NameSubstring],
+                ['Pad', Tier.Keyword],
+            ],
+        );
+    });
+
+    it('returns nothing for an empty query', () => {
+        expect(rankApps('  ', [app('Notebook')], 8)).toEqual([]);
     });
 });

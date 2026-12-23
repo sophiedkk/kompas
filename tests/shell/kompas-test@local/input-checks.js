@@ -194,6 +194,20 @@ async function withPatchedAppSearch(search, body) {
     }
 }
 
+// The same for the answer of the app source, which carries the results the engine lists.
+async function withPatchedAppAnswer(answer, body) {
+    const { AppSource } = await import(`${kompas().dir.get_uri()}/sources/apps.js`);
+    const original = AppSource.prototype.answer;
+    AppSource.prototype.answer = function () {
+        return answer.call(this, original);
+    };
+    try {
+        await body();
+    } finally {
+        AppSource.prototype.answer = original;
+    }
+}
+
 // Section 4.7. One source throws: Kompas logs it by name, without the typed text or the
 // message, and the provider results still show.
 async function sourceThrows() {
@@ -216,14 +230,21 @@ async function sourceThrows() {
 async function activateThrows() {
     const failure = `activating ${APP_ID} failed`;
     const before = kompasLogLines(failure);
-    await withPatchedAppSearch(
-        function (original, query, limit) {
-            return original.call(this, query, limit).map((item) => ({
-                ...item,
-                activate() {
-                    throw new Error(`${THROW_MARKER}: Kompas Test`);
-                },
-            }));
+    await withPatchedAppAnswer(
+        function (original) {
+            const answer = original.call(this);
+            return {
+                ...answer,
+                results: answer.results.map(({ item, at }) => ({
+                    at,
+                    item: {
+                        ...item,
+                        activate() {
+                            throw new Error(`${THROW_MARKER}: Kompas Test`);
+                        },
+                    },
+                })),
+            };
         },
         () =>
             withOpenPopup(async (target) => {

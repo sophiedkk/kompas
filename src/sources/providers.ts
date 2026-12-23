@@ -21,8 +21,8 @@ import {
     uniqueByObjectPath,
 } from '../lib/providers.js';
 import { providerResultId } from '../lib/result-id.js';
-import type { ProviderOutcome, ProviderProgress } from '../lib/search-status.js';
-import type { ActionContext, ProviderGroup, ResultItem } from '../result.js';
+import type { ProviderOutcome } from '../lib/search-status.js';
+import type { ActionContext, Answer, ProviderGroup, ResultItem, Source } from '../result.js';
 import { type IconMeta, readIds, readMetas } from './provider-metas.js';
 
 const INTERFACE = 'org.gnome.Shell.SearchProvider2';
@@ -46,15 +46,9 @@ interface ProviderRequest {
     readonly replyType: string;
 }
 
-interface Answer {
+interface ResultSet {
     readonly terms: readonly string[];
     readonly ids: readonly string[];
-}
-
-/** The provider groups known for the current terms, and how far the providers are. */
-export interface ProviderResults {
-    readonly groups: readonly ResultItem[];
-    readonly progress: ProviderProgress;
 }
 
 // TODO(#26): @girs types DesktopAppInfo.new as non-null, but it returns NULL for an
@@ -224,9 +218,11 @@ function chooseActions(
 
 /**
  * Results from GNOME search providers over D-Bus (docs/architecture.md section 6.3), one
- * group per provider. Results arrive after `search()` returns, through its listener.
+ * group per provider. Results arrive after `search()` returns, and each arrival calls the
+ * `changed` that `open()` received.
  */
-export class ProviderSource {
+export class ProviderSource implements Source {
+    readonly name = 'providers';
     readonly #settings = new Gio.Settings({ schema_id: SETTINGS_SCHEMA });
     #lifetime = new Gio.Cancellable();
     #query: Gio.Cancellable | null = null;
@@ -235,18 +231,21 @@ export class ProviderSource {
     #terms: readonly string[] = [];
     #groups = new Map<Provider, ResultItem[]>();
     #outcomes = new Map<Provider, ProviderOutcome>();
-    #answers = new Map<Provider, Answer>();
-    #listener: ((results: ProviderResults) => void) | null = null;
+    #answers = new Map<Provider, ResultSet>();
+    #changed: (() => void) | null = null;
+
+    open(changed: () => void): void {
+        this.#changed = changed;
+    }
 
     /**
-     * Returns the provider results known now for `text`. When the terms changed, that is
-     * none: providers are asked after a delay, and `listener` gets every group so far each
-     * time a provider answers or fails. Results for older terms never reach it.
+     * Starts the search for `text`. When the terms changed, the providers are asked after a
+     * delay, and `changed` is called each time a provider answers or fails. Results for
+     * older terms never reach `answer()`.
      */
-    search(text: string, listener: (results: ProviderResults) => void): ProviderResults {
-        this.#listener = listener;
+    search(text: string): void {
         const terms = searchTerms(text);
-        if (sameTerms(terms, this.#terms)) return this.#results();
+        if (sameTerms(terms, this.#terms)) return;
         this.#cancel();
         this.#terms = terms;
         this.#groups.clear();
@@ -261,16 +260,35 @@ export class ProviderSource {
                 }
                 // NOTE: docs/architecture.md section 8.1: with no provider to ask, or none
                 // left after a failed start, the query is settled now.
-                if (this.#outcomes.size === 0) this.#listener?.(this.#results());
+                if (this.#outcomes.size === 0) this.#changed?.();
                 return GLib.SOURCE_REMOVE;
             });
-        return this.#results();
+    }
+
+    /** The provider groups known for the current terms, and how far the providers are. */
+    answer(): Answer {
+        const providers = this.#providers ?? [];
+        return {
+            results: providers.flatMap((provider) =>
+                (this.#groups.get(provider) ?? []).map((item) => ({
+                    item,
+                    at: { kind: 'group', id: provider.group.id },
+                })),
+            ),
+            progress: { starting: this.#delay !== 0, outcomes: [...this.#outcomes.values()] },
+        };
+    }
+
+    // NOTE: docs/architecture.md section 8.4: a provider result id is valid only for the
+    // result set that returned it, so the empty state never resolves one.
+    resolve(): null {
+        return null;
     }
 
     /** Drops the current query and its results; the next search discovers providers anew. */
-    stop(): void {
+    close(): void {
         this.#cancel();
-        this.#listener = null;
+        this.#changed = null;
         this.#terms = [];
         this.#groups.clear();
         this.#outcomes.clear();
@@ -279,7 +297,7 @@ export class ProviderSource {
     }
 
     destroy(): void {
-        this.stop();
+        this.close();
         this.#lifetime.cancel();
     }
 
@@ -309,7 +327,7 @@ export class ProviderSource {
     #settle(provider: Provider, outcome: ProviderOutcome, cancellable: Gio.Cancellable): void {
         if (cancellable.is_cancelled()) return;
         this.#outcomes.set(provider, outcome);
-        this.#listener?.(this.#results());
+        this.#changed?.();
     }
 
     // NOTE: _doProviderSearch in js/ui/search.js (tag 51.2) ends a provider's search in a
@@ -362,13 +380,6 @@ export class ProviderSource {
             );
             return 'failed';
         }
-    }
-
-    #results(): ProviderResults {
-        return {
-            groups: (this.#providers ?? []).flatMap((provider) => this.#groups.get(provider) ?? []),
-            progress: { starting: this.#delay !== 0, outcomes: [...this.#outcomes.values()] },
-        };
     }
 
     #toItem(

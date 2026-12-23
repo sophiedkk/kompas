@@ -7,8 +7,12 @@ export interface AppCandidate {
     readonly executable: string | null;
 }
 
-// Lower is better. The order is documented in docs/architecture.md section 6.1.
-const enum Tier {
+/**
+ * How well a result matched the typed text; lower is better. The order is documented in
+ * docs/architecture.md section 6.1, and every source that places a result by match (apps,
+ * commands) uses it, so their results merge by tier (section 6.4).
+ */
+export enum Tier {
     NamePrefix,
     NameWordStart,
     NameSubstring,
@@ -21,6 +25,12 @@ interface Ranked {
     readonly app: AppCandidate;
     readonly tier: Tier;
     readonly foldedName: string;
+}
+
+/** An app that matched, with the tier of its best match. */
+export interface RankedApp {
+    readonly app: AppCandidate;
+    readonly tier: Tier;
 }
 
 /** Lowercases and strips accents, so "Café" and "cafe" compare equal. */
@@ -114,12 +124,8 @@ function compare(a: Ranked, b: Ranked): number {
     return a.app.id < b.app.id ? -1 : 1;
 }
 
-/** Returns the apps that match `query`, best first, at most `limit` of them. */
-export function matchApps(
-    query: string,
-    apps: readonly AppCandidate[],
-    limit: number,
-): AppCandidate[] {
+/** Returns the apps that match `query` with their tiers, best first, at most `limit` of them. */
+export function rankApps(query: string, apps: readonly AppCandidate[], limit: number): RankedApp[] {
     const folded = fold(query).trim();
     if (folded === '') {
         return [];
@@ -133,7 +139,7 @@ export function matchApps(
         }
     }
     ranked.sort(compare);
-    return ranked.slice(0, Math.max(0, limit)).map((entry) => entry.app);
+    return ranked.slice(0, Math.max(0, limit)).map(({ app, tier }) => ({ app, tier }));
 }
 
 /** A part of a displayed text in UTF-16 indices, from `start` up to but not including `end`. */

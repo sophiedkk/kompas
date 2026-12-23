@@ -1,14 +1,18 @@
 import { type ActionId, recordsPick } from '../lib/actions.js';
 import { contained } from '../lib/contain.js';
-import { foldQuery, type History, promote } from '../lib/history.js';
+import { type EmptyList, resolveIds } from '../lib/empty-state.js';
+import { foldQuery, type History } from '../lib/history.js';
 import { error } from '../lib/log.js';
+import { arrange, list } from '../lib/merge.js';
 import { SETTLED } from '../lib/search-status.js';
-import { placeWindows } from '../lib/windows.js';
-import type { ActionContext, ResultItem, ResultSource, SearchResults } from '../result.js';
-import type { AppSource } from './apps.js';
-import type { EmptyStateSource } from './empty-state.js';
-import type { ProviderResults, ProviderSource } from './providers.js';
-import type { WindowSource } from './windows.js';
+import type {
+    ActionContext,
+    Answer,
+    Engine,
+    ResultItem,
+    SearchResults,
+    Source,
+} from '../result.js';
 
 /** Where a pick is recorded, and the history that ranks the next search. */
 export interface PickRecorder {
@@ -16,107 +20,226 @@ export interface PickRecorder {
     record(query: string, id: string): void;
 }
 
-// NOTE: docs/architecture.md section 8.1: apps and windows (group null) are one group, and
-// each provider group, keyed by its app's desktop id, is one more.
-function groupOf(item: ResultItem): string {
-    return item.group?.id ?? 'local';
-}
-
-/** What a `CombinedSource` searches. `maxResults` returns the max-results setting, read on each search (section 9.1). */
+/** What a `CombinedSource` merges. `maxResults` returns the max-results setting, read on each search (section 9.1). */
 export interface CombinedSources {
-    readonly apps: AppSource;
-    readonly windows: WindowSource;
-    readonly providers: ProviderSource;
+    /** The sources in the order that settles ties between their results (section 6.4). */
+    readonly sources: readonly Source[];
     readonly picks: PickRecorder;
-    readonly emptyState: EmptyStateSource;
+    /** The ids the empty state lists (section 5.7), read on each search of an empty query. */
+    readonly emptyState: () => EmptyList;
     readonly maxResults: () => number;
 }
 
-/**
- * Apps with each matching window placed next to its app, then one group per search
- * provider, each group promoted by the pick history (docs/architecture.md section 8.1).
- * Before you type, the empty state instead (section 5.7).
- */
-export class CombinedSource implements ResultSource {
-    readonly #apps: AppSource;
-    readonly #windows: WindowSource;
-    readonly #providers: ProviderSource;
-    readonly #picks: PickRecorder;
-    readonly #emptyState: EmptyStateSource;
-    readonly #maxResults: () => number;
+const NOTHING: Answer = { results: [], progress: SETTLED };
 
-    constructor(sources: CombinedSources) {
-        this.#apps = sources.apps;
-        this.#windows = sources.windows;
-        this.#providers = sources.providers;
-        this.#picks = sources.picks;
-        this.#emptyState = sources.emptyState;
-        this.#maxResults = sources.maxResults;
+/**
+ * The query engine (docs/architecture.md section 6.4): it opens and closes a list of sources
+ * with the popup, merges their answers by the place each result asks for, ranks them by the
+ * pick history and hands the list to the popup. It names no source and no kind of result.
+ */
+export class CombinedSource implements Engine {
+    readonly #sources: readonly Source[];
+    readonly #picks: PickRecorder;
+    readonly #emptyState: () => EmptyList;
+    readonly #maxResults: () => number;
+    // Each opening gets its own number, so a `changed` from an earlier one does nothing.
+    #generation = 0;
+    #open = false;
+    readonly #opened = new Set<number>();
+    // The sources inside a call: their `changed` is not passed on, because the engine reads `answer()` next.
+    readonly #busy = new Set<number>();
+    // Null until the first search of the opening: before it there is no query to answer.
+    #query: string | null = null;
+    #limit = 0;
+    #update: ((results: SearchResults) => void) | null = null;
+    #answers: Answer[] = [];
+    // The empty state's results while it shows, else null.
+    #fixed: ResultItem[] | null = null;
+    // Each result is wrapped once per search, so the popup finds an unchanged row by identity.
+    #wrapped = new Map<ResultItem, ResultItem>();
+
+    constructor(parts: CombinedSources) {
+        this.#sources = parts.sources;
+        this.#picks = parts.picks;
+        this.#emptyState = parts.emptyState;
+        this.#maxResults = parts.maxResults;
+    }
+
+    open(): void {
+        if (this.#open) return;
+        this.#open = true;
+        const generation = ++this.#generation;
+        this.#forget();
+        // NOTE: docs/architecture.md section 4.4: closing can run at any step of opening, so
+        // the mark is checked before each source opens, and one that opens late is closed.
+        for (const [index, source] of this.#sources.entries()) {
+            if (!this.#isCurrent(generation)) return;
+            this.#opened.add(index);
+            this.#call(index, 'open', () => {
+                source.open(() => {
+                    this.#changed(generation, index);
+                });
+            });
+        }
     }
 
     search(query: string, update: (results: SearchResults) => void): SearchResults {
-        const local = foldQuery(query) === '' ? this.#empty() : this.#searchLocal(query);
-        const combine = ({ groups, progress }: ProviderResults): SearchResults => ({
-            items: [...local, ...this.#rank(query, groups)],
-            progress,
-        });
-        // The providers are asked for an empty query too: that cancels a query for older terms.
-        // NOTE: docs/architecture.md section 8.1: a provider search that throws counts as
-        // settled, so it cannot hold the "No results" label back.
-        return combine(
-            contained(
-                'providers search',
-                () =>
-                    this.#providers.search(query, (late) => {
-                        update(combine(late));
-                    }),
-                { groups: [], progress: SETTLED },
-                error,
-            ),
+        if (!this.#open) return { items: [], progress: SETTLED };
+        const generation = this.#generation;
+        this.#forget();
+        this.#query = query;
+        this.#update = update;
+        this.#limit = this.#maxResults();
+        this.#fixed = foldQuery(query) === '' ? this.#resolveEmptyState() : null;
+        const answers: Answer[] = [];
+        for (const index of this.#sources.keys()) {
+            answers.push(this.#searchSource(index, query));
+            if (!this.#isCurrent(generation)) return { items: [], progress: SETTLED };
+        }
+        this.#answers = answers;
+        return this.#compose(query);
+    }
+
+    close(): void {
+        if (!this.#open) return;
+        // NOTE: docs/architecture.md section 6.4: the mark goes first, so a call that runs
+        // while the sources close finds the engine closed.
+        this.#open = false;
+        const opened = [...this.#opened];
+        this.#opened.clear();
+        this.#forget();
+        for (const index of opened) {
+            this.#call(index, 'close', () => {
+                this.#at(index).close();
+            });
+        }
+    }
+
+    #at(index: number): Source {
+        const source = this.#sources[index];
+        if (source === undefined) throw new RangeError('no such source');
+        return source;
+    }
+
+    #isCurrent(generation: number): boolean {
+        return this.#open && this.#generation === generation;
+    }
+
+    #forget(): void {
+        this.#query = null;
+        this.#update = null;
+        this.#answers = [];
+        this.#fixed = null;
+        this.#wrapped = new Map();
+    }
+
+    // Runs one call of a source: contained, so a throw is logged by the source's name, and
+    // marked, so a `changed` that the call makes is not passed on.
+    #call<T>(index: number, what: string, run: () => T, fallback?: T): T | undefined {
+        const label = `${this.#at(index).name} ${what}`;
+        const nested = this.#busy.has(index);
+        this.#busy.add(index);
+        try {
+            return contained<T | undefined>(label, run, fallback, error);
+        } finally {
+            if (!nested) this.#busy.delete(index);
+        }
+    }
+
+    #searchSource(index: number, query: string): Answer {
+        const searched = this.#call(
+            index,
+            'search',
+            () => {
+                this.#at(index).search(query);
+                return true;
+            },
+            false,
+        );
+        return searched === true ? this.#ask(index) : NOTHING;
+    }
+
+    #ask(index: number): Answer {
+        return this.#call(index, 'answer', () => this.#at(index).answer(), NOTHING) ?? NOTHING;
+    }
+
+    #changed(generation: number, index: number): void {
+        const query = this.#query;
+        if (!this.#isCurrent(generation) || query === null || this.#busy.has(index)) return;
+        this.#answers[index] = this.#ask(index);
+        // NOTE: docs/architecture.md section 6.4: while the empty state shows, the ids it
+        // lists resolve again, so a recent command shows its new state.
+        if (this.#fixed !== null) this.#fixed = this.#resolve(this.#fixed.map(({ id }) => id));
+        const update = this.#update;
+        if (update === null) return;
+        const results = this.#compose(query);
+        contained(
+            'results update',
+            () => {
+                update(results);
+            },
+            undefined,
+            error,
         );
     }
 
-    stop(): void {
-        this.#providers.stop();
-    }
-
-    // NOTE: docs/architecture.md section 8.4: a pick from the empty state is recorded under
-    // the empty prefix, which moves it up the recent picks and applies to no typed query.
-    #empty(): ResultItem[] {
-        return contained('empty state', () => this.#emptyState.items(), [], error).map((item) =>
-            this.#recording('', item),
+    #resolveEmptyState(): ResultItem[] {
+        const { ids, limit } = contained(
+            'empty state',
+            () => this.#emptyState(),
+            { ids: [], limit: 0 },
+            error,
         );
+        return this.#resolve(ids, limit);
     }
 
-    #searchLocal(query: string): ResultItem[] {
-        // NOTE: docs/architecture.md section 4.7: a source that throws is logged by name and
-        // adds no results, so the other sources still fill the list. Section 8.1: history
-        // promotes before the cut, so a picked result can rise from beyond the last row.
-        const apps = contained('apps search', () => this.#apps.search(query), [], error);
-        const windows = contained('windows search', () => this.#windows.search(query), [], error);
-        return this.#rank(query, placeWindows(apps, windows, Infinity)).slice(
-            0,
-            this.#maxResults(),
-        );
+    #resolve(ids: readonly string[], limit = Infinity): ResultItem[] {
+        return resolveIds(ids, (id) => this.#resolveId(id), limit);
     }
 
-    #rank(query: string, items: readonly ResultItem[]): ResultItem[] {
+    #resolveId(id: string): ResultItem | null {
+        for (const [index, source] of this.#sources.entries()) {
+            const item = this.#call(index, 'resolve', () => source.resolve(id), null);
+            if (item !== undefined && item !== null) return item;
+        }
+        return null;
+    }
+
+    #compose(query: string): SearchResults {
         const now = Date.now();
         const history = this.#picks.history;
-        return promote(items, groupOf, (item) => history.score(query, item.id, now)).map((item) =>
-            this.#recording(query, item),
-        );
+        const arranged = arrange(this.#answers.map((answer) => answer.results));
+        // NOTE: docs/architecture.md section 8.4: a pick from the empty state is recorded under
+        // the empty prefix, which moves it up the recent picks and applies to no typed query.
+        const recorded = this.#fixed === null ? query : '';
+        const items = list(arranged, {
+            limit: this.#limit,
+            score: (item) => history.score(query, item.id, now),
+            ...(this.#fixed === null ? {} : { fixed: this.#fixed }),
+        }).map((item) => this.#recording(recorded, item));
+        return { items, progress: this.#progress() };
+    }
+
+    #progress(): SearchResults['progress'] {
+        return {
+            starting: this.#answers.some((answer) => answer.progress.starting),
+            outcomes: this.#answers.flatMap((answer) => answer.progress.outcomes),
+        };
     }
 
     // Wraps activate so a pick is recorded under the query that listed the result.
     #recording(query: string, item: ResultItem): ResultItem {
+        const known = this.#wrapped.get(item);
+        if (known !== undefined) return known;
         const picks = this.#picks;
-        return {
+        const wrapper: ResultItem = {
             ...item,
             activate(action: ActionId, context: ActionContext): void {
                 if (recordsPick(action)) picks.record(query, item.id);
                 item.activate(action, context);
             },
         };
+        this.#wrapped.set(item, wrapper);
+        return wrapper;
     }
 }
