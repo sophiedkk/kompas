@@ -56,10 +56,11 @@ each release brings. Built so far:
 - **Paste back:** a Characters or Calculator result pastes its text into the window you were in: Kompas closes, puts the text on the clipboard and presses Ctrl+V for you, or Ctrl+Shift+V in a terminal. The window has to accept that keystroke as paste; when it does not come back into focus, the text stays on the clipboard for you to paste yourself. Copy is the result's other action.
 - **Commands:** type "dark" to find Dark Style, a command with an On or Off badge. Enter turns dark style on or off and closes the popup, and the badge follows a change you make elsewhere while the popup is open. Kompas itself keeps the colours of the top bar, which stays dark when you turn dark style off. Type "settings" or "preferences" to find Kompas Preferences, which opens Kompas's own preferences window. Type "caffeine" to keep the screen from dimming and blanking until you turn it off; caffeine also ends when the screen locks. Type "wifi" to turn Wi-Fi on or off through NetworkManager; when a hardware switch turned it off, the row says Blocked and Enter tells you why. Type "bluetooth" or "airplane" to switch Bluetooth or airplane mode the same way. Lock Screen, Suspend, Log Out, Restart and Power Off are commands too. Lock Screen and Suspend act at once, and GNOME asks you to confirm the other three unless you turned that prompt off. Kompas does not record them or list them among your recent results.
 - **Web search:** every search ends with a "Search the web for" row. Nothing is sent until you select that row and press Enter, or click it: then your default browser opens the web search address, DuckDuckGo unless you change it, with what you typed in it. Kompas never selects the row for you and does not record it.
+- **Quick links:** a quick link is a name, an address and an optional keyword. Type `!`, the keyword and what you look for, such as `!w lighthouse`, and the first row searches that site, so Enter opens it in your browser. Type `!` alone, or the start of a keyword, to list the links. You also find a link by its name, like an app. Kompas starts with Wikipedia (`w`), GitHub (`gh`) and OpenStreetMap (`osm`), and you add, change and remove links in the settings. Kompas does not record a search through a link.
 - **Pick history:** a result you picked moves up the next time you type the same letters, within its own group. The more often and the more recently you picked it, the higher it ranks, and an old pick loses half its weight every two weeks. Kompas keeps the picks in `~/.local/share/kompas/history.json`: the letters you typed, the result's id, a count and the time of the last pick.
 - **Empty state:** before you type, the popup shows the last 5 results you opened from Kompas (apps, commands and windows that are still open). You can switch it to show nothing or the apps pinned in the dash in the settings.
 - **Result rows:** a small icon at the start of each row tells a window from an app, and a second line shows the window's app or the app's description.
-- **Settings window:** set the shortcut, what shows before you type, the number of results, the popup size and the web search address, and see when another shortcut uses the same keys.
+- **Settings window:** set the shortcut, what shows before you type, the number of results, the popup size, the web search address and your quick links, and see when another shortcut uses the same keys.
 
 ## Build from source
 
@@ -112,6 +113,7 @@ Open Kompas's settings in the Extensions app (the gear next to Kompas), or run
 - **Before you type:** the last 5 results you opened from Kompas (the default), nothing, or the apps pinned in the dash.
 - **Maximum results:** how many apps and windows a search lists, 1 to 20 (default 8). Search provider groups come on top of these.
 - **Web search address:** where the web search row looks, an `http` or `https` address with `%s` for what you type (default `https://duckduckgo.com/?q=%s`).
+- **Quick links:** add, change or remove a link. A keyword is one word that no other link has. An address may hold `%s` once, for the text you type after `!` and the keyword, and must then be an `http` or `https` address.
 
 Each change applies the next time you open the popup. Kompas also writes a
 warning that names a clashing shortcut to the journal
@@ -125,8 +127,8 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/kompas@sophiedkk.git
 ```
 
 The keys are `kompas-toggle`, `empty-state` (`recent`, `nothing` or
-`favourites`), `max-results`, `popup-width`, `list-rows` and
-`web-search-url`.
+`favourites`), `max-results`, `popup-width`, `list-rows`,
+`web-search-url` and `quick-links`.
 
 ## Use of AI
 

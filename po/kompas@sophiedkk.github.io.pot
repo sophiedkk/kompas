@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 19:08+0100\n"
+"POT-Creation-Date: 2026-12-23 19:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -217,6 +217,94 @@ msgstr ""
 msgid "Type to search"
 msgstr ""
 
+#: src/prefs-quick-links.ts
+msgid "Enter a name."
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "A keyword is one word, without spaces or “!”."
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Another quick link has this keyword."
+msgstr ""
+
+#: src/prefs-quick-links.ts
+#, javascript-format
+msgid "Use %s at most once in the address."
+msgstr ""
+
+#: src/prefs-quick-links.ts
+#, javascript-format
+msgid "An address with %s must be an http or https address."
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Enter a complete address. A web address starts with https."
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Another quick link has this address."
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Name"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Keyword (optional)"
+msgstr ""
+
+#: src/prefs-quick-links.ts src/prefs-web-search.ts
+msgid "Address"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+#, javascript-format
+msgid "In the address, %s stands for the text you type after the keyword."
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Quick link removed"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Undo"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Remove Quick Link"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Cancel"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Add"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Add Quick Link"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Edit Quick Link"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Save"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Quick links"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid ""
+"Find a link by its name, or type “!”, its keyword and what to search for."
+msgstr ""
+
 #: src/prefs-web-search.ts
 #, javascript-format
 msgid "Where the “Search the web for” row looks, with %s for what you type"
@@ -224,10 +312,6 @@ msgstr ""
 
 #: src/prefs-web-search.ts
 msgid "Web search"
-msgstr ""
-
-#: src/prefs-web-search.ts
-msgid "Address"
 msgstr ""
 
 #: src/prefs-web-search.ts
@@ -398,6 +482,15 @@ msgstr ""
 
 #: src/sources/commands.ts
 msgid "Blocked"
+msgstr ""
+
+#: src/sources/quick-links.ts
+msgid "Quick link"
+msgstr ""
+
+#: src/sources/quick-links.ts
+#, javascript-format
+msgid "Search %1$s for “%2$s”"
 msgstr ""
 
 #: src/sources/web-search.ts

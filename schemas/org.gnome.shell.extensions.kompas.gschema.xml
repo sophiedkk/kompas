@@ -36,5 +36,10 @@
       <summary>Address of the web search</summary>
       <description>An http or https address that holds %s once, where Kompas puts what you typed. Any other value counts as the default.</description>
     </key>
+    <key name="quick-links" type="a(sss)">
+      <default>[('Wikipedia', 'w', 'https://en.wikipedia.org/w/index.php?search=%s'), ('GitHub', 'gh', 'https://github.com/search?q=%s'), ('OpenStreetMap', 'osm', 'https://www.openstreetmap.org/search?query=%s')]</default>
+      <summary>Quick links</summary>
+      <description>Each link is a name, a keyword and an address. The keyword may be empty. The address may hold %s once, where Kompas puts the text you type after ! and the keyword. Kompas skips a link that breaks a rule.</description>
+    </key>
   </schema>
 </schemalist>

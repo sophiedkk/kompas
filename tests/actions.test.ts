@@ -119,6 +119,10 @@ describe('recordsPick', () => {
     it('does not record a web search', () => {
         expect(recordsPick('search-web')).toBe(false);
     });
+
+    it('does not record a search through a quick link', () => {
+        expect(recordsPick('search-link')).toBe(false);
+    });
 });
 
 describe('actionsFor a command', () => {

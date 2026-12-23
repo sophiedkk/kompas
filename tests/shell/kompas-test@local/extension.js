@@ -28,6 +28,7 @@ import { lifecycleChecks } from './lifecycle-checks.js';
 import { pasteChecks } from './paste-checks.js';
 import { powerChecks } from './power-checks.js';
 import { providerChecks } from './provider-checks.js';
+import { quickLinkChecks } from './quick-link-checks.js';
 import { screenshotChecks } from './screenshot-checks.js';
 import { selectionChecks } from './selection-checks.js';
 import { settingsChecks } from './settings-checks.js';
@@ -58,6 +59,7 @@ const CHECKS = [
     ...bluetoothChecks,
     ...powerChecks,
     ...webChecks,
+    ...quickLinkChecks,
     ...screenshotChecks,
 ];
 

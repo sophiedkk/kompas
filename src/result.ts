@@ -4,6 +4,7 @@ import type {
     AnswerAction,
     AppAction,
     CommandAction,
+    LinkAction,
     ProviderAction,
     WebAction,
     WindowAction,
@@ -20,7 +21,7 @@ export interface ActionContext {
 }
 
 /** What a result stands for; only a window row carries a kind icon (section 5.2). */
-export type ResultKind = 'app' | 'window' | 'provider' | 'command' | 'web' | 'answer';
+export type ResultKind = 'app' | 'window' | 'provider' | 'command' | 'web' | 'link' | 'answer';
 
 /** The actions each kind of result offers; a result of kind `K` takes only these. */
 interface ActionsByKind {
@@ -29,6 +30,7 @@ interface ActionsByKind {
     readonly provider: ProviderAction;
     readonly command: CommandAction;
     readonly web: WebAction;
+    readonly link: LinkAction;
     readonly answer: AnswerAction;
 }
 

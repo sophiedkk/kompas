@@ -41,20 +41,20 @@ const ESCAPED = 'zq%20b%26c%25d%23%C3%A9';
 const INVALID_LOG = 'web search: the web-search-url setting is invalid';
 
 // Never press Enter on the row unless this holds: another default would be a real browser.
-function assertInventedHandler() {
+export function assertInventedHandler() {
     for (const scheme of ['http', 'https']) {
         const id = Gio.AppInfo.get_default_for_uri_scheme(scheme)?.get_id();
         assert(id === HANDLER_ID, `the default ${scheme} handler is ${id}, not ${HANDLER_ID}`);
     }
 }
 
-function opened() {
+export function opened() {
     if (!GLib.file_test(OPENED_PATH, GLib.FileTest.EXISTS)) return [];
     const [, bytes] = GLib.file_get_contents(OPENED_PATH);
     return new TextDecoder().decode(bytes).split('\n').filter((line) => line !== '');
 }
 
-function forgetOpened() {
+export function forgetOpened() {
     if (GLib.file_test(OPENED_PATH, GLib.FileTest.EXISTS)) Gio.File.new_for_path(OPENED_PATH).delete(null);
 }
 

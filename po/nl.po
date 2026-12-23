@@ -403,3 +403,95 @@ msgstr "Adres"
 #, javascript-format
 msgid "Not saved: use an http or https address that holds %s once"
 msgstr "Niet opgeslagen: gebruik een http- of https-adres waar %s één keer in staat"
+
+#: src/prefs-quick-links.ts
+msgid "Enter a name."
+msgstr "Voer een naam in."
+
+#: src/prefs-quick-links.ts
+msgid "A keyword is one word, without spaces or “!”."
+msgstr "Een trefwoord is één woord, zonder spaties of “!”."
+
+#: src/prefs-quick-links.ts
+msgid "Another quick link has this keyword."
+msgstr "Een andere snelkoppeling heeft dit trefwoord al."
+
+#: src/prefs-quick-links.ts
+#, javascript-format
+msgid "Use %s at most once in the address."
+msgstr "Gebruik %s hoogstens één keer in het adres."
+
+#: src/prefs-quick-links.ts
+#, javascript-format
+msgid "An address with %s must be an http or https address."
+msgstr "Een adres met %s moet een http- of https-adres zijn."
+
+#: src/prefs-quick-links.ts
+msgid "Enter a complete address. A web address starts with https."
+msgstr "Voer een volledig adres in. Een webadres begint met https."
+
+#: src/prefs-quick-links.ts
+msgid "Another quick link has this address."
+msgstr "Een andere snelkoppeling heeft dit adres al."
+
+#: src/prefs-quick-links.ts
+msgid "Name"
+msgstr "Naam"
+
+#: src/prefs-quick-links.ts
+msgid "Keyword (optional)"
+msgstr "Trefwoord (niet verplicht)"
+
+#: src/prefs-quick-links.ts
+#, javascript-format
+msgid "In the address, %s stands for the text you type after the keyword."
+msgstr "In het adres staat %s voor de tekst die je na het trefwoord typt."
+
+#: src/prefs-quick-links.ts
+msgid "Quick link removed"
+msgstr "Snelkoppeling verwijderd"
+
+#: src/prefs-quick-links.ts
+msgid "Undo"
+msgstr "Ongedaan maken"
+
+#: src/prefs-quick-links.ts
+msgid "Remove Quick Link"
+msgstr "Snelkoppeling verwijderen"
+
+#: src/prefs-quick-links.ts
+msgid "Cancel"
+msgstr "Annuleren"
+
+#: src/prefs-quick-links.ts
+msgid "Add"
+msgstr "Toevoegen"
+
+#: src/prefs-quick-links.ts
+msgid "Add Quick Link"
+msgstr "Snelkoppeling toevoegen"
+
+#: src/prefs-quick-links.ts
+msgid "Edit Quick Link"
+msgstr "Snelkoppeling bewerken"
+
+#: src/prefs-quick-links.ts
+msgid "Save"
+msgstr "Opslaan"
+
+#: src/prefs-quick-links.ts
+msgid "Quick links"
+msgstr "Snelkoppelingen"
+
+#: src/prefs-quick-links.ts
+msgid "Find a link by its name, or type “!”, its keyword and what to search for."
+msgstr "Vind een snelkoppeling op naam, of typ “!”, het trefwoord en wat je zoekt."
+
+#: src/sources/quick-links.ts
+msgid "Quick link"
+msgstr "Snelkoppeling"
+
+#: src/sources/quick-links.ts
+#, javascript-format
+msgid "Search %1$s for “%2$s”"
+msgstr "Op %1$s zoeken naar “%2$s”"

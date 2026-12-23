@@ -12,6 +12,17 @@ export const WEB_SEARCH_ID = 'web-search';
 /** The id of the answer row: fixed, so no calculation reaches a log (section 10.6). */
 export const ANSWER_ID = 'answer';
 
+/** The id of the row that searches through a quick link: fixed, as `WEB_SEARCH_ID` is (10.7). */
+export const LINK_SEARCH_ID = 'link-search';
+
+/**
+ * The id of a quick link: `link:` and the start of its address's checksum, so it keeps its
+ * history under a new name and holds neither (section 10.7).
+ */
+export function linkResultId(addressChecksum: string): string {
+    return `link:${addressChecksum.slice(0, 16)}`;
+}
+
 /** The id of a search provider result: `provider:<desktop id>:<result id>`. */
 export function providerResultId(desktopId: string, resultId: string): string {
     return `${PROVIDER_PREFIX}${desktopId}:${resultId}`;
