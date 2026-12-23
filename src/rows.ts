@@ -174,7 +174,7 @@ function describeRow(row: St.Widget, labels: readonly St.Label[]): void {
  * and its second line shows the same one (docs/architecture.md section 10.1).
  */
 // eslint-disable-next-line complexity -- one case per action, each with its own label
-export function actionLabel(action: ActionId, blockLabel = ''): string {
+function actionLabel(action: ActionId, blockLabel = ''): string {
     switch (action) {
         case 'show-block':
             return blockLabel;

@@ -10,7 +10,6 @@ import { matchRanges, type TextRange } from '../lib/match.js';
 import { commandResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
 import type { Answer, ResultItem, RowBadge, Source } from '../result.js';
-import { actionLabel } from '../rows.js';
 
 function secondLineText(module: CommandModule, action: CommandAction | null): string | null {
     switch (action) {
@@ -21,7 +20,7 @@ function secondLineText(module: CommandModule, action: CommandAction | null): st
         case 'turn-off':
             return _('Turn off');
         case 'show-block':
-            return actionLabel(action, module.block?.label);
+            return module.block?.label ?? null;
         case null:
             return null;
     }
