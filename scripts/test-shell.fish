@@ -140,10 +140,21 @@ function run_inner --argument-names tree
     # Kompas comes first, so disabling it re-enables the test extension afterwards.
     gsettings set org.gnome.shell enabled-extensions "['$uuid', '$test_uuid']"; or return 1
     disable_host_providers; or return 1
-    gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 &
-    set -l shell_pid $last_pid
-    echo $shell_pid >$tree/shell.pid
-    wait $shell_pid
+    # In the foreground, because fish's `wait` returns 0 for a job a signal killed.
+    fish --no-config -c 'echo $fish_pid >$argv[1]
+        exec gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800' $tree/shell.pid
+    echo $status >$tree/shell.status
+end
+
+# How the shell ended, from the status fish gives: 128 plus the signal number after a signal.
+function shell_end --argument-names shell_status
+    if test -z "$shell_status"
+        echo "the shell left no exit status"
+    else if test $shell_status -gt 128
+        echo "the shell was killed by SIG"(kill -l (math $shell_status - 128))
+    else
+        echo "the shell exited with status $shell_status"
+    end
 end
 
 function build_zip
@@ -224,7 +235,11 @@ function problems
         set found 1
     end
     if not log_has 'KOMPAS-TEST DONE'
-        echo "no KOMPAS-TEST DONE line: the run ended early or hit the time limit" >&2
+        if test -n "$timed_out"
+            echo "no KOMPAS-TEST DONE line: the run hit the time limit of $time_limit seconds" >&2
+        else
+            echo "no KOMPAS-TEST DONE line: "(shell_end (cat $tree/shell.status 2>/dev/null)) >&2
+        end
         set found 1
     end
     if log_has 'Clutter:ERROR|Bail out'
@@ -329,6 +344,7 @@ while test $waited -lt (math $time_limit x 2)
     sleep 0.5
     set waited (math $waited + 1)
 end
+set -g timed_out (test $waited -ge (math $time_limit x 2); and echo 1)
 if test -f $tree/shell.pid
     set shell_pid (cat $tree/shell.pid)
 end
