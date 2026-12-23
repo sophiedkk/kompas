@@ -126,6 +126,11 @@
     margin-top: 0;
 }
 
+/* A row below a provider group that is not in it, such as the web search row (section 10.3). */
+.kompas-after-group {
+    margin-top: 1em;
+}
+
 .kompas-group-icon {
     icon-size: 1.1em;
 }

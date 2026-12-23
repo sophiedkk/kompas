@@ -6,7 +6,6 @@ import type Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { describeThrown } from './lib/contain.js';
 import { error, warn } from './lib/log.js';
@@ -22,6 +21,8 @@ import {
     showsCopiedMessage,
 } from './lib/paste.js';
 import { Waits } from './lib/wait.js';
+import { showOsd } from './osd.js';
+import { glibWaitHost } from './wait-host.js';
 
 /** What the popup stores when it opens, for a paste after it closes (section 7.2, step 1). */
 export interface PasteSession {
@@ -72,22 +73,9 @@ function modifiers(): number {
     return global.get_pointer()[2];
 }
 
-/** The part of the shell's `OsdWindowManager` Kompas calls. */
-interface OsdWindowManager {
-    showOne(monitorIndex: number, icon: Gio.Icon, label: string): void;
-}
-
-// TODO(#26): @girs/gnome-shell types Main.osdWindowManager as `any`. _initializeUI in
-// js/ui/main.js (tag 51.2) sets it to an OsdWindowManager before extensionManager.init().
-// NOTE: OsdWindowManager.showOne in js/ui/osdWindow.js (tag 51.2) hides the level bar when
-// no level is given.
+// NOTE: docs/architecture.md section 7.2: the message carries no copied text.
 function showCopiedMessage(): void {
-    const osd = Main.osdWindowManager as OsdWindowManager;
-    osd.showOne(
-        Main.layoutManager.primaryIndex,
-        new Gio.ThemedIcon({ name: 'edit-copy-symbolic' }),
-        _('Copied to clipboard'),
-    );
+    showOsd(new Gio.ThemedIcon({ name: 'edit-copy-symbolic' }), _('Copied to clipboard'));
 }
 
 /**
@@ -96,21 +84,7 @@ function showCopiedMessage(): void {
  */
 export class PasteBack {
     readonly #lifetime = new Gio.Cancellable();
-    readonly #waits = new Waits(
-        {
-            addTimeout: (ms, run) =>
-                GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () =>
-                    run() ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE,
-                ),
-            removeTimeout: (id) => {
-                GLib.source_remove(id);
-            },
-            report: (message) => {
-                error(`paste back ${message}`);
-            },
-        },
-        { limitMs: LIMIT_MS, pollMs: POLL_MS },
-    );
+    readonly #waits = new Waits(glibWaitHost('paste back'), { limitMs: LIMIT_MS, pollMs: POLL_MS });
     // Devices whose wait ran out: an event may still be queued, so disable() disposes them.
     readonly #kept = new Set<Clutter.VirtualInputDevice>();
 
@@ -198,7 +172,6 @@ export class PasteBack {
     #report(outcome: PasteOutcome): void {
         const line = describeOutcome(outcome, LIMIT_MS);
         if (line !== null) warn(line);
-        // NOTE: docs/architecture.md section 7.2: the message carries no copied text.
         if (showsCopiedMessage(outcome)) showCopiedMessage();
     }
 

@@ -1,6 +1,7 @@
 import type Gio from 'gi://Gio';
 
 import type { CommandAction, CommandState } from '../lib/actions.js';
+import type { SwitchTexts } from '../lib/switch-report.js';
 
 /**
  * A command that a `CommandSource` lists (docs/architecture.md section 10.1). Each command is
@@ -17,6 +18,11 @@ export interface CommandModule {
     /** The translated and the English keywords, matched as an app's are. */
     readonly keywords: readonly string[];
     readonly icon: Gio.Icon | null;
+    /**
+     * What the OSD says after a switch, for a command whose effect you cannot see on screen,
+     * or null for no OSD (section 10.1). The OSD waits until `state()` follows.
+     */
+    readonly texts: SwitchTexts | null;
     /**
      * The state now: `on` or `off`, `none` for a command that only acts, or null when the
      * command is not to be listed, such as a service that is missing (section 10.2).

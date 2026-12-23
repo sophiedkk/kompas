@@ -53,7 +53,7 @@ each release brings. Built so far:
 - **Search provider results:** results from GNOME search providers (Files, Characters, Calculator, Settings and any app that installs one) appear in their own groups below the apps, each under its provider's name, as they arrive, honouring the providers you turned off or reordered in Settings.
 - **Result actions:** Enter runs a result's default action, and Tab, the Menu key or Shift+F10 (or a right click) replaces the list with all its actions: open, new window and quit for an app, switch and close for a window, open, show in Files and copy path for a file. When a result has more than one action, the selected row also shows a button with three dots that opens the list. Escape or the same key goes back to the results, and typing searches again.
 - **Paste back:** a Characters or Calculator result pastes its text into the window you were in: Kompas closes, puts the text on the clipboard and presses Ctrl+V for you, or Ctrl+Shift+V in a terminal. The window has to accept that keystroke as paste; when it does not come back into focus, the text stays on the clipboard for you to paste yourself. Copy is the result's other action.
-- **Commands:** type "dark" to find Dark Style, a command with an On or Off badge. Enter turns dark style on or off and closes the popup, and the badge follows a change you make elsewhere while the popup is open. Type "settings" or "preferences" to find Kompas Preferences, which opens Kompas's own preferences window.
+- **Commands:** type "dark" to find Dark Style, a command with an On or Off badge. Enter turns dark style on or off and closes the popup, and the badge follows a change you make elsewhere while the popup is open. Type "settings" or "preferences" to find Kompas Preferences, which opens Kompas's own preferences window. Type "caffeine" to keep the screen from dimming and blanking until you turn it off; caffeine also ends when the screen locks.
 - **Web search:** every search ends with a "Search the web for" row. Nothing is sent until you select that row and press Enter, or click it: then your default browser opens the web search address, DuckDuckGo unless you change it, with what you typed in it. Kompas never selects the row for you and does not record it.
 - **Pick history:** a result you picked moves up the next time you type the same letters, within its own group. The more often and the more recently you picked it, the higher it ranks, and an old pick loses half its weight every two weeks. Kompas keeps the picks in `~/.local/share/kompas/history.json`: the letters you typed, the result's id, a count and the time of the last pick.
 - **Empty state:** before you type, the popup shows the last 5 results you opened from Kompas (apps, commands and windows that are still open). You can switch it to show nothing or the apps pinned in the dash in the settings.
@@ -124,7 +124,8 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/kompas@sophiedkk.git
 ```
 
 The keys are `kompas-toggle`, `empty-state` (`recent`, `nothing` or
-`favourites`), `max-results` and `web-search-url`.
+`favourites`), `max-results`, `popup-width`, `list-rows` and
+`web-search-url`.
 
 ## Use of AI
 

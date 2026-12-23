@@ -7,6 +7,9 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as OsdWindow from 'resource:///org/gnome/shell/ui/osdWindow.js';
+
+import { CAFFEINE_ID, runCaffeine, withSessionManager } from './caffeine-checks.js';
 
 import {
     ALPHA_TITLE,
@@ -32,6 +35,7 @@ import {
     windowResultId,
     withKeyboard,
     withOpenPopup,
+    withOsd,
     withPointer,
 } from './helpers.js';
 import { FAST_PROVIDER, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
@@ -260,6 +264,30 @@ async function preferencesScreenshot() {
     }
 }
 
+// Section 10.1: the selected caffeine row while it is on, and the OSD that says it turned on.
+async function caffeineScreenshots() {
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(() =>
+            withSessionManager({}, async () => {
+                await withOsd('Caffeine on', 'preferences-desktop-screensaver-symbolic', runCaffeine);
+                const osd = Main.layoutManager.uiGroup.get_children().find((actor) => actor instanceof OsdWindow.OsdWindow && actor.visible);
+                await waitFor('the OSD to be laid out', () => osd.get_first_child().has_allocation() && osd.opacity === 255);
+                await saveScreenshot(osd.get_first_child(), 'caffeine-osd');
+                await withOpenPopup(async (target) => {
+                    await searchFor(target, 'caffeine', CAFFEINE_ID);
+                    await withKeyboard((keyboard) => selectResult(keyboard, target, CAFFEINE_ID));
+                    const box = findActor('kompas-box');
+                    await waitFor('the popup to be laid out', () => box.has_allocation());
+                    await saveScreenshot(box, 'caffeine-command');
+                });
+            }),
+        );
+    } finally {
+        await setAnimations(true);
+    }
+}
+
 // Section 10.3: the web row below the results, and alone below "No results" for a long query,
 // in the dark and the light style.
 async function webScreenshots() {
@@ -295,6 +323,7 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['command-screenshots', commandScreenshots],
           ['actions-button-screenshots', actionsButtonScreenshots],
           ['preferences-screenshot', preferencesScreenshot],
+          ['caffeine-screenshots', caffeineScreenshots],
           ['web-screenshots', webScreenshots],
       ]
     : [];
