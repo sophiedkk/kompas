@@ -8,6 +8,8 @@ export const MAX_RESULTS_KEY = 'max-results';
 export const POPUP_WIDTH_KEY = 'popup-width';
 /** The result rows the list shows before it scrolls (docs/architecture.md section 9.1). */
 export const LIST_ROWS_KEY = 'list-rows';
+/** The address of the web search, with `%s` for the query (docs/architecture.md section 10.3). */
+export const WEB_SEARCH_URL_KEY = 'web-search-url';
 
 /** Narrows the unpacked `(min, max)` of a schema key's range; `key` names it in the error. */
 export function integerRange(key: string, bounds: unknown): [number, number] {

@@ -43,6 +43,7 @@ import {
     rowParts,
     searchFor,
     selectedRow,
+    WEB_ID,
     tapKey,
     waitFor,
     waitForLayout,
@@ -237,7 +238,7 @@ async function noResultsAfterProviders() {
     await withProviderQuery(QUIET_TERM, async (target) => {
         const label = findActor('kompas-no-results');
         await waitForSlowProviderOnly();
-        assert(target.resultIds.length === 0, `the quiet query listed ${listed(target)}`);
+        assert(target.resultIds.join() === WEB_ID, `the quiet query listed ${listed(target)}`);
         assert(!label.visible, 'the label shows while the slow provider is still running');
         testProviders.slow.release();
         await waitFor('the No results label', () => label.visible);

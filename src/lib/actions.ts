@@ -13,8 +13,11 @@ export type SwitchAction = 'turn-on' | 'turn-off';
 /** The actions of a command result; a command without a state only offers `open`. */
 export type CommandAction = 'open' | SwitchAction;
 
+/** The one action of the web search row, which its own name keeps out of the history. */
+export type WebAction = 'search-web';
+
 /** An action any result offers, for code that handles every kind. */
-export type ActionId = AppAction | WindowAction | ProviderAction | CommandAction;
+export type ActionId = AppAction | WindowAction | ProviderAction | CommandAction | WebAction;
 
 /**
  * What a command is now: a switch that is `on` or `off`, or `none` for a command that only
@@ -119,12 +122,15 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
 
 /**
  * True when running `action` counts as a pick for the history (docs/architecture.md section
- * 8.2). Quit and Close end the thing you picked, so they do not raise it.
+ * 8.2). Quit and Close end the thing you picked, so they do not raise it, and a web search
+ * is never recorded.
  */
+// eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
     switch (action) {
         case 'quit':
         case 'close':
+        case 'search-web':
             return false;
         case 'open':
         case 'new-window':

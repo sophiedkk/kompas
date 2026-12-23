@@ -13,7 +13,10 @@ export type Position =
     | { readonly kind: 'beside'; readonly appId: string | null }
     /** In the group with this id, after the by-match results, in the order of the sources. */
     | { readonly kind: 'group'; readonly id: string }
-    /** After everything, outside the cut to `max-results` and never promoted. */
+    /**
+     * After everything, outside the cut to `max-results`, never promoted, and offered beside
+     * the results: Kompas does not select it or count it as a result (section 10.3).
+     */
     | { readonly kind: 'last' };
 
 /** A result and the place its source gave it. */

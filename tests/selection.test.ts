@@ -4,6 +4,7 @@ import {
     groupHeaders,
     keepSelection,
     moveSelection,
+    selectionIn,
     unchangedPrefix,
 } from '../src/lib/selection.js';
 
@@ -52,6 +53,38 @@ describe('keepSelection', () => {
 
     it('selects nothing in an empty list', () => {
         expect(keepSelection('a', [])).toBe(-1);
+    });
+});
+
+// Section 10.3: the rows after `matched` are only offered, such as the web search row.
+describe('selectionIn', () => {
+    const listed = (matched: number, ...ids: string[]) => ({
+        items: ids.map((id) => ({ id })),
+        matched,
+    });
+
+    it('selects the first result, not the offered row', () => {
+        expect(selectionIn(null, listed(2, 'a', 'b', 'web'))).toBe(0);
+    });
+
+    it('selects nothing when only the offered row is listed', () => {
+        expect(selectionIn(null, listed(0, 'web'))).toBe(-1);
+    });
+
+    it('selects a late result when nothing was selected', () => {
+        expect(selectionIn(null, listed(1, 'late', 'web'))).toBe(0);
+    });
+
+    it('keeps the offered row you selected when a late result arrives', () => {
+        expect(selectionIn('web', listed(1, 'late', 'web'))).toBe(1);
+    });
+
+    it('selects nothing when the selected result is gone and only the offered row is left', () => {
+        expect(selectionIn('gone', listed(0, 'web'))).toBe(-1);
+    });
+
+    it('selects nothing in an empty list', () => {
+        expect(selectionIn(null, listed(0))).toBe(-1);
     });
 });
 

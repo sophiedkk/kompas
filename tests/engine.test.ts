@@ -639,6 +639,78 @@ describe('engine empty state', () => {
     });
 });
 
+// Section 10.3: a last result is offered beside the results, so it is not counted as one.
+describe('engine matched count', () => {
+    it('leaves a last result out of the count', () => {
+        const a = new Fake('a');
+        a.results = [byMatch('app'), at({ kind: 'last' }, 'web')];
+        const { engine, update } = wire([a]);
+        engine.open();
+        const found = engine.search('q', update);
+        expect([ids(found), found.matched]).toEqual([['app', 'web'], 1]);
+    });
+
+    it('counts none when only a last result is listed', () => {
+        const a = new Fake('web search');
+        a.results = [at({ kind: 'last' }, 'web')];
+        const { engine, update } = wire([a]);
+        engine.open();
+        expect(engine.search('q', update).matched).toBe(0);
+    });
+
+    it('counts a late group result in the list it passes on', () => {
+        const web = new Fake('web search');
+        web.results = [at({ kind: 'last' }, 'web')];
+        const late = new Fake('providers');
+        const { engine, updates, update } = wire([late, web]);
+        engine.open();
+        engine.search('q', update);
+        late.results = [at({ kind: 'group', id: 'g' }, 'late')];
+        late.changed();
+        expect([updates.map(ids), updates.map((found) => found.matched)]).toEqual([
+            [['late', 'web']],
+            [1],
+        ]);
+    });
+
+    it('lists the other results when the last source throws', () => {
+        const a = new Fake('apps');
+        a.results = [byMatch('app')];
+        const web = new Fake('web search');
+        web.throws.add('search');
+        const { engine, update } = wire([a, web]);
+        engine.open();
+        const found = engine.search('q', update);
+        expect([ids(found), found.matched, logged()]).toEqual([
+            ['app'],
+            1,
+            [expect.stringContaining('[Kompas] web search search failed: TypeError')],
+        ]);
+    });
+
+    it('records no pick for the web search action, and still runs it', () => {
+        const ran: string[] = [];
+        const web = new Fake('web search');
+        web.results = [
+            at({ kind: 'last' }, 'web', {
+                ...item('web'),
+                activate: (action) => {
+                    ran.push(action);
+                },
+            }),
+        ];
+        const { engine, update, recorded } = wire([web]);
+        engine.open();
+        engine.search('q', update).items[0]?.activate('search-web', CONTEXT);
+        expect([ran, recorded]).toEqual([['search-web'], []]);
+    });
+
+    it('lists nothing and counts none before open', () => {
+        const { engine, update } = wire([new Fake('a')]);
+        expect(engine.search('q', update).matched).toBe(0);
+    });
+});
+
 describe('engine places', () => {
     it('lists a last result after the groups, outside the cut', () => {
         const a = new Fake('a');

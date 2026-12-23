@@ -17,6 +17,7 @@ import {
     BETA_TITLE,
     HISTORY_PATH,
     KOMPAS_UUID,
+    WEB_ID,
     assert,
     childNamed,
     findActor,
@@ -287,6 +288,33 @@ async function caffeineScreenshots() {
     }
 }
 
+// Section 10.3: the web row below the results, and alone below "No results" for a long query,
+// in the dark and the light style.
+async function webScreenshots() {
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            for (const [scheme, suffix] of [['default', 'dark'], ['prefer-light', 'light']]) {
+                await setColorScheme(scheme);
+                await withOpenPopup(async (target) => {
+                    const box = findActor('kompas-box');
+                    await searchFor(target, 'Kompas Test', APP_ID);
+                    await waitFor('the web row to be laid out', () => rowFor(target, WEB_ID).has_allocation());
+                    await saveScreenshot(box, `web-results-${suffix}`);
+                    target.setQuery('how long does an invented quokka with a very long name sleep in the afternoon & why');
+                    const label = findActor('kompas-no-results');
+                    await waitFor('the No results label', () => label.visible);
+                    await waitFor('the web row to be laid out', () => rowFor(target, WEB_ID).has_allocation());
+                    await saveScreenshot(box, `web-alone-${suffix}`);
+                });
+            }
+        });
+    } finally {
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
@@ -296,5 +324,6 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['actions-button-screenshots', actionsButtonScreenshots],
           ['preferences-screenshot', preferencesScreenshot],
           ['caffeine-screenshots', caffeineScreenshots],
+          ['web-screenshots', webScreenshots],
       ]
     : [];

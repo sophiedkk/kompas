@@ -31,5 +31,10 @@
       <default>8</default>
       <summary>Result rows the list shows before it scrolls</summary>
     </key>
+    <key name="web-search-url" type="s">
+      <default>'https://duckduckgo.com/?q=%s'</default>
+      <summary>Address of the web search</summary>
+      <description>An http or https address that holds %s once, where Kompas puts what you typed. Any other value counts as the default.</description>
+    </key>
   </schema>
 </schemalist>

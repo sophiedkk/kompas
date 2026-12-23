@@ -5,13 +5,14 @@ import { foldQuery, type History } from '../lib/history.js';
 import { error } from '../lib/log.js';
 import { arrange, list } from '../lib/merge.js';
 import { SETTLED } from '../lib/search-status.js';
-import type {
-    ActionContext,
-    Answer,
-    Engine,
-    ResultItem,
-    SearchResults,
-    Source,
+import {
+    type ActionContext,
+    type Answer,
+    type Engine,
+    NOTHING_FOUND,
+    type ResultItem,
+    type SearchResults,
+    type Source,
 } from '../result.js';
 
 /** Where a pick is recorded, and the history that ranks the next search. */
@@ -84,7 +85,7 @@ export class CombinedSource implements Engine {
     }
 
     search(query: string, update: (results: SearchResults) => void): SearchResults {
-        if (!this.#open) return { items: [], progress: SETTLED };
+        if (!this.#open) return NOTHING_FOUND;
         const generation = this.#generation;
         this.#forget();
         this.#query = query;
@@ -94,7 +95,7 @@ export class CombinedSource implements Engine {
         const answers: Answer[] = [];
         for (const index of this.#sources.keys()) {
             answers.push(this.#searchSource(index, query));
-            if (!this.#isCurrent(generation)) return { items: [], progress: SETTLED };
+            if (!this.#isCurrent(generation)) return NOTHING_FOUND;
         }
         this.#answers = answers;
         return this.#compose(query);
@@ -217,7 +218,8 @@ export class CombinedSource implements Engine {
             score: (item) => history.score(query, item.id, now),
             ...(this.#fixed === null ? {} : { fixed: this.#fixed }),
         }).map((item) => this.#recording(recorded, item));
-        return { items, progress: this.#progress() };
+        const matched = items.length - arranged.last.length;
+        return { items, matched, progress: this.#progress() };
     }
 
     #progress(): SearchResults['progress'] {
