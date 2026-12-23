@@ -35,6 +35,40 @@ export function selectionIn(
     );
 }
 
+/**
+ * Whether you moved the selection for the current query, which decides what a list change
+ * selects (docs/architecture.md section 8.1). No specification governs this: our own design.
+ */
+export class QueryChoice {
+    #made = false;
+
+    /** A new query starts over. */
+    reset(): void {
+        this.#made = false;
+    }
+
+    /** You chose a row: a selection key, a hover, or opening a result's actions. */
+    make(): void {
+        this.#made = true;
+    }
+
+    /**
+     * The row to select and the scroll position after the list changed to `found`, where
+     * `selectedId` was selected at `scroll`. Until you choose, the first result stays selected
+     * and the list shows the top.
+     */
+    afterChange(
+        selectedId: string | null,
+        scroll: number,
+        found: Parameters<typeof selectionIn>[1],
+    ): { readonly selected: number; readonly scroll: number } {
+        return {
+            selected: selectionIn(this.#made ? selectedId : null, found),
+            scroll: this.#made ? scroll : 0,
+        };
+    }
+}
+
 /** How many leading entries `next` shares with `previous`, compared by identity. */
 export function unchangedPrefix<T>(previous: readonly T[], next: readonly T[]): number {
     let count = 0;

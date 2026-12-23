@@ -75,6 +75,10 @@ export const QUIET_TERM = 'kompasquiet';
 export const SLOW_ONLY_TERM = 'kompaslateonly';
 export const SLOW_ONLY_ID = 'late-only';
 
+// Section 8.1: enough fast results to scroll a short list, with the slow group landing above.
+export const TALL_TERM = 'kompastall';
+export const TALL_IDS = ['tall-one', 'tall-two', 'tall-three', 'tall-four', 'tall-five'];
+
 export const BROKEN_TERM = 'kompasbroken';
 export const BROKEN_ERROR = 'local.kompas.Error.Broken';
 
@@ -138,6 +142,7 @@ export const testProviders = {
             [LATE_TERM, [LATE_ID]],
             [MARKUP_TERM, [MARKUP_ID]],
             [GLYPH_TERM, [GLYPH_ID, GLYPH_BAD_ID]],
+            [TALL_TERM, TALL_IDS],
         ],
         false,
         (id) => {
@@ -153,6 +158,7 @@ export const testProviders = {
             [PROVIDER_TERM, ['slow-one']],
             [QUIET_TERM, []],
             [SLOW_ONLY_TERM, [SLOW_ONLY_ID]],
+            [TALL_TERM, ['slow-one']],
         ],
         true,
     ),

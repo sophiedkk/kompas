@@ -360,6 +360,20 @@ export async function moveToCentre(pointer, actor) {
     await waitFor('the row to be under the pointer', () => actor.contains(global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y)));
 }
 
+// The headless shell can keep a virtual pointer's motion queued until another event arrives,
+// so this moves the pointer 4 px to and fro over `actor` until `condition` holds.
+export async function hoverUntil(pointer, actor, description, condition) {
+    await moveToCentre(pointer, actor);
+    const [x, y] = global.get_pointer();
+    let step = 0;
+    await waitFor(description, () => {
+        if (condition()) return true;
+        step = step === 0 ? 4 : 0;
+        pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + step, y);
+        return false;
+    });
+}
+
 export function sendButton(pointer, state, button = Clutter.BUTTON_PRIMARY) {
     pointer.notify_button(GLib.get_monotonic_time(), button, state);
 }

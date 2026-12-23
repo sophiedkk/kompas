@@ -16,7 +16,7 @@ import { contained, loggableId } from './lib/contain.js';
 import { error, logLine } from './lib/log.js';
 import type { PopupSize } from './lib/size.js';
 import { searching, showsNoResults } from './lib/search-status.js';
-import { moveSelection, selectionIn, unchangedPrefix } from './lib/selection.js';
+import { moveSelection, QueryChoice, selectionIn, unchangedPrefix } from './lib/selection.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
 import { type Engine, NOTHING_FOUND, type ResultItem, type SearchResults } from './result.js';
 import {
@@ -46,6 +46,7 @@ export class Popup {
     readonly #scroll: St.ScrollView;
     readonly #list: St.BoxLayout;
     readonly #view: RowList;
+    readonly #choice = new QueryChoice();
     readonly #noResults: St.Label;
     #state: State = 'closed';
     // NOTE: docs/architecture.md section 4.4: the one lifecycle flag, because destroy() runs
@@ -255,6 +256,7 @@ export class Popup {
     #search(): void {
         this.#cancelDeferred();
         this.#actionItem = null;
+        this.#choice.reset();
         this.#found = this.#source.search(this.#entry.text, (update) => {
             this.#update(update);
         });
@@ -271,19 +273,19 @@ export class Popup {
             showsNoResults(this.#entry.text, this.#found.matched, this.#found.progress);
     }
 
-    // NOTE: docs/architecture.md section 8.1: late results keep the selected result and the
-    // scroll position, so a row does not move away under the keyboard. The action list keeps
-    // its rows, and the results show the late ones when it closes.
+    // NOTE: docs/architecture.md section 8.1: late results keep a row you chose and the scroll
+    // position, and else select the top one. The action list keeps its rows, and the results
+    // show the late ones when it closes.
     #update(found: SearchResults): void {
         if (this.#state !== 'open') return;
         const previous = this.#found.items;
         const selectedId = previous[this.#view.selected]?.id ?? null;
         this.#found = found;
         if (this.#mode === 'actions') return;
-        const scrolled = this.#view.scrollPosition;
+        const next = this.#choice.afterChange(selectedId, this.#view.scrollPosition, found);
         this.#renderFrom(unchangedPrefix(previous, found.items));
-        this.#view.scrollPosition = scrolled;
-        this.#view.select(selectionIn(selectedId, found));
+        this.#view.scrollPosition = next.scroll;
+        this.#view.select(next.selected);
     }
 
     #render(): void {
@@ -302,6 +304,7 @@ export class Popup {
     #showActions(index: number): void {
         const item = this.#found.items[index];
         if (item === undefined) return;
+        this.#choice.make();
         this.#actionItem = item;
         this.#view.showActions(
             this.#makeActionHeader(item),
@@ -383,7 +386,7 @@ export class Popup {
             this.#onButtonPress(event),
         );
         this.#signals.connect(this.#list, 'motion-event', (_actor, event) => {
-            this.#view.onPointerMotion(event);
+            if (this.#view.onPointerMotion(event)) this.#choice.make();
             return Clutter.EVENT_PROPAGATE;
         });
     }
@@ -440,6 +443,7 @@ export class Popup {
         const outcome = onListKey(this.#mode, key, this.#view.selected, this.#view.count);
         switch (outcome.kind) {
             case 'move':
+                this.#choice.make();
                 this.#view.select(outcome.selected);
                 break;
             case 'run':
