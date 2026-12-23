@@ -6,7 +6,7 @@ import St from 'gi://St';
 
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import type { ActionId } from './lib/actions.js';
+import { type ActionId, hasOtherActions } from './lib/actions.js';
 import { splitRanges, type TextRange } from './lib/match.js';
 import type { ProviderGroup, ResultItem, ResultKind, RowBadge } from './result.js';
 
@@ -240,6 +240,56 @@ function rowContent(item: ResultItem): RowContent {
     return { content, kind, name, described };
 }
 
+const ACTIONS_SLOT_NAME = 'kompas-row-actions-slot';
+
+// NOTE: docs/architecture.md section 5.6: st_button_fake_release (st-button.c, tag 51.2) cancels
+// the row's click gesture at once, so a button hidden while pressed never leaves the release to
+// the row (clutter_sprite_maybe_break_implicit_grab, clutter-sprite.c, Mutter 51.2).
+function actionsButton(row: St.Button): St.Button {
+    const button = new St.Button({
+        name: 'kompas-row-actions',
+        style_class: 'kompas-row-actions button',
+        accessible_name: _('Actions'),
+        can_focus: false,
+        visible: false,
+        button_mask: St.ButtonMask.PRIMARY | St.ButtonMask.SECONDARY,
+        child: new St.Icon({
+            icon_name: 'view-more-symbolic',
+            style_class: 'kompas-row-actions-icon',
+        }),
+    });
+    button.connectObject(
+        'notify::pressed',
+        () => {
+            if (button.pressed) row.fake_release();
+        },
+        // Either button's click asks for the actions, as a secondary click on the row does.
+        'clicked',
+        () => {
+            row.emit('clicked', Clutter.BUTTON_SECONDARY);
+        },
+        row,
+    );
+    return button;
+}
+
+// The slot keeps the button's room while it is hidden, so the text never shifts.
+function actionsSlot(row: St.Button): St.Bin {
+    return new St.Bin({
+        name: ACTIONS_SLOT_NAME,
+        style_class: ACTIONS_SLOT_NAME,
+        y_align: Clutter.ActorAlign.CENTER,
+        child: actionsButton(row),
+    });
+}
+
+/** Shows or hides the actions button of `row`; a row without one is left as it is. */
+export function showActionsButton(row: St.Button, shown: boolean): void {
+    const last = row.get_child()?.get_last_child();
+    if (!(last instanceof St.Bin) || last.name !== ACTIONS_SLOT_NAME) return;
+    last.get_first_child()?.set({ visible: shown });
+}
+
 /** A result row; the caller connects its `clicked` signal. */
 export function makeResultRow(item: ResultItem): St.Button {
     const { content, name, described } = rowContent(item);
@@ -252,6 +302,7 @@ export function makeResultRow(item: ResultItem): St.Button {
         button_mask: St.ButtonMask.PRIMARY | St.ButtonMask.SECONDARY,
         child: content,
     });
+    if (hasOtherActions(item.actions)) content.add_child(actionsSlot(row));
     labelRow(row, name, described);
     return row;
 }

@@ -3,7 +3,7 @@ import type St from 'gi://St';
 
 import { groupHeaders } from './lib/selection.js';
 import type { ResultItem } from './result.js';
-import { makeHeader } from './rows.js';
+import { makeHeader, showActionsButton } from './rows.js';
 
 // NOTE: docs/architecture.md section 5.6: a hover selects once the pointer is more than this
 // far from where it was at the last keyboard or list change. Our own design.
@@ -102,6 +102,10 @@ export class RowList {
         }
         this.#rows[this.#selected]?.remove_style_pseudo_class('selected');
         this.#selected = index;
+        // Rows kept by renderFrom() may still show their button, so every row is set.
+        this.#rows.forEach((row, at) => {
+            showActionsButton(row, at === index);
+        });
         const row = this.#rows[index];
         if (row === undefined) return;
         row.add_style_pseudo_class('selected');
