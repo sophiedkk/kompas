@@ -114,6 +114,62 @@ msgstr "Donkere modus"
 msgid "dark mode;night;theme;appearance;color scheme;light mode;"
 msgstr "donkere modus;donkere stijl;nacht;thema;weergave;kleurenschema;lichte modus;"
 
+#: src/commands/power.ts
+msgid "Lock Screen"
+msgstr "Scherm vergrendelen"
+
+#: src/commands/power.ts
+msgid "lock screen"
+msgstr "lock screen;vergrendelingsscherm;vergrendelscherm;vergrendelen"
+
+#: src/commands/power.ts
+msgid "Suspend"
+msgstr "Pauzestand"
+
+#: src/commands/power.ts
+msgid "suspend;sleep"
+msgstr "suspend;sleep;pauzestand;slaapmodus"
+
+#: src/commands/power.ts
+msgid "Log Out"
+msgstr "Afmelden"
+
+#: src/commands/power.ts
+msgid "logout;log out;sign off"
+msgstr "logout;log out;sign off;afmelden;uitloggen"
+
+#: src/commands/power.ts
+msgid "Restart"
+msgstr "Herstarten"
+
+#: src/commands/power.ts
+msgid "reboot;restart;"
+msgstr "reboot;restart;herstarten;heropstarten;opnieuw opstarten;opnieuw starten;"
+
+#: src/commands/power.ts
+msgid "Power Off"
+msgstr "Uitschakelen"
+
+#: src/commands/power.ts
+msgid "power off;poweroff;shutdown;halt;stop"
+msgstr "power off;poweroff;shutdown;halt;stop;uitschakelen;uitzetten;stoppen"
+
+#: src/commands/power.ts
+msgid "Locks right away"
+msgstr "Vergrendelt meteen"
+
+#: src/commands/power.ts
+msgid "Suspends without asking"
+msgstr "Gaat zonder te vragen in pauzestand"
+
+#: src/commands/power.ts
+msgid "Asks first"
+msgstr "Vraagt eerst om bevestiging"
+
+#: src/commands/power.ts
+msgid "Without asking"
+msgstr "Zonder te vragen"
+
 #: src/commands/preferences.ts
 msgid "Kompas Preferences"
 msgstr "Kompas-voorkeuren"

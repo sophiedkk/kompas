@@ -173,8 +173,9 @@ function describeRow(row: St.Widget, labels: readonly St.Label[]): void {
 }
 
 /**
- * The label of an action in the action list. A blocked command's label and the answer row's
- * "Open in Calculator" come from the result (docs/architecture.md sections 10.1 and 10.6).
+ * The label of an action in the action list. A blocked command's label, which its second line
+ * shows too, and the answer row's "Open in Calculator" come from the result, and a power
+ * command's action has its name (docs/architecture.md sections 10.1, 10.6 and 10.8).
  */
 // eslint-disable-next-line complexity -- one case per action, each with its own label
 function actionLabel(action: ActionId, item: ResultItem): string {
@@ -183,6 +184,8 @@ function actionLabel(action: ActionId, item: ResultItem): string {
             return item.blockLabel ?? '';
         case 'open-calculator':
             return item.calculatorLabel ?? '';
+        case 'run-power':
+            return item.name;
         case 'open':
         case 'search-web':
             return _('Open');

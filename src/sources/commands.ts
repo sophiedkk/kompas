@@ -21,6 +21,8 @@ function secondLineText(module: CommandModule, action: CommandAction | null): st
             return _('Turn off');
         case 'show-block':
             return module.block?.label ?? null;
+        case 'run-power':
+            return module.note?.() ?? null;
         case null:
             return null;
     }
@@ -141,7 +143,8 @@ export class CommandSource implements Source {
         highlights: readonly TextRange[],
     ): ResultItem<'command'> {
         const id = commandResultId(module.id);
-        const key = JSON.stringify([state, highlights]);
+        const description = secondLineText(module, secondLineOf(state, module.ownAction));
+        const key = JSON.stringify([state, highlights, description]);
         const known = this.#items.get(id);
         if (known?.key === key) return known.item;
         const ran = this.#ran;
@@ -151,11 +154,11 @@ export class CommandSource implements Source {
             name: module.name,
             group: null,
             highlights,
-            description: secondLineText(module, secondLineOf(state)),
+            description,
             ...(module.block === undefined ? {} : { blockLabel: module.block.label }),
             badge: badgeOfState(state),
             gicon: module.icon,
-            actions: actionsFor({ kind: 'command', state }),
+            actions: actionsFor({ kind: 'command', state, ownAction: module.ownAction }),
             activate(action: CommandAction): void {
                 module.run(action);
                 ran(module, action);

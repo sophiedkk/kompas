@@ -11,6 +11,7 @@ import * as OsdWindow from 'resource:///org/gnome/shell/ui/osdWindow.js';
 
 import { ANSWER_ID } from './answer-checks.js';
 import { CAFFEINE_ID, runCaffeine, withSessionManager } from './caffeine-checks.js';
+import { COMMANDS as POWER_COMMANDS, withPower } from './power-checks.js';
 import { AIRPLANE, BLUETOOTH, run, withRadios } from './radio-helpers.js';
 import { WIFI_ICON, WIFI_ID, runWifi, withNetworkManager } from './wifi-checks.js';
 
@@ -451,6 +452,32 @@ async function answerScreenshots() {
     }
 }
 
+// Section 10.8: each power command row selected, in the dark style, and Restart in the light one.
+async function powerScreenshots() {
+    const shoot = (command, name) =>
+        withOpenPopup(async (target) => {
+            await searchFor(target, command.query, command.id);
+            await withKeyboard((keyboard) => selectResult(keyboard, target, command.id));
+            const box = findActor('kompas-box');
+            await waitFor('the popup to be laid out', () => box.has_allocation());
+            await saveScreenshot(box, name);
+        });
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(() =>
+            withPower({}, async () => {
+                await setColorScheme('prefer-dark');
+                for (const command of POWER_COMMANDS) await shoot(command, `power-${command.id.slice('command:'.length)}-dark`);
+                await setColorScheme('prefer-light');
+                await shoot(POWER_COMMANDS[3], 'power-restart-light');
+            }),
+        );
+    } finally {
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
@@ -465,5 +492,6 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['radio-screenshots', radioScreenshots],
           ['web-screenshots', webScreenshots],
           ['answer-screenshots', answerScreenshots],
+          ['power-screenshots', powerScreenshots],
       ]
     : [];
