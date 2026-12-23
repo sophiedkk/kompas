@@ -661,6 +661,7 @@ Ground: the `needs` context and its `result` values in <https://docs.github.com/
 | v0.6.0 | Files: better file search, preview pane |
 | v0.7.0 | Snippets, aliases, hotkeys for single items, clipboard history as an option that is off by default |
 | v0.8.0 | Scripts: your own commands, run as separate programs outside the shell process |
+| v0.9.0 | Ask an assistant: hand a question to an assistant in your browser, or read its answer in the popup |
 | v1.0.0 | Measured speed, accessibility, a full manual test round |
 
 Language mode (section 11) follows v0.4.0 and has no release number yet.
