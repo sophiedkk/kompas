@@ -46,19 +46,20 @@
     font-size: 0.85em;
 }
 
-/* The state badge at the end of a command row (docs/architecture.md section 10.1). It takes no
-   colour of its own beyond a tint of the accent colour, so the text keeps the theme's foreground
-   in dark, light and high contrast; high contrast adds bold and an outline. */
-.kompas-row-badge {
+/* The state badge at the end of a command row (docs/architecture.md section 10.1). The label also
+   has the shell's own classes `button` (a neutral surface mixed from the theme's text colour) and,
+   while the state is on, `default` (the accent colour behind the accent text colour), so the colours
+   come from the dark, light and high contrast stylesheets. Three classes win over `.button.default`. */
+.kompas-row .kompas-row-content .kompas-row-badge {
     font-size: 0.8em;
+    font-weight: normal;
     padding: 0.15em 0.65em;
+    min-height: 0;
     border-radius: 999px;
-    background-color: st-transparentize(-st-accent-color, 0.8);
 }
 
-.kompas-high-contrast .kompas-row-badge {
+.kompas-high-contrast .kompas-row .kompas-row-content .kompas-row-badge {
     font-weight: bold;
-    box-shadow: inset 0 0 0 1px st-transparentize(-st-accent-color, 0.2);
 }
 
 /* The "No results" label (docs/architecture.md section 8.1), dimmed in code like line 2. */

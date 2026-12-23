@@ -5,6 +5,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import St from 'gi://St';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -25,6 +26,8 @@ import {
     searchFor,
     selectResult,
     selectedRow,
+    setColorScheme,
+    setHighContrast,
     tapKey,
     waitFor,
     waitForLayout,
@@ -136,6 +139,71 @@ async function commandBadgeEnd() {
             root.set_text_direction(old);
         }
     });
+}
+
+// The relative luminance of a colour (WCAG 2.x), from channels of 0 to 255.
+function luminance(color) {
+    const channel = (value) => {
+        const unit = value / 255;
+        return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue);
+}
+
+function contrast(a, b) {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+}
+
+// Section 10.1: "On" is the accent colour behind the accent text colour and "Off" a neutral
+// surface, as the shell's `.button.default` and `.button` are, so the two get different style
+// classes and different backgrounds, and the text reads against its own background (3:1, the
+// WCAG 2.x minimum for large text and for UI components; the shell's own accent pair is 4.2:1
+// in the default blue) on a selected and an unselected row, in dark, light and high contrast. "On" needs prefer-dark, which is a dark
+// theme, so it has no light case.
+async function commandBadgeStates() {
+    const cases = [
+        { scheme: 'default', high: false, state: 'off' },
+        { scheme: 'prefer-dark', high: false, state: 'on' },
+        { scheme: 'prefer-light', high: false, state: 'off' },
+        { scheme: 'default', high: true, state: 'off' },
+        { scheme: 'prefer-dark', high: true, state: 'on' },
+    ];
+    const settings = interfaceSettings();
+    const old = settings.get_string(KEY);
+    const oldContrast = St.Settings.get().high_contrast;
+    try {
+        const backgrounds = new Map();
+        for (const { scheme, high, state } of cases) {
+            await setColorScheme(scheme);
+            await setHighContrast(high);
+            await withOpenPopup(async (target) => {
+                await searchFor(target, 'dark', COMMAND_ID);
+                await withKeyboard(async (keyboard) => {
+                    for (const selected of [false, true]) {
+                        if (selected) await selectResult(keyboard, target, COMMAND_ID);
+                        const label = `${state} badge in ${scheme}${high ? ' high contrast' : ''}, row ${selected ? '' : 'not '}selected`;
+                        const badge = childNamed(rowFor(target, COMMAND_ID), 'kompas-row-badge');
+                        const classes = badge.style_class.split(' ');
+                        assert(classes.includes('default') === (state === 'on'), `the ${label} has the classes ${badge.style_class}`);
+                        const node = badge.get_theme_node();
+                        const ratio = contrast(node.get_foreground_color(), node.get_background_color());
+                        assert(ratio >= 3, `the ${label} has a text contrast of ${ratio.toFixed(2)}`);
+                        const { red, green, blue, alpha } = node.get_background_color();
+                        backgrounds.set(`${scheme}/${high}/${state}`, `${red},${green},${blue},${alpha}`);
+                    }
+                });
+            });
+        }
+        for (const high of [false, true]) {
+            const on = backgrounds.get(`prefer-dark/${high}/on`);
+            const off = backgrounds.get(`default/${high}/off`);
+            assert(on !== undefined && off !== undefined && on !== off, `the on and off badges share the background ${on} (high contrast ${high})`);
+        }
+    } finally {
+        await setHighContrast(oldContrast);
+        await setColorScheme(old);
+    }
 }
 
 // Section 10.1, section 10.2: Enter on the row writes `color-scheme` and closes the popup, in
@@ -297,6 +365,7 @@ async function commandSignals() {
 export const commandChecks = [
     ['command-row', commandRow],
     ['command-badge-end', commandBadgeEnd],
+    ['command-badge-states', commandBadgeStates],
     ['command-after-app', commandAfterApp],
     ['command-enter', commandEnter],
     ['command-follows-state', commandFollowsState],

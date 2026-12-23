@@ -8,7 +8,7 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 
 import type { ActionId } from './lib/actions.js';
 import { splitRanges, type TextRange } from './lib/match.js';
-import type { ProviderGroup, ResultItem, ResultKind } from './result.js';
+import type { ProviderGroup, ResultItem, ResultKind, RowBadge } from './result.js';
 
 // NOTE: focus-windows-symbolic ships in adwaita-icon-theme 51.0, the theme the shell falls back
 // to. Apps and provider results show none, as in the overview (docs/architecture.md section 5.2).
@@ -124,13 +124,16 @@ export function noResultsLabel(): St.Label {
 // NOTE: docs/architecture.md section 10.1: the badge is a label at the end of the row. It sets
 // no ellipsis, so its minimum width is its text and the second line shrinks instead (an
 // St.Label ellipsizes by default, st-label.c, tag 51.2). A box lays out right to left in a
-// right-to-left list, so the end of the row follows the text direction.
-function badgeLabel(badge: string | null): St.Label | null {
+// right-to-left list, so the end of the row follows the text direction. Its colours are the
+// shell's own `.button` and `.button.default` (gnome-shell-dark.css, tag 51.2).
+function badgeLabel(badge: RowBadge | null): St.Label | null {
     if (badge === null) return null;
     const label = new St.Label({
-        text: badge,
+        text: badge.text,
         name: 'kompas-row-badge',
-        style_class: 'kompas-row-badge',
+        style_class: badge.active
+            ? 'kompas-row-badge kompas-row-badge-active button default'
+            : 'kompas-row-badge button',
         y_align: Clutter.ActorAlign.CENTER,
     });
     label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;

@@ -35,14 +35,20 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     readonly highlights: readonly TextRange[];
     /** The second line of the row, or null for a one-line row. */
     readonly description: string | null;
-    /** The state shown at the end of the row, such as "On", or null for a row without one (section 10.1). */
-    readonly badge: string | null;
+    /** The state shown at the end of the row, or null for a row without one (section 10.1). */
+    readonly badge: RowBadge | null;
     readonly gicon: Gio.Icon | null;
     /** The provider group the result belongs to, or null for an app or a window. */
     readonly group: ProviderGroup | null;
     /** The actions the result offers, the default first (docs/architecture.md section 7.1). */
     readonly actions: readonly ActionsByKind[K][];
     activate(action: ActionsByKind[K], context: ActionContext): void;
+}
+
+/** A badge at the end of a row: its text, and whether it shows an active state (section 10.1). */
+export interface RowBadge {
+    readonly text: string;
+    readonly active: boolean;
 }
 
 /** A provider group as the popup shows it: its app's icon beside its name. */

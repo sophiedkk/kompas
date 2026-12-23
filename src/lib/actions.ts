@@ -80,9 +80,9 @@ function commandActions(facts: CommandFacts): readonly CommandAction[] {
 
 /**
  * The actions of a result, the default first. An app offers Quit only while it runs, as the
- * dash's menu shows it, and a window offers Close only when it can be closed. A command offers the one action that leads
- * away from its state, so a state that changes while the list is open cannot turn the choice
- * around (docs/architecture.md section 10.1).
+ * dash's menu shows it, and a window offers Close only when it can be closed. A command offers
+ * the one action that leads away from its state, so a state that changes while the list is
+ * open cannot turn the choice around (docs/architecture.md section 10.1).
  */
 export function actionsFor(facts: AppFacts): readonly AppAction[];
 export function actionsFor(facts: WindowFacts): readonly WindowAction[];

@@ -2,13 +2,14 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 
 import type { CommandModule } from '../commands/command.js';
 import { actionsFor, type CommandAction, type CommandState } from '../lib/actions.js';
+import type { ModuleCalls } from '../lib/command-modules.js';
 import { badgeOf, rankCommands, secondLineOf } from '../lib/commands.js';
-import { contained } from '../lib/contain.js';
+import { openModules, readState, releaseModules } from '../lib/command-modules.js';
 import { error } from '../lib/log.js';
 import { matchRanges, type TextRange } from '../lib/match.js';
 import { commandResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
-import type { Answer, ResultItem, Source } from '../result.js';
+import type { Answer, ResultItem, RowBadge, Source } from '../result.js';
 
 function secondLineText(action: CommandAction | null): string | null {
     switch (action) {
@@ -21,12 +22,12 @@ function secondLineText(action: CommandAction | null): string | null {
     }
 }
 
-function badgeText(badge: 'on' | 'off' | null): string | null {
-    switch (badge) {
+function badgeOfState(state: CommandState): RowBadge | null {
+    switch (badgeOf(state)) {
         case 'on':
-            return _('On');
+            return { text: _('On'), active: true };
         case 'off':
-            return _('Off');
+            return { text: _('Off'), active: false };
         case null:
             return null;
     }
@@ -56,12 +57,14 @@ export class CommandSource implements Source {
 
     open(changed: () => void): void {
         this.#changed = changed;
-        for (const module of this.#modules) {
-            this.#read(module);
-            module.open(() => {
+        for (const module of this.#modules) this.#read(module);
+        openModules(
+            this.#modules,
+            (module) => {
                 this.#onModuleChanged(module);
-            });
-        }
+            },
+            error,
+        );
     }
 
     search(query: string): void {
@@ -86,39 +89,21 @@ export class CommandSource implements Source {
         this.#answered = { results: [], progress: SETTLED };
         this.#items.clear();
         this.#states.clear();
-        for (const module of this.#modules) {
-            contained(
-                `${module.id} close`,
-                () => {
-                    module.close();
-                },
-                undefined,
-                error,
-            );
-        }
+        releaseModules(this.#modules, 'close', error);
     }
 
     destroy(): void {
-        for (const module of this.#modules) {
-            contained(
-                `${module.id} destroy`,
-                () => {
-                    module.destroy();
-                },
-                undefined,
-                error,
-            );
-        }
+        releaseModules(this.#modules, 'destroy', error);
     }
 
-    #read(module: CommandModule): CommandState | null {
-        const state = module.state();
+    #read(module: ModuleCalls): CommandState | null {
+        const state = readState(module, error);
         this.#states.set(module.id, state);
         return state;
     }
 
     // NOTE: docs/architecture.md section 6.4: changed() runs only when the state differs.
-    #onModuleChanged(module: CommandModule): void {
+    #onModuleChanged(module: ModuleCalls): void {
         const changed = this.#changed;
         if (changed === null) return;
         const before = this.#states.get(module.id);
@@ -154,7 +139,7 @@ export class CommandSource implements Source {
             group: null,
             highlights,
             description: secondLineText(secondLineOf(state)),
-            badge: badgeText(badgeOf(state)),
+            badge: badgeOfState(state),
             gicon: module.icon,
             actions: actionsFor({ kind: 'command', state }),
             activate(action: CommandAction): void {
