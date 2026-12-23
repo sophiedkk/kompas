@@ -127,7 +127,7 @@ async function caffeineOff() {
 }
 
 // Disables Kompas while `body` runs, then enables it again.
-async function whileDisabled(body) {
+export async function whileDisabled(body) {
     assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
     try {
         await waitFor('Kompas to become inactive', () => kompas().state === ExtensionState.INACTIVE);
