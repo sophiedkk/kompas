@@ -20,6 +20,7 @@ import {
     shownIds,
     uniqueByObjectPath,
 } from '../lib/providers.js';
+import { providerResultId } from '../lib/result-id.js';
 import type { ProviderOutcome, ProviderProgress } from '../lib/search-status.js';
 import type { ActionContext, ProviderGroup, ResultItem } from '../result.js';
 import { type IconMeta, readIds, readMetas } from './provider-metas.js';
@@ -375,9 +376,7 @@ export class ProviderSource {
         meta: ResultMeta & IconMeta,
         terms: readonly string[],
     ): ResultItem<'provider'> {
-        // NOTE: provider ids are free-form, so the prefix keeps them apart from app and
-        // window ids. No specification governs this: our own design.
-        const id = `provider:${provider.desktopId}:${meta.id}`;
+        const id = providerResultId(provider.desktopId, meta.id);
         // NOTE: SearchResult.activate in js/ui/search.js (tag 51.2) copies clipboardText only
         // when it is set and not empty.
         const clipboardText =

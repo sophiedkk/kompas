@@ -4,6 +4,7 @@ import Shell from 'gi://Shell';
 
 import { actionsFor, type WindowAction } from '../lib/actions.js';
 import { matchRanges, type TextRange } from '../lib/match.js';
+import { windowResultId } from '../lib/result-id.js';
 import { matchWindows, type WindowCandidate } from '../lib/windows.js';
 import type { ResultItem } from '../result.js';
 
@@ -50,9 +51,7 @@ function listWindows(): Meta.Window[] {
 }
 
 function resultId(window: Meta.Window): string {
-    // NOTE: a desktop id ends in ".desktop" and this id ends in digits, so the two never
-    // collide. No specification governs this: our own design.
-    return `window:${String(window.get_id())}`;
+    return windowResultId(window.get_id());
 }
 
 // NOTE: shell-app.c (tag 51.2): a window-backed app has no app info and takes its name from
