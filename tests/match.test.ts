@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-    type AppCandidate,
-    matchApps,
-    matchRanges,
-    rankApps,
-    splitRanges,
-    Tier,
-} from '../src/lib/match.js';
+import { type AppCandidate, matchRanges, rankApps, splitRanges, Tier } from '../src/lib/match.js';
 
 function app(name: string, extra: Partial<AppCandidate> = {}): AppCandidate {
     return {
@@ -18,6 +11,10 @@ function app(name: string, extra: Partial<AppCandidate> = {}): AppCandidate {
         executable: null,
         ...extra,
     };
+}
+
+function matchApps(query: string, apps: readonly AppCandidate[], limit: number): AppCandidate[] {
+    return rankApps(query, apps, limit).map((ranked) => ranked.app);
 }
 
 function names(query: string, apps: readonly AppCandidate[], limit = 8): string[] {

@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-    emptyList,
-    parseEmptyState,
-    RECENT_LIMIT,
-    recentItems,
-    resolveIds,
-} from '../src/lib/empty-state.js';
+import { emptyList, parseEmptyState, RECENT_LIMIT, resolveIds } from '../src/lib/empty-state.js';
 
 const KNOWN = new Map([
     ['org.example.Tea.desktop', 'Tea'],
@@ -63,6 +57,16 @@ describe('resolveIds', () => {
         ).toEqual(['Tea']);
     });
 });
+
+// The recent picks as the engine lists them: the ids of `emptyList`, resolved and cut.
+function recentItems<T>(recentIds: readonly string[], resolveId: (id: string) => T | null): T[] {
+    const { ids, limit } = emptyList(
+        'recent',
+        () => recentIds,
+        () => [],
+    );
+    return resolveIds(ids, resolveId, limit);
+}
 
 describe('recentItems', () => {
     it('leaves out provider results even when they resolve', () => {

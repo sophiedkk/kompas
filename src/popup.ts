@@ -60,8 +60,10 @@ export class Popup {
     #deferred = 0;
     #opening = 0;
 
-    /** `paster` runs paste back (section 7.2). */
-    /** `size` returns the popup's size from its settings, read on each open (section 9.1). */
+    /**
+     * `paster` runs paste back (section 7.2). `size` returns the popup's size from its
+     * settings, read on each open (section 9.1).
+     */
     constructor(source: Engine, paster: PasteBack, size: () => PopupSize) {
         this.#source = source;
         this.#paster = paster;
