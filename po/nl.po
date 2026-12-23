@@ -82,6 +82,10 @@ msgstr "Typ om te zoeken"
 msgid "Back"
 msgstr "Terug"
 
+#: src/rows.ts
+msgid "Actions"
+msgstr "Acties"
+
 #: src/prefs.ts
 msgid "Recent results"
 msgstr "Recente resultaten"

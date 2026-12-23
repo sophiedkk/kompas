@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { actionsFor, chosenAction, recordsPick } from '../src/lib/actions.js';
+import { actionsFor, chosenAction, hasOtherActions, recordsPick } from '../src/lib/actions.js';
 
 const FILES = 'org.gnome.Nautilus.desktop';
 
@@ -64,6 +64,20 @@ describe('actionsFor', () => {
 
     it('offers only Open for any other provider result', () => {
         expect(actionsFor(provider({}))).toEqual(['open']);
+    });
+});
+
+describe('hasOtherActions', () => {
+    it('is true for a result with a second action', () => {
+        expect(hasOtherActions(['open', 'new-window'])).toBe(true);
+    });
+
+    it('is false for a result with only its default action', () => {
+        expect(hasOtherActions(['turn-on'])).toBe(false);
+    });
+
+    it('is false for a result without actions', () => {
+        expect(hasOtherActions([])).toBe(false);
     });
 });
 

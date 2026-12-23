@@ -112,6 +112,11 @@ export function chosenAction(actions: readonly ActionId[], ctrl: boolean): Actio
     return actions[0] ?? null;
 }
 
+/** True when a result offers more than the action Enter runs, so its row shows the actions button. */
+export function hasOtherActions(actions: readonly ActionId[]): boolean {
+    return actions.length > 1;
+}
+
 /**
  * True when running `action` counts as a pick for the history (docs/architecture.md section
  * 8.2). Quit and Close end the thing you picked, so they do not raise it.

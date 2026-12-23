@@ -18,6 +18,7 @@ import {
     assert,
     childNamed,
     closePrefsWindows,
+    contrast,
     findActor,
     findActors,
     idle,
@@ -149,28 +150,6 @@ async function commandBadgeEnd() {
             root.set_text_direction(old);
         }
     });
-}
-
-// The relative luminance of a colour (WCAG 2.x), from channels of 0 to 255.
-function luminance(color) {
-    const channel = (value) => {
-        const unit = value / 255;
-        return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
-    };
-    return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue);
-}
-
-// `color` as it looks on the opaque `background`.
-function blend(color, background) {
-    const part = color.alpha / 255;
-    const mix = (channel) => color[channel] * part + background[channel] * (1 - part);
-    return { red: mix('red'), green: mix('green'), blue: mix('blue') };
-}
-
-function contrast(text, background) {
-    const shown = blend(text, background);
-    const [high, low] = [luminance(shown), luminance(background)].sort((x, y) => y - x);
-    return (high + 0.05) / (low + 0.05);
 }
 
 // Section 10.1: "On" is the accent colour behind the accent text colour and "Off" a neutral
