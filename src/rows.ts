@@ -19,6 +19,7 @@ function kindIconName(kind: ResultKind): string | null {
         case 'app':
         case 'provider':
         case 'command':
+        case 'web':
             return null;
     }
 }
@@ -168,9 +169,11 @@ function describeRow(row: St.Widget, labels: readonly St.Label[]): void {
     }
 }
 
+// eslint-disable-next-line complexity -- one case per action, each with its own label
 function actionLabel(action: ActionId): string {
     switch (action) {
         case 'open':
+        case 'search-web':
             return _('Open');
         case 'new-window':
             return _('New Window');

@@ -61,8 +61,10 @@ export function makeFrame(): PopupFrame {
     });
     const noResults = noResultsLabel();
     box.add_child(entry.actor);
-    box.add_child(scroll);
+    // NOTE: docs/architecture.md section 10.3: the label sits between the entry and the list,
+    // so it shows above the web search row.
     box.add_child(noResults);
+    box.add_child(scroll);
     root.add_child(box);
     return { root, box, entry, list, scroll, noResults };
 }

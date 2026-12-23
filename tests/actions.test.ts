@@ -115,6 +115,10 @@ describe('recordsPick', () => {
     it('does not record a Close', () => {
         expect(recordsPick('close')).toBe(false);
     });
+
+    it('does not record a web search', () => {
+        expect(recordsPick('search-web')).toBe(false);
+    });
 });
 
 describe('actionsFor a command', () => {

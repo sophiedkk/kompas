@@ -9,12 +9,30 @@ export function moveSelection(current: number, step: number, count: number): num
 
 /**
  * The row to select after the list changed for the same query: the row of `selectedId`
- * when it is still listed, else the first row, or -1 when the list is empty.
+ * when it is still listed, else the first row, or -1 when there is none to select.
+ * `selectable` counts the leading rows Kompas may select itself; a row after them is
+ * selected only by you (docs/architecture.md section 10.3).
  */
-export function keepSelection(selectedId: string | null, ids: readonly string[]): number {
-    if (ids.length === 0) return -1;
+export function keepSelection(
+    selectedId: string | null,
+    ids: readonly string[],
+    selectable = ids.length,
+): number {
     const index = selectedId === null ? -1 : ids.indexOf(selectedId);
-    return index === -1 ? 0 : index;
+    if (index !== -1) return index;
+    return selectable > 0 && ids.length > 0 ? 0 : -1;
+}
+
+/** `keepSelection` for a list whose first `matched` items are the results of the query. */
+export function selectionIn(
+    selectedId: string | null,
+    found: { readonly items: readonly { readonly id: string }[]; readonly matched: number },
+): number {
+    return keepSelection(
+        selectedId,
+        found.items.map((item) => item.id),
+        found.matched,
+    );
 }
 
 /** How many leading entries `next` shares with `previous`, compared by identity. */

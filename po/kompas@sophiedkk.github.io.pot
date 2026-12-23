@@ -8,13 +8,13 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 16:42+0100\n"
+"POT-Creation-Date: 2026-12-23 16:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
 #: src/commands/dark-style.ts
@@ -39,6 +39,24 @@ msgstr ""
 
 #: src/popup-frame.ts
 msgid "Type to search"
+msgstr ""
+
+#: src/prefs-web-search.ts
+#, javascript-format
+msgid "Where the “Search the web for” row looks, with %s for what you type"
+msgstr ""
+
+#: src/prefs-web-search.ts
+msgid "Web search"
+msgstr ""
+
+#: src/prefs-web-search.ts
+msgid "Address"
+msgstr ""
+
+#: src/prefs-web-search.ts
+#, javascript-format
+msgid "Not saved: use an http or https address that holds %s once"
 msgstr ""
 
 #: src/prefs.ts
@@ -195,4 +213,9 @@ msgstr ""
 
 #: src/sources/commands.ts
 msgid "Off"
+msgstr ""
+
+#: src/sources/web-search.ts
+#, javascript-format
+msgid "Search the web for “%s”"
 msgstr ""

@@ -6,6 +6,9 @@ const PROVIDER_PREFIX = 'provider:';
 const WINDOW_PREFIX = 'window:';
 const COMMAND_PREFIX = 'command:';
 
+/** The id of the web search row: fixed, so no query reaches a log (section 10.3). */
+export const WEB_SEARCH_ID = 'web-search';
+
 /** The id of a search provider result: `provider:<desktop id>:<result id>`. */
 export function providerResultId(desktopId: string, resultId: string): string {
     return `${PROVIDER_PREFIX}${desktopId}:${resultId}`;

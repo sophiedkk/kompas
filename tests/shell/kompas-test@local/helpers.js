@@ -15,6 +15,8 @@ export const TOGGLE_KEY = 'kompas-toggle';
 export const APP_ID = 'kompas-test-app.desktop';
 export const LAUNCH_ID = 'kompas-launch-app.desktop';
 export const HIDDEN_ID = 'kompas-hidden-app.desktop';
+// The web search row, which every typed query lists last (section 10.3).
+export const WEB_ID = 'web-search';
 // tests/shell/kompas-test-window.js opens these two windows for this app.
 export const WINDOW_APP_ID = 'local.kompas.TestWindow.desktop';
 export const ALPHA_TITLE = 'Kompas Window Alpha';
