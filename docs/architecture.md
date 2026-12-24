@@ -115,7 +115,7 @@ Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines
 - Every bus name watch is removed with `Gio.bus_unwatch_name`, and the caffeine inhibitor is given back (section 10.5).
 - The shortcut is removed with `Main.wm.removeKeybinding(name)`.
 - The popup's modal grab is released, and the popup is removed from the chrome before it is destroyed (section 5.5).
-- Every `Gio.Cancellable` is cancelled: the provider calls of section 6.3 (also on close), the history read and write of section 8.2, the web search launch of section 10.3 and the proxies and writes of section 10.5.
+- Every `Gio.Cancellable` is cancelled: the provider calls of section 6.3 and the index queries of section 6.5 (also on close), the index connection, the pane's file and image reads of section 5.9 (also on close), the history read and write of section 8.2, the web search launch of section 10.3 and the proxies and writes of section 10.5.
 - Every virtual input device (section 7.2) is dropped and its field set to null, after its signals are disconnected. An extra `Gio.Settings` object (`org.gnome.shell` in section 5.7, `org.gnome.desktop.search-providers` in section 6.3, `org.gnome.desktop.interface` for dark style in section 10.2) with a connected signal is disconnected on `disable()`. One without a connected signal is left to the garbage collector.
 
 `enable()` registers an undo for each resource as it creates it, in an `UndoList` (`src/lib/undo.ts`), and `disable()` runs the list newest first, so the order of `disable()` follows the order of `enable()`. An undo that throws is logged without user data and does not stop the rest. The same list releases the partial work when `enable()` throws (section 4.1).
@@ -262,29 +262,29 @@ Ground: <https://gjs.guide/extensions/development/translations.html>, the `gette
 
 A pane beside the result list shows more about the selected result. It is closed each time the popup opens, so the popup stays small until you ask for the pane (owner decision 2026-12-24, issue #21).
 
-**Keys and mouse.** F9 opens and closes the pane, the HIG's key for a side pane (<https://developer.gnome.org/hig/reference/keyboard.html>). It works on the results and in the action list, and does nothing with modifiers held. For the mouse, a file's actions end with Show Preview, or Hide Preview while the pane is open (section 7.1). This action returns to the results and leaves the popup open, the only one that does. It is not recorded as a pick.
+**Keys and mouse.** F9 opens and closes the pane, the HIG's key for a side pane (<https://developer.gnome.org/hig/reference/keyboard.html>). It works on the results and in the action list. With Shift, Ctrl, Alt or Super held it does nothing; Caps Lock and Num Lock don't count. For the mouse, the actions of a `file:` result end with Show Preview, or Hide Preview while the pane is open. The popup runs this action itself: it does not call `activate`, take the paste session (section 7.2), hide the overview or record a pick. It returns to the results from the idle callback the action list uses (section 7.1). The popup picks the label when it builds the action list, and F9 in the list rebuilds that row.
 
-**What it shows.** The pane follows the selection, by keyboard or pointer:
+**What it shows.** The pane follows the selection. In the action list it shows the result whose actions are listed. When a late result changes the selection, the pane follows; when the selected result keeps its id, the pane keeps its content without a new read, because the engine wraps results anew on each search.
 
 | Result | Pane |
 | --- | --- |
-| A `file://` result of the Files provider | The thumbnail GNOME already made, else the result's icon; the name; the type; the size, except for a folder; the date and time of the last change; the folder |
+| A `file:` result of the Files provider | The thumbnail GNOME already made, else the result's icon; the name; the type; the size, except for a folder; when it last changed; the folder |
 | Any other result | The result's icon, its name and its line 2 |
-| No row selected, or the empty query without rows | Nothing; the pane keeps its width |
+| No row selected | Nothing; the pane keeps its width |
 
-Kompas makes no thumbnails and reads no file contents. A window shows its app's icon, because a live window picture needs a clone of the window's actor, which is work of its own.
+Kompas makes no thumbnails. A window shows its app's icon, because a live window picture needs a clone of the window's actor, which is work of its own.
 
-**Reading a file.** The icon and name show at once. After the selection rests for 100 ms, `Gio.File.query_info_async` reads `standard::content-type`, `standard::size`, `standard::type`, `time::modified` and the `thumbnail::` attributes in a worker thread. A new selection, closing the pane and closing the popup each cancel the read, and an answer for an earlier selection is dropped. A read that fails, such as for a file that is gone, keeps the icon and name, shows "File not available" in place of the details, and logs the GLib error domain and code only. A result of another scheme, such as `sftp://`, is never read, because that can wait on a network.
+**Reading a file.** The icon and name show at once. After the selection rests for 100 ms, `Gio.File.query_info_async` reads `standard::fast-content-type` (from the name, so no file is opened), `standard::size`, `standard::type`, `time::modified` and the `thumbnail::` attributes in a worker thread. A new selection, closing the pane and closing the popup each cancel the read and the wait, and an answer for an earlier selection is dropped. A read that fails, such as for a file that is gone, keeps the icon and name, shows "File not available" in place of the details, and logs the GLib error domain and code only. On a network folder that hangs, the details stay empty. A result of another scheme, such as `sftp:`, is treated as any other result.
 
-**The thumbnail.** Kompas uses `thumbnail::path` only while `thumbnail::is-valid` is true, since GLib also gives the path of an outdated one (`gio/glocalfileinfo.c`). `St.TextureCache.load_file_async` decodes it in a thread. It reports no error for a broken image, so the icon stays until the image has content. The image keeps its proportions (`Clutter.ContentGravity.RESIZE_ASPECT`) in a box of 18em by 13em.
+**The thumbnail.** Kompas uses `thumbnail::path` only while `thumbnail::is-valid` is true, since GLib also gives the path of an outdated one. `GdkPixbuf.Pixbuf.new_from_stream_at_scale_async` decodes it in a thread, within 18em by 13em and in its own proportions, and `St.ImageContent` shows it. The actor gets the decoded size. A broken image rejects the promise, which leaves the icon. `St.TextureCache` is not used: it reports no decode error, and it keeps a file monitor per image until the shell ends, against section 4.1.
 
-**Size.** The pane is 20em wide with 1em between it and the list, and the box grows by those 21em, so the list keeps its width. The box is never wider than 90% of the monitor. When that limit applies, with Large Text for example, the pane keeps its width and the list gives way. The box stays centred. The pane is at least as tall as its content, and the list does not stretch its rows.
+**Size.** The list and the pane share a horizontal box below the entry, so a right-to-left layout mirrors them. The pane is 20em wide with 1em between it and the list. The box and the entry grow by those 21em, so the list keeps its width. The box is never wider than 90% of the primary monitor, padding included, with the pane open or closed. St has no percentage widths, so Kompas compares the wanted width in pixels with that limit when the popup opens, on F9 and on `monitors-changed`, and sets the smaller one. When the limit applies, with Large Text for example, the pane keeps its width and the list gives way. The pane is at least as tall as its content. The name wraps to at most three lines, the folder is shortened in the middle, and high contrast applies to the pane as to the rows (section 5.2).
 
-**Screen readers.** The pane takes no key focus. While it is open, the selected row's description (section 5.2) includes the pane's detail label, so a screen reader reads the details with the row.
+**Screen readers.** The pane takes no key focus. Its details are one label, and while the pane is open the selected row has a `DESCRIBED_BY` relation to it as well (section 5.2). The relation goes when the selection moves or the pane closes.
 
-The strings are translated (section 5.8). The type comes from `Gio.content_type_get_description`, the size from `GLib.format_size` and the date from `GLib.DateTime.format('%c')`, which all follow the locale.
+The type comes from `Gio.content_type_get_description`, the size from `GLib.format_size` and the time from `GLib.DateTime.format('%c')` after `to_local()`, because GIO gives UTC. All follow the locale. Section 6.5 says how names and missing dates show.
 
-Ground: `get_thumbnail_attributes` in `gio/glocalfileinfo.c` and `g_file_real_query_info_async` in `gio/gfile.c` (GLib 2.90.2); `load_pixbuf_thread` and `st_texture_cache_load_file_async` in `src/st/st-texture-cache.c` (GNOME Shell 51.2). No specification governs what the pane shows, its sizes, the 100 ms or the action: our own design.
+Ground: `get_thumbnail_attributes` in `gio/glocalfileinfo.c`, `g_file_real_query_info_async` in `gio/gfile.c` and `gio/gfileinfo.c` (GLib 2.90.2); `ensure_monitor_for_file` in `src/st/st-texture-cache.c` and the widths in `src/st/st-theme-node.c` (GNOME Shell 51.2); <https://docs.gtk.org/gdk-pixbuf/ctor.Pixbuf.new_from_stream_at_scale.html>. No specification governs what the pane shows, its sizes, the 100 ms or the action: our own design.
 
 ## 6. Query engine and result sources
 
@@ -367,30 +367,34 @@ Kompas finds files by name in GNOME's file index, LocalSearch, and asks the File
 
 **Place.** The index is not a source of its own. `ProviderSource` asks it in place of `org.gnome.Nautilus.desktop`, so the group keeps the provider's heading, its place in the provider order, its on and off setting (section 6.3), its actions (section 7.1) and its result ids, which are URIs in both cases. With the Files provider off or not installed, Kompas does not ask the index. Open still calls the provider's `ActivateResult`, which takes any URI and has its own fallback. The 150 ms delay and the 5 rows are those of section 6.3.
 
-**Connection.** `src/sources/file-index.ts` uses the `Tsparql` 3.0 library. A static import of a library that is not installed would stop the whole extension from loading, so the module is loaded with `import()` inside a `try`. `SparqlConnection.bus_new_async` connects to `org.freedesktop.LocalSearch3` on the first file search and starts the service when needed. Kompas keeps the connection until `disable()`, which cancels a pending connection and closes an open one. A connection that arrives after `disable()` is closed at once.
+**Connection.** `src/sources/file-index.ts` uses the `Tsparql` 3.0 library. A static import of a library that is not installed would stop the whole extension from loading, so the module is loaded with `import()` inside a `try`. `SparqlConnection.bus_new_async` connects to `org.freedesktop.LocalSearch3` on the first file search and starts the service when needed. Searches share one pending connection, which a new query does not cancel. Kompas keeps the connection until `disable()`, which cancels a pending one and closes an open one. The code checks for `disable()` after the `import()` and after the connection. A failed connection is dropped, so a later opening tries again.
 
-`bus_new_async` ends with a short synchronous read of the namespace list on the main thread (`query_namespaces_cb` in `bus/tracker-bus.c`). The service has answered by then, and Kompas connects once per `enable()`, so this is accepted. Every other call is asynchronous: `execute_async`, then `next_async` per row, then `close()` on the cursor on every path.
+`bus_new_async` ends with a short synchronous read of the namespace list on the main thread (`query_namespaces_cb` in `bus/tracker-bus.c`), so a service that hangs right there would hang the shell. The service has answered two calls by then, and Kompas connects once per `enable()`, so this is accepted. Every other call is asynchronous: `execute_async`, then `next_async` per row, then `close()` on the cursor on every path.
 
 **Query.** One statement per number of words, kept for the next search:
 
-- It reads `nie:url`, `nfo:fileName`, `nfo:fileLastModified` and whether the entry is an `nfo:Folder`, in the graph `tracker:FileSystem`, for entries whose `nie:dataSource` is available, so files on an unplugged drive are left out.
+- It reads `nie:url`, `nfo:fileName`, `nfo:fileLastModified` and whether the entry's `nie:interpretedAs` is an `nfo:Folder` (the entry itself never is), in the graph `tracker:FileSystem`, for entries whose `nie:dataSource` is available.
 - Every typed word must occur in the name. Both sides pass through `tracker:case-fold` and `tracker:unaccent`, so case and accents don't count.
 - Names that start with the first word come first, then the most recently changed. The query returns at most 5 rows.
 
-The words are bound as parameters and never become part of the query text. `CONTAINS` and `STRSTARTS` compile to SQLite's `GLOB`, so Kompas wraps each `*`, `?` and `[` in brackets; otherwise a typed `*` matches every file. The first 8 words count; the rest are ignored.
+The words are bound as parameters and never become part of the query text. `CONTAINS` compiles to SQLite's `GLOB`, so a typed `*` would match every file. Kompas brings each word to NFKD, because `tracker:unaccent` turns a full-width `＊` into `*`, and then wraps each `*`, `?` and `[` in brackets. `STRSTARTS` is a range comparison, so the order binds the first word a second time, without brackets. The first 8 words count; the rest are ignored.
 
-**Rows.** Line 1 is the file name, line 2 the folder and when the file last changed, such as "~/Documents/Finance · Yesterday". The home folder is written as `~`. The icon is that of the content type `Gio.content_type_guess` finds from the name, which reads no file, or the folder icon.
+**Rows.** Line 1 is the file name, line 2 the folder and when the file last changed, such as "~/Documents/Finance · Yesterday", shortened in the middle so the date stays. The home folder is written as `~`, and the date comes from the shell's own `formatTimeSpan` (`js/misc/dateUtils.js`), which is translated. A missing time, which the index stores as 1970-01-01, shows no date. The icon is that of the content type `Gio.content_type_guess` finds from the name, which reads no file, or the folder icon.
+
+A file name can hold any byte but `/` and NUL. Shown names and folders have a space for each line break and control character and lose the characters that change text direction, which could disguise an extension; the folder is isolated with U+2068 and U+2069. Ids and copied paths keep the original. A name that is not UTF-8 makes `get_path()` throw in GJS, so such a row shows its parse name and offers no Copy Path, and it never fails the group.
 
 **When the index can't answer.** Kompas asks the Files provider for the same words when:
 
-- the library or the schema `org.freedesktop.Tracker3.Miner.Files` is not installed (looked up through `Gio.SettingsSchemaSource`, because `Gio.Settings` aborts the process on a missing schema);
+- the library or the schema `org.freedesktop.Tracker3.Miner.Files` is not installed (looked up through `Gio.SettingsSchemaSource`);
 - both `index-recursive-directories` and `index-single-directories` are empty, so nothing is indexed;
 - connecting, running the query or reading a row fails;
-- there is no complete answer after 2 seconds. The library sets no limit on a query, so Kompas cancels it with its own timer.
+- there is no complete answer 2 seconds after the search started, connecting included. The library sets no limit on a query, so Kompas has its own timer. The timer marks the search as timed out before it cancels it, which tells it apart from a search that a new query cancelled.
 
-After such a failure the Files provider answers until the popup closes, and the next opening tries the index again. A cancelled search is not a failure. The log line has the GLib error domain and code, never a name, a path or typed text.
+After such a failure the Files provider answers until the popup closes, and the next opening tries the index again. A search that a new query or closing cancelled is not a failure, and a failure that arrives after the popup closed changes nothing. The provider stays pending until the index or the fallback has answered, so "No results" (section 8.1) does not flash. The log line has the GLib error domain and code, never a name, a path or typed text.
 
-**Known limits.** The index leaves out hidden files, folders with a `.git` or `.nomedia` in them and what the user excluded in Settings, and so does Kompas. While the index is still being built it returns what it has. When the service stops in the middle of an answer, the library reports a normal end, so that one list can be short. Bookmarks and mounted drives, which the Files provider also lists, don't appear.
+**Known limits.** The index leaves out hidden files, folders with a `.git` or `.nomedia` in them and what the user excluded in Settings, and so does Kompas. While the index is still being built it returns what it has. When the service stops in the middle of an answer, the library reports a normal end, so that one list can be short. Files on removable drives, and the bookmarks and mounted drives that the Files provider also lists, don't appear.
+
+**Tests.** The shell harness serves an invented index: an in-memory `Tsparql.SparqlConnection` behind a `Tsparql.EndpointDBus` on the harness's own session bus, with the index's bus name and an invented copy of its settings schema.
 
 Ground: `libtinysparql/bus/tracker-bus.c`, `bus/tracker-bus-cursor.c`, `LITERAL_CONTAINS` in `core/tracker-sparql.c` and `common/tracker-parser-libicu.c` (tinysparql 3.12.0); `src/indexer/tracker-indexer-methods.c`, `src/indexer/tracker-indexing-tree.c` and the `org.freedesktop.Tracker3.Miner.Files` schema (localsearch 3.12.0). The layout of the index has no stability promise. No specification governs the name matching, the order, the limits or the fallback: our own design.
 
@@ -404,7 +408,7 @@ Enter runs the default action of the selected result. Tab, the Menu key or Shift
 | --- | --- | --- |
 | App | Open | New Window, Quit (only while the app runs) |
 | Window | Switch | Close (only when the window can close) |
-| Files result | Open | Show in Files, Copy Path, Show or Hide Preview (section 5.9) |
+| Files result | Open | Show in Files, Copy Path, Show or Hide Preview (`file:` only, section 5.9) |
 | Command | Turn On while off, Turn Off while on, section 10.1 while blocked; else Open, or section 10.8 | none |
 | Web search, quick link | Open | none |
 | Answer (section 10.6) | Paste back | Copy, Open in Calculator |
@@ -441,7 +445,7 @@ Paste back does not call `ActivateResult`. In both apps that call only copies an
 The sequence:
 
 1. When the popup opens, Kompas stores `global.display.focus_window` and creates a virtual keyboard with `create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE)` on the backend's default seat, as the on-screen keyboard does (`js/ui/keyboard.js`).
-2. On Enter or a click it closes the popup, which pops the modal grab. Every action takes the stored window and device first.
+2. On Enter or a click it closes the popup, which pops the modal grab. Every action but the preview (section 5.9) takes the stored window and device first.
 3. It sets the clipboard with `St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text)`. Only the keys must come after it; the prototype passed with the clipboard set before or after the close, 5 of 5 each.
 4. It waits until `focus_window` is the stored window, on `notify::focus-window` with a limit of 250 ms. The prototype measured 0 ms in more than 60 runs, because `pushModal` moves only the stage key focus.
 5. It sends the paste keys with `notify_keyval` and waits after each modifier until the seat state shows it (`global.get_pointer()[2]`): Ctrl and `CONTROL_MASK`; for a terminal, Shift and `SHIFT_MASK`; then `v`; then release Shift and Ctrl, each time waiting until the mask clears. Each wait has a 250 ms limit and polls every 10 ms, as the seat state has no signal. When a wait runs out, it releases every held key and sends nothing more. The keystroke is Ctrl+Shift+V when the focus window's app lists `TerminalEmulator` in its desktop file's `Categories`, otherwise Ctrl+V. The prototype passed Ctrl+V in a GTK 4 entry and Ctrl+Shift+V in Ptyxis 5 of 5; the other pairing fails (Ctrl+V in Ptyxis sends only byte 0x16, Ctrl+Shift+V in the GTK entry nothing). Kompas sends the lowercase keysym `v`, because a keysym on a higher shift level makes Mutter press Shift itself (`apply_level_modifiers_in_impl`).
