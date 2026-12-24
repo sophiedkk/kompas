@@ -13,7 +13,7 @@ set -g uuid kompas@sophiedkk.github.io
 set -g test_uuid kompas-test@local
 set -g root (path resolve (path dirname (status filename))/..)
 source $root/scripts/lib/shell-log.fish
-set -g time_limit 180
+set -g time_limit 300
 if set -q KOMPAS_TEST_TIMEOUT
     set time_limit $KOMPAS_TEST_TIMEOUT
 end

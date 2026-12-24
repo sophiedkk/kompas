@@ -32,6 +32,7 @@ function secondLineText(module: CommandModule, action: CommandAction | null): st
         case 'show-block':
         case 'run-power':
         case 'clear-clips':
+        case 'show-history':
             return moduleLine(module, action);
         case 'set-alias':
         case 'set-hotkey':

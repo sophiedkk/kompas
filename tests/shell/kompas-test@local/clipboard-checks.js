@@ -41,7 +41,8 @@ import { J, pressHotkey, withHotkeys } from './hotkey-checks.js';
 import { withPrefsWindow } from './settings-checks.js';
 import { snippetId, withSnippets } from './snippet-checks.js';
 
-const MARK = 'zzclip';
+export const MARK = 'zzclip';
+const HISTORY_ID = 'command:clipboard-history';
 const CLEAR_ID = 'command:clear-clipboard';
 const PAUSE_ID = 'command:pause-clipboard';
 const PLAIN = 'text/plain;charset=utf-8';
@@ -140,11 +141,11 @@ async function withApp(body) {
     }
 }
 
-function keeper() {
+export function keeper() {
     return kompas().stateObj.clipboard;
 }
 
-function items() {
+export function items() {
     return keeper().history.items;
 }
 
@@ -152,16 +153,16 @@ function shown(item) {
     return item.kind === 'text' ? item.text : `image ${item.width}x${item.height}`;
 }
 
-function kept() {
+export function kept() {
     return items().map(shown).join(', ');
 }
 
 // The read starts inside the call that sets the clipboard, so none runs when none started.
-function settled() {
+export function settled() {
     return waitFor('the copy to be read', () => !keeper().reading);
 }
 
-async function copy(text) {
+export async function copy(text) {
     setClipboard(text);
     await settled();
 }
@@ -171,7 +172,7 @@ function setContent(type, bytes) {
 }
 
 // The bytes a PNG starts with, for an image of `width` by `height`, padded to `size`.
-function png(width, height, size = 40) {
+export function png(width, height, size = 40) {
     const bytes = new Uint8Array(size);
     bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82]);
     const view = new DataView(bytes.buffer);
@@ -180,14 +181,14 @@ function png(width, height, size = 40) {
     return bytes;
 }
 
-async function copyContent(type, bytes) {
+export async function copyContent(type, bytes) {
     setContent(type, bytes);
     await settled();
 }
 
 // Turns the history on while `body` runs; turning it off clears it and ends a pause. No log
 // line of any check may carry what was copied.
-async function withHistory(body) {
+export async function withHistory(body) {
     await withSetting(settings(), 'clipboard-history', new GLib.Variant('b', true), async () => {
         assert(keeper().watching && items().length === 0, `the history starts with ${kept()}`);
         await body();
@@ -205,7 +206,7 @@ function waitOut(milliseconds) {
 }
 
 // Section 10.11: the setting is off by default, and then nothing is connected, read or kept,
-// and the two commands of section 10.12 are not listed.
+// and the three commands of section 10.12 are not listed.
 async function clipboardOff() {
     assert(!settings().get_boolean('clipboard-history'), 'the history is on by default');
     assert(!keeper().watching, 'Kompas follows copies while the setting is off');
@@ -220,7 +221,7 @@ async function clipboardOff() {
     await withOpenPopup(async (target) => {
         target.setQuery('clipboard');
         await waitOut(200);
-        assert(!target.resultIds.includes(CLEAR_ID) && !target.resultIds.includes(PAUSE_ID), listed(target));
+        assert([HISTORY_ID, CLEAR_ID, PAUSE_ID].every((id) => !target.resultIds.includes(id)), listed(target));
     });
 }
 

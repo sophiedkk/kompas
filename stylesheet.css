@@ -213,3 +213,12 @@
 .kompas-results StScrollBar:rtl {
     padding-right: 0.5em;
 }
+
+/* A copied image's slot (docs/architecture.md section 10.12): the size of a row's icon, which
+   the custom properties give the thumbnail to fit. */
+.kompas-row-thumbnail {
+    width: 2em;
+    height: 2em;
+    -kompas-thumbnail-width: 2em;
+    -kompas-thumbnail-height: 2em;
+}

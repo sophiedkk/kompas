@@ -23,6 +23,7 @@ function kindIconName(kind: ResultKind): string | null {
         case 'link':
         case 'snippet':
         case 'answer':
+        case 'clip':
             return null;
     }
 }
@@ -177,7 +178,8 @@ function describeRow(row: St.Widget, labels: readonly St.Label[]): void {
 /**
  * The label of an action in the action list. A blocked command's label, which its second line
  * shows too, and the answer row's "Open in Calculator" come from the result, and the action of a
- * power command or Clear Clipboard History has its name (docs/architecture.md section 10).
+ * power command, Clear Clipboard History or Clipboard History has its name
+ * (docs/architecture.md section 10).
  */
 // eslint-disable-next-line complexity -- one case per action, each with its own label
 function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean): string {
@@ -188,6 +190,7 @@ function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean):
             return item.calculatorLabel ?? '';
         case 'run-power':
         case 'clear-clips':
+        case 'show-history':
             return item.name;
         case 'open':
         case 'search-web':
@@ -207,10 +210,16 @@ function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean):
             return _('Copy Path');
         case 'paste':
         case 'paste-answer':
+        case 'paste-clip':
             return _('Paste');
         case 'copy':
         case 'copy-answer':
+        case 'copy-clip':
             return _('Copy');
+        case 'save-snippet':
+            return _('Save as Snippet');
+        case 'remove-clip':
+            return _('Remove');
         case 'turn-on':
             return _('Turn On');
         case 'turn-off':
@@ -222,6 +231,27 @@ function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean):
         case 'toggle-preview':
             return previewShown ? _('Hide Preview') : _('Show Preview');
     }
+}
+
+// A copied image's icon sits in a bin of the icon's size, where its thumbnail replaces it
+// (docs/architecture.md section 10.12).
+function rowIcon(item: ResultItem): St.Widget {
+    const icon = new St.Icon({
+        gicon: item.gicon,
+        fallback_icon_name: 'application-x-executable',
+        style_class: 'kompas-row-icon',
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    if (item.picture === undefined) {
+        icon.name = 'kompas-row-icon';
+        return icon;
+    }
+    return new St.Bin({
+        name: 'kompas-row-icon',
+        style_class: 'kompas-row-thumbnail',
+        y_align: Clutter.ActorAlign.CENTER,
+        child: icon,
+    });
 }
 
 function rowContent(item: ResultItem): RowContent {
@@ -240,15 +270,7 @@ function rowContent(item: ResultItem): RowContent {
     const kindIcon = kindIconName(item.kind);
     if (kindIcon !== null) kind.icon_name = kindIcon;
     content.add_child(kind);
-    content.add_child(
-        new St.Icon({
-            gicon: item.gicon,
-            fallback_icon_name: 'application-x-executable',
-            name: 'kompas-row-icon',
-            style_class: 'kompas-row-icon',
-            y_align: Clutter.ActorAlign.CENTER,
-        }),
-    );
+    content.add_child(rowIcon(item));
     const text = new St.BoxLayout({
         name: 'kompas-row-text',
         style_class: 'kompas-row-text',

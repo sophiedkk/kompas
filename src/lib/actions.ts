@@ -35,8 +35,17 @@ export type PowerAction = 'run-power';
  */
 export type ClearClipsAction = 'clear-clips';
 
+/**
+ * The action of Clipboard History (docs/architecture.md section 10.12), which the popup runs
+ * itself and which is not recorded.
+ */
+export type HistoryAction = 'show-history';
+
 /** The actions a command without a state can offer in place of `open`. */
-export type OwnAction = PowerAction | ClearClipsAction;
+export type OwnAction = PowerAction | ClearClipsAction | HistoryAction;
+
+/** The actions of a clipboard history item (docs/architecture.md section 10.12). */
+export type ClipAction = 'paste-clip' | 'copy-clip' | 'save-snippet' | 'remove-clip';
 
 /**
  * The actions of a command result; a command without a state only offers `open` or an action of
@@ -71,7 +80,8 @@ export type ActionId =
     | WebAction
     | LinkAction
     | SnippetAction
-    | AnswerAction;
+    | AnswerAction
+    | ClipAction;
 
 /**
  * What a command is now: a switch that is `on` or `off`, `blocked` when a hardware switch
@@ -117,9 +127,15 @@ interface SnippetFacts {
     readonly kind: 'snippet';
 }
 
+interface ClipFacts {
+    readonly kind: 'clip';
+    /** True for a text that a snippet can hold. */
+    readonly savable: boolean;
+}
+
 /** What decides the actions of a result; the adapters read each fact from the shell. */
 export type ResultFacts =
-    AppFacts | WindowFacts | ProviderFacts | CommandFacts | SnippetFacts | AnswerFacts;
+    AppFacts | WindowFacts | ProviderFacts | CommandFacts | SnippetFacts | AnswerFacts | ClipFacts;
 
 // NOTE: docs/architecture.md section 7.1: Nautilus 51.2 uses the hit's URI as the result id
 // (src/nautilus-shell-search-provider.c), and Files results are this provider's.
@@ -170,6 +186,12 @@ function answerActions(facts: AnswerFacts): readonly AnswerAction[] {
         : ['paste-answer', 'copy-answer'];
 }
 
+function clipActions(facts: ClipFacts): readonly ClipAction[] {
+    return facts.savable
+        ? ['paste-clip', 'copy-clip', 'save-snippet', 'remove-clip']
+        : ['paste-clip', 'copy-clip', 'remove-clip'];
+}
+
 /**
  * The actions of a result, the default first. An app offers Quit only while it runs, as the
  * dash's menu shows it, and a window offers Close only when it can be closed. A command that
@@ -183,6 +205,7 @@ export function actionsFor(facts: ProviderFacts): readonly ProviderAction[];
 export function actionsFor(facts: CommandFacts): readonly CommandAction[];
 export function actionsFor(facts: SnippetFacts): readonly SnippetAction[];
 export function actionsFor(facts: AnswerFacts): readonly AnswerAction[];
+export function actionsFor(facts: ClipFacts): readonly ClipAction[];
 export function actionsFor(facts: ResultFacts): readonly ActionId[] {
     switch (facts.kind) {
         case 'app':
@@ -197,6 +220,8 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
             return ['paste', 'copy', 'set-alias', 'set-hotkey'];
         case 'answer':
             return answerActions(facts);
+        case 'clip':
+            return clipActions(facts);
     }
 }
 
@@ -220,7 +245,7 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
  * of them raises it, and nor do Set Alias and Set Hotkey, which run nothing. A web search, a
  * search through a quick link and an answer are never recorded, and nor are a power command and
  * Clear Clipboard History, which the recent list would then run on Enter (sections 10.8 and
- * 10.12).
+ * 10.12). Nothing of the clipboard view is recorded, and nor is opening it (section 10.12).
  */
 // eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
@@ -235,6 +260,11 @@ export function recordsPick(action: ActionId): boolean {
         case 'open-calculator':
         case 'run-power':
         case 'clear-clips':
+        case 'show-history':
+        case 'paste-clip':
+        case 'copy-clip':
+        case 'save-snippet':
+        case 'remove-clip':
         case 'toggle-preview':
         case 'set-alias':
         case 'set-hotkey':

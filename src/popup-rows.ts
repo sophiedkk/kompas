@@ -1,0 +1,93 @@
+import Clutter from 'gi://Clutter';
+import type St from 'gi://St';
+
+import type { ClipThumbnails } from './clip-thumbnails.js';
+import type { Deferred } from './deferred.js';
+import { type ActionId, chosenAction } from './lib/actions.js';
+import { ctrlHeld } from './keys.js';
+import type { PreviewPane } from './preview-pane.js';
+import type { ResultItem } from './result.js';
+import { makeActionHeader, makeActionRow, makeResultRow } from './rows.js';
+import type { SignalTracker } from './signal-tracker.js';
+
+/** What a click on a row asks of the popup. */
+export interface RowClicks {
+    run(item: ResultItem, action: ActionId): void;
+    /** A secondary click, which the popup answers from an idle callback. */
+    showActions(item: ResultItem): void;
+    showResults(): void;
+    /** The result whose action list is shown. */
+    actionItem(): ResultItem | null;
+    runAction(index: number): void;
+}
+
+/** What the rows are made with. */
+export interface RowParts {
+    readonly signals: SignalTracker;
+    readonly list: St.BoxLayout;
+    readonly preview: PreviewPane;
+    readonly thumbnails: ClipThumbnails;
+    readonly deferred: Deferred;
+    /** True while the popup shows the clipboard view. */
+    readonly inClipboard: () => boolean;
+}
+
+/** Makes the popup's rows and connects their clicks (docs/architecture.md section 7.1). */
+export class PopupRows {
+    readonly #parts: RowParts;
+    readonly #clicks: RowClicks;
+
+    constructor(parts: RowParts, clicks: RowClicks) {
+        this.#parts = parts;
+        this.#clicks = clicks;
+    }
+
+    result(item: ResultItem): St.Button {
+        const row = makeResultRow(item);
+        this.#parts.thumbnails.watch(row, item);
+        // NOTE: js/ui/environment.js (tag 51.2) registers Clutter.Actor as destroyable,
+        // so destroying a row on the next render disconnects its handler.
+        this.#parts.signals.connectToOwned(row, 'clicked', (_row, button) => {
+            if (button === Clutter.BUTTON_SECONDARY) this.#clicks.showActions(item);
+            else this.#activate(item);
+        });
+        return row;
+    }
+
+    header(item: ResultItem): St.Button {
+        const rtl = this.#parts.list.get_text_direction() === Clutter.TextDirection.RTL;
+        const header = makeActionHeader(item, rtl);
+        this.#parts.thumbnails.watch(header, item);
+        this.#parts.signals.connectToOwned(header, 'clicked', () => {
+            this.#clicks.showResults();
+        });
+        return header;
+    }
+
+    action(item: ResultItem, action: ActionId, index: number): St.Button {
+        const row = makeActionRow(action, item, this.#parts.preview.isOpen);
+        this.#parts.signals.connectToOwned(row, 'clicked', () => {
+            this.#afterClick(this.#clicks.actionItem()?.actions[index], () => {
+                this.#clicks.runAction(index);
+            });
+        });
+        return row;
+    }
+
+    #activate(item: ResultItem): void {
+        // Ctrl is read now: an idle callback has no current event.
+        const action = chosenAction(item.actions, ctrlHeld());
+        if (action === null) return;
+        this.#afterClick(action, () => {
+            this.#clicks.run(item, action);
+        });
+    }
+
+    // NOTE: docs/architecture.md section 10.12: closing the clipboard view destroys its rows,
+    // and opening it replaces the rows, so neither runs inside a row's own `clicked` handler.
+    #afterClick(action: ActionId | undefined, run: () => void): void {
+        if (this.#parts.inClipboard() || action === 'show-history')
+            this.#parts.deferred.run('running a clicked action', run);
+        else run();
+    }
+}

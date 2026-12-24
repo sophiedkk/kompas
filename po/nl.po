@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 17:31+0100\n"
+"POT-Creation-Date: 2026-12-24 18:08+0100\n"
 "PO-Revision-Date: 2026-12-24 17:00+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
@@ -146,6 +146,18 @@ msgstr "Kon de klembordgeschiedenis niet pauzeren"
 msgid "Could not resume Clipboard History"
 msgstr "Kon de klembordgeschiedenis niet hervatten"
 
+#: src/commands/clipboard.ts
+msgid "Clipboard History"
+msgstr "Klembordgeschiedenis"
+
+#: src/commands/clipboard.ts
+msgid "clipboard;paste;copied;"
+msgstr "klembord;plakken;gekopieerd;"
+
+#: src/commands/clipboard.ts
+msgid "Search what you copied"
+msgstr "Zoek in wat je hebt gekopieerd"
+
 #: src/commands/dark-style.ts
 msgid "Dark Style"
 msgstr "Donkere modus"
@@ -260,6 +272,14 @@ msgstr "Gekopieerd naar klembord"
 msgid "Type to search"
 msgstr "Typ om te zoeken"
 
+#: src/popup-view.ts
+msgid "Search clipboard history"
+msgstr "Zoek in de klembordgeschiedenis"
+
+#: src/popup-view.ts
+msgid "Clipboard history is empty"
+msgstr "De klembordgeschiedenis is leeg"
+
 #: src/prefs-aliases.ts
 msgid "Enter an alias."
 msgstr "Voer een alias in."
@@ -370,18 +390,25 @@ msgstr "Klembordgeschiedenis bijhouden"
 msgid ""
 "An app that does not mark a password as secret gives Kompas no way to tell, "
 "so the history keeps it."
-msgstr "Als een app een wachtwoord niet als geheim markeert, kan Kompas dat niet zien en komt het in de geschiedenis."
+msgstr ""
+"Als een app een wachtwoord niet als geheim markeert, kan Kompas dat niet "
+"zien en komt het in de geschiedenis."
 
 #: src/prefs-clipboard.ts
 msgid ""
 "The last 50 texts and images you copy, kept in memory until you log out."
-msgstr "De laatste 50 teksten en afbeeldingen die je kopieert, in het geheugen bewaard tot je uitlogt."
+msgstr ""
+"De laatste 50 teksten en afbeeldingen die je kopieert, in het geheugen "
+"bewaard tot je uitlogt."
 
 #: src/prefs-clipboard.ts
 msgid ""
 "Kompas skips what you copy while an app below has the focus. This is a best "
 "guess, because the clipboard does not say which app a copy comes from."
-msgstr "Kompas slaat over wat je kopieert terwijl een van de apps hieronder de focus heeft. Dit is een schatting, want het klembord zegt niet uit welke app iets komt."
+msgstr ""
+"Kompas slaat over wat je kopieert terwijl een van de apps hieronder de focus "
+"heeft. Dit is een schatting, want het klembord zegt niet uit welke app iets "
+"komt."
 
 #: src/prefs-clipboard.ts
 msgid "Clipboard history"
@@ -452,7 +479,7 @@ msgstr "Sneltoets: %s"
 msgid "Cancel"
 msgstr "Annuleren"
 
-#: src/prefs-list.ts
+#: src/prefs-list.ts src/rows.ts
 msgid "Remove"
 msgstr "Verwijderen"
 
@@ -558,7 +585,7 @@ msgstr "Voer een tekst in."
 msgid "The text is too long. A snippet holds at most 64 KiB."
 msgstr "De tekst is te lang. Een tekstfragment is hoogstens 64 KiB."
 
-#: src/prefs-snippets.ts
+#: src/prefs-snippets.ts src/sources/clipboard.ts
 msgid "Text"
 msgstr "Tekst"
 
@@ -723,6 +750,10 @@ msgid "Copy"
 msgstr "Kopiëren"
 
 #: src/rows.ts
+msgid "Save as Snippet"
+msgstr "Opslaan als tekstfragment"
+
+#: src/rows.ts
 msgid "Turn On"
 msgstr "Inschakelen"
 
@@ -758,6 +789,28 @@ msgstr "Terug"
 msgctxt "percentage of a number"
 msgid "of"
 msgstr "van"
+
+#: src/sources/clipboard.ts
+#, javascript-format
+msgid "Image, %d × %d"
+msgstr "Afbeelding, %d × %d"
+
+#: src/sources/clipboard.ts
+msgid "Could not save the snippet"
+msgstr "Kon het tekstfragment niet opslaan"
+
+#: src/sources/clipboard.ts
+msgid "Saved as snippet, in plain text"
+msgstr "Opgeslagen als tekstfragment, als gewone tekst"
+
+#: src/sources/clipboard.ts
+msgctxt "clipboard search word"
+msgid "image"
+msgstr "afbeelding"
+
+#: src/sources/clipboard.ts
+msgid "Clipboard"
+msgstr "Klembord"
 
 #: src/sources/commands.ts
 msgid "Turn on"

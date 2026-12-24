@@ -56,7 +56,7 @@ import { resultId, writeFixtures } from './preview-checks.js';
 const SCREENSHOT_DIR = GLib.getenv('KOMPAS_TEST_SCREENSHOTS');
 const SCREENSHOT_MARGIN = 24;
 
-function saveScreenshot(actor, name) {
+export function saveScreenshot(actor, name) {
     const [x, y] = actor.get_transformed_position();
     const [width, height] = actor.get_transformed_size();
     const left = Math.max(0, Math.floor(x) - SCREENSHOT_MARGIN);
@@ -82,7 +82,7 @@ function saveScreenshot(actor, name) {
 
 // NOTE: st_widget_recompute_style (st-widget.c, tag 51.2) animates a style change, such as
 // the selected row's background, only while animations are on.
-async function setAnimations(enabled) {
+export async function setAnimations(enabled) {
     const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
     settings.set_boolean('enable-animations', enabled);
     await waitFor(`animations to be ${enabled ? 'on' : 'off'}`, () => St.Settings.get().enable_animations === enabled);

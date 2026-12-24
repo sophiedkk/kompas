@@ -104,10 +104,51 @@ class PauseClipboard extends ClipboardCommand implements CommandModule {
     }
 }
 
-/** Clear Clipboard History and Pause Clipboard History. */
+class OpenHistory extends ClipboardCommand implements CommandModule {
+    readonly id = 'clipboard-history';
+    readonly name = _('Clipboard History');
+    readonly englishName = 'Clipboard History';
+    readonly keywords = [
+        ...splitKeywords(_('clipboard;paste;copied;')),
+        ...splitKeywords('clipboard;paste;copied;'),
+    ];
+    readonly icon = new Gio.ThemedIcon({ name: 'edit-paste-symbolic' });
+    readonly texts = null;
+    readonly ownAction = 'show-history';
+    readonly #show: () => void;
+
+    constructor(settings: Gio.Settings, show: () => void) {
+        super(settings);
+        this.#show = show;
+    }
+
+    note(): string {
+        return _('Search what you copied');
+    }
+
+    state(): 'none' | null {
+        return this.recording ? 'none' : null;
+    }
+
+    // NOTE: docs/architecture.md section 10.12: the open popup runs `show-history` itself, so
+    // this runs for a hotkey, which opens the popup in the view.
+    run(action: CommandAction): void {
+        if (action === 'show-history') this.#show();
+    }
+}
+
+/**
+ * Clipboard History, Clear Clipboard History and Pause Clipboard History. `show` opens the
+ * popup in the clipboard view.
+ */
 export function clipboardCommands(
     settings: Gio.Settings,
     keeper: ClipboardKeeper,
+    show: () => void,
 ): CommandModule[] {
-    return [new ClearClipboard(settings, keeper), new PauseClipboard(settings, keeper.history)];
+    return [
+        new OpenHistory(settings, show),
+        new ClearClipboard(settings, keeper),
+        new PauseClipboard(settings, keeper.history),
+    ];
 }

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 17:31+0100\n"
+"POT-Creation-Date: 2026-12-24 18:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -149,6 +149,18 @@ msgstr ""
 msgid "Could not resume Clipboard History"
 msgstr ""
 
+#: src/commands/clipboard.ts
+msgid "Clipboard History"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "clipboard;paste;copied;"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Search what you copied"
+msgstr ""
+
 #: src/commands/dark-style.ts
 msgid "Dark Style"
 msgstr ""
@@ -259,6 +271,14 @@ msgstr ""
 
 #: src/popup-frame.ts
 msgid "Type to search"
+msgstr ""
+
+#: src/popup-view.ts
+msgid "Search clipboard history"
+msgstr ""
+
+#: src/popup-view.ts
+msgid "Clipboard history is empty"
 msgstr ""
 
 #: src/prefs-aliases.ts
@@ -451,7 +471,7 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: src/prefs-list.ts
+#: src/prefs-list.ts src/rows.ts
 msgid "Remove"
 msgstr ""
 
@@ -553,7 +573,7 @@ msgstr ""
 msgid "The text is too long. A snippet holds at most 64 KiB."
 msgstr ""
 
-#: src/prefs-snippets.ts
+#: src/prefs-snippets.ts src/sources/clipboard.ts
 msgid "Text"
 msgstr ""
 
@@ -714,6 +734,10 @@ msgid "Copy"
 msgstr ""
 
 #: src/rows.ts
+msgid "Save as Snippet"
+msgstr ""
+
+#: src/rows.ts
 msgid "Turn On"
 msgstr ""
 
@@ -748,6 +772,28 @@ msgstr ""
 #: src/sources/calculator.ts
 msgctxt "percentage of a number"
 msgid "of"
+msgstr ""
+
+#: src/sources/clipboard.ts
+#, javascript-format
+msgid "Image, %d × %d"
+msgstr ""
+
+#: src/sources/clipboard.ts
+msgid "Could not save the snippet"
+msgstr ""
+
+#: src/sources/clipboard.ts
+msgid "Saved as snippet, in plain text"
+msgstr ""
+
+#: src/sources/clipboard.ts
+msgctxt "clipboard search word"
+msgid "image"
+msgstr ""
+
+#: src/sources/clipboard.ts
+msgid "Clipboard"
 msgstr ""
 
 #: src/sources/commands.ts

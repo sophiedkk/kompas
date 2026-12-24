@@ -156,7 +156,7 @@ export class PasteBack {
     /** Puts `content` on the clipboard and sends the paste keys once the window has the focus. */
     paste(session: PasteSession | null, content: ClipboardContent, options?: WriteOptions): void {
         setClipboard(content, options);
-        const target = this.#target(session);
+        const target = this.#target(session, content);
         if (target !== null) this.#send(target, null);
     }
 
@@ -170,7 +170,7 @@ export class PasteBack {
         options?: WriteOptions,
     ): void {
         setClipboard(content, options);
-        const target = this.#target(session);
+        const target = this.#target(session, content);
         if (target === null) return;
         this.cancelHeld();
         const waits = new Waits(glibWaitHost('paste back'), {
@@ -210,7 +210,7 @@ export class PasteBack {
     }
 
     // What the keys go to, or null after a fallback of section 7.2, which is reported.
-    #target(session: PasteSession | null): Target | null {
+    #target(session: PasteSession | null, content: ClipboardContent): Target | null {
         const device = session?.device ?? null;
         if (device === null) {
             this.#report({ kind: 'no-device' });
@@ -227,6 +227,11 @@ export class PasteBack {
         if (session?.seatKeyboard !== true) {
             device.run_dispose();
             this.#report({ kind: 'no-keyboard' });
+            return null;
+        }
+        if (typeof content !== 'string' && isTerminal(categoriesOf(window))) {
+            device.run_dispose();
+            this.#report({ kind: 'image-terminal' });
             return null;
         }
         return { window, device };

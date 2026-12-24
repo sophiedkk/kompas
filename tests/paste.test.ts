@@ -254,3 +254,13 @@ describe('describeOutcome', () => {
         );
     });
 });
+
+describe('an image and a terminal', () => {
+    it('says on screen that the image was copied', () => {
+        expect(showsCopiedMessage({ kind: 'image-terminal' })).toBe(true);
+    });
+
+    it('logs why nothing was pasted', () => {
+        expect(describeOutcome({ kind: 'image-terminal' }, 250)).toContain('takes no image');
+    });
+});

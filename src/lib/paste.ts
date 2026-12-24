@@ -74,6 +74,8 @@ export type PasteOutcome =
     | { readonly kind: 'no-window' }
     | { readonly kind: 'no-keyboard' }
     | { readonly kind: 'no-focus' }
+    /** A copied image and a terminal, which takes no image (docs/architecture.md section 10.12). */
+    | { readonly kind: 'image-terminal' }
     | { readonly kind: 'stuck'; readonly modifier: Modifier; readonly down: boolean }
     /** A hotkey's keys, or another modifier, stayed down (docs/architecture.md section 10.10). */
     | { readonly kind: 'modifiers-held'; readonly limitMs: number }
@@ -128,6 +130,7 @@ export function showsCopiedMessage(outcome: PasteOutcome): boolean {
         case 'no-window':
         case 'no-keyboard':
         case 'no-focus':
+        case 'image-terminal':
         case 'modifiers-held':
         case 'wrong-mode':
             return true;
@@ -150,6 +153,8 @@ export function describeOutcome(outcome: PasteOutcome, limitMs: number): string 
             return 'paste back: the seat had no keyboard of its own; the text stays on the clipboard';
         case 'no-focus':
             return `paste back: the window did not get the focus back within ${String(limitMs)} ms; the text stays on the clipboard`;
+        case 'image-terminal':
+            return 'paste back: a terminal takes no image; it stays on the clipboard';
         case 'modifiers-held':
             return `paste back: a modifier key stayed down, or the overview stayed open, for ${String(outcome.limitMs)} ms; the text stays on the clipboard`;
         case 'wrong-mode':

@@ -11,9 +11,9 @@ import { errorCode } from './error-code.js';
 import { contained, loggableId } from './lib/contain.js';
 import { displayName } from './lib/display-name.js';
 import { error, warn } from './lib/log.js';
-import { detailsText, previewFileUri } from './lib/preview.js';
-import { readFileDetails, readThumbnail, type Thumbnail } from './preview-file.js';
-import type { ResultItem } from './result.js';
+import { detailsText, previewFileUri, type Size } from './lib/preview.js';
+import { decodePicture, readFileDetails, readThumbnail, type Thumbnail } from './preview-file.js';
+import type { Picture, ResultItem } from './result.js';
 import { descriptionOpacity } from './rows.js';
 import { SignalTracker } from './signal-tracker.js';
 
@@ -131,7 +131,8 @@ export class PreviewPane {
     }
 
     // A result with a file keeps what was read; any other one costs no read, so its text
-    // follows: rows such as the web search keep their id while their name changes.
+    // follows: rows such as the web search keep their id while their name changes. A copied
+    // image keeps its picture, while the time on its line 2 follows.
     #show(item: ResultItem): void {
         const uri = previewFileUri(item.id);
         if (item.id === this.#shownId && uri !== null) return;
@@ -139,14 +140,24 @@ export class PreviewPane {
             this.#drop();
             this.#removeImage();
         }
+        const decoded = item.id === this.#shownId && item.picture !== undefined;
         this.#shownId = item.id;
         this.#icon.gicon = item.gicon;
-        this.#icon.show();
+        this.#icon.visible = !decoded || this.#image === null;
         this.#name.text = displayName(item.name);
         this.#wrapDetails(item.previewText !== undefined);
         this.#details.text =
             uri === null ? (item.previewText ?? displayName(item.description ?? '')) : '';
-        if (uri !== null) this.#waitThenRead(item.id, uri);
+        if (uri !== null) {
+            this.#waitThen((cancellable) => this.#readAndShow(item.id, uri, cancellable), item.id);
+        }
+        const { picture } = item;
+        if (picture !== undefined && !decoded) {
+            this.#waitThen(
+                (cancellable) => this.#decodeAndShow(item.id, picture, cancellable),
+                item.id,
+            );
+        }
     }
 
     // NOTE: docs/architecture.md section 10.9: a text's lines wrap, and the style's max-height
@@ -169,13 +180,13 @@ export class PreviewPane {
         this.#read = null;
     }
 
-    #waitThenRead(id: string, uri: string): void {
+    #waitThen(read: (cancellable: Gio.Cancellable) => Promise<void>, id: string): void {
         this.#wait = GLib.timeout_add(GLib.PRIORITY_DEFAULT, REST_MS, () => {
             this.#wait = 0;
             contained(
                 'reading a preview',
                 () => {
-                    this.#startRead(id, uri);
+                    this.#start(read, id);
                 },
                 undefined,
                 error,
@@ -184,13 +195,36 @@ export class PreviewPane {
         });
     }
 
-    #startRead(id: string, uri: string): void {
+    #start(read: (cancellable: Gio.Cancellable) => Promise<void>, id: string): void {
         const cancellable = new Gio.Cancellable();
         this.#read = cancellable;
-        this.#readAndShow(id, uri, cancellable).catch((thrown: unknown) => {
+        read(cancellable).catch((thrown: unknown) => {
             if (!cancellable.is_cancelled())
                 error(`preview of ${loggableId(id)} failed: ${errorCode(thrown)}`);
         });
+    }
+
+    #box(): Size {
+        const theme = this.#visual.get_theme_node();
+        return {
+            width: theme.get_length('-kompas-thumbnail-width'),
+            height: theme.get_length('-kompas-thumbnail-height'),
+        };
+    }
+
+    // NOTE: docs/architecture.md section 10.12: the pane decodes its larger picture itself.
+    async #decodeAndShow(
+        id: string,
+        picture: Picture,
+        cancellable: Gio.Cancellable,
+    ): Promise<void> {
+        try {
+            const thumbnail = await decodePicture(picture, this.#box(), cancellable);
+            if (!cancellable.is_cancelled()) this.#showImage(thumbnail);
+        } catch (thrown: unknown) {
+            if (cancellable.is_cancelled()) return;
+            warn(`preview of ${loggableId(id)}: the thumbnail failed: ${errorCode(thrown)}`);
+        }
     }
 
     async #readAndShow(id: string, uri: string, cancellable: Gio.Cancellable): Promise<void> {
@@ -206,14 +240,8 @@ export class PreviewPane {
         if (cancellable.is_cancelled()) return;
         this.#details.text = detailsText(read);
         if (read.thumbnail === null) return;
-        const theme = this.#visual.get_theme_node();
         try {
-            const thumbnail = await readThumbnail(
-                read.thumbnail,
-                theme.get_length('-kompas-thumbnail-width'),
-                theme.get_length('-kompas-thumbnail-height'),
-                cancellable,
-            );
+            const thumbnail = await readThumbnail(read.thumbnail, this.#box(), cancellable);
             if (!cancellable.is_cancelled()) this.#showImage(thumbnail);
         } catch (thrown: unknown) {
             if (cancellable.is_cancelled()) return;

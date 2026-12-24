@@ -21,7 +21,7 @@ import { Preferences } from './commands/preferences.js';
 import { Wifi } from './commands/wifi.js';
 import { GioHistoryFile } from './history-file.js';
 import { type HotkeyParts, Hotkeys } from './hotkeys.js';
-import { HistoryStore } from './lib/history.js';
+import { History, HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
 import { LIST_ROWS_KEY, MAX_RESULTS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { popupSize } from './lib/size.js';
@@ -34,11 +34,13 @@ import { Popup } from './popup.js';
 import { Rfkill } from './rfkill.js';
 import { AnswerSource } from './sources/answer.js';
 import { AppSource } from './sources/apps.js';
+import { ClipboardSource } from './sources/clipboard.js';
 import { CombinedSource } from './sources/combined.js';
 import { CommandSource } from './sources/commands.js';
 import { ProviderSource } from './sources/providers.js';
 import { QuickLinkSource } from './sources/quick-links.js';
 import { SnippetSource } from './sources/snippets.js';
+import { ViewSwitch } from './sources/views.js';
 import { WebSearchSource } from './sources/web-search.js';
 import { WindowSource } from './sources/windows.js';
 import { glibWaitHost } from './wait-host.js';
@@ -114,7 +116,7 @@ export default class KompasExtension extends Extension {
                 this.#showPreferences();
             }),
         });
-        const popup = new Popup(engine, paster, () =>
+        const popup = new Popup(this.#views(engine, settings), paster, () =>
             popupSize(settings.get_uint(POPUP_WIDTH_KEY), settings.get_uint(LIST_ROWS_KEY)),
         );
         this.#popup = popup;
@@ -128,6 +130,19 @@ export default class KompasExtension extends Extension {
         undo.add('clash log', () => {
             clashes.destroy();
         });
+    }
+
+    // NOTE: docs/architecture.md section 10.12: the view's engine holds only the history, and
+    // records nothing, so what you type there goes nowhere else.
+    #views(results: CombinedSource, settings: Gio.Settings): ViewSwitch {
+        const { history } = this.#clipboard;
+        const clipboard = new CombinedSource({
+            sources: [new ClipboardSource({ settings, history })],
+            picks: { history: new History(), record: () => undefined },
+            emptyState: () => ({ ids: [], limit: 0 }),
+            maxResults: () => 0,
+        });
+        return new ViewSwitch(results, clipboard, () => history.items.length === 0);
     }
 
     // Added early, so it goes after the popup and the commands that read the history.
@@ -163,7 +178,9 @@ export default class KompasExtension extends Extension {
                 new AirplaneMode(rfkill),
                 preferences,
                 ...powerCommands(),
-                ...clipboardCommands(settings, this.#clipboard),
+                ...clipboardCommands(settings, this.#clipboard, () => {
+                    this.#popup?.openClipboard();
+                }),
             ],
             (module, action) => {
                 reports.follow(module, action);

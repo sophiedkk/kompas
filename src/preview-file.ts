@@ -7,7 +7,8 @@ import type Clutter from 'gi://Clutter';
 
 import { errorCode } from './error-code.js';
 import { shownFolder } from './lib/display-name.js';
-import type { FileFacts } from './lib/preview.js';
+import { type FileFacts, fittedSize, type Size } from './lib/preview.js';
+import type { Picture } from './result.js';
 
 const ATTRIBUTES = [
     // From the name, so no file is opened.
@@ -118,12 +119,10 @@ function openStream(path: string, cancellable: Gio.Cancellable): Promise<Gio.Fil
 // NOTE: docs/architecture.md section 5.9: gdk_pixbuf_new_from_stream_at_scale_async decodes in
 // a thread and keeps the proportions within the given box, and a broken image rejects.
 async function decode(
-    path: string,
-    width: number,
-    height: number,
+    stream: Gio.InputStream,
+    { width, height }: Size,
     cancellable: Gio.Cancellable,
 ): Promise<GdkPixbuf.Pixbuf> {
-    const stream = await openStream(path, cancellable);
     try {
         return await new Promise((resolve, reject) => {
             GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
@@ -146,13 +145,13 @@ async function decode(
     }
 }
 
-function pictureSize(path: string, cancellable: Gio.Cancellable): Promise<[number, number]> {
+function pictureSize(path: string, cancellable: Gio.Cancellable): Promise<Size> {
     return new Promise((resolve, reject) => {
         GdkPixbuf.Pixbuf.get_file_info_async(path, cancellable, (_source, result) => {
             try {
                 const [format, width, height] = GdkPixbuf.Pixbuf.get_file_info_finish(result);
                 if (format === null) reject(new CodedError('unknown image format'));
-                else resolve([width, height]);
+                else resolve({ width, height });
             } catch (error: unknown) {
                 reject(coded(error));
             }
@@ -160,24 +159,10 @@ function pictureSize(path: string, cancellable: Gio.Cancellable): Promise<[numbe
     });
 }
 
-/** Decodes the thumbnail at `path` to fit `width` by `height` pixels, never enlarged. */
-export async function readThumbnail(
-    path: string,
-    width: number,
-    height: number,
-    cancellable: Gio.Cancellable,
-): Promise<Thumbnail> {
-    const [ownWidth, ownHeight] = await pictureSize(path, cancellable);
-    const scale = Math.min(1, width / ownWidth, height / ownHeight);
-    const pixbuf = await decode(
-        path,
-        Math.max(1, Math.round(ownWidth * scale)),
-        Math.max(1, Math.round(ownHeight * scale)),
-        cancellable,
-    );
+// NOTE: the screenshot notification in js/ui/screenshot.js (tag 51.2) fills an
+// St.ImageContent the same way; st-texture-cache.c would keep a monitor per image.
+function imageContent(pixbuf: GdkPixbuf.Pixbuf): Thumbnail {
     const size = { width: pixbuf.get_width(), height: pixbuf.get_height() };
-    // NOTE: the screenshot notification in js/ui/screenshot.js (tag 51.2) fills an
-    // St.ImageContent the same way; st-texture-cache.c would keep a monitor per image.
     const content = St.ImageContent.new_with_preferred_size(size.width, size.height);
     // new_with_preferred_size is typed as Clutter.Content, and returns an StImageContent.
     if (!(content instanceof St.ImageContent)) throw new Error('not an image content');
@@ -190,4 +175,25 @@ export async function readThumbnail(
         pixbuf.get_rowstride(),
     );
     return { content, ...size };
+}
+
+/** Decodes the thumbnail at `path` to fit `box`, never enlarged. */
+export async function readThumbnail(
+    path: string,
+    box: Size,
+    cancellable: Gio.Cancellable,
+): Promise<Thumbnail> {
+    const size = fittedSize(await pictureSize(path, cancellable), box);
+    const stream = await openStream(path, cancellable);
+    return imageContent(await decode(stream, size, cancellable));
+}
+
+/** Decodes a PNG held in memory to fit `box`, never enlarged (section 10.12). */
+export async function decodePicture(
+    picture: Picture,
+    box: Size,
+    cancellable: Gio.Cancellable,
+): Promise<Thumbnail> {
+    const stream = Gio.MemoryInputStream.new_from_bytes(picture.bytes);
+    return imageContent(await decode(stream, fittedSize(picture, box), cancellable));
 }

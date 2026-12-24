@@ -45,3 +45,17 @@ export function limitedWidth(wanted: number, monitorWidth: number, inset: number
     const limit = Math.floor(monitorWidth * MONITOR_SHARE) - inset;
     return wanted > limit ? limit : null;
 }
+
+export interface Size {
+    readonly width: number;
+    readonly height: number;
+}
+
+/** `own` made to fit within `box` in its own proportions, never enlarged, in whole pixels. */
+export function fittedSize(own: Size, box: Size): Size {
+    const scale = Math.min(1, box.width / own.width, box.height / own.height);
+    return {
+        width: Math.max(1, Math.round(own.width * scale)),
+        height: Math.max(1, Math.round(own.height * scale)),
+    };
+}

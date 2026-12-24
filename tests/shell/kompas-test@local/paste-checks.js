@@ -35,7 +35,7 @@ import {
 } from './helpers.js';
 
 export const PASTE_ENTRY_APP = 'local.kompas.PasteEntry.desktop';
-const PASTE_TERMINAL_APP = 'local.kompas.PasteTerminal.desktop';
+export const PASTE_TERMINAL_APP = 'local.kompas.PasteTerminal.desktop';
 export const PASTE_ENTRY_FILE = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-paste-entry']);
 const PASTE_TERMINAL_FILE = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-paste-terminal']);
 const PASTE_TEXT = '12.75';
