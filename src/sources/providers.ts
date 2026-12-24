@@ -2,7 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import { dbusCall, dbusErrorName } from '../dbus.js';
-import { actionsFor, type ProviderAction } from '../lib/actions.js';
+import { actionsFor, FILES_DESKTOP_ID, type ProviderAction } from '../lib/actions.js';
 import { loggableId } from '../lib/contain.js';
 import { error, warn } from '../lib/log.js';
 import { matchRanges } from '../lib/match.js';
@@ -38,8 +38,6 @@ const GROUP_ROWS = 5;
 // NOTE: docs/architecture.md section 6.3: js/ui/search.js (tag 51.2) waits 150 ms before
 // it calls providers; Kompas restarts the wait on each keystroke. Our own design.
 const DELAY_MS = 150;
-// NOTE: docs/architecture.md section 6.5: the file index answers in place of this provider.
-const FILES_DESKTOP_ID = 'org.gnome.Nautilus.desktop';
 
 interface ResultSet {
     readonly terms: readonly string[];

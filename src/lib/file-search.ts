@@ -4,13 +4,6 @@ const WORD_LIMIT = 8;
 // NOTE: tracker:unaccent drops combining marks (tracker-parser-libicu.c, tinysparql 3.12.0), so a
 // word of marks only would be empty there and match every name.
 const MARKS = /\p{M}/gu;
-// NOTE: \p{Cc} and \p{Zl}\p{Zp} are the control characters and line breaks of the Unicode
-// general categories, and \p{Bidi_Control} the characters that change text direction (UAX #9).
-const BREAKS = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
-const DIRECTIONS = /\p{Bidi_Control}/gu;
-const ISOLATE_START = '\u2068';
-const ISOLATE_END = '\u2069';
-
 /**
  * The words the index is asked for: the first 8 typed, in NFKD, so `tracker:unaccent` can't turn
  * a full-width character into a GLOB wildcard after `parameters` escaped the word.
@@ -66,27 +59,12 @@ export function statementText(count: number, limit: number): string {
     ].join('\n');
 }
 
-/** A file name or folder as a row may show it: one line, and nothing that reorders the text. */
-export function cleanName(text: string): string {
-    return text.replace(BREAKS, ' ').replace(DIRECTIONS, '');
-}
-
-/** `folder` with the home folder written as `~`. */
-export function tildeFolder(folder: string, home: string): string {
-    if (folder === home) return '~';
-    return folder.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder;
-}
-
 /** The last segment of a parse name, for a file whose name GJS can't read. */
 export function lastSegment(parseName: string): string {
     return parseName.slice(parseName.lastIndexOf('/') + 1);
 }
 
-/**
- * Line 2 of a file row. The folder is isolated, so a right-to-left name can't reorder the date
- * after it.
- */
+/** Line 2 of a file row; `folder` comes from `shownFolder`. */
 export function detailLine(folder: string, date: string | null): string {
-    const isolated = `${ISOLATE_START}${cleanName(folder)}${ISOLATE_END}`;
-    return date === null ? isolated : `${isolated} · ${date}`;
+    return date === null ? folder : `${folder} · ${date}`;
 }

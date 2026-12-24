@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-    boxWidthEm,
-    detailsText,
-    limitedWidth,
-    previewFileUri,
-    shownFolder,
-} from '../src/lib/preview.js';
+import { boxWidthEm, detailsText, limitedWidth, previewFileUri } from '../src/lib/preview.js';
 
 const FILES = 'provider:org.gnome.Nautilus.desktop:';
 
@@ -41,21 +35,6 @@ describe('detailsText', () => {
     it('leaves out what a folder or a missing time lacks', () => {
         const facts = { type: 'Folder', size: null, modified: null, folder: '~' };
         expect(detailsText(facts)).toBe('Folder\n~');
-    });
-});
-
-describe('shownFolder', () => {
-    it.each([
-        ['/home/invented', '~'],
-        ['/home/invented/Documents', '~/Documents'],
-        ['/home/inventedly', '/home/inventedly'],
-        ['/srv/data', '/srv/data'],
-    ])('shows %s as %s, isolated', (folder, shown) => {
-        expect(shownFolder(folder, '/home/invented')).toBe(`\u2068${shown}\u2069`);
-    });
-
-    it('cleans the folder before it isolates it', () => {
-        expect(shownFolder('/a\n\u202Eb', '/home/invented')).toBe('\u2068/a b\u2069');
     });
 });
 

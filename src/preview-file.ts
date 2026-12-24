@@ -5,7 +5,9 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import type Clutter from 'gi://Clutter';
 
-import { type FileFacts, shownFolder } from './lib/preview.js';
+import { errorCode } from './error-code.js';
+import { shownFolder } from './lib/display-name.js';
+import type { FileFacts } from './lib/preview.js';
 
 const ATTRIBUTES = [
     // From the name, so no file is opened.
@@ -29,13 +31,11 @@ export interface Thumbnail {
 }
 
 /** A failure that keeps only the GLib domain and code: a message can carry the file's path. */
-class CodedError extends Error {}
-
-/** The GLib domain and code of an error, for a log line. */
-export function errorCode(thrown: unknown): string {
-    if (thrown instanceof GLib.Error)
-        return `${GLib.quark_to_string(thrown.domain)} ${String(thrown.code)}`;
-    return thrown instanceof CodedError ? thrown.message : 'unknown error';
+class CodedError extends Error {
+    constructor(readonly code: string) {
+        super(code);
+        this.name = code;
+    }
 }
 
 function coded(thrown: unknown): CodedError {
@@ -146,14 +146,35 @@ async function decode(
     }
 }
 
-/** Decodes the thumbnail at `path` to fit `width` by `height` pixels. */
+function pictureSize(path: string, cancellable: Gio.Cancellable): Promise<[number, number]> {
+    return new Promise((resolve, reject) => {
+        GdkPixbuf.Pixbuf.get_file_info_async(path, cancellable, (_source, result) => {
+            try {
+                const [format, width, height] = GdkPixbuf.Pixbuf.get_file_info_finish(result);
+                if (format === null) reject(new CodedError('unknown image format'));
+                else resolve([width, height]);
+            } catch (error: unknown) {
+                reject(coded(error));
+            }
+        });
+    });
+}
+
+/** Decodes the thumbnail at `path` to fit `width` by `height` pixels, never enlarged. */
 export async function readThumbnail(
     path: string,
     width: number,
     height: number,
     cancellable: Gio.Cancellable,
 ): Promise<Thumbnail> {
-    const pixbuf = await decode(path, width, height, cancellable);
+    const [ownWidth, ownHeight] = await pictureSize(path, cancellable);
+    const scale = Math.min(1, width / ownWidth, height / ownHeight);
+    const pixbuf = await decode(
+        path,
+        Math.max(1, Math.round(ownWidth * scale)),
+        Math.max(1, Math.round(ownHeight * scale)),
+        cancellable,
+    );
     const size = { width: pixbuf.get_width(), height: pixbuf.get_height() };
     // NOTE: the screenshot notification in js/ui/screenshot.js (tag 51.2) fills an
     // St.ImageContent the same way; st-texture-cache.c would keep a monitor per image.

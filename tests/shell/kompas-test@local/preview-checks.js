@@ -77,9 +77,9 @@ function picture(colour, width, height) {
 }
 
 // The freedesktop thumbnail spec: <md5 of the URI>.png with Thumb::URI and Thumb::MTime.
-function writeThumbnail(uri, path, stale) {
+function writeThumbnail(uri, path, stale, width = THUMB_WIDTH, height = THUMB_HEIGHT) {
     const stamp = mtime(path) - (stale ? 100 : 0);
-    picture(0x3584e4ff, THUMB_WIDTH, THUMB_HEIGHT).savev(
+    picture(0x3584e4ff, width, height).savev(
         thumbnailPath(uri),
         'png',
         ['tEXt::Thumb::URI', 'tEXt::Thumb::MTime'],
@@ -229,11 +229,13 @@ const listWidth = () => findActor('kompas-results').get_width();
 // width, and every opening of the popup starts with the pane closed.
 async function previewToggle() {
     await withPictureQueryClosed(async (target, keyboard) => {
+        // get_width() gives the preferred width while an actor waits for its layout.
+        await waitFor('the list to be laid out', () => findActor('kompas-results').has_allocation());
         const [box, list] = [boxOuterWidth(), listWidth()];
         const em = pane().get_theme_node().get_length('width') / 20;
         await openPane(keyboard);
         await waitFor('the box to grow by 21em', () => Math.abs(boxOuterWidth() - box - 21 * em) <= 1.5);
-        await waitFor('the list to keep its width', () => Math.abs(listWidth() - list) <= 1.5);
+        await waitFor(`the list to keep its width of ${list}`, () => Math.abs(listWidth() - list) <= 1.5);
         tapKey(keyboard, Clutter.KEY_F9);
         await waitFor('the pane to close', () => !pane().visible && Math.abs(boxOuterWidth() - box) <= 1);
         await openPane(keyboard);
@@ -254,6 +256,22 @@ async function previewFollows() {
             await waitFor('the hover to move the pane', () => paneName() === previewName(PREVIEW.outdated));
         });
     });
+}
+
+// Section 5.9: a thumbnail smaller than its place keeps its size.
+async function previewSmallThumbnail() {
+    const [path] = GLib.filename_from_uri(PREVIEW.plain);
+    writeThumbnail(PREVIEW.plain, path, false, 16, 8);
+    try {
+        await withPictureQuery(async (target, keyboard) => {
+            await select(keyboard, target, PREVIEW.plain, 'the small one');
+            await waitFor('the small thumbnail', () => image()?.has_allocation() && paneName() === previewName(PREVIEW.plain));
+            const [width, height] = image().get_size();
+            assert(width === 16 && height === 8, `the 16x8 thumbnail is ${width}x${height}`);
+        });
+    } finally {
+        GLib.unlink(thumbnailPath(PREVIEW.plain));
+    }
 }
 
 // Section 5.9: a file shows its thumbnail in its own proportions, or its icon without a valid
@@ -646,6 +664,7 @@ export const previewChecks = [
     ['preview-toggle', previewToggle],
     ['preview-follows', previewFollows],
     ['preview-files', previewFiles],
+    ['preview-small-thumbnail', previewSmallThumbnail],
     ['preview-missing-file', previewMissingFile],
     ['preview-other-results', previewOtherResults],
     ['preview-no-selection', previewNoSelection],

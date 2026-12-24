@@ -7,11 +7,12 @@ import St from 'gi://St';
 
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import { errorCode } from './error-code.js';
 import { contained, loggableId } from './lib/contain.js';
 import { displayName } from './lib/display-name.js';
 import { error, warn } from './lib/log.js';
 import { detailsText, previewFileUri } from './lib/preview.js';
-import { errorCode, readFileDetails, readThumbnail, type Thumbnail } from './preview-file.js';
+import { readFileDetails, readThumbnail, type Thumbnail } from './preview-file.js';
 import type { ResultItem } from './result.js';
 import { descriptionOpacity } from './rows.js';
 import { SignalTracker } from './signal-tracker.js';
