@@ -12,7 +12,9 @@ These come from what broke in Search Light
   Kompas adds is destroyed; every source (`GLib.timeout_add`,
   `GLib.idle_add`) is removed; every grabbed accelerator is ungrabbed;
   every `Gio.Cancellable` is cancelled. After `disable()` nothing of Kompas
-  runs.
+  runs. One exception (owner decision 2026-12-24): the clipboard history's
+  items stay in memory across a screen lock, as data that nothing uses
+  (`docs/architecture.md` section 10.11).
 - **`prefs.js` has no `connectObject`.** It runs in the preferences
   process, which lacks the shell's signal tracker, so it uses plain
   `connect()` on objects the window owns (`docs/architecture.md` section

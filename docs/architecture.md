@@ -101,7 +101,7 @@ Ground: No specification governs this: our own design.
 
 ### 4.1 Enable and disable
 
-`enable()` creates every object, connects every signal and adds every main loop source. `disable()` undoes all of `enable()`: after it returns, nothing of Kompas runs. Module scope and the `Extension` constructor create no GObject (no `Gio.Settings`, no `St` widget) and connect no signal. Static data and built-in types such as `Map` are allowed, and anything they hold is cleared in `disable()`.
+`enable()` creates every object, connects every signal and adds every main loop source. `disable()` undoes all of `enable()`: after it returns, nothing of Kompas runs. Module scope and the `Extension` constructor create no GObject (no `Gio.Settings`, no `St` widget) and connect no signal. Static data and built-in types such as `Map` are allowed, and anything they hold is cleared in `disable()`. The one exception is the clipboard history, which survives a screen lock (section 10.11).
 
 When a step of `enable()` throws, `enable()` calls `disable()` and rethrows. The shell catches the error, logs it and sets the extension's state to ERROR without calling `disable()` itself, so partial work would otherwise stay connected.
 
@@ -113,7 +113,8 @@ Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines
 - Every actor Kompas adds is destroyed.
 - Every `GLib.timeout_add` and `GLib.idle_add` source is removed, the waits of a command's OSD (section 10.1) among them.
 - Every bus name watch is removed with `Gio.bus_unwatch_name`, and the caffeine inhibitor is given back (section 10.5).
-- The shortcut is removed with `Main.wm.removeKeybinding(name)`.
+- The shortcut and the hotkey slots (section 10.10) are removed with `Main.wm.removeKeybinding(name)`.
+- The clipboard watcher's signal, reads and timers (section 10.11).
 - The popup's modal grab is released, and the popup is removed from the chrome before it is destroyed (section 5.5).
 - Every `Gio.Cancellable` is cancelled: the provider calls of section 6.3 and the index queries of section 6.5 (also on close), the index connection, the pane's file and image reads of section 5.9 (also on close), the history read and write of section 8.2, the web search launch of section 10.3 and the proxies and writes of section 10.5.
 - Every virtual input device (section 7.2) is dropped and its field set to null, after its signals are disconnected. An extra `Gio.Settings` object (`org.gnome.shell` in section 5.7, `org.gnome.desktop.search-providers` in section 6.3, `org.gnome.desktop.interface` for dark style in section 10.2) with a connected signal is disconnected on `disable()`. One without a connected signal is left to the garbage collector.
@@ -521,7 +522,7 @@ Ground: No specification governs this: our own design.
 
 ### 9.1 Keys
 
-The schema `org.gnome.shell.extensions.kompas` has the path `/org/gnome/shell/extensions/kompas/` and lives in `schemas/org.gnome.shell.extensions.kompas.gschema.xml`. It holds seven keys:
+The schema `org.gnome.shell.extensions.kompas` has the path `/org/gnome/shell/extensions/kompas/` and lives in `schemas/org.gnome.shell.extensions.kompas.gschema.xml`. It holds seven keys, and sections 10.9 to 10.11 add those of snippets, aliases, hotkeys and the clipboard history:
 
 | Key | Type | Default | Values |
 | --- | --- | --- | --- |
@@ -612,10 +613,9 @@ Ground: <https://docs.gtk.org/gio/type_func.AppInfo.launch_default_for_uri_async
 
 ### 10.4 Not in v0.4.0
 
-- **Clipboard history:** GNOME keeps none (`St.Clipboard` only gets and sets content, tag 51.2). Kompas would have to record every copy through `Meta.Selection`'s `owner-changed` signal, passwords included; the only marker for a password, `x-kde-passwordManagerHint`, is a KDE convention that GNOME does not use. So it comes as an option that is off by default, and while it is off Kompas records nothing (owner decision 2026-12-23). What it keeps, for how long and which apps it skips waits for its own design round.
 - **Terminal and send to phone:** ddterm (`Toggle` on `com.github.amezin.ddterm.Extension`, v64.1.0) and GSConnect (the `shareText`, `shareUri` and `shareFile` actions of each device, v74) both support GNOME Shell 51, but each works only with that extension installed. They wait for a later release; a command for either is listed only while its extension is active.
 
-Ground: `src/st/st-clipboard.h` (GNOME Shell 51.2) and `meta-selection.c` (Mutter 51.2); the D-Bus interface files of ddterm and GSConnect at those tags. No specification governs the scope: our own design.
+Ground: the D-Bus interface files of ddterm and GSConnect at those tags. No specification governs the scope: our own design.
 
 ### 10.5 Services and their lifetime
 
@@ -709,6 +709,81 @@ Kompas does not use the shell's `SystemActions` object, an internal module (sect
 **Tests.** The checks use an invented session manager and screen saver on the harness's own session bus. The screen saver has a service file that could start the real one, so the invented one owns its name before the first check. The session manager has none, and its name is owned during each power check. Before a check runs a power command, it verifies that the invented services own the names, so no check can end, lock or suspend a real session.
 
 Ground: `js/misc/systemActions.js`, `js/misc/loginManager.js`, `js/ui/endSessionDialog.js`, `js/ui/shellDBus.js` and `js/dbusServices/screensaver/screenSaverService.js` (tag 51.2); `gnome-session/org.gnome.SessionManager.xml`, `gsm-manager.c` and `gsm-systemd.c` (gnome-session tag 51.0). No specification governs the second lines, the always listed Log Out or the history rule: our own design.
+
+### 10.9 Snippets
+
+A snippet is a saved piece of text with a name. Kompas pastes it into the window you were in (owner decision 2026-12-24, issue #268). `SnippetSource` (`src/sources/snippets.ts`) is a source of its own after the quick links, and its results have the kind `snippet`.
+
+**Finding one.** A snippet matches on its name by the name tiers of section 6.1 and ranks among the apps, after apps, commands and quick links on a tie. It has the plain badge "Snippet". Line 2 is the start of its text. `;` alone lists every snippet, and `;` with text those whose name matches the text, both with the position `first` (section 6.4), as `!` does for quick links. A name match in the by-match group is left out then, so no snippet shows twice. The prefix adds rows and filters nothing; the other sources find nothing for text that starts with `;`.
+
+**Actions.** Enter pastes the text (section 7.2), and Copy only puts it on the clipboard. Both are recorded, so the snippet shows in the recent list. The preview pane (section 5.9) shows the first 12 lines of the text under the name.
+
+**The setting.** `snippets` is an array of `(id, name, text)`, type `a(sss)`, empty by default. The id is a random UUID (`GLib.uuid_string_random`), so a renamed or changed snippet keeps its history, alias and hotkey. The result id is `snippet:` and that UUID. These rules hold, in `src/lib/snippets.ts`:
+
+- A name is not empty and has one line. Two snippets may share a name.
+- A text is not empty and is at most 64 KiB in UTF-8. It is pasted exactly as written, line breaks included.
+- An id is not empty, and no two snippets share one.
+
+The preferences window has a group for the snippets, with a row for each and a dialog to add, change or remove one, with Undo, as for quick links (section 10.7). The dialog refuses a snippet that breaks a rule and says why. The shell skips a broken one from another tool and logs how many it skipped. Names and texts never reach a log or the history file. The settings live in the user's dconf database in plain text, and the dialog says so: "Do not save passwords here."
+
+Kompas cannot expand a code while you type in another app, because an extension has no supported way to read what you type there.
+
+Ground: <https://docs.gtk.org/glib/func.uuid_string_random.html>. No specification governs the prefix, the place, the limits or the setting: our own design.
+
+### 10.10 Aliases and hotkeys
+
+An alias is your own short name for one result. A hotkey runs one result without opening the popup (owner decision 2026-12-24, issue #269). Both work for results whose id stays the same: apps, commands, quick links and snippets.
+
+**Setting one.** The actions of such a result end with Set Alias… and Set Hotkey…. Each opens Kompas's preferences with a dialog for that result, because a shortcut that GNOME already uses fires instead of reaching the popup, while the existing capture dialog holds such shortcuts back (section 9.2). `openPreferences()` takes no argument, so Kompas first writes `(kind, id, name)` to the key `prefs-request`. The window handles and empties the key when it opens and on `changed::prefs-request`, because an open window makes the shell refuse a second one. It then presents itself. The preferences have a group that lists every alias and hotkey, with change, remove and Undo.
+
+**Aliases.** `aliases` is an array of `(alias, result id, name)`, type `a(sss)`. The name is what the preferences show, also when the app is gone. When the whole query, folded as in section 6.1, equals an alias, the engine resolves the id through the sources (`resolve`, section 6.4) and puts that result first, with the alias as its badge unless it has a state badge. It removes the same result from its normal place. An alias result goes above an answer (section 10.6). An id that resolves to nothing adds nothing. These rules hold, in `src/lib/aliases.ts`: an alias is 1 to 32 characters, starts with a letter, has no space at either end, and no two aliases are equal after folding. A result has at most one.
+
+**Hotkeys.** Mutter takes the GSettings key's name as the name of a binding and refuses a second one (`meta_prefs_add_keybinding`, `src/core/prefs.c`), so a relocatable schema cannot give each result its own. The schema has ten slots, `kompas-hotkey-1` to `kompas-hotkey-10`, type `as` and empty by default. `hotkeys`, type `a(sss)`, holds `(slot key, result id, name)`. `enable()` registers all ten with `Main.wm.addKeybinding`, as section 5.4 does for the toggle, and Mutter follows their changes itself. With no free slot the action list and the preferences offer no new hotkey and say that all ten are in use.
+
+The modes are `NORMAL` and `OVERVIEW`, so a hotkey does nothing while the popup is open or the screen is locked. The handler resolves the id and runs the result's default action, as Enter would. It is not recorded, because the history keys a pick by its query. An id that resolves to nothing shows the OSD "This shortcut's result is no longer available", with no name.
+
+A hotkey for a snippet pastes. The keys of the hotkey are still down then, and a held Super would join the Ctrl+V. So Kompas begins the paste session, waits until the seat state shows no Ctrl, Shift, Alt or Super, for at most 1 second, and then runs section 7.2 from step 3. When the wait runs out, the text stays on the clipboard with the fallback message of section 7.2.
+
+**Clashes.** The conflict check of section 9.2 runs for a hotkey as for the toggle, and its first set also holds Kompas's own toggle and the other slots. A clash with one of those is refused, and any other is shown before you save. The log check of section 5.4 covers the slots too.
+
+Ground: `addKeybinding` and `removeKeybinding` in `js/ui/windowManager.js`, `openPreferences` in `js/extensions/extension.js` and `js/dbusServices/extensions/extensionsService.js` (GNOME Shell 51.2); `process_event` in `src/core/keybindings.c` (Mutter 51.2). No specification governs the ten slots, the alias rules, the place of an alias or the 1 second: our own design.
+
+### 10.11 Clipboard history
+
+GNOME keeps no clipboard history. With the setting `clipboard-history` on, Kompas keeps the last 50 texts and images you copied, in memory only (owner decisions 2026-12-23 and 2026-12-24, issue #224). The setting is off by default, and while it is off Kompas connects nothing and keeps nothing.
+
+**What is kept.** `ClipboardWatcher` (`src/clipboard-watcher.ts`) follows `owner-changed` of `global.display.get_selection()` for the `CLIPBOARD` selection. In the handler it looks only at the offered types (`get_mimetypes`) and drops the copy when:
+
+- it offers `x-kde-passwordManagerHint`, whatever its value: KeePassXC, Firefox and Chromium add that type to a secret, and no freedesktop specification defines one;
+- the app of the focus window is in `clipboard-skip-apps` (`as`, desktop ids). A selection does not say which app owns it, so this is a best guess, and the preferences say so;
+- recording is paused;
+- Kompas wrote it. `St.Clipboard` emits the signal inside the call, so one helper, `src/clipboard.ts`, sets a mark around every write of Kompas;
+- it is Mutter's own copy of a clipboard whose app quit, a `Meta.SelectionSourceMemory` right after a null owner. That copy has lost the secret mark (`src/core/meta-clipboard-manager.c`).
+
+Otherwise Kompas reads one type, the first offered of `text/plain;charset=utf-8`, `UTF8_STRING`, `text/plain` and `image/png`. Apps that copy an image offer PNG, and one image type keeps the checks simple.
+
+**Reading.** `Meta.Selection.transfer_async` reads into memory with a limit of one byte over the maximum, because it stops there without an error; a longer item is dropped. `St.Clipboard.get_content` has no limit and cannot be cancelled. The maximum is 1 MiB for a text and 10 MiB for an image. A new copy, 5 seconds and `disable()` each cancel a read, and its result is then ignored if it still comes. A text that is empty, only spaces or not UTF-8 is dropped. An image is dropped when its PNG header is invalid or gives more than 50 million pixels, before it is decoded. Its thumbnail is decoded once, in a thread, as in section 5.9.
+
+`ClipboardHistory` (`src/lib/clipboard-history.ts`) is a plain module. It keeps the newest first, at most 50 items and 100 MiB together, and drops the oldest. A copy equal to an item moves that item to the top.
+
+**The view.** Clipboard History is a command (section 10.1), listed only while the setting is on. It keeps the popup open and empties the entry, whose hint becomes "Search clipboard history". The list then holds only the history, under one heading, and typing narrows it to texts that contain every word, compared as in section 6.1. Images match the word "image". Escape or Backspace in an empty entry returns to the normal search. As a hotkey, the command opens the popup in this view. The engine has the two views, and copied items never reach the normal one. A row shows the text's first line with content, or "Image, 1920 × 1080" beside its thumbnail, and the time since the copy. The preview pane shows more of the text, or the image.
+
+| Action | What it does |
+| --- | --- |
+| Paste (default) | Puts the item on the clipboard and pastes it (section 7.2). An image in a terminal is only copied, with the fallback message |
+| Copy | Puts it on the clipboard |
+| Save as Snippet | For a text within the limit of section 10.9: adds a snippet named after its first line, and shows the OSD "Snippet saved" |
+| Remove | Removes the item and stays in the view |
+
+Using an item moves it to the top. None of this is recorded in the pick history. Two more commands are listed while the setting is on: Clear Clipboard History, and Pause Clipboard History, which has the badge On while paused. A pause lasts until you end it or log out.
+
+**Lifetime.** GNOME disables Kompas while the screen is locked (`js/ui/extensionSystem.js`), and the history survives that (owner decision 2026-12-24). It is the one exception to section 4.1. `disable()` disconnects the watcher and cancels every read, so nothing runs, but the `Extension` object keeps the items and the pause. `disable()` clears them when Kompas itself is being turned off: when `org.gnome.shell` no longer has its uuid in `enabled-extensions`, has it in `disabled-extensions`, or has `disable-user-extensions` on. Turning the setting off clears them at once, or at the next `enable()` when it happened while Kompas was disabled.
+
+**Privacy.** An app that does not mark a password gives Kompas no way to tell, and the preferences say this beside the switch. Items never reach the disk through Kompas, a log, the pick history or a normal search. The system may still write memory to swap. `metadata.json` says that Kompas can keep a clipboard history, as the review guidelines ask.
+
+**Known limits.** An X11 app that sends a very large item in parts makes Mutter hold all of it, whatever Kompas's limit is (`src/x11/meta-x11-selection-input-stream.c`).
+
+Ground: `meta-selection.c`, `meta-clipboard-manager.c` (Mutter 51.2) and `st-clipboard.c` (GNOME Shell 51.2); `src/gui/Clipboard.cpp` (KeePassXC 2.7.10). No specification governs the limits, the view, the actions or the commands: our own design.
 
 ## 11. Language mode
 
@@ -806,7 +881,7 @@ Ground: the `needs` context and its `result` values in <https://docs.github.com/
 | v0.4.0 | Commands: dark style, caffeine, Wi-Fi, Bluetooth, airplane mode, Kompas preferences, and a web search row (section 10) |
 | v0.5.0 | A calculation or conversion answered in the first row, quick links, power commands (sections 10.6 to 10.8) |
 | v0.6.0 | Files: file search through GNOME's index, preview pane (sections 6.5 and 5.9) |
-| v0.7.0 | Snippets, aliases, hotkeys for single items, clipboard history as an option that is off by default |
+| v0.7.0 | Snippets, aliases, hotkeys for single results, clipboard history as an option that is off by default (sections 10.9 to 10.11) |
 | v0.8.0 | Scripts: your own commands, run as separate programs outside the shell process |
 | v0.9.0 | Ask an assistant: hand a question to an assistant in your browser, or read its answer in the popup |
 | v1.0.0 | Measured speed, accessibility, a full manual test round |
