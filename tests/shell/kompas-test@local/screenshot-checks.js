@@ -1,6 +1,7 @@
 // The screenshots that `scripts/test-shell.fish --screenshots <dir>` asks for
 // (docs/architecture.md section 13.2).
 
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
@@ -26,12 +27,14 @@ import {
     assert,
     childNamed,
     findActor,
+    findActors,
     kompas,
     moveToCentre,
     requireTestWindows,
     rowFor,
     searchFor,
     selectResult,
+    tapKey,
     setColorScheme,
     setHighContrast,
     settings,
@@ -45,7 +48,8 @@ import {
     withPointer,
     withSetting,
 } from './helpers.js';
-import { FAST_PROVIDER, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
+import { FAST_PROVIDER, PICTURE_TERM, PREVIEW, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
+import { resultId, writeFixtures } from './preview-checks.js';
 
 // scripts/test-shell.fish --screenshots sets this to an absolute folder.
 const SCREENSHOT_DIR = GLib.getenv('KOMPAS_TEST_SCREENSHOTS');
@@ -508,6 +512,57 @@ async function quickLinkScreenshots() {
     }
 }
 
+// Section 5.9: the pane beside the list with a file and its thumbnail, in the dark, light and
+// high-contrast style, right to left, and without a thumbnail.
+async function previewScreenshots() {
+    writeFixtures();
+    const shoot = (name, { rtl = false, uri = PREVIEW.thumbed } = {}) =>
+        withProviderQuery(PICTURE_TERM, async (target) => {
+            const root = findActor('kompas-popup');
+            const old = root.get_text_direction();
+            try {
+                if (rtl) root.set_text_direction(Clutter.TextDirection.RTL);
+                await searchFor(target, PICTURE_TERM, resultId(uri));
+                await waitFor('every provider to answer', () => !target.searching);
+                await withKeyboard(async (keyboard) => {
+                    await selectResult(keyboard, target, resultId(uri));
+                    tapKey(keyboard, Clutter.KEY_F9);
+                    await waitFor('the details', () => childNamed(findActor('kompas-preview'), 'kompas-preview-details').text.includes('kompas-preview'));
+                    if (uri === PREVIEW.thumbed) await waitFor('the thumbnail', () => findActors('kompas-preview-image').length === 1);
+                });
+                const box = findActor('kompas-box');
+                await waitFor('the popup to be laid out', () => box.has_allocation() && findActor('kompas-preview').has_allocation());
+                await saveScreenshot(box, name);
+            } finally {
+                root.set_text_direction(old);
+            }
+        });
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            for (const [scheme, contrast, name] of [
+                ['default', false, 'preview-dark'],
+                ['prefer-light', false, 'preview-light'],
+                ['default', true, 'preview-high-contrast'],
+            ]) {
+                await setColorScheme(scheme);
+                await setHighContrast(contrast);
+                await shoot(name);
+            }
+            await setHighContrast(false);
+            await setColorScheme('default');
+            await shoot('preview-rtl', { rtl: true });
+            await shoot('preview-no-thumbnail-dark', { uri: PREVIEW.plain });
+            // A list shorter than the pane, which then scrolls beside it.
+            await withSetting(settings(), 'list-rows', new GLib.Variant('u', 4), () => shoot('preview-scroll-dark'));
+        });
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
@@ -524,5 +579,6 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['answer-screenshots', answerScreenshots],
           ['power-screenshots', powerScreenshots],
           ['quick-link-screenshots', quickLinkScreenshots],
+          ['preview-screenshots', previewScreenshots],
       ]
     : [];

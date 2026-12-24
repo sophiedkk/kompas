@@ -5,7 +5,14 @@ export type AppAction = 'open' | 'new-window' | 'quit';
 export type WindowAction = 'switch' | 'close';
 
 /** The actions of a provider result, Files results included. */
-export type ProviderAction = 'open' | 'show-in-files' | 'copy-path' | 'paste' | 'copy';
+export type ProviderAction =
+    | 'open'
+    | 'show-in-files'
+    | 'copy-path'
+    | 'paste'
+    | 'copy'
+    /** Show or Hide Preview, which the popup runs itself (docs/architecture.md section 5.9). */
+    | 'toggle-preview';
 
 /** The actions of a command that switches: explicit, never a toggle (docs/architecture.md section 10.1). */
 export type SwitchAction = 'turn-on' | 'turn-off';
@@ -92,7 +99,7 @@ export type ResultFacts = AppFacts | WindowFacts | ProviderFacts | CommandFacts 
 
 // NOTE: docs/architecture.md section 7.1: Nautilus 51.2 uses the hit's URI as the result id
 // (src/nautilus-shell-search-provider.c), and Files results are this provider's.
-const FILES_DESKTOP_ID = 'org.gnome.Nautilus.desktop';
+export const FILES_DESKTOP_ID = 'org.gnome.Nautilus.desktop';
 
 function appActions(facts: AppFacts): readonly AppAction[] {
     return facts.running ? ['open', 'new-window', 'quit'] : ['open', 'new-window'];
@@ -102,9 +109,15 @@ function windowActions(facts: WindowFacts): readonly WindowAction[] {
     return facts.closable ? ['switch', 'close'] : ['switch'];
 }
 
+function filesActions(facts: ProviderFacts): readonly ProviderAction[] {
+    const actions: ProviderAction[] = ['open', 'show-in-files'];
+    if (facts.hasPath) actions.push('copy-path');
+    if (facts.scheme === 'file') actions.push('toggle-preview');
+    return actions;
+}
+
 function providerActions(facts: ProviderFacts): readonly ProviderAction[] {
-    if (facts.desktopId === FILES_DESKTOP_ID && facts.scheme !== null)
-        return facts.hasPath ? ['open', 'show-in-files', 'copy-path'] : ['open', 'show-in-files'];
+    if (facts.desktopId === FILES_DESKTOP_ID && facts.scheme !== null) return filesActions(facts);
     return facts.hasClipboardText ? ['paste', 'copy'] : ['open'];
 }
 
@@ -186,6 +199,7 @@ export function recordsPick(action: ActionId): boolean {
         case 'copy-answer':
         case 'open-calculator':
         case 'run-power':
+        case 'toggle-preview':
             return false;
         case 'open':
         case 'new-window':

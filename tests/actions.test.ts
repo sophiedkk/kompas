@@ -39,9 +39,9 @@ describe('actionsFor', () => {
         expect(actionsFor({ kind: 'window', closable: false })).toEqual(['switch']);
     });
 
-    it('offers a Files result with a local path all three actions', () => {
+    it('offers a local Files result all its actions', () => {
         const facts = provider({ desktopId: FILES, scheme: 'file', hasPath: true });
-        expect(actionsFor(facts)).toEqual(['open', 'show-in-files', 'copy-path']);
+        expect(actionsFor(facts)).toEqual(['open', 'show-in-files', 'copy-path', 'toggle-preview']);
     });
 
     it('leaves out Copy path for a Files result without a local path', () => {
@@ -193,4 +193,22 @@ describe('the answer row', () => {
             expect(recordsPick(action)).toBe(false);
         },
     );
+});
+
+describe('the preview action', () => {
+    const FILES_ID = 'org.gnome.Nautilus.desktop';
+
+    it('is offered for a file URI without a local path', () => {
+        const facts = provider({ desktopId: FILES_ID, scheme: 'file', hasPath: false });
+        expect(actionsFor(facts)).toEqual(['open', 'show-in-files', 'toggle-preview']);
+    });
+
+    it('is not offered for another scheme', () => {
+        const facts = provider({ desktopId: FILES_ID, scheme: 'sftp', hasPath: true });
+        expect(actionsFor(facts)).toEqual(['open', 'show-in-files', 'copy-path']);
+    });
+
+    it('records no pick', () => {
+        expect(recordsPick('toggle-preview')).toBe(false);
+    });
 });

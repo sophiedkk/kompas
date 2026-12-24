@@ -151,6 +151,45 @@
     padding-right: 5.9em;
 }
 
+/* The preview pane beside the list (docs/architecture.md section 5.9): 20em wide with 1em to
+   the list, which PANE_EM in src/lib/preview.ts adds to the box. */
+.kompas-content {
+    spacing: 1em;
+}
+
+.kompas-preview {
+    width: 20em;
+    spacing: 0.6em;
+    text-align: center;
+}
+
+/* A fixed height, so the text below does not move as the selection does. The custom
+   properties are the box a thumbnail is decoded to fit. */
+.kompas-preview-visual {
+    height: 13em;
+    -kompas-thumbnail-width: 18em;
+    -kompas-thumbnail-height: 13em;
+}
+
+.kompas-preview-icon {
+    icon-size: 6em;
+}
+
+/* At most three lines (st_theme_node_adjust_preferred_height in st-theme-node.c, tag 51.2):
+   Pango then ellipsizes the last one that fits. */
+.kompas-preview-name {
+    font-size: 1.15em;
+    max-height: 4.2em;
+}
+
+.kompas-preview-details {
+    font-size: 0.85em;
+}
+
+.kompas-high-contrast .kompas-preview-name {
+    font-weight: bold;
+}
+
 /* Space between the rows and the scroll bar (docs/architecture.md section 5.2): padding of the
    bar itself, so a list without a bar keeps its width. */
 .kompas-results StScrollBar:ltr {

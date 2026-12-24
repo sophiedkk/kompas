@@ -11,41 +11,35 @@ import { type ActionId, chosenAction } from './lib/actions.js';
 import type { PopupEntry } from './entry.js';
 import { ctrlHeld, listKey } from './keys.js';
 import { makeFrame } from './popup-frame.js';
+import { PopupLayout } from './popup-layout.js';
+import { PreviewPane } from './preview-pane.js';
+import { runAction } from './run-action.js';
 import { RowList } from './row-list.js';
-import { contained, loggableId } from './lib/contain.js';
+import { contained } from './lib/contain.js';
 import { error, logLine } from './lib/log.js';
 import type { PopupSize } from './lib/size.js';
 import { searching, showsNoResults } from './lib/search-status.js';
 import { moveSelection, QueryChoice, selectionIn, unchangedPrefix } from './lib/selection.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
 import { type Engine, NOTHING_FOUND, type ResultItem, type SearchResults } from './result.js';
-import {
-    descriptionLabels,
-    descriptionOpacity,
-    makeActionHeader,
-    makeActionRow,
-    makeResultRow,
-} from './rows.js';
+import { makeActionHeader, makeActionRow, makeResultRow } from './rows.js';
 import { SignalTracker } from './signal-tracker.js';
 
 type State = 'closed' | 'open' | 'closing';
-
-// stylesheet.css bolds the result names under this class.
-const HIGH_CONTRAST_CLASS = 'kompas-high-contrast';
 
 /** The Kompas popup: an entry with a result list below it (docs/architecture.md section 5). */
 export class Popup {
     readonly #source: Engine;
     readonly #paster: PasteBack;
-    readonly #size: () => PopupSize;
+    readonly #layout: PopupLayout;
     readonly #signals = new SignalTracker();
     readonly #openSignals = new SignalTracker();
     readonly #root: St.Widget;
     readonly #box: St.BoxLayout;
     readonly #entry: PopupEntry;
-    readonly #scroll: St.ScrollView;
     readonly #list: St.BoxLayout;
     readonly #view: RowList;
+    readonly #preview: PreviewPane;
     readonly #choice = new QueryChoice();
     readonly #noResults: St.Label;
     #state: State = 'closed';
@@ -67,15 +61,17 @@ export class Popup {
     constructor(source: Engine, paster: PasteBack, size: () => PopupSize) {
         this.#source = source;
         this.#paster = paster;
-        this.#size = size;
 
         const frame = makeFrame();
         this.#root = frame.root;
         this.#box = frame.box;
         this.#entry = frame.entry;
         this.#list = frame.list;
-        this.#scroll = frame.scroll;
-        this.#view = new RowList(frame.list, frame.scroll);
+        this.#view = new RowList(frame.list, frame.scroll, () => {
+            this.#followSelection();
+        });
+        this.#preview = new PreviewPane(frame.content, frame.scroll);
+        this.#layout = new PopupLayout(frame, this.#preview, size);
         this.#noResults = frame.noResults;
 
         const keys = new Clutter.KeyController();
@@ -137,12 +133,11 @@ export class Popup {
         // NOTE: docs/architecture.md section 7.2, step 1: the focus window is stored and the
         // virtual keyboard created before the grab, so the seat has a keyboard while you type.
         this.#session = this.#paster.begin();
-        this.#applyContrast();
+        this.#layout.applyContrast();
         // addTopChrome put the root on top when Kompas started; chrome added since sits above it.
         Main.layoutManager.uiGroup.set_child_above_sibling(this.#root, null);
         this.#root.show();
-        this.#resize();
-        this.#place();
+        this.#layout.open();
         this.#source.open();
         // set_text('') emits text-changed, which searches, only when the text changes.
         if (this.#entry.text === '') this.#search();
@@ -170,7 +165,7 @@ export class Popup {
         // open popup follows a change too; extension stylesheets have no high-contrast variant
         // (_loadExtensionStylesheet in js/ui/extensionSystem.js), so the class marks it.
         this.#openSignals.connect(St.Settings.get(), 'notify::high-contrast', () => {
-            this.#applyContrast();
+            this.#layout.applyContrast();
         });
     }
 
@@ -189,6 +184,7 @@ export class Popup {
         this.#entry.closeMenu();
         this.#cancelDeferred();
         this.#actionItem = null;
+        this.#preview.close();
 
         const grab = this.#grab;
         this.#grab = null;
@@ -219,31 +215,6 @@ export class Popup {
         this.#root.destroy();
         this.#found = NOTHING_FOUND;
         this.#view.forget();
-    }
-
-    #place(): void {
-        const monitor = Main.layoutManager.primaryMonitor;
-        if (monitor === null) return;
-        this.#root.set_position(monitor.x, monitor.y);
-        this.#root.set_size(monitor.width, monitor.height);
-        // NOTE: docs/architecture.md section 5.3: the entry's top edge sits at one sixth
-        // of the monitor height and results grow downward. Our own design. A fixed
-        // position, because St resets margins from the theme.
-        this.#box.set_position(0, Math.floor(monitor.height / 6));
-    }
-
-    #resize(): void {
-        const size = this.#size();
-        this.#box.set_style(size.box);
-        this.#scroll.set_style(size.list);
-    }
-
-    #applyContrast(): void {
-        if (St.Settings.get().high_contrast) this.#box.add_style_class_name(HIGH_CONTRAST_CLASS);
-        else this.#box.remove_style_class_name(HIGH_CONTRAST_CLASS);
-        const opacity = descriptionOpacity();
-        for (const label of descriptionLabels(this.#list)) label.opacity = opacity;
-        this.#noResults.opacity = opacity;
     }
 
     #takeSession(): PasteSession | null {
@@ -374,7 +345,7 @@ export class Popup {
     }
 
     #makeActionRow(item: ResultItem, action: ActionId, index: number): St.Button {
-        const row = makeActionRow(action, item);
+        const row = makeActionRow(action, item, this.#preview.isOpen);
         this.#signals.connectToOwned(row, 'clicked', () => {
             this.#runAction(index);
         });
@@ -401,39 +372,44 @@ export class Popup {
     #runAction(index: number): void {
         const item = this.#actionItem;
         const action = item?.actions[index];
-        if (item !== null && action !== undefined) this.#run(item, action);
+        if (item === null || action === undefined) return;
+        if (action !== 'toggle-preview') this.#run(item, action);
+        // NOTE: docs/architecture.md section 5.9: the popup runs this one itself, from the
+        // idle callback of section 7.1: no activate(), paste session, overview or pick.
+        else
+            this.#defer('toggling the preview', () => {
+                this.#togglePreview();
+                this.#showResults();
+            });
+    }
+
+    #togglePreview(): void {
+        this.#preview.toggle();
+        this.#layout.resize();
+        // In the action list, the row's label follows the pane.
+        const item = this.#actionItem;
+        const index = item?.actions.indexOf('toggle-preview') ?? -1;
+        if (item !== null && index !== -1)
+            this.#view.replace(index, this.#makeActionRow(item, 'toggle-preview', index));
+        this.#followSelection();
+    }
+
+    #followSelection(): void {
+        const item = this.#actionItem ?? this.#found.items[this.#view.selected] ?? null;
+        this.#preview.follow(item, this.#view.selectedRow);
     }
 
     #run(item: ResultItem, action: ActionId): void {
         // NOTE: docs/architecture.md section 7.2: taking the session keeps close() from
         // disposing the virtual keyboard a paste needs; end() disposes it when nothing pasted.
         const session = this.#takeSession();
-        // NOTE: docs/architecture.md section 5.5: closing first lets the activated
-        // window keep the focus that popModal would otherwise restore.
-        this.close();
-        const paster = this.#paster;
-        let unused = session;
-        // NOTE: docs/architecture.md section 4.7: a throwing activate() is logged here, so it
-        // never reaches the shell's key or button handling; the popup is already closed.
-        contained(
-            `activating ${loggableId(item.id)}`,
-            () => {
-                item.activate(action, {
-                    pasteBack(text: string): void {
-                        const taken = unused;
-                        unused = null;
-                        paster.paste(taken, text);
-                    },
-                });
+        runAction(item, action, {
+            paster: this.#paster,
+            session,
+            close: () => {
+                this.close();
             },
-            undefined,
-            error,
-        );
-        // A session that pasted nothing sent no key, so its device goes at once.
-        paster.end(unused);
-        // NOTE: docs/architecture.md section 7.1: activateWindow in js/ui/main.js (tag 51.2)
-        // hides the overview too; hide() returns at once when it is not shown.
-        Main.overview.hide();
+        });
     }
 
     #onKeyPress(keys: Clutter.KeyController): boolean {
@@ -459,6 +435,9 @@ export class Popup {
             case 'close':
                 this.close();
                 break;
+            case 'toggle-preview':
+                this.#togglePreview();
+                break;
             case 'none':
                 break;
         }
@@ -483,6 +462,9 @@ export class Popup {
 
     #onMonitorsChanged(): void {
         if (Main.layoutManager.primaryMonitor === null) this.close();
-        else this.#place();
+        else {
+            this.#layout.resize();
+            this.#layout.place();
+        }
     }
 }

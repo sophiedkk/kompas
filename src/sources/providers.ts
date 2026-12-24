@@ -310,6 +310,9 @@ export class ProviderSource implements Source {
                         activateResult();
                     });
                     return;
+                case 'toggle-preview':
+                    // The popup runs this one and never calls activate (section 5.9).
+                    return;
                 case 'copy-path': {
                     const path = localPath(meta.id);
                     if (path !== null) setClipboard(path);

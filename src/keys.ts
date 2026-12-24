@@ -19,6 +19,14 @@ export function ctrlHeld(): boolean {
     return held(Clutter.ModifierType.CONTROL_MASK);
 }
 
+// Super arrives as Mod4 or the virtual Super mask.
+const F9_BLOCKERS: Clutter.ModifierType =
+    Clutter.ModifierType.SHIFT_MASK |
+    Clutter.ModifierType.CONTROL_MASK |
+    Clutter.ModifierType.MOD1_MASK |
+    Clutter.ModifierType.MOD4_MASK |
+    Clutter.ModifierType.SUPER_MASK;
+
 const LIST_KEYS = new Map<number, ListKey>([
     [Clutter.KEY_Up, 'up'],
     [Clutter.KEY_Down, 'down'],
@@ -35,6 +43,9 @@ const LIST_KEYS = new Map<number, ListKey>([
 // NOTE: the HIG maps a context menu to Menu and Shift+F10
 // (https://developer.gnome.org/hig/guidelines/keyboard.html); F10 alone passes through.
 export function listKey(symbol: number): ListKey | undefined {
+    // NOTE: docs/architecture.md section 5.9: F9 is the HIG's key for a side pane; with a
+    // modifier held it does nothing, and Caps Lock and Num Lock don't count.
+    if (symbol === Clutter.KEY_F9) return held(F9_BLOCKERS) ? undefined : 'preview';
     if (symbol === Clutter.KEY_F10) {
         return held(Clutter.ModifierType.SHIFT_MASK) ? 'menu' : undefined;
     }

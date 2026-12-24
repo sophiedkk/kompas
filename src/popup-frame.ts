@@ -4,6 +4,7 @@ import St from 'gi://St';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { PopupEntry } from './entry.js';
+import { limitedWidth } from './lib/preview.js';
 import { noResultsLabel } from './rows.js';
 
 /** The popup's actors, parented as they stay while the popup lives (docs/architecture.md section 5). */
@@ -13,6 +14,8 @@ export interface PopupFrame {
     readonly entry: PopupEntry;
     readonly list: St.BoxLayout;
     readonly scroll: St.ScrollView;
+    /** Holds the list, and the preview pane beside it (section 5.9). */
+    readonly content: St.BoxLayout;
     readonly noResults: St.Label;
 }
 
@@ -56,15 +59,41 @@ export function makeFrame(): PopupFrame {
         vscrollbar_policy: St.PolicyType.AUTOMATIC,
         overlay_scrollbars: false,
         x_expand: true,
+        // The pane can be taller than the list, which keeps its own height.
+        y_align: Clutter.ActorAlign.START,
         visible: false,
         child: list,
     });
+    // NOTE: docs/architecture.md section 5.9: a horizontal box, so right to left mirrors it.
+    const content = new St.BoxLayout({
+        name: 'kompas-content',
+        style_class: 'kompas-content',
+        x_expand: true,
+        visible: false,
+    });
+    content.add_child(scroll);
     const noResults = noResultsLabel();
     box.add_child(entry.actor);
     // NOTE: docs/architecture.md section 10.3: the label sits between the entry and the list,
     // so it shows above the web search row.
     box.add_child(noResults);
-    box.add_child(scroll);
+    box.add_child(content);
     root.add_child(box);
-    return { root, box, entry, list, scroll, noResults };
+    return { root, box, entry, list, scroll, content, noResults };
+}
+
+// NOTE: docs/architecture.md section 5.9: St has no percentage widths, so the wanted width is
+// compared in pixels. St multiplies a CSS px by the scale factor (st-theme-node.c, tag 51.2).
+/** Gives `box` a width of `widthEm`, at most 90% of a monitor `monitorWidth` pixels wide. */
+export function setBoxWidth(box: St.BoxLayout, widthEm: number, monitorWidth: number): void {
+    box.set_style(`width: ${String(widthEm)}em;`);
+    const node = box.get_theme_node();
+    const inset = [St.Side.LEFT, St.Side.RIGHT].reduce(
+        (sum, side) => sum + node.get_padding(side) + node.get_border_width(side),
+        0,
+    );
+    const limit = limitedWidth(node.get_length('width'), monitorWidth, inset);
+    if (limit === null) return;
+    const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+    box.set_style(`width: ${String(limit / scale)}px;`);
 }

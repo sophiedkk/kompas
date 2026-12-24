@@ -1,0 +1,44 @@
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import type { ActionId } from './lib/actions.js';
+import { contained, loggableId } from './lib/contain.js';
+import { error } from './lib/log.js';
+import type { PasteBack, PasteSession } from './paste-back.js';
+import type { ResultItem } from './result.js';
+
+/** What an action needs beside the result: the paste back and the popup to close first. */
+export interface Activation {
+    readonly paster: PasteBack;
+    readonly session: PasteSession | null;
+    readonly close: () => void;
+}
+
+/** Closes the popup and runs `action` of `item` (docs/architecture.md sections 5.5 and 7.2). */
+export function runAction(item: ResultItem, action: ActionId, activation: Activation): void {
+    const { paster, session, close } = activation;
+    // NOTE: docs/architecture.md section 5.5: closing first lets the activated
+    // window keep the focus that popModal would otherwise restore.
+    close();
+    let unused = session;
+    // NOTE: docs/architecture.md section 4.7: a throwing activate() is logged here, so it
+    // never reaches the shell's key or button handling; the popup is already closed.
+    contained(
+        `activating ${loggableId(item.id)}`,
+        () => {
+            item.activate(action, {
+                pasteBack(text: string): void {
+                    const taken = unused;
+                    unused = null;
+                    paster.paste(taken, text);
+                },
+            });
+        },
+        undefined,
+        error,
+    );
+    // A session that pasted nothing sent no key, so its device goes at once.
+    paster.end(unused);
+    // NOTE: docs/architecture.md section 7.1: activateWindow in js/ui/main.js (tag 51.2)
+    // hides the overview too; hide() returns at once when it is not shown.
+    Main.overview.hide();
+}

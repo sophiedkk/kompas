@@ -20,10 +20,17 @@ export class RowList {
     // The group header right above each result row, or null; headers are never in #rows.
     #headers: (St.BoxLayout | null)[] = [];
     #selected = -1;
+    readonly #selectionChanged: () => void;
 
-    constructor(list: St.BoxLayout, scroll: St.ScrollView) {
+    /** `selectionChanged` runs after each `select`, the hover's included. */
+    constructor(list: St.BoxLayout, scroll: St.ScrollView, selectionChanged: () => void) {
         this.#list = list;
         this.#scroll = scroll;
+        this.#selectionChanged = selectionChanged;
+    }
+
+    get selectedRow(): St.Button | null {
+        return this.#rows[this.#selected] ?? null;
     }
 
     get count(): number {
@@ -111,9 +118,19 @@ export class RowList {
             showActionsButton(row, at === index);
         });
         const row = this.#rows[index];
-        if (row === undefined) return;
-        row.add_style_pseudo_class('selected');
-        if (scroll) this.#scrollTo(row);
+        row?.add_style_pseudo_class('selected');
+        if (scroll && row !== undefined) this.#scrollTo(row);
+        this.#selectionChanged();
+    }
+
+    /** Puts `row` in the place of row `index` and keeps the selection. */
+    replace(index: number, row: St.Button): void {
+        const old = this.#rows[index];
+        if (old === undefined) return;
+        this.#list.insert_child_above(row, old);
+        old.destroy();
+        this.#rows[index] = row;
+        this.select(this.#selected, false);
     }
 
     // NOTE: docs/architecture.md section 5.6: the row under the pointer becomes the selected one,

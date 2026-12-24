@@ -5,9 +5,9 @@ export type ListMode = 'results' | 'actions';
 
 /**
  * The keys the list handles; the popup maps key symbols to these.
- * `menu` is the context-menu key: Menu or Shift+F10.
+ * `menu` is the context-menu key: Menu or Shift+F10. `preview` is F9 without a modifier.
  */
-export type ListKey = 'up' | 'down' | 'enter' | 'tab' | 'menu' | 'escape';
+export type ListKey = 'up' | 'down' | 'enter' | 'tab' | 'menu' | 'escape' | 'preview';
 
 /** What a key press does. `selected` is a row of the list the mode shows. */
 export type KeyOutcome =
@@ -18,6 +18,8 @@ export type KeyOutcome =
     /** Back to the results, with the result whose actions were shown still selected. */
     | { readonly kind: 'show-results' }
     | { readonly kind: 'close' }
+    /** Open or close the preview pane (docs/architecture.md section 5.9). */
+    | { readonly kind: 'toggle-preview' }
     | { readonly kind: 'none' };
 
 const NONE: KeyOutcome = { kind: 'none' };
@@ -52,6 +54,8 @@ export function onListKey(
         case 'tab':
         case 'menu':
             return toggleActions(mode, selected, inRange);
+        case 'preview':
+            return { kind: 'toggle-preview' };
         case 'escape':
             return mode === 'actions' ? { kind: 'show-results' } : { kind: 'close' };
     }
