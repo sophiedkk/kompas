@@ -135,9 +135,16 @@ function paneIcon() {
     return childNamed(pane(), 'kompas-preview-icon');
 }
 
+// get_width() gives the preferred width while an actor waits for its layout. A hidden one, such
+// as the list without results, gets none.
+function laidOut() {
+    const actors = [findActor('kompas-box'), findActor('kompas-results'), pane()];
+    return actors.every((actor) => !actor.mapped || actor.has_allocation());
+}
+
 async function openPane(keyboard) {
     tapKey(keyboard, Clutter.KEY_F9);
-    await waitFor('the pane to open', () => pane().visible);
+    await waitFor('the pane to open', () => pane().visible && laidOut());
 }
 
 // Sends F9 and then Down: keys arrive in order, so once Down took effect F9 was handled.
@@ -159,6 +166,7 @@ function withPictureQueryClosed(body) {
     return withProviderQuery(PICTURE_TERM, async (target) => {
         await searchFor(target, PICTURE_TERM, resultId(PREVIEW.missing));
         await waitForRows(target, [resultId(PREVIEW.thumbed)]);
+        await waitFor('the popup to be laid out', laidOut);
         await withKeyboard((keyboard) => body(target, keyboard));
     });
 }
@@ -229,8 +237,6 @@ const listWidth = () => findActor('kompas-results').get_width();
 // width, and every opening of the popup starts with the pane closed.
 async function previewToggle() {
     await withPictureQueryClosed(async (target, keyboard) => {
-        // get_width() gives the preferred width while an actor waits for its layout.
-        await waitFor('the list to be laid out', () => findActor('kompas-results').has_allocation());
         const [box, list] = [boxOuterWidth(), listWidth()];
         const em = pane().get_theme_node().get_length('width') / 20;
         await openPane(keyboard);
