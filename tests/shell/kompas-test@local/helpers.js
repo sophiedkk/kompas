@@ -248,7 +248,7 @@ export function modifiers() {
 
 // NOTE: meta_virtual_input_device_native_dispose (meta-virtual-input-device-native.c, Mutter
 // 51.2) clears impl_state at once, so an event still queued on the input thread dereferences
-// NULL (SIGSEGV in notify_keyval_in_impl or notify_button_in_impl). Settle before disposing.
+// NULL (SIGSEGV in notify_keyval_in_impl, for example). Settle before disposing.
 
 // Each settle step sends one last event and waits for its effect, so every earlier one is done.
 // The modifier state is seat-wide and polled, so a modifier the body pressed could show its own
@@ -275,7 +275,11 @@ export async function settleKeyboard(keyboard) {
 async function settlePointer(pointer) {
     if (modifiers() & Clutter.ModifierType.BUTTON1_MASK) sendButton(pointer, Clutter.ButtonState.RELEASED);
     const [x, y] = global.get_pointer();
-    await movePointer(pointer, x > 0 ? x - 1 : x + 1, y);
+    const last = x > 0 ? x - 1 : x + 1;
+    // Sent once, unlike movePointer(): a second move to the same place could still be queued
+    // when the position shows.
+    pointer.notify_absolute_motion(GLib.get_monotonic_time(), last, y);
+    await waitFor('the last pointer move', () => global.get_pointer()[0] === last);
     await waitFor('the button to be up', () => !(modifiers() & Clutter.ModifierType.BUTTON1_MASK));
 }
 
