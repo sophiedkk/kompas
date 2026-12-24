@@ -57,7 +57,8 @@ function createItem(
                     setClipboard(text);
                     return;
                 case 'set-alias':
-                    // The engine runs it (docs/architecture.md section 10.10).
+                case 'set-hotkey':
+                    // The engine runs them (docs/architecture.md section 10.10).
                     return;
             }
         },

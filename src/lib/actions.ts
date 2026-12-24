@@ -1,11 +1,11 @@
 /**
- * Set Alias, which ends the actions of a result whose id stays the same. The engine runs it
- * itself (docs/architecture.md section 10.10).
+ * Set Alias and Set Hotkey, which end the actions of a result whose id stays the same. The
+ * engine runs them itself (docs/architecture.md section 10.10).
  */
-export type AliasAction = 'set-alias';
+export type EngineAction = 'set-alias' | 'set-hotkey';
 
 /** The actions of an app result (docs/architecture.md section 7.1). */
-export type AppAction = 'open' | 'new-window' | 'quit' | AliasAction;
+export type AppAction = 'open' | 'new-window' | 'quit' | EngineAction;
 
 /** The actions of a window result. */
 export type WindowAction = 'switch' | 'close';
@@ -33,7 +33,7 @@ export type PowerAction = 'run-power';
  * The actions of a command result; a command without a state only offers `open` or an action of
  * its own, and one that a hardware switch blocks only `show-block`, which says which switch.
  */
-export type CommandAction = 'open' | 'show-block' | PowerAction | SwitchAction | AliasAction;
+export type CommandAction = 'open' | 'show-block' | PowerAction | SwitchAction | EngineAction;
 
 /** The one action of the web search row, which its own name keeps out of the history. */
 export type WebAction = 'search-web';
@@ -42,10 +42,10 @@ export type WebAction = 'search-web';
  * The actions of a quick link: `open` for a link, and for the search through one `search-link`,
  * which its own name keeps out of the history (docs/architecture.md section 10.7).
  */
-export type LinkAction = 'open' | 'search-link' | AliasAction;
+export type LinkAction = 'open' | 'search-link' | EngineAction;
 
 /** The actions of a snippet (docs/architecture.md section 10.9). */
-export type SnippetAction = 'paste' | 'copy' | AliasAction;
+export type SnippetAction = 'paste' | 'copy' | EngineAction;
 
 /**
  * The actions of the answer row, which their own names keep out of the history
@@ -118,8 +118,8 @@ export const FILES_DESKTOP_ID = 'org.gnome.Nautilus.desktop';
 
 function appActions(facts: AppFacts): readonly AppAction[] {
     return facts.running
-        ? ['open', 'new-window', 'quit', 'set-alias']
-        : ['open', 'new-window', 'set-alias'];
+        ? ['open', 'new-window', 'quit', 'set-alias', 'set-hotkey']
+        : ['open', 'new-window', 'set-alias', 'set-hotkey'];
 }
 
 function windowActions(facts: WindowFacts): readonly WindowAction[] {
@@ -152,7 +152,7 @@ function ownActions(facts: CommandFacts): readonly CommandAction[] {
 }
 
 function commandActions(facts: CommandFacts): readonly CommandAction[] {
-    return [...ownActions(facts), 'set-alias'];
+    return [...ownActions(facts), 'set-alias', 'set-hotkey'];
 }
 
 function answerActions(facts: AnswerFacts): readonly AnswerAction[] {
@@ -185,7 +185,7 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
         case 'command':
             return commandActions(facts);
         case 'snippet':
-            return ['paste', 'copy', 'set-alias'];
+            return ['paste', 'copy', 'set-alias', 'set-hotkey'];
         case 'answer':
             return answerActions(facts);
     }
@@ -208,7 +208,7 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
 /**
  * True when running `action` counts as a pick for the history (docs/architecture.md section
  * 8.2). Quit and Close end the thing you picked, and a blocked command does nothing, so none
- * of them raises it, and nor does Set Alias, which runs nothing. A web search, a search through
+ * of them raises it, and nor do Set Alias and Set Hotkey, which run nothing. A web search, a search through
  * a quick link and an answer are never recorded, and nor is a power command, which the recent
  * list would then run on Enter (section 10.8).
  */
@@ -226,6 +226,7 @@ export function recordsPick(action: ActionId): boolean {
         case 'run-power':
         case 'toggle-preview':
         case 'set-alias':
+        case 'set-hotkey':
             return false;
         case 'open':
         case 'new-window':

@@ -1,5 +1,5 @@
 /** What the preferences can be asked to open (docs/architecture.md section 10.10). */
-export type RequestKind = 'alias';
+export type RequestKind = 'alias' | 'hotkey';
 
 /** A request for one result, made at `time`, in milliseconds since 1970. */
 export interface PrefsRequest {
@@ -42,7 +42,7 @@ export function toRequestEntry({ kind, id, name, time }: PrefsRequest): RequestE
 }
 
 function isKind(kind: string): kind is RequestKind {
-    return kind === 'alias';
+    return kind === 'alias' || kind === 'hotkey';
 }
 
 /** The request to act on at `now`, or null when it is empty, unknown or too old. */

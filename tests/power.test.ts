@@ -47,7 +47,7 @@ describe('the action of a power command', () => {
     const facts = { kind: 'command', state: 'none', ownAction: 'run-power' } as const;
 
     it('is its default action, followed by Set Alias alone', () => {
-        expect(actionsFor(facts)).toEqual(['run-power', 'set-alias']);
+        expect(actionsFor(facts)).toEqual(['run-power', 'set-alias', 'set-hotkey']);
         expect(hasOtherActions(actionsFor(facts))).toBe(true);
     });
 

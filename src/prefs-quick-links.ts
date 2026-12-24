@@ -202,7 +202,7 @@ export function quickLinksGroup(
         title: _('Quick links'),
         description: _('Find a link by its name, or type “!”, its keyword and what to search for.'),
         settings,
-        key: QUICK_LINKS_KEY,
+        keys: [QUICK_LINKS_KEY],
         handlers,
         add: () => {
             editLink(context, null);

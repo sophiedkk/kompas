@@ -712,6 +712,9 @@ function buildAliased(
             setAlias: ({ id, name }) => {
                 asked.push(`${id} ${name}`);
             },
+            setHotkey: ({ id, name }) => {
+                asked.push(`hotkey ${id} ${name}`);
+            },
         },
     });
     source.open();
@@ -810,6 +813,21 @@ describe('CombinedSource aliases', () => {
         });
         activate(query(wiring, 'o'), 'one', 'set-alias');
         expect(wiring.asked).toEqual(['one one']);
+        expect(run).toEqual([]);
+        expect(wiring.recorded).toEqual([]);
+    });
+
+    it('asks for the hotkey on Set Hotkey, which no source runs and no pick records', () => {
+        const wiring = buildAliased([], ['one']);
+        const run: ActionId[] = [];
+        wiring.items.set('one', {
+            ...app('one'),
+            activate: (action) => {
+                run.push(action);
+            },
+        });
+        activate(query(wiring, 'o'), 'one', 'set-hotkey');
+        expect(wiring.asked).toEqual(['hotkey one one']);
         expect(run).toEqual([]);
         expect(wiring.recorded).toEqual([]);
     });

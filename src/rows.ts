@@ -216,6 +216,8 @@ function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean):
             return _('Turn Off');
         case 'set-alias':
             return _('Set Alias…');
+        case 'set-hotkey':
+            return _('Set Hotkey…');
         case 'toggle-preview':
             return previewShown ? _('Hide Preview') : _('Show Preview');
     }

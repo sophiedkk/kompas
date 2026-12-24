@@ -271,7 +271,7 @@ export class CombinedSource implements Engine {
     }
 
     // Wraps activate so a pick is recorded under the query that listed the result, and runs
-    // Set Alias, which no source does.
+    // Set Alias and Set Hotkey, which no source does.
     #recording(query: string, item: ResultItem): ResultItem {
         const known = this.#wrapped.get(item);
         if (known !== undefined) return known;
@@ -282,6 +282,10 @@ export class CombinedSource implements Engine {
             activate(action: ActionId, context: ActionContext): void {
                 if (action === 'set-alias') {
                     aliases?.setAlias(item);
+                    return;
+                }
+                if (action === 'set-hotkey') {
+                    aliases?.setHotkey(item);
                     return;
                 }
                 if (recordsPick(action)) picks.record(query, item.id);

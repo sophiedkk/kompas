@@ -56,7 +56,8 @@ function runAppAction(app: Shell.App, action: AppAction): void {
             app.request_quit();
             return;
         case 'set-alias':
-            // The engine runs it (docs/architecture.md section 10.10).
+        case 'set-hotkey':
+            // The engine runs them (docs/architecture.md section 10.10).
             return;
     }
 }

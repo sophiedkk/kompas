@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 16:45+0100\n"
-"PO-Revision-Date: 2026-12-24 15:45+0100\n"
+"POT-Creation-Date: 2026-12-24 16:34+0100\n"
+"PO-Revision-Date: 2026-12-24 17:00+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
 "Language: nl\n"
@@ -112,7 +112,8 @@ msgstr "Donkere modus"
 
 #: src/commands/dark-style.ts
 msgid "dark mode;night;theme;appearance;color scheme;light mode;"
-msgstr "donkere modus;donkere stijl;nacht;thema;weergave;kleurenschema;lichte modus;"
+msgstr ""
+"donkere modus;donkere stijl;nacht;thema;weergave;kleurenschema;lichte modus;"
 
 #: src/commands/power.ts
 msgid "Lock Screen"
@@ -144,7 +145,8 @@ msgstr "Herstarten"
 
 #: src/commands/power.ts
 msgid "reboot;restart;"
-msgstr "reboot;restart;herstarten;heropstarten;opnieuw opstarten;opnieuw starten;"
+msgstr ""
+"reboot;restart;herstarten;heropstarten;opnieuw opstarten;opnieuw starten;"
 
 #: src/commands/power.ts
 msgid "Power Off"
@@ -206,219 +208,181 @@ msgstr "Wi-Fi uitzetten is niet gelukt"
 msgid "Wi-Fi is turned off by a hardware switch"
 msgstr "Wi-Fi is uitgezet met een hardwareschakelaar"
 
+#: src/hotkeys.ts
+msgid "This shortcut's result is no longer available"
+msgstr "Het resultaat van deze sneltoets is er niet meer"
+
 #: src/paste-back.ts
 msgid "Copied to clipboard"
 msgstr "Gekopieerd naar klembord"
 
-#: src/preview-pane.ts
-msgid "File not available"
-msgstr "Bestand niet beschikbaar"
-
-#: src/popup.ts
-msgid "No results"
-msgstr "Geen resultaten"
-
-#: src/rows.ts src/sources/commands.ts
-msgid "Open"
-msgstr "Openen"
-
-#: src/popup.ts
-msgid "New Window"
-msgstr "Nieuw venster"
-
-#: src/popup.ts
-msgid "Quit"
-msgstr "Afsluiten"
-
-#: src/popup.ts
-msgid "Switch"
-msgstr "Wisselen"
-
-#: src/popup.ts
-msgid "Close"
-msgstr "Sluiten"
-
-#: src/popup.ts
-msgid "Show in Files"
-msgstr "Tonen in Bestanden"
-
-#: src/popup.ts
-msgid "Copy Path"
-msgstr "Pad kopiëren"
-
-#: src/popup.ts
-msgid "Paste"
-msgstr "Plakken"
-
-#: src/popup.ts
-msgid "Copy"
-msgstr "Kopiëren"
-
-#: src/popup.ts
+#: src/popup-frame.ts
 msgid "Type to search"
 msgstr "Typ om te zoeken"
 
-#: src/popup.ts
-msgid "Back"
-msgstr "Terug"
+#: src/prefs-aliases.ts
+msgid "Enter an alias."
+msgstr "Voer een alias in."
 
-#: src/rows.ts
-msgid "Actions"
-msgstr "Acties"
+#: src/prefs-aliases.ts
+msgid "An alias has at most 32 characters."
+msgstr "Een alias heeft hoogstens 32 tekens."
 
-#: src/prefs.ts
-msgid "Recent results"
-msgstr "Recente resultaten"
+#: src/prefs-aliases.ts
+msgid "An alias has no space at the start or the end."
+msgstr "Een alias begint en eindigt niet met een spatie."
 
-#: src/prefs.ts
-msgid "Nothing"
-msgstr "Niets"
+#: src/prefs-aliases.ts
+msgid "An alias starts with a letter."
+msgstr "Een alias begint met een letter."
 
-#: src/prefs.ts
-msgid "Favourite apps"
-msgstr "Favoriete apps"
+#: src/prefs-aliases.ts
+#, javascript-format
+msgid "This is already the alias of %s."
+msgstr "Dit is al de alias van %s."
 
-#: src/prefs.ts
+#: src/prefs-aliases.ts
+msgid "Alias"
+msgstr "Alias"
+
+#: src/prefs-aliases.ts
+msgid "Type the alias in Kompas to list this result first."
+msgstr "Typ de alias in Kompas om dit resultaat bovenaan te zetten."
+
+#: src/prefs-aliases.ts src/prefs-hotkeys.ts
+msgid "Set"
+msgstr "Instellen"
+
+#: src/prefs-aliases.ts
+msgid "Set Alias"
+msgstr "Alias instellen"
+
+#: src/prefs-aliases.ts
+msgid "Edit Alias"
+msgstr "Alias bewerken"
+
+#: src/prefs-aliases.ts src/prefs-hotkeys.ts src/prefs-quick-links.ts
+#: src/prefs-snippets.ts
+msgid "Save"
+msgstr "Opslaan"
+
+#: src/prefs-aliases.ts
+msgid "Remove Alias"
+msgstr "Alias verwijderen"
+
+#: src/prefs-aliases.ts
+msgid "Alias removed"
+msgstr "Alias verwijderd"
+
+#: src/prefs-aliases.ts
+#, javascript-format
+msgid "Alias: %s"
+msgstr "Alias: %s"
+
+#: src/prefs-capture.ts
 msgid "This key cannot be a shortcut."
 msgstr "Deze toets kan geen sneltoets zijn."
 
-#: src/prefs.ts
+#: src/prefs-capture.ts
 msgid "Add Super, Ctrl or Alt to this key."
 msgstr "Gebruik deze toets samen met Super, Ctrl of Alt."
 
-#: src/prefs.ts
+#: src/prefs-capture.ts
 msgid "Press the new shortcut. Escape cancels; Backspace removes the shortcut."
 msgstr ""
 "Druk op de nieuwe sneltoets. Escape annuleert, Backspace verwijdert de "
 "sneltoets."
 
-#: src/prefs.ts
+#: src/prefs-capture.ts
 msgid "Set shortcut"
 msgstr "Sneltoets instellen"
 
-#: src/prefs.ts
-msgid "General"
-msgstr "Algemeen"
+#: src/prefs-capture.ts src/prefs-hotkeys.ts
+#, javascript-format
+msgid "These keys are already the hotkey of %s."
+msgstr "Deze toetsen zijn al de sneltoets van %s."
 
-#: src/prefs.ts
-msgid "Shortcut"
+#: src/prefs-hotkeys.ts
+msgid "None"
+msgstr "Geen"
+
+#: src/prefs-hotkeys.ts
+msgid "Hotkey"
 msgstr "Sneltoets"
 
-#: src/prefs.ts
-msgid "Disabled"
-msgstr "Uitgeschakeld"
+#: src/prefs-hotkeys.ts
+msgid "Press the keys that open this result. Backspace clears them."
+msgstr "Druk op de toetsen die dit resultaat openen. Backspace wist ze."
 
-#: src/prefs.ts
-msgid "Open Kompas"
-msgstr "Kompas openen"
+#: src/prefs-hotkeys.ts
+msgid "All ten hotkeys are in use. Remove one first."
+msgstr "Alle tien sneltoetsen zijn in gebruik. Verwijder er eerst een."
 
-#: src/prefs.ts
+#: src/prefs-hotkeys.ts
+msgid "These keys open Kompas."
+msgstr "Deze toetsen openen Kompas."
+
+#: src/prefs-hotkeys.ts
+msgid "Set Hotkey"
+msgstr "Sneltoets instellen"
+
+#: src/prefs-hotkeys.ts
+msgid "Edit Hotkey"
+msgstr "Sneltoets bewerken"
+
+#: src/prefs-hotkeys.ts
+msgid "Remove Hotkey"
+msgstr "Sneltoets verwijderen"
+
+#: src/prefs-hotkeys.ts src/prefs.ts
 msgid "Also used by:"
 msgstr "Ook gebruikt door:"
 
-#: src/prefs.ts
-msgid "Results"
-msgstr "Resultaten"
+#: src/prefs-hotkeys.ts
+msgid "This result has a new hotkey, which stays"
+msgstr "Dit resultaat heeft een nieuwe sneltoets, die blijft"
 
-#: src/prefs.ts
-msgid "Before you type"
-msgstr "Voordat je typt"
+#: src/prefs-hotkeys.ts
+msgid "All ten hotkeys are in use"
+msgstr "Alle tien sneltoetsen zijn in gebruik"
 
-#: src/prefs.ts
-msgid "What Kompas lists while the search is empty"
-msgstr "Wat Kompas toont zolang de zoekbalk leeg is"
+#: src/prefs-hotkeys.ts
+msgid "The keys are in use now, so the hotkey has none"
+msgstr "De toetsen zijn nu in gebruik, dus de sneltoets heeft er geen"
 
-#: src/prefs.ts
-msgid "Maximum results"
-msgstr "Maximaal aantal resultaten"
+#: src/prefs-hotkeys.ts
+msgid "Hotkey removed"
+msgstr "Sneltoets verwijderd"
 
-#: src/prefs.ts
-msgid "Apps and windows listed for a search"
-msgstr "Apps en vensters die een zoekopdracht toont"
+#: src/prefs-hotkeys.ts src/prefs-list.ts
+msgid "Undo"
+msgstr "Ongedaan maken"
 
-#: src/prefs.ts
-msgid "Popup width"
-msgstr "Breedte van de pop-up"
-
-#: src/prefs.ts
-msgid "In units of the text size"
-msgstr "In eenheden van de tekstgrootte"
-
-#: src/prefs.ts
-msgid "List height"
-msgstr "Hoogte van de lijst"
-
-#: src/prefs.ts
-msgid "Results shown before the list scrolls"
-msgstr "Resultaten die je ziet voordat de lijst scrolt"
-
-#: src/rows.ts
-msgid "Turn On"
-msgstr "Inschakelen"
-
-#: src/rows.ts
-msgid "Turn Off"
-msgstr "Uitschakelen"
-
-#: src/rows.ts
-msgid "Set Alias…"
-msgstr "Alias instellen…"
-
-#: src/rows.ts
-msgid "Hide Preview"
-msgstr "Voorbeeld verbergen"
-
-#: src/rows.ts
-msgid "Show Preview"
-msgstr "Voorbeeld tonen"
-
-#: src/sources/calculator.ts
-msgctxt "percentage of a number"
-msgid "of"
-msgstr "van"
-
-#: src/sources/commands.ts
-msgid "Turn on"
-msgstr "Inschakelen"
-
-#: src/sources/commands.ts
-msgid "Turn off"
-msgstr "Uitschakelen"
-
-#: src/sources/commands.ts
-msgid "On"
-msgstr "Aan"
-
-#: src/sources/commands.ts
-msgid "Off"
-msgstr "Uit"
-
-#: src/sources/commands.ts
-msgid "Blocked"
-msgstr "Geblokkeerd"
-
-#: src/sources/web-search.ts
+#: src/prefs-hotkeys.ts
 #, javascript-format
-msgid "Search the web for “%s”"
-msgstr "Op het web zoeken naar “%s”"
+msgid "Hotkey: %s"
+msgstr "Sneltoets: %s"
 
-#: src/prefs-web-search.ts
-#, javascript-format
-msgid "Where the “Search the web for” row looks, with %s for what you type"
-msgstr "Waar de rij “Op het web zoeken naar” zoekt, met %s voor wat je typt"
+#: src/prefs-list.ts
+msgid "Cancel"
+msgstr "Annuleren"
 
-#: src/prefs-web-search.ts
-msgid "Web search"
-msgstr "Zoeken op het web"
+#: src/prefs-list.ts src/prefs-quick-links.ts src/prefs-snippets.ts
+msgid "Add"
+msgstr "Toevoegen"
 
-#: src/prefs-web-search.ts
-msgid "Address"
-msgstr "Adres"
+#: src/prefs-named-results.ts
+msgid "Aliases and hotkeys"
+msgstr "Aliassen en sneltoetsen"
 
-#: src/prefs-web-search.ts
-#, javascript-format
-msgid "Not saved: use an http or https address that holds %s once"
-msgstr "Niet opgeslagen: gebruik een http- of https-adres waar %s één keer in staat"
+#: src/prefs-named-results.ts
+msgid ""
+"Short names and keyboard shortcuts for your results. To add one, open a "
+"result’s actions in Kompas and choose Set Alias… or Set Hotkey…"
+msgstr ""
+"Korte namen en sneltoetsen voor je resultaten. Voeg er een toe door in "
+"Kompas de acties van een resultaat te openen en Alias instellen… of "
+"Sneltoets instellen… te kiezen."
 
 #: src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Enter a name."
@@ -458,30 +422,14 @@ msgstr "Naam"
 msgid "Keyword (optional)"
 msgstr "Trefwoord (niet verplicht)"
 
+#: src/prefs-quick-links.ts src/prefs-web-search.ts
+msgid "Address"
+msgstr "Adres"
+
 #: src/prefs-quick-links.ts
 #, javascript-format
 msgid "In the address, %s stands for the text you type after the keyword."
 msgstr "In het adres staat %s voor de tekst die je na het trefwoord typt."
-
-#: src/prefs-quick-links.ts
-msgid "Quick link removed"
-msgstr "Snelkoppeling verwijderd"
-
-#: src/prefs-list.ts
-msgid "Undo"
-msgstr "Ongedaan maken"
-
-#: src/prefs-quick-links.ts
-msgid "Remove Quick Link"
-msgstr "Snelkoppeling verwijderen"
-
-#: src/prefs-list.ts
-msgid "Cancel"
-msgstr "Annuleren"
-
-#: src/prefs-list.ts src/prefs-quick-links.ts src/prefs-snippets.ts
-msgid "Add"
-msgstr "Toevoegen"
 
 #: src/prefs-quick-links.ts
 msgid "Add Quick Link"
@@ -491,17 +439,23 @@ msgstr "Snelkoppeling toevoegen"
 msgid "Edit Quick Link"
 msgstr "Snelkoppeling bewerken"
 
-#: src/prefs-aliases.ts src/prefs-quick-links.ts src/prefs-snippets.ts
-msgid "Save"
-msgstr "Opslaan"
+#: src/prefs-quick-links.ts
+msgid "Remove Quick Link"
+msgstr "Snelkoppeling verwijderen"
+
+#: src/prefs-quick-links.ts
+msgid "Quick link removed"
+msgstr "Snelkoppeling verwijderd"
 
 #: src/prefs-quick-links.ts
 msgid "Quick links"
 msgstr "Snelkoppelingen"
 
 #: src/prefs-quick-links.ts
-msgid "Find a link by its name, or type “!”, its keyword and what to search for."
-msgstr "Vind een snelkoppeling op naam, of typ “!”, het trefwoord en wat je zoekt."
+msgid ""
+"Find a link by its name, or type “!”, its keyword and what to search for."
+msgstr ""
+"Vind een snelkoppeling op naam, of typ “!”, het trefwoord en wat je zoekt."
 
 #: src/prefs-snippets.ts
 msgid "A name is one line."
@@ -528,8 +482,8 @@ msgid ""
 "A text that ends with a line break can run a command when you paste it in a "
 "terminal."
 msgstr ""
-"Een tekst die op een regeleinde eindigt, kan een opdracht uitvoeren als je die "
-"in een terminal plakt."
+"Een tekst die op een regeleinde eindigt, kan een opdracht uitvoeren als je "
+"die in een terminal plakt."
 
 #: src/prefs-snippets.ts
 msgid "Add Snippet"
@@ -553,7 +507,188 @@ msgstr "Tekstfragmenten"
 
 #: src/prefs-snippets.ts
 msgid "Saved text that Kompas pastes. Find a snippet by its name, or type “;”."
-msgstr "Bewaarde tekst die Kompas plakt. Zoek een tekstfragment op naam of typ “;”."
+msgstr ""
+"Bewaarde tekst die Kompas plakt. Zoek een tekstfragment op naam of typ “;”."
+
+#: src/prefs-web-search.ts
+#, javascript-format
+msgid "Where the “Search the web for” row looks, with %s for what you type"
+msgstr "Waar de rij “Op het web zoeken naar” zoekt, met %s voor wat je typt"
+
+#: src/prefs-web-search.ts
+msgid "Web search"
+msgstr "Zoeken op het web"
+
+#: src/prefs-web-search.ts
+#, javascript-format
+msgid "Not saved: use an http or https address that holds %s once"
+msgstr ""
+"Niet opgeslagen: gebruik een http- of https-adres waar %s één keer in staat"
+
+#: src/prefs.ts
+msgid "Recent results"
+msgstr "Recente resultaten"
+
+#: src/prefs.ts
+msgid "Nothing"
+msgstr "Niets"
+
+#: src/prefs.ts
+msgid "Favourite apps"
+msgstr "Favoriete apps"
+
+#: src/prefs.ts
+msgid "General"
+msgstr "Algemeen"
+
+#: src/prefs.ts
+msgid "Shortcut"
+msgstr "Sneltoets"
+
+#: src/prefs.ts
+msgid "Disabled"
+msgstr "Uitgeschakeld"
+
+#: src/prefs.ts
+msgid "Open Kompas"
+msgstr "Kompas openen"
+
+#: src/prefs.ts
+msgid "Results"
+msgstr "Resultaten"
+
+#: src/prefs.ts
+msgid "Before you type"
+msgstr "Voordat je typt"
+
+#: src/prefs.ts
+msgid "What Kompas lists while the search is empty"
+msgstr "Wat Kompas toont zolang de zoekbalk leeg is"
+
+#: src/prefs.ts
+msgid "Maximum results"
+msgstr "Maximaal aantal resultaten"
+
+#: src/prefs.ts
+msgid "Apps and windows listed for a search"
+msgstr "Apps en vensters die een zoekopdracht toont"
+
+#: src/prefs.ts
+msgid "Popup width"
+msgstr "Breedte van de pop-up"
+
+#: src/prefs.ts
+msgid "In units of the text size"
+msgstr "In eenheden van de tekstgrootte"
+
+#: src/prefs.ts
+msgid "List height"
+msgstr "Hoogte van de lijst"
+
+#: src/prefs.ts
+msgid "Results shown before the list scrolls"
+msgstr "Resultaten die je ziet voordat de lijst scrolt"
+
+#: src/preview-pane.ts
+msgid "File not available"
+msgstr "Bestand niet beschikbaar"
+
+#: src/rows.ts
+msgid "No results"
+msgstr "Geen resultaten"
+
+#: src/rows.ts src/sources/commands.ts
+msgid "Open"
+msgstr "Openen"
+
+#: src/rows.ts
+msgid "New Window"
+msgstr "Nieuw venster"
+
+#: src/rows.ts
+msgid "Quit"
+msgstr "Afsluiten"
+
+#: src/rows.ts
+msgid "Switch"
+msgstr "Wisselen"
+
+#: src/rows.ts
+msgid "Close"
+msgstr "Sluiten"
+
+#: src/rows.ts
+msgid "Show in Files"
+msgstr "Tonen in Bestanden"
+
+#: src/rows.ts
+msgid "Copy Path"
+msgstr "Pad kopiëren"
+
+#: src/rows.ts
+msgid "Paste"
+msgstr "Plakken"
+
+#: src/rows.ts
+msgid "Copy"
+msgstr "Kopiëren"
+
+#: src/rows.ts
+msgid "Turn On"
+msgstr "Inschakelen"
+
+#: src/rows.ts
+msgid "Turn Off"
+msgstr "Uitschakelen"
+
+#: src/rows.ts
+msgid "Set Alias…"
+msgstr "Alias instellen…"
+
+#: src/rows.ts
+msgid "Set Hotkey…"
+msgstr "Sneltoets instellen…"
+
+#: src/rows.ts
+msgid "Hide Preview"
+msgstr "Voorbeeld verbergen"
+
+#: src/rows.ts
+msgid "Show Preview"
+msgstr "Voorbeeld tonen"
+
+#: src/rows.ts
+msgid "Actions"
+msgstr "Acties"
+
+#: src/rows.ts
+msgid "Back"
+msgstr "Terug"
+
+#: src/sources/calculator.ts
+msgctxt "percentage of a number"
+msgid "of"
+msgstr "van"
+
+#: src/sources/commands.ts
+msgid "Turn on"
+msgstr "Inschakelen"
+
+#: src/sources/commands.ts
+msgid "Turn off"
+msgstr "Uitschakelen"
+
+#: src/sources/commands.ts
+msgid "On"
+msgstr "Aan"
+
+#: src/sources/commands.ts
+msgid "Off"
+msgstr "Uit"
+
+#: src/sources/commands.ts
+msgid "Blocked"
+msgstr "Geblokkeerd"
 
 #: src/sources/quick-links.ts
 msgid "Quick link"
@@ -568,68 +703,7 @@ msgstr "Op %1$s zoeken naar “%2$s”"
 msgid "Snippet"
 msgstr "Tekstfragment"
 
-#: src/prefs-aliases.ts
-msgid "Enter an alias."
-msgstr "Voer een alias in."
-
-#: src/prefs-aliases.ts
-msgid "An alias has at most 32 characters."
-msgstr "Een alias heeft hoogstens 32 tekens."
-
-#: src/prefs-aliases.ts
-msgid "An alias has no space at the start or the end."
-msgstr "Een alias begint en eindigt niet met een spatie."
-
-#: src/prefs-aliases.ts
-msgid "An alias starts with a letter."
-msgstr "Een alias begint met een letter."
-
-#: src/prefs-aliases.ts
+#: src/sources/web-search.ts
 #, javascript-format
-msgid "This is already the alias of %s."
-msgstr "Dit is al de alias van %s."
-
-#: src/prefs-aliases.ts
-msgid "Alias"
-msgstr "Alias"
-
-#: src/prefs-aliases.ts
-msgid "Type the alias in Kompas to list this result first."
-msgstr "Typ de alias in Kompas om dit resultaat bovenaan te zetten."
-
-#: src/prefs-aliases.ts
-msgid "Set"
-msgstr "Instellen"
-
-#: src/prefs-aliases.ts
-msgid "Set Alias"
-msgstr "Alias instellen"
-
-#: src/prefs-aliases.ts
-msgid "Edit Alias"
-msgstr "Alias bewerken"
-
-#: src/prefs-aliases.ts
-msgid "Remove Alias"
-msgstr "Alias verwijderen"
-
-#: src/prefs-aliases.ts
-msgid "Alias removed"
-msgstr "Alias verwijderd"
-
-#: src/prefs-aliases.ts
-#, javascript-format
-msgid "Alias: %s"
-msgstr "Alias: %s"
-
-#: src/prefs-aliases.ts
-msgid "Aliases"
-msgstr "Aliassen"
-
-#: src/prefs-aliases.ts
-msgid ""
-"Your own short names for results. To set one, open a result’s actions in "
-"Kompas and choose Set Alias…"
-msgstr ""
-"Je eigen korte namen voor resultaten. Stel er een in door in Kompas de acties "
-"van een resultaat te openen en Alias instellen… te kiezen."
+msgid "Search the web for “%s”"
+msgstr "Op het web zoeken naar “%s”"

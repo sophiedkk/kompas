@@ -155,8 +155,9 @@ export interface ListGroup {
     readonly title: string;
     readonly description: string;
     readonly settings: Gio.Settings;
-    readonly key: string;
-    /** The handler on `settings` is added here; the window disconnects it when it closes. */
+    /** The keys whose change fills the rows anew. */
+    readonly keys: readonly string[];
+    /** The handlers on `settings` are added here; the window disconnects it when it closes. */
     readonly handlers: number[];
     readonly add?: () => void;
     readonly entries: () => readonly ListEntry[];
@@ -194,6 +195,6 @@ export function listGroup(list: ListGroup): Adw.PreferencesGroup {
         }
     };
     show();
-    list.handlers.push(list.settings.connect(`changed::${list.key}`, show));
+    for (const key of list.keys) list.handlers.push(list.settings.connect(`changed::${key}`, show));
     return group;
 }

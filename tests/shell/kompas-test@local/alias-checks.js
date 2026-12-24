@@ -192,20 +192,20 @@ async function aliasInvalidSkipped() {
     });
 }
 
-// Section 10.10: the actions of a quick link end with Set Alias, and the search through one
-// has none.
+// Section 10.10: the actions of a quick link end with Set Alias and Set Hotkey, and the
+// search through one has neither.
 async function aliasActionsOfLinks() {
     await withSetting(settings(), 'quick-links', new GLib.Variant('a(sss)', [['Zqlink Invented', 'zql', `${LINK}%s`]]), () =>
         withOpenPopup(async (target) => {
             await searchFor(target, 'zqlink', linkId(`${LINK}%s`));
             await withKeyboard(async (keyboard) => {
                 await showActions(keyboard, target, linkId(`${LINK}%s`));
-                assert(actionLabels().join(', ') === `Open, ${SET_ALIAS}`, actionLabels().join(', '));
+                assert(actionLabels().join(', ') === `Open, ${SET_ALIAS}, Set Hotkey…`, actionLabels().join(', '));
                 tapKey(keyboard, Clutter.KEY_Escape);
                 await waitFor('the results', () => actionLabels().length === 0);
                 await searchFor(target, '!zql words', 'link-search');
                 await showActions(keyboard, target, 'link-search');
-                assert(!actionLabels().includes(SET_ALIAS), actionLabels().join(', '));
+                assert(!actionLabels().some((label) => label.startsWith('Set ')), actionLabels().join(', '));
             });
         }),
     );
@@ -316,7 +316,7 @@ async function aliasSetFromPopup() {
                 await withKeyboard(async (keyboard) => {
                     await showActions(keyboard, target, APP_ID);
                     const at = actionLabels().indexOf(SET_ALIAS);
-                    assert(at === actionLabels().length - 1, `the action list shows [${actionLabels().join(', ')}]`);
+                    assert(at === actionLabels().length - 2, `the action list shows [${actionLabels().join(', ')}]`);
                     for (let step = 0; step < at; step++) tapKey(keyboard, Clutter.KEY_Down);
                     await waitFor(`${SET_ALIAS} to be selected`, () => findActors('kompas-action-row')[at].has_style_pseudo_class('selected'));
                     tapKey(keyboard, Clutter.KEY_Return);

@@ -123,12 +123,14 @@ export interface Source {
     close(): void;
 }
 
-/** What the engine needs for aliases (section 10.10). */
+/** What the engine needs for aliases and hotkeys (section 10.10). */
 export interface AliasHost {
     /** The aliases that hold the rules; the engine reads them on each opening. */
     read(): readonly Alias[];
     /** Set Alias: asks the preferences for the alias of the result `item`. */
     setAlias(item: { readonly id: string; readonly name: string }): void;
+    /** Set Hotkey: asks the preferences for the hotkey of the result `item`. */
+    setHotkey(item: { readonly id: string; readonly name: string }): void;
 }
 
 /** What the popup talks to: the query engine. */

@@ -51,6 +51,51 @@
       <summary>Aliases</summary>
       <description>Each alias is the alias, a result id and the result's name. An alias is 1 to 32 characters, starts with a letter and has no space at either end. No two aliases are equal without case and accents, and a result has at most one. Kompas skips an alias that breaks a rule.</description>
     </key>
+    <key name="hotkeys" type="a(sss)">
+      <default>[]</default>
+      <summary>Hotkeys</summary>
+      <description>Each hotkey is the name of its slot key, a result id and the result's name. A slot and a result have at most one. Kompas skips a hotkey that breaks a rule. The keys themselves are in the slot keys.</description>
+    </key>
+    <key name="kompas-hotkey-1" type="as">
+      <default>[]</default>
+      <summary>Hotkey slot 1</summary>
+    </key>
+    <key name="kompas-hotkey-2" type="as">
+      <default>[]</default>
+      <summary>Hotkey slot 2</summary>
+    </key>
+    <key name="kompas-hotkey-3" type="as">
+      <default>[]</default>
+      <summary>Hotkey slot 3</summary>
+    </key>
+    <key name="kompas-hotkey-4" type="as">
+      <default>[]</default>
+      <summary>Hotkey slot 4</summary>
+    </key>
+    <key name="kompas-hotkey-5" type="as">
+      <default>[]</default>
+      <summary>Hotkey slot 5</summary>
+    </key>
+    <key name="kompas-hotkey-6" type="as">
+      <default>[]</default>
+      <summary>Hotkey slot 6</summary>
+    </key>
+    <key name="kompas-hotkey-7" type="as">
+      <default>[]</default>
+      <summary>Hotkey slot 7</summary>
+    </key>
+    <key name="kompas-hotkey-8" type="as">
+      <default>[]</default>
+      <summary>Hotkey slot 8</summary>
+    </key>
+    <key name="kompas-hotkey-9" type="as">
+      <default>[]</default>
+      <summary>Hotkey slot 9</summary>
+    </key>
+    <key name="kompas-hotkey-10" type="as">
+      <default>[]</default>
+      <summary>Hotkey slot 10</summary>
+    </key>
     <key name="prefs-request" type="(sssx)">
       <default>('', '', '', 0)</default>
       <summary>What Kompas asks its preferences to open</summary>

@@ -11,6 +11,11 @@ import { commandResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
 import type { Answer, ResultItem, RowBadge, Source } from '../result.js';
 
+// The line of an action whose words the module gives.
+function moduleLine(module: CommandModule, action: 'show-block' | 'run-power'): string | null {
+    return (action === 'run-power' ? module.note?.() : module.block?.label) ?? null;
+}
+
 function secondLineText(module: CommandModule, action: CommandAction | null): string | null {
     switch (action) {
         case 'open':
@@ -20,10 +25,10 @@ function secondLineText(module: CommandModule, action: CommandAction | null): st
         case 'turn-off':
             return _('Turn off');
         case 'show-block':
-            return module.block?.label ?? null;
         case 'run-power':
-            return module.note?.() ?? null;
+            return moduleLine(module, action);
         case 'set-alias':
+        case 'set-hotkey':
         case null:
             return null;
     }

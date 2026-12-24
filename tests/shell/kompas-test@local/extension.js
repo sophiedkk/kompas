@@ -25,6 +25,7 @@ import { startTestProviders } from './fake-providers.js';
 import { describe, kompas, say, waitFor } from './helpers.js';
 import { highlightChecks } from './highlight-checks.js';
 import { historyChecks } from './history-checks.js';
+import { hotkeyChecks } from './hotkey-checks.js';
 import { inputChecks } from './input-checks.js';
 import { lifecycleChecks } from './lifecycle-checks.js';
 import { pasteChecks } from './paste-checks.js';
@@ -68,6 +69,7 @@ const CHECKS = [
     ...previewChecks,
     ...snippetChecks,
     ...aliasChecks,
+    ...hotkeyChecks,
     ...screenshotChecks,
 ];
 

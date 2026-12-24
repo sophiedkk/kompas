@@ -60,6 +60,8 @@ export function pasteSteps(terminal: boolean): readonly PasteStep[] {
 export interface PasteIo {
     /** Resolves true once the stored window has the focus, false at the time limit. */
     waitForFocus(): Promise<boolean>;
+    /** Asked right before each key press; a release of a held key is always sent. */
+    mayPress?(): boolean;
     send(key: PasteKey, pressed: boolean): void;
     /** Resolves true once `modifier` is down (or up), false at the time limit. */
     waitForModifier(modifier: Modifier, down: boolean): Promise<boolean>;
@@ -72,24 +74,35 @@ export type PasteOutcome =
     | { readonly kind: 'no-window' }
     | { readonly kind: 'no-keyboard' }
     | { readonly kind: 'no-focus' }
-    | { readonly kind: 'stuck'; readonly modifier: Modifier; readonly down: boolean };
+    | { readonly kind: 'stuck'; readonly modifier: Modifier; readonly down: boolean }
+    /** A hotkey's keys, or another modifier, stayed down (docs/architecture.md section 10.10). */
+    | { readonly kind: 'modifiers-held'; readonly limitMs: number }
+    /** `mayPress` refused; `sent` is true when keys of the device may still be queued. */
+    | { readonly kind: 'wrong-mode'; readonly sent: boolean };
 
 /**
  * Waits for the focus, then sends `steps`. When the focus does not come back, it sends
- * nothing. When a modifier wait runs out, it releases every key still pressed, without
- * waiting, and stops.
+ * nothing. When a modifier wait runs out, or a press is refused, it releases every key still
+ * pressed, without waiting, and stops.
  */
 export async function sendPaste(steps: readonly PasteStep[], io: PasteIo): Promise<PasteOutcome> {
     if (!(await io.waitForFocus())) return { kind: 'no-focus' };
     const pressed: PasteKey[] = [];
-    for (const step of steps) {
+    const releaseAll = (): void => {
+        for (const key of pressed.reverse()) io.send(key, false);
+    };
+    for (const [index, step] of steps.entries()) {
+        if (step.pressed && io.mayPress?.() === false) {
+            releaseAll();
+            return { kind: 'wrong-mode', sent: index > 0 };
+        }
         io.send(step.key, step.pressed);
-        const index = pressed.lastIndexOf(step.key);
+        const at = pressed.lastIndexOf(step.key);
         if (step.pressed) pressed.push(step.key);
-        else if (index !== -1) pressed.splice(index, 1);
+        else if (at !== -1) pressed.splice(at, 1);
         if (step.wait === null) continue;
         if (await io.waitForModifier(step.wait, step.pressed)) continue;
-        for (const key of pressed.reverse()) io.send(key, false);
+        releaseAll();
         return { kind: 'stuck', modifier: step.wait, down: step.pressed };
     }
     return { kind: 'pasted' };
@@ -101,12 +114,12 @@ export async function sendPaste(steps: readonly PasteStep[], io: PasteIo): Promi
  * (docs/architecture.md section 7.2), so it is kept until `disable()`.
  */
 export function mayDispose(outcome: PasteOutcome): boolean {
-    return outcome.kind !== 'stuck';
+    return outcome.kind !== 'stuck' && !(outcome.kind === 'wrong-mode' && outcome.sent);
 }
 
 /**
- * True for the four fallbacks of docs/architecture.md section 7.2, which send no keys and
- * leave the text on the clipboard, so Kompas says so on screen. A paste shows nothing, and so
+ * True for the fallbacks of docs/architecture.md sections 7.2 and 10.10, which paste nothing
+ * and leave the text on the clipboard, so Kompas says so on screen. A paste shows nothing, and so
  * does a paste a modifier wait stopped.
  */
 export function showsCopiedMessage(outcome: PasteOutcome): boolean {
@@ -115,6 +128,8 @@ export function showsCopiedMessage(outcome: PasteOutcome): boolean {
         case 'no-window':
         case 'no-keyboard':
         case 'no-focus':
+        case 'modifiers-held':
+        case 'wrong-mode':
             return true;
         case 'pasted':
         case 'stuck':
@@ -135,6 +150,10 @@ export function describeOutcome(outcome: PasteOutcome, limitMs: number): string 
             return 'paste back: the seat had no keyboard of its own; the text stays on the clipboard';
         case 'no-focus':
             return `paste back: the window did not get the focus back within ${String(limitMs)} ms; the text stays on the clipboard`;
+        case 'modifiers-held':
+            return `paste back: a modifier key stayed down, or the overview stayed open, for ${String(outcome.limitMs)} ms; the text stays on the clipboard`;
+        case 'wrong-mode':
+            return 'paste back: the shell left its normal mode; the text stays on the clipboard';
         case 'stuck':
             return `paste back: ${outcome.modifier === 'control' ? 'Ctrl' : 'Shift'} did not ${outcome.down ? 'show' : 'clear'} in the seat state within ${String(limitMs)} ms; the virtual keyboard is kept until disable`;
     }

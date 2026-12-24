@@ -22,7 +22,6 @@ import {
     formBox,
     type Host,
     type ListEntry,
-    listGroup,
     type ListStore,
     problemLabel,
     removeGroup,
@@ -158,24 +157,8 @@ function aliasEntry(context: Context, entry: Alias): ListEntry {
     };
 }
 
-/**
- * The aliases (docs/architecture.md section 10.10). They are set from the popup, so the group
- * has no Add button. The handler on `settings` is added to `handlers`.
- */
-export function aliasesGroup(
-    window: Host,
-    settings: Gio.Settings,
-    handlers: number[],
-): Adw.PreferencesGroup {
+/** The rows of the aliases, in the order of the setting. */
+export function aliasEntries(window: Host, settings: Gio.Settings): ListEntry[] {
     const context = { window, store: aliasStore(settings) };
-    return listGroup({
-        title: _('Aliases'),
-        description: _(
-            'Your own short names for results. To set one, open a result’s actions in Kompas and choose Set Alias…',
-        ),
-        settings,
-        key: ALIASES_KEY,
-        handlers,
-        entries: () => context.store.read().map((entry) => aliasEntry(context, entry)),
-    });
+    return context.store.read().map((entry) => aliasEntry(context, entry));
 }

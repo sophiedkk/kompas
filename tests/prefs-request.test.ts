@@ -38,6 +38,10 @@ describe('readRequest', () => {
         expect(readRequest(entry(NOW + AHEAD_LIMIT_MS + 1), NOW)).toBeNull();
     });
 
+    it('reads a request for a hotkey', () => {
+        expect(readRequest(entry(NOW, 'hotkey'), NOW)?.kind).toBe('hotkey');
+    });
+
     it('ignores an unknown kind', () => {
         expect(readRequest(entry(NOW, 'invented'), NOW)).toBeNull();
     });

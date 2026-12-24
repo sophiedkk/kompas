@@ -83,7 +83,7 @@ function recorded(id, prefix) {
 }
 
 // Section 10.9: part of a name lists the snippet with the badge and the start of its text, and
-// its actions are Paste, Copy and Set Alias.
+// its actions are Paste, Copy, Set Alias and Set Hotkey.
 async function snippetByName() {
     const id = snippetId('by-name');
     await withSnippets([['by-name', 'Zyxw Invented Sign-off', `\n \n  Kind ${MARK} regards,\nA. Invented`]], () =>
@@ -99,7 +99,7 @@ async function snippetByName() {
                 await selectResult(keyboard, target, id);
                 tapKey(keyboard, Clutter.KEY_Tab);
                 await waitFor('the action list', () => actionLabels().length > 0);
-                assert(actionLabels().join(', ') === 'Paste, Copy, Set Alias…', actionLabels().join(', '));
+                assert(actionLabels().join(', ') === 'Paste, Copy, Set Alias…, Set Hotkey…', actionLabels().join(', '));
             });
         }),
     );

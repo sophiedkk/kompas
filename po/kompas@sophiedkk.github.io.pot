@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 15:40+0100\n"
+"POT-Creation-Date: 2026-12-24 16:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -209,6 +209,10 @@ msgstr ""
 msgid "Wi-Fi is turned off by a hardware switch"
 msgstr ""
 
+#: src/hotkeys.ts
+msgid "This shortcut's result is no longer available"
+msgstr ""
+
 #: src/paste-back.ts
 msgid "Copied to clipboard"
 msgstr ""
@@ -246,7 +250,7 @@ msgstr ""
 msgid "Type the alias in Kompas to list this result first."
 msgstr ""
 
-#: src/prefs-aliases.ts
+#: src/prefs-aliases.ts src/prefs-hotkeys.ts
 msgid "Set"
 msgstr ""
 
@@ -258,7 +262,8 @@ msgstr ""
 msgid "Edit Alias"
 msgstr ""
 
-#: src/prefs-aliases.ts src/prefs-quick-links.ts src/prefs-snippets.ts
+#: src/prefs-aliases.ts src/prefs-hotkeys.ts src/prefs-quick-links.ts
+#: src/prefs-snippets.ts
 msgid "Save"
 msgstr ""
 
@@ -275,18 +280,86 @@ msgstr ""
 msgid "Alias: %s"
 msgstr ""
 
-#: src/prefs-aliases.ts
-msgid "Aliases"
+#: src/prefs-capture.ts
+msgid "This key cannot be a shortcut."
 msgstr ""
 
-#: src/prefs-aliases.ts
-msgid ""
-"Your own short names for results. To set one, open a result’s actions in "
-"Kompas and choose Set Alias…"
+#: src/prefs-capture.ts
+msgid "Add Super, Ctrl or Alt to this key."
 msgstr ""
 
-#: src/prefs-list.ts
+#: src/prefs-capture.ts
+msgid "Press the new shortcut. Escape cancels; Backspace removes the shortcut."
+msgstr ""
+
+#: src/prefs-capture.ts
+msgid "Set shortcut"
+msgstr ""
+
+#: src/prefs-capture.ts src/prefs-hotkeys.ts
+#, javascript-format
+msgid "These keys are already the hotkey of %s."
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+msgid "None"
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+msgid "Hotkey"
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+msgid "Press the keys that open this result. Backspace clears them."
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+msgid "All ten hotkeys are in use. Remove one first."
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+msgid "These keys open Kompas."
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+msgid "Set Hotkey"
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+msgid "Edit Hotkey"
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+msgid "Remove Hotkey"
+msgstr ""
+
+#: src/prefs-hotkeys.ts src/prefs.ts
+msgid "Also used by:"
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+msgid "This result has a new hotkey, which stays"
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+msgid "All ten hotkeys are in use"
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+msgid "The keys are in use now, so the hotkey has none"
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+msgid "Hotkey removed"
+msgstr ""
+
+#: src/prefs-hotkeys.ts src/prefs-list.ts
 msgid "Undo"
+msgstr ""
+
+#: src/prefs-hotkeys.ts
+#, javascript-format
+msgid "Hotkey: %s"
 msgstr ""
 
 #: src/prefs-list.ts
@@ -295,6 +368,16 @@ msgstr ""
 
 #: src/prefs-list.ts src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Add"
+msgstr ""
+
+#: src/prefs-named-results.ts
+msgid "Aliases and hotkeys"
+msgstr ""
+
+#: src/prefs-named-results.ts
+msgid ""
+"Short names and keyboard shortcuts for your results. To add one, open a "
+"result’s actions in Kompas and choose Set Alias… or Set Hotkey…"
 msgstr ""
 
 #: src/prefs-quick-links.ts src/prefs-snippets.ts
@@ -446,22 +529,6 @@ msgid "Favourite apps"
 msgstr ""
 
 #: src/prefs.ts
-msgid "This key cannot be a shortcut."
-msgstr ""
-
-#: src/prefs.ts
-msgid "Add Super, Ctrl or Alt to this key."
-msgstr ""
-
-#: src/prefs.ts
-msgid "Press the new shortcut. Escape cancels; Backspace removes the shortcut."
-msgstr ""
-
-#: src/prefs.ts
-msgid "Set shortcut"
-msgstr ""
-
-#: src/prefs.ts
 msgid "General"
 msgstr ""
 
@@ -475,10 +542,6 @@ msgstr ""
 
 #: src/prefs.ts
 msgid "Open Kompas"
-msgstr ""
-
-#: src/prefs.ts
-msgid "Also used by:"
 msgstr ""
 
 #: src/prefs.ts
@@ -571,6 +634,10 @@ msgstr ""
 
 #: src/rows.ts
 msgid "Set Alias…"
+msgstr ""
+
+#: src/rows.ts
+msgid "Set Hotkey…"
 msgstr ""
 
 #: src/rows.ts

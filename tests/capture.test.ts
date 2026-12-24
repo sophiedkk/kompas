@@ -7,6 +7,7 @@ import {
     heldModifiers,
     type KeyPress,
     keyCharacter,
+    movesInDialog,
     type ModifierMasks,
     translationState,
     unmodifiedKeyval,
@@ -235,5 +236,31 @@ describe('keyCharacter', () => {
 
     it('gives the character for a code point', () => {
         expect(keyCharacter(0x43a)).toBe('к');
+    });
+});
+
+describe('movesInDialog', () => {
+    const press = (keyName: string, modifiers: 'none' | 'shift' | 'other', isModifier = false) => ({
+        isModifier,
+        keyName,
+        character: '',
+        modifiers,
+        valid: true,
+        accelerator: '',
+    });
+
+    it.each(['Tab', 'Return', 'KP_Enter', 'space'])('leaves a bare %s to the dialog', (keyName) => {
+        expect(movesInDialog(press(keyName, 'none'))).toBe(true);
+    });
+
+    it('leaves Shift+Tab to the dialog', () => {
+        expect(movesInDialog(press('Tab', 'shift'))).toBe(true);
+    });
+
+    it('captures Return under a modifier and any other key', () => {
+        expect(movesInDialog(press('Return', 'other'))).toBe(false);
+        expect(movesInDialog(press('Tab', 'other'))).toBe(false);
+        expect(movesInDialog(press('j', 'none'))).toBe(false);
+        expect(movesInDialog(press('Tab', 'none', true))).toBe(false);
     });
 });

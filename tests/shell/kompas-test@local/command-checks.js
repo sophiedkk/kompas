@@ -21,12 +21,14 @@ import {
     contrast,
     findActor,
     findActors,
+    focusWindow,
     idle,
     kompas,
     listed,
     passDisplay,
     prefsWindows,
     requirePopup,
+    requireTestWindows,
     rowFor,
     rowParts,
     searchFor,
@@ -292,10 +294,10 @@ async function commandActions() {
                 await selectResult(keyboard, target, COMMAND_ID);
                 tapKey(keyboard, Clutter.KEY_Tab);
                 await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
-                assert(actionLabels().join(', ') === 'Turn On, Set Alias…', `the action list shows [${actionLabels().join(', ')}]`);
+                assert(actionLabels().join(', ') === 'Turn On, Set Alias…, Set Hotkey…', `the action list shows [${actionLabels().join(', ')}]`);
                 settings.set_string(KEY, 'prefer-dark');
                 await idle();
-                assert(actionLabels().join(', ') === 'Turn On, Set Alias…', 'the action list changed under the pointer or the keys');
+                assert(actionLabels().join(', ') === 'Turn On, Set Alias…, Set Hotkey…', 'the action list changed under the pointer or the keys');
                 tapKey(keyboard, Clutter.KEY_Return);
                 await waitFor('the popup to close', () => !target.isOpen);
             });
@@ -361,7 +363,7 @@ async function commandSignals() {
 }
 
 // Section 10.1 and section 10.2: the preferences row has its name, the second line "Open", no
-// badge and its icon, and the action list offers Open and Set Alias.
+// badge and its icon, and the action list offers Open, Set Alias and Set Hotkey.
 async function preferencesRow() {
     await withOpenPopup(async (target) => {
         await searchFor(target, 'preferences', PREFS_ID);
@@ -377,7 +379,7 @@ async function preferencesRow() {
             await selectResult(keyboard, target, PREFS_ID);
             tapKey(keyboard, Clutter.KEY_Tab);
             await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
-            assert(actionLabels().join(', ') === 'Open, Set Alias…', `the action list shows [${actionLabels().join(', ')}]`);
+            assert(actionLabels().join(', ') === 'Open, Set Alias…, Set Hotkey…', `the action list shows [${actionLabels().join(', ')}]`);
         });
     });
 }
@@ -413,14 +415,7 @@ async function preferencesEnter() {
         Object.getPrototypeOf(stateObj).openPreferences.call(stateObj);
     };
     try {
-        await withOpenPopup(async (target) => {
-            await searchFor(target, 'preferences', PREFS_ID);
-            await withKeyboard(async (keyboard) => {
-                await selectResult(keyboard, target, PREFS_ID);
-                tapKey(keyboard, Clutter.KEY_Return);
-            });
-            await waitFor('the popup to close after Enter', () => !target.isOpen);
-        });
+        await runPreferences();
         await waitFor('the preferences window to map', () => prefsWindows().length > 0, PREFS_LIMIT_MS);
         assert(calls.length === 1 && calls[0] === false, `openPreferences() ran with the popup open: [${calls.join(', ')}]`);
         const [window] = prefsWindows();
@@ -428,6 +423,37 @@ async function preferencesEnter() {
         assert(window.get_title() === 'Kompas', `the preferences window is titled "${window.get_title()}"`);
     } finally {
         delete stateObj.openPreferences;
+        await closePrefsWindows();
+    }
+}
+
+async function runPreferences() {
+    await withOpenPopup(async (target) => {
+        await searchFor(target, 'preferences', PREFS_ID);
+        await withKeyboard(async (keyboard) => {
+            await selectResult(keyboard, target, PREFS_ID);
+            tapKey(keyboard, Clutter.KEY_Return);
+        });
+        await waitFor('the popup to close after Enter', () => !target.isOpen);
+    });
+}
+
+// Section 10.1: with its window open behind another one, the command brings that window forward.
+async function preferencesForward() {
+    await passDisplay(Gio.DBus.session);
+    const { alpha } = await requireTestWindows();
+    try {
+        await runPreferences();
+        await waitFor('the preferences window to map', () => prefsWindows().length > 0, PREFS_LIMIT_MS);
+        const [window] = prefsWindows();
+        await waitFor('the window title', () => window.get_title() === 'Kompas');
+        // A new window takes the focus after it maps, which would pass for the command's work.
+        await waitFor('the preferences window to take the focus', () => global.display.focus_window === window, PREFS_LIMIT_MS);
+        await focusWindow(alpha);
+        await runPreferences();
+        await waitFor('the preferences window to come to the front', () => global.display.focus_window === window);
+        assert(prefsWindows().length === 1, `${prefsWindows().length} preferences windows`);
+    } finally {
         await closePrefsWindows();
     }
 }
@@ -445,4 +471,5 @@ export const commandChecks = [
     ['preferences-row', preferencesRow],
     ['preferences-queries', preferencesQueries],
     ['preferences-enter', preferencesEnter],
+    ['preferences-forward', preferencesForward],
 ];

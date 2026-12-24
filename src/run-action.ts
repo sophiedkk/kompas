@@ -8,7 +8,7 @@ import type { ResultItem } from './result.js';
 
 /** What an action needs beside the result: the paste back and the popup to close first. */
 export interface Activation {
-    readonly paster: PasteBack;
+    readonly paster: Pick<PasteBack, 'paste' | 'end'>;
     readonly session: PasteSession | null;
     readonly close: () => void;
 }

@@ -4,6 +4,7 @@ import type GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import type Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { setClipboard } from './clipboard.js';
@@ -36,6 +37,9 @@ export interface PasteSession {
 // has no signal, so it is polled every 10 ms. No specification governs either: our own design.
 const LIMIT_MS = 250;
 const POLL_MS = 10;
+// NOTE: docs/architecture.md section 10.10 sets the limit for the keys of a hotkey to go up.
+// No specification governs it: our own design.
+const HELD_LIMIT_MS = 1000;
 
 const KEYVALS: Record<PasteKey, number> = {
     control: Clutter.KEY_Control_L,
@@ -73,6 +77,37 @@ function modifiers(): number {
     return global.get_pointer()[2];
 }
 
+// NOTE: meta_xkb_translate_modifiers (src/backends/native/meta-xkb-utils.c, Mutter 51.2) gives
+// the effective xkb modifiers, where Alt is Mod1 and Super is Mod4.
+function holdsModifier(): boolean {
+    const mask =
+        Clutter.ModifierType.SHIFT_MASK |
+        Clutter.ModifierType.CONTROL_MASK |
+        Clutter.ModifierType.MOD1_MASK |
+        Clutter.ModifierType.MOD4_MASK |
+        Clutter.ModifierType.SUPER_MASK;
+    return (modifiers() & mask) !== 0;
+}
+
+/** The wait of a hotkey's paste for its keys, and the device it would send with. */
+interface HeldWait {
+    readonly waits: Waits;
+    readonly device: Clutter.VirtualInputDevice;
+}
+
+// TODO(#26): @girs types Main.actionMode as the constant NONE, while pushModal and popModal
+// assign every mode to it (js/ui/main.js, tag 51.2).
+function inNormalMode(): boolean {
+    const mode: number = Main.actionMode;
+    return mode === (Shell.ActionMode.NORMAL as number);
+}
+
+/** A session that can take keys, with its parts narrowed. */
+interface Target {
+    readonly window: Meta.Window;
+    readonly device: Clutter.VirtualInputDevice;
+}
+
 // NOTE: docs/architecture.md section 7.2: the message carries no copied text.
 function showCopiedMessage(): void {
     showOsd(new Gio.ThemedIcon({ name: 'edit-copy-symbolic' }), _('Copied to clipboard'));
@@ -87,9 +122,13 @@ export class PasteBack {
     readonly #waits = new Waits(glibWaitHost('paste back'), { limitMs: LIMIT_MS, pollMs: POLL_MS });
     // Devices whose wait ran out: an event may still be queued, so disable() disposes them.
     readonly #kept = new Set<Clutter.VirtualInputDevice>();
+    #held: HeldWait | null = null;
 
     /** Stores the focus window and creates the virtual keyboard (step 1). */
     begin(): PasteSession {
+        // NOTE: docs/architecture.md section 10.10: opening the popup and another hotkey
+        // cancel the wait, and each starts a session.
+        this.cancelHeld();
         const window = focusWindow();
         let device: Clutter.VirtualInputDevice | null = null;
         let seatKeyboard = false;
@@ -117,27 +156,83 @@ export class PasteBack {
     /** Puts `text` on the clipboard and sends the paste keys once the window has the focus. */
     paste(session: PasteSession | null, text: string): void {
         setClipboard(text);
+        const target = this.#target(session);
+        if (target !== null) this.#send(target, null);
+    }
+
+    /**
+     * A paste from a hotkey (docs/architecture.md section 10.10): as `paste`, once no modifier
+     * is down and the overview is closed.
+     */
+    pasteWhenReleased(session: PasteSession | null, text: string): void {
+        setClipboard(text);
+        const target = this.#target(session);
+        if (target === null) return;
+        this.cancelHeld();
+        const waits = new Waits(glibWaitHost('paste back'), {
+            limitMs: HELD_LIMIT_MS,
+            pollMs: POLL_MS,
+        });
+        this.#held = { waits, device: target.device };
+        // NOTE: _syncGrab in js/ui/overview.js (GNOME Shell 51.2) keeps the grab until the
+        // closing animation ends, and a grabbed stage gets the keys (src/core/events.c,
+        // Mutter 51.2).
+        waits
+            .until(() => !holdsModifier() && !Main.overview.visible, null)
+            .then((released) => {
+                // cancelHeld() ended this wait and disposed the device.
+                if (this.#held?.waits !== waits) return;
+                this.#held = null;
+                if (released) {
+                    this.#send(target, inNormalMode);
+                    return;
+                }
+                target.device.run_dispose();
+                this.#report({ kind: 'modifiers-held', limitMs: HELD_LIMIT_MS });
+            })
+            .catch((thrown: unknown) => {
+                error(`paste back failed: ${describeThrown(thrown)}`);
+            });
+    }
+
+    /** Ends the wait of a hotkey's paste, which sends nothing then. */
+    cancelHeld(): void {
+        const held = this.#held;
+        if (held === null) return;
+        this.#held = null;
+        held.waits.cancelAll();
+        // It sent no key, so it goes at once (section 7.2, step 6).
+        held.device.run_dispose();
+    }
+
+    // What the keys go to, or null after a fallback of section 7.2, which is reported.
+    #target(session: PasteSession | null): Target | null {
         const device = session?.device ?? null;
         if (device === null) {
             this.#report({ kind: 'no-device' });
-            return;
+            return null;
         }
         const window = session?.window ?? null;
         if (window === null) {
             device.run_dispose();
             this.#report({ kind: 'no-window' });
-            return;
+            return null;
         }
         // NOTE: docs/architecture.md section 7.2: with no keyboard of its own, the seat gains
         // one only through Kompas's device, and a client may bind it after the keys arrive.
         if (session?.seatKeyboard !== true) {
             device.run_dispose();
             this.#report({ kind: 'no-keyboard' });
-            return;
+            return null;
         }
+        return { window, device };
+    }
+
+    #send({ window, device }: Target, mayPress: (() => boolean) | null): void {
         const steps = pasteSteps(isTerminal(categoriesOf(window)));
         sendPaste(steps, {
             waitForFocus: () => this.#waitForFocus(window),
+            ...(mayPress === null ? {} : { mayPress }),
             send: (key, pressed) => {
                 if (this.#lifetime.is_cancelled()) return;
                 device.notify_keyval(
@@ -163,6 +258,7 @@ export class PasteBack {
     }
 
     destroy(): void {
+        this.cancelHeld();
         this.#lifetime.cancel();
         this.#waits.cancelAll();
         for (const device of this.#kept) device.run_dispose();

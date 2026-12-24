@@ -143,7 +143,7 @@ export class QuickLinkSource implements Source {
             badge: null,
             gicon: icon(),
             group: null,
-            actions: ['open', 'set-alias'],
+            actions: ['open', 'set-alias', 'set-hotkey'],
             activate: () => {
                 this.#open(link, '');
             },
