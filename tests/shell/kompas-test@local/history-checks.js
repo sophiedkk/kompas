@@ -37,7 +37,9 @@ const UNKNOWN_APP_ID = 'kompas-unknown-app.desktop';
 export function historyEntries() {
     if (!GLib.file_test(HISTORY_PATH, GLib.FileTest.EXISTS)) return [];
     const [, bytes] = GLib.file_get_contents(HISTORY_PATH);
-    return JSON.parse(new TextDecoder().decode(bytes)).entries;
+    // NOTE: _g_local_file_output_stream_replace (gio/glocalfileoutputstream.c, GLib 2.90.2) writes a file that did not exist in place,
+    // so the first save leaves it empty for a moment.
+    return bytes.length === 0 ? [] : JSON.parse(new TextDecoder().decode(bytes)).entries;
 }
 
 function pickBySearch(query, id) {

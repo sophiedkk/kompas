@@ -205,17 +205,18 @@ async function hotkeyNotRecorded() {
             await withKeyboard(async (keyboard) => pressHotkey(keyboard, J));
             await waitFor('the invented handler to get the address', () => opened().join() === address);
             forgetOpened();
-            // A later pick saves the file, with every pick made before it.
-            const count = () => historyEntries().find((entry) => entry.id === APP_ID && entry.prefix === 'kompas test')?.count ?? 0;
-            const before = count();
+            // A later pick saves the file, with every pick made before it. No other check picks
+            // under this query, so an earlier save that is still being written cannot pass for it.
+            const query = 'kompas test ap';
             await withOpenPopup(async (target) => {
-                await searchFor(target, 'kompas test', APP_ID);
+                await searchFor(target, query, APP_ID);
                 await withKeyboard(async (keyboard) => {
                     await selectResult(keyboard, target, APP_ID);
                     tapKey(keyboard, Clutter.KEY_Return);
                 });
+                await waitFor('the popup to close after Enter', () => !target.isOpen);
             });
-            await waitFor('the history to hold the later pick', () => count() === before + 1);
+            await waitFor('the history to hold the later pick', () => historyEntries().some((entry) => entry.id === APP_ID && entry.prefix === query));
             const [, bytes] = GLib.file_get_contents(HISTORY_PATH);
             assert(!new TextDecoder().decode(bytes).includes(id), 'the history holds the hotkey');
         }),
