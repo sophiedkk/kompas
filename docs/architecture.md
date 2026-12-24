@@ -58,7 +58,7 @@ The record cites no internal document or other extension as an authority.
 ```mermaid
 flowchart TD
     Shortcut["Shortcut (GSettings, IGNORE_AUTOREPEAT)"] --> Popup
-    Popup["Popup UI (St widgets, keyboard, preview pane later)"] -->|typed text| Engine
+    Popup["Popup UI (St widgets, keyboard, preview pane)"] -->|typed text| Engine
     Engine["Query engine (ask, merge, rank)"] --> Popup
     Engine --> Apps["Apps (Shell.AppSystem)"]
     Engine --> Windows["Windows (Meta.Display)"]
@@ -81,7 +81,7 @@ flowchart TD
 
 ### 3.2 Component roles
 
-- **Popup UI:** draws the entry and the result list with Kompas's own `St` widgets and handles the keyboard. A preview pane is added later.
+- **Popup UI:** draws the entry and the result list with Kompas's own `St` widgets and handles the keyboard. Section 5.9 has its preview pane.
 - **Query engine:** `CombinedSource` opens and closes a list of sources with the popup, sends the typed text to each, merges the answers by the place each result asks for, ranks them and hands the list to the popup. Sources share one interface (section 6.4), and the engine names none of them.
 - **Pick history:** one JSON file that records what you picked for which prefix (section 8).
 - **Action runner:** a role, not a module. The popup closes and calls the result's own `activate` with the chosen action: open, copy, or paste back into the previous window (section 7).
@@ -240,7 +240,7 @@ Ground: `pushModal` and `popModal` in `js/ui/main.js` (tag 51.2); the full-monit
 
 ### 5.6 Keyboard and mouse
 
-Up and Down move the selection. Enter runs the default action of the selected result, and Tab, the Menu key or Shift+F10 shows its actions (section 7.1). With no row selected (section 10.3), Enter and Tab do nothing and Down or Up selects the first row. The list shows at most `max-results` results (section 9.1) and scrolls. A click on a result runs its default action, a secondary click shows its actions, and the scroll wheel scrolls the list. Moving the pointer over a result row or an action row selects it, so one row is highlighted and Enter runs the row you see; a hover does not scroll the list. A selection key or a hover also makes the row your choice, which late results keep (section 8.1). Only pointer motion selects: rows that come to lie under a still pointer, from a new query, a late provider group or the action list, leave the selection where the keyboard and section 8.1 put it. The list is reactive and reads `motion-event`. A still pointer can still send one: the headless harness's seat sends a motion 1 px from the pointer's place right after a click. So whenever the keyboard, a new list or the action list selects a row, Kompas notes the pointer's position, and a motion selects only once the pointer is more than 2 px from it (`HOVER_SLOP_PX`). The actions button (section 5.2) takes no key focus and a screen reader names it "Actions"; hidden, it is neither picked nor read. A click of either button on it, with Ctrl or without, shows the actions as a secondary click on the row does, and never runs the default action. The actions button is a child of the row's `St.Button`, and each has a `ClutterClickGesture`: the inner one gets the event first, and a gesture that recognizes cancels the other (`clutter-sprite.c` and `clutter-gesture.c`, Mutter 51.2). That does not cover a press whose button the selection hides: Mutter moves the grab to the row (`clutter_sprite_maybe_break_implicit_grab`), and the release then clicks the row. So a press on the actions button cancels the row's gesture at once with `fake_release()` (`st_button_fake_release`, `src/st/st-button.c`). Up and Down skip a group header (section 5.2), and a click of either button on a header does nothing. Actions and the preview pane are keyboard-first. F10 without Shift passes through to the shell.
+Up and Down move the selection. Enter runs the default action of the selected result, and Tab, the Menu key or Shift+F10 shows its actions (section 7.1). With no row selected (section 10.3), Enter and Tab do nothing and Down or Up selects the first row. The list shows at most `max-results` results (section 9.1) and scrolls. A click on a result runs its default action, a secondary click shows its actions, and the scroll wheel scrolls the list. Moving the pointer over a result row or an action row selects it, so one row is highlighted and Enter runs the row you see; a hover does not scroll the list. A selection key or a hover also makes the row your choice, which late results keep (section 8.1). Only pointer motion selects: rows that come to lie under a still pointer, from a new query, a late provider group or the action list, leave the selection where the keyboard and section 8.1 put it. The list is reactive and reads `motion-event`. A still pointer can still send one: the headless harness's seat sends a motion 1 px from the pointer's place right after a click. So whenever the keyboard, a new list or the action list selects a row, Kompas notes the pointer's position, and a motion selects only once the pointer is more than 2 px from it (`HOVER_SLOP_PX`). The actions button (section 5.2) takes no key focus and a screen reader names it "Actions"; hidden, it is neither picked nor read. A click of either button on it, with Ctrl or without, shows the actions as a secondary click on the row does, and never runs the default action. The actions button is a child of the row's `St.Button`, and each has a `ClutterClickGesture`: the inner one gets the event first, and a gesture that recognizes cancels the other (`clutter-sprite.c` and `clutter-gesture.c`, Mutter 51.2). That does not cover a press whose button the selection hides: Mutter moves the grab to the row (`clutter_sprite_maybe_break_implicit_grab`), and the release then clicks the row. So a press on the actions button cancels the row's gesture at once with `fake_release()` (`st_button_fake_release`, `src/st/st-button.c`). Up and Down skip a group header (section 5.2), and a click of either button on a header does nothing. Actions are keyboard-first, and F9 opens the preview pane (section 5.9). F10 without Shift passes through to the shell.
 
 Ground: the HIG's standard navigation keys map "Open context menu for focused location" to Menu and Shift+F10 (<https://developer.gnome.org/hig/guidelines/keyboard.html>), and the action list is Kompas's context menu for a result. Kompas reads Shift from `Clutter.get_current_event()`, as it reads Ctrl (section 7.1). The hover follows the shell's popup menus, where the item under the pointer becomes the active one (`PopupBaseMenuItem` in `js/ui/popupMenu.js`, tag 51.2; owner decision 2026-12-20, issue #172), and only reactive actors receive an event on its way (`clutter_actor_collect_event_actors` in `clutter/clutter/clutter-actor.c`, Mutter 51.2). No specification governs the other keys, the mouse or the 2 px slop: our own design.
 
@@ -257,6 +257,34 @@ Ground: `reload()` in `js/ui/appFavorites.js` (tag 51.2) reads `favorite-apps` f
 Kompas is in English. Every user-visible string goes through gettext with the `gettext-domain` key in `metadata.json`. Strings are marked in adapter modules only: the shell's `gettext`, `ngettext` and `pgettext` find the calling extension from the call stack and throw outside an extension, so the plain modules of section 3.3 return values and the adapters turn them into text. The extension imports the functions from `resource:///org/gnome/shell/extensions/extension.js`, and `prefs.js` from `resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js`. `make pot` extracts the template `po/kompas@sophiedkk.github.io.pot` from the TypeScript sources with xgettext, which reads TypeScript from gettext 0.24 on. A catalogue is `po/<language>.po`, and `make pack` passes `--podir`, so the extensions tool compiles each catalogue with `msgfmt` into `locale/<language>/LC_MESSAGES/` in the zip. The tool resolves `--podir` against the source folder (`dist/`), so the Makefile passes an absolute path. `scripts/checks/pot.fish` fails when the template differs from a fresh extraction, or when a catalogue does not compile or misses a message; CI runs it in the Fedora container, whose gettext reads TypeScript. A Dutch catalogue ships.
 
 Ground: <https://gjs.guide/extensions/development/translations.html>, the `gettext` exports in `js/extensions/extension.js` and `js/extensions/sharedInternals.js`, and `extension_pack_add_locales` in `subprojects/extensions-tool/src/command-pack.c` (tag 51.2).
+
+### 5.9 Preview pane
+
+A pane beside the result list shows more about the selected result. It is closed each time the popup opens, so the popup stays small until you ask for the pane (owner decision 2026-12-24, issue #21).
+
+**Keys and mouse.** F9 opens and closes the pane, the HIG's key for a side pane (<https://developer.gnome.org/hig/reference/keyboard.html>). It works on the results and in the action list, and does nothing with modifiers held. For the mouse, a file's actions end with Show Preview, or Hide Preview while the pane is open (section 7.1). This action returns to the results and leaves the popup open, the only one that does. It is not recorded as a pick.
+
+**What it shows.** The pane follows the selection, by keyboard or pointer:
+
+| Result | Pane |
+| --- | --- |
+| A `file://` result of the Files provider | The thumbnail GNOME already made, else the result's icon; the name; the type; the size, except for a folder; the date and time of the last change; the folder |
+| Any other result | The result's icon, its name and its line 2 |
+| No row selected, or the empty query without rows | Nothing; the pane keeps its width |
+
+Kompas makes no thumbnails and reads no file contents. A window shows its app's icon, because a live window picture needs a clone of the window's actor, which is work of its own.
+
+**Reading a file.** The icon and name show at once. After the selection rests for 100 ms, `Gio.File.query_info_async` reads `standard::content-type`, `standard::size`, `standard::type`, `time::modified` and the `thumbnail::` attributes in a worker thread. A new selection, closing the pane and closing the popup each cancel the read, and an answer for an earlier selection is dropped. A read that fails, such as for a file that is gone, keeps the icon and name, shows "File not available" in place of the details, and logs the GLib error domain and code only. A result of another scheme, such as `sftp://`, is never read, because that can wait on a network.
+
+**The thumbnail.** Kompas uses `thumbnail::path` only while `thumbnail::is-valid` is true, since GLib also gives the path of an outdated one (`gio/glocalfileinfo.c`). `St.TextureCache.load_file_async` decodes it in a thread. It reports no error for a broken image, so the icon stays until the image has content. The image keeps its proportions (`Clutter.ContentGravity.RESIZE_ASPECT`) in a box of 18em by 13em.
+
+**Size.** The pane is 20em wide with 1em between it and the list, and the box grows by those 21em, so the list keeps its width. The box is never wider than 90% of the monitor. When that limit applies, with Large Text for example, the pane keeps its width and the list gives way. The box stays centred. The pane is at least as tall as its content, and the list does not stretch its rows.
+
+**Screen readers.** The pane takes no key focus. While it is open, the selected row's description (section 5.2) includes the pane's detail label, so a screen reader reads the details with the row.
+
+The strings are translated (section 5.8). The type comes from `Gio.content_type_get_description`, the size from `GLib.format_size` and the date from `GLib.DateTime.format('%c')`, which all follow the locale.
+
+Ground: `get_thumbnail_attributes` in `gio/glocalfileinfo.c` and `g_file_real_query_info_async` in `gio/gfile.c` (GLib 2.90.2); `load_pixbuf_thread` and `st_texture_cache_load_file_async` in `src/st/st-texture-cache.c` (GNOME Shell 51.2). No specification governs what the pane shows, its sizes, the 100 ms or the action: our own design.
 
 ## 6. Query engine and result sources
 
@@ -333,6 +361,39 @@ Which picks are recorded stays a rule per action (section 7.1). Destroying a sou
 
 Ground: no specification governs this interface: our own design.
 
+### 6.5 File index
+
+Kompas finds files by name in GNOME's file index, LocalSearch, and asks the Files app only when the index can't answer (owner decision 2026-12-24, issue #259). The Files app also searches folders on disk, so its answer can take seconds.
+
+**Place.** The index is not a source of its own. `ProviderSource` asks it in place of `org.gnome.Nautilus.desktop`, so the group keeps the provider's heading, its place in the provider order, its on and off setting (section 6.3), its actions (section 7.1) and its result ids, which are URIs in both cases. With the Files provider off or not installed, Kompas does not ask the index. Open still calls the provider's `ActivateResult`, which takes any URI and has its own fallback. The 150 ms delay and the 5 rows are those of section 6.3.
+
+**Connection.** `src/sources/file-index.ts` uses the `Tsparql` 3.0 library. A static import of a library that is not installed would stop the whole extension from loading, so the module is loaded with `import()` inside a `try`. `SparqlConnection.bus_new_async` connects to `org.freedesktop.LocalSearch3` on the first file search and starts the service when needed. Kompas keeps the connection until `disable()`, which cancels a pending connection and closes an open one. A connection that arrives after `disable()` is closed at once.
+
+`bus_new_async` ends with a short synchronous read of the namespace list on the main thread (`query_namespaces_cb` in `bus/tracker-bus.c`). The service has answered by then, and Kompas connects once per `enable()`, so this is accepted. Every other call is asynchronous: `execute_async`, then `next_async` per row, then `close()` on the cursor on every path.
+
+**Query.** One statement per number of words, kept for the next search:
+
+- It reads `nie:url`, `nfo:fileName`, `nfo:fileLastModified` and whether the entry is an `nfo:Folder`, in the graph `tracker:FileSystem`, for entries whose `nie:dataSource` is available, so files on an unplugged drive are left out.
+- Every typed word must occur in the name. Both sides pass through `tracker:case-fold` and `tracker:unaccent`, so case and accents don't count.
+- Names that start with the first word come first, then the most recently changed. The query returns at most 5 rows.
+
+The words are bound as parameters and never become part of the query text. `CONTAINS` and `STRSTARTS` compile to SQLite's `GLOB`, so Kompas wraps each `*`, `?` and `[` in brackets; otherwise a typed `*` matches every file. The first 8 words count; the rest are ignored.
+
+**Rows.** Line 1 is the file name, line 2 the folder and when the file last changed, such as "~/Documents/Finance · Yesterday". The home folder is written as `~`. The icon is that of the content type `Gio.content_type_guess` finds from the name, which reads no file, or the folder icon.
+
+**When the index can't answer.** Kompas asks the Files provider for the same words when:
+
+- the library or the schema `org.freedesktop.Tracker3.Miner.Files` is not installed (looked up through `Gio.SettingsSchemaSource`, because `Gio.Settings` aborts the process on a missing schema);
+- both `index-recursive-directories` and `index-single-directories` are empty, so nothing is indexed;
+- connecting, running the query or reading a row fails;
+- there is no complete answer after 2 seconds. The library sets no limit on a query, so Kompas cancels it with its own timer.
+
+After such a failure the Files provider answers until the popup closes, and the next opening tries the index again. A cancelled search is not a failure. The log line has the GLib error domain and code, never a name, a path or typed text.
+
+**Known limits.** The index leaves out hidden files, folders with a `.git` or `.nomedia` in them and what the user excluded in Settings, and so does Kompas. While the index is still being built it returns what it has. When the service stops in the middle of an answer, the library reports a normal end, so that one list can be short. Bookmarks and mounted drives, which the Files provider also lists, don't appear.
+
+Ground: `libtinysparql/bus/tracker-bus.c`, `bus/tracker-bus-cursor.c`, `LITERAL_CONTAINS` in `core/tracker-sparql.c` and `common/tracker-parser-libicu.c` (tinysparql 3.12.0); `src/indexer/tracker-indexer-methods.c`, `src/indexer/tracker-indexing-tree.c` and the `org.freedesktop.Tracker3.Miner.Files` schema (localsearch 3.12.0). The layout of the index has no stability promise. No specification governs the name matching, the order, the limits or the fallback: our own design.
+
 ## 7. Actions
 
 ### 7.1 Default and other actions
@@ -343,7 +404,7 @@ Enter runs the default action of the selected result. Tab, the Menu key or Shift
 | --- | --- | --- |
 | App | Open | New Window, Quit (only while the app runs) |
 | Window | Switch | Close (only when the window can close) |
-| Files result | Open | Show in Files, Copy Path |
+| Files result | Open | Show in Files, Copy Path, Show or Hide Preview (section 5.9) |
 | Command | Turn On while off, Turn Off while on, section 10.1 while blocked; else Open, or section 10.8 | none |
 | Web search, quick link | Open | none |
 | Answer (section 10.6) | Paste back | Copy, Open in Calculator |
@@ -365,7 +426,7 @@ Open calls `ActivateResult`, which in Nautilus launches the file with its defaul
 
 Ctrl+Enter, or a click with Ctrl held, opens a new window of the selected app, as the dash does (`AppIcon.activate` in `js/ui/appDisplay.js`, tag 51.2). Kompas reads Ctrl from `Clutter.get_current_event()` and calls `app.open_new_window(-1)`, where -1 means the default workspace, only when the app is running and `app.can_open_new_window()` is true; otherwise it calls `app.activate()`, which also starts a stopped app. `can_open_new_window()` is false for an app whose desktop file sets `SingleMainWindow=true` and for a unique GTK application without a `new-window` action, so Ctrl+Enter raises such an app as Enter does. `open_new_window()` uses the desktop file's `new-window` action, then the app's exported `app.new-window` action, and otherwise launches the app again. On a window result Ctrl changes nothing.
 
-Every action closes the popup. Activating a result also hides the overview when it is open, as `Main.activateWindow` does (`js/ui/main.js`); `Main.overview.hide()` touches no overview actor (section 5.1).
+Every action but the preview closes the popup. Activating a result also hides the overview when it is open, as `Main.activateWindow` does (`js/ui/main.js`); `Main.overview.hide()` touches no overview actor (section 5.1).
 
 Ground: `_updateQuitItem` in `js/ui/appMenu.js`, `shell_app_request_quit` in `src/shell-app.c`, `js/ui/windowMenu.js` and `js/ui/windowPreview.js` (tag 51.2). For Files results, `src/nautilus-shell-search-provider.c`, `data/freedesktop-dbus-interfaces.xml`, `src/nautilus-freedesktop-dbus.h` and `src/nautilus-freedesktop-dbus.c` (`skeleton_handle_show_items_cb`) in Nautilus tag 51.2; <https://docs.gtk.org/glib/type_func.Uri.peek_scheme.html>, <https://docs.gtk.org/gio/type_func.File.new_for_uri.html> and <https://docs.gtk.org/gio/method.File.get_path.html>. `shell_app_open_new_window` and `shell_app_can_open_new_window` in `src/shell-app.c` (tag 51.2); `clutter_get_current_event` in `clutter/clutter/clutter-event.c` (Mutter 51.2), which returns NULL outside event handling; `SingleMainWindow` in the Desktop Entry Specification 1.5, section 6. No specification governs the keys or the actions per result: our own design.
 
@@ -740,7 +801,7 @@ Ground: the `needs` context and its `result` values in <https://docs.github.com/
 | v0.3.0 | No new features: build limits on complexity and the refactors that keep the code within them |
 | v0.4.0 | Commands: dark style, caffeine, Wi-Fi, Bluetooth, airplane mode, Kompas preferences, and a web search row (section 10) |
 | v0.5.0 | A calculation or conversion answered in the first row, quick links, power commands (sections 10.6 to 10.8) |
-| v0.6.0 | Files: better file search, preview pane |
+| v0.6.0 | Files: file search through GNOME's index, preview pane (sections 6.5 and 5.9) |
 | v0.7.0 | Snippets, aliases, hotkeys for single items, clipboard history as an option that is off by default |
 | v0.8.0 | Scripts: your own commands, run as separate programs outside the shell process |
 | v0.9.0 | Ask an assistant: hand a question to an assistant in your browser, or read its answer in the popup |
