@@ -167,6 +167,8 @@ async function airplaneFollowsProperty() {
 // no signal is ever connected on it and nothing is logged.
 async function rfkillDisableDuringCreation() {
     const { SignalTracker } = await import(`${kompas().dir.get_uri()}/signal-tracker.js`);
+    // The proxy of the Kompas that runs now may still arrive, and it is not the one under test.
+    await setKompasEnabled(false);
     const original = SignalTracker.prototype.connect;
     const proxies = [];
     SignalTracker.prototype.connect = function (emitter, signal, handler) {
@@ -175,7 +177,6 @@ async function rfkillDisableDuringCreation() {
     };
     let fake = null;
     try {
-        await setKompasEnabled(false);
         fake = await startRfkill();
         // NOTE: the shell has proxies of its own on Rfkill. They ask when the name appears, so
         // the replies are held only once the probe was answered.

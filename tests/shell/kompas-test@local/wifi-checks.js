@@ -270,6 +270,8 @@ function probeProxy() {
 // signal is ever connected on it and nothing is logged.
 async function wifiDisableDuringCreation() {
     const { SignalTracker } = await import(`${kompas().dir.get_uri()}/signal-tracker.js`);
+    // The proxy of the Kompas that runs now may still arrive, and it is not the one under test.
+    await setKompasEnabled(false);
     const original = SignalTracker.prototype.connect;
     const proxies = [];
     SignalTracker.prototype.connect = function (emitter, signal, handler) {
@@ -278,7 +280,6 @@ async function wifiDisableDuringCreation() {
     };
     let fake = null;
     try {
-        await setKompasEnabled(false);
         fake = await startNetworkManager();
         // NOTE: GIO's network monitor in the shell has a proxy of its own on NetworkManager. It
         // asks when the name appears, so the replies are held only once the probe was answered.
