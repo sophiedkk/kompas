@@ -1,0 +1,195 @@
+import Adw from 'gi://Adw';
+import type Gio from 'gi://Gio';
+import Gtk from 'gi://Gtk';
+
+import { gettext as _ } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+import { changeList, insertAt } from './lib/list-change.js';
+
+// The parts that the preferences' lists share (docs/architecture.md section 9.2): a group of
+// rows, a dialog to add, change or remove one, and Undo after a removal.
+
+/** The window the group lives in: the parent of its dialogs, which also shows its toasts. */
+export interface Host extends Gtk.Widget {
+    add_toast(toast: Adw.Toast): void;
+}
+
+/** A list stored in a setting. */
+export interface ListStore<T> {
+    read(): T[];
+    write(items: readonly T[]): void;
+    same(a: T, b: T): boolean;
+}
+
+/** Removes `item` and shows a toast that puts it back where it was. */
+export function removeWithUndo<T>(window: Host, store: ListStore<T>, item: T, title: string): void {
+    const before = store.read();
+    const index = before.findIndex((other) => store.same(other, item));
+    store.write(changeList(before, item, null, (a, b) => store.same(a, b)));
+    // NOTE: the HIG offers undo for a destructive action in a toast
+    // (https://developer.gnome.org/hig/patterns/feedback/toasts.html).
+    const toast = new Adw.Toast({ title, button_label: _('Undo') });
+    toast.connect('button-clicked', () => {
+        store.write(insertAt(store.read(), index, item));
+    });
+    window.add_toast(toast);
+}
+
+/** A group with the one button that removes what the dialog edits. */
+export function removeGroup(
+    dialog: Adw.Dialog,
+    title: string,
+    remove: () => void,
+): Adw.PreferencesGroup {
+    const group = new Adw.PreferencesGroup();
+    const row = new Adw.ButtonRow({ title });
+    // Added, not set through css_classes, which would drop the row's own style classes.
+    row.add_css_class('destructive-action');
+    row.connect('activated', () => {
+        dialog.close();
+        remove();
+    });
+    group.add(row);
+    return group;
+}
+
+/** The dialog's content: `children` above each other. */
+export function formBox(...children: readonly Gtk.Widget[]): Gtk.Box {
+    const box = new Gtk.Box({
+        orientation: Gtk.Orientation.VERTICAL,
+        spacing: 12,
+        margin_top: 12,
+        margin_bottom: 24,
+        margin_start: 12,
+        margin_end: 12,
+    });
+    for (const child of children) box.append(child);
+    return box;
+}
+
+/** A field of a form and what is wrong with it, or null when nothing is shown. */
+export interface FieldCheck {
+    readonly widget: Gtk.Widget;
+    readonly sentence: string | null;
+}
+
+/** The label that says why a form cannot be saved. */
+export function problemLabel(): Gtk.Label {
+    return new Gtk.Label({ wrap: true, xalign: 0, css_classes: ['error'] });
+}
+
+/** Marks the invalid fields and says why. */
+export function showSentences(problem: Gtk.Label, checks: readonly FieldCheck[]): void {
+    const shown: string[] = [];
+    for (const { widget, sentence } of checks) {
+        if (sentence === null) {
+            widget.remove_css_class('error');
+        } else {
+            widget.add_css_class('error');
+            shown.push(sentence);
+        }
+    }
+    problem.label = shown.join('\n');
+    problem.visible = shown.length > 0;
+}
+
+/** The dialog with Cancel and the button that saves in its header bar. */
+export function buildDialog(title: string, confirm: string, content: Gtk.Widget) {
+    const header = new Adw.HeaderBar({
+        show_start_title_buttons: false,
+        show_end_title_buttons: false,
+    });
+    const cancel = new Gtk.Button({ label: _('Cancel') });
+    const save = new Gtk.Button({ label: confirm, css_classes: ['suggested-action'] });
+    header.pack_start(cancel);
+    header.pack_end(save);
+    const view = new Adw.ToolbarView({ content });
+    view.add_top_bar(header);
+    const dialog = new Adw.Dialog({
+        title,
+        content_width: 480,
+        child: view,
+        default_widget: save,
+    });
+    cancel.connect('clicked', () => {
+        dialog.close();
+    });
+    return { dialog, save };
+}
+
+/** What a row of the list shows, and what opens when you activate it. */
+export interface ListEntry {
+    readonly title: string;
+    readonly subtitle: string;
+    readonly activate: () => void;
+}
+
+interface ListRow {
+    readonly row: Adw.ActionRow;
+    show(entry: ListEntry): void;
+}
+
+function createRow(first: ListEntry): ListRow {
+    let entry = first;
+    const row = new Adw.ActionRow({
+        // The user's text is plain, and `&` in it is not markup.
+        use_markup: false,
+        subtitle_lines: 1,
+        activatable: true,
+    });
+    row.add_suffix(new Gtk.Image({ icon_name: 'go-next-symbolic' }));
+    row.connect('activated', () => {
+        entry.activate();
+    });
+    const show = (next: ListEntry): void => {
+        entry = next;
+        row.title = next.title;
+        row.subtitle = next.subtitle;
+    };
+    show(first);
+    return { row, show };
+}
+
+/** What a list group shows: its texts, its entries and what Add does. */
+export interface ListGroup {
+    readonly title: string;
+    readonly description: string;
+    readonly settings: Gio.Settings;
+    readonly key: string;
+    /** The handler on `settings` is added here; the window disconnects it when it closes. */
+    readonly handlers: number[];
+    readonly add: () => void;
+    readonly entries: () => readonly ListEntry[];
+}
+
+/** A group with an Add button whose rows follow the setting. */
+export function listGroup(list: ListGroup): Adw.PreferencesGroup {
+    const group = new Adw.PreferencesGroup({ title: list.title, description: list.description });
+    const add = new Gtk.Button({
+        child: new Adw.ButtonContent({ icon_name: 'list-add-symbolic', label: _('Add') }),
+        css_classes: ['flat'],
+        valign: Gtk.Align.CENTER,
+    });
+    add.connect('clicked', list.add);
+    group.header_suffix = add;
+    const rows: ListRow[] = [];
+    // Rows are kept and filled anew: without the row that has the focus, the page would scroll
+    // back to its top.
+    const show = (): void => {
+        const entries = list.entries();
+        for (const { row } of rows.splice(entries.length)) group.remove(row);
+        for (const [index, entry] of entries.entries()) {
+            const known = rows[index];
+            if (known !== undefined) {
+                known.show(entry);
+                continue;
+            }
+            const added = createRow(entry);
+            rows.push(added);
+            group.add(added.row);
+        }
+    };
+    show();
+    list.handlers.push(list.settings.connect(`changed::${list.key}`, show));
+    return group;
+}

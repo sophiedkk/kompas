@@ -38,6 +38,7 @@ import {
 import { findClashLabels } from './lib/shortcut-check.js';
 import { prefsBindingSets } from './prefs-bindings.js';
 import { quickLinksGroup } from './prefs-quick-links.js';
+import { snippetsGroup } from './prefs-snippets.js';
 import { webSearchGroup } from './prefs-web-search.js';
 
 function emptyStateLabel(state: EmptyState): string {
@@ -321,6 +322,7 @@ export default class KompasPreferences extends ExtensionPreferences {
         page.add(resultsGroup);
         page.add(webSearchGroup(settings, handlers));
         page.add(quickLinksGroup(window, settings, handlers));
+        page.add(snippetsGroup(window, settings, handlers));
 
         // eslint-disable-next-line @typescript-eslint/no-deprecated -- the host's window type
         window.add(page);

@@ -19,7 +19,7 @@ export const PROVIDER_XML = `<node><interface name="org.gnome.Shell.SearchProvid
 </interface></node>`;
 
 // The fast provider finds two results for this term and the slow one finds one.
-const PROVIDER_TERM = 'kompasprob';
+export const PROVIDER_TERM = 'kompasprob';
 
 export function providerResultId(desktopId, id) {
     return `provider:${desktopId}:${id}`;

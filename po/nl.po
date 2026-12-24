@@ -416,7 +416,7 @@ msgstr "Adres"
 msgid "Not saved: use an http or https address that holds %s once"
 msgstr "Niet opgeslagen: gebruik een http- of https-adres waar %s één keer in staat"
 
-#: src/prefs-quick-links.ts
+#: src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Enter a name."
 msgstr "Voer een naam in."
 
@@ -446,7 +446,7 @@ msgstr "Voer een volledig adres in. Een webadres begint met https."
 msgid "Another quick link has this address."
 msgstr "Een andere snelkoppeling heeft dit adres al."
 
-#: src/prefs-quick-links.ts
+#: src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Name"
 msgstr "Naam"
 
@@ -463,7 +463,7 @@ msgstr "In het adres staat %s voor de tekst die je na het trefwoord typt."
 msgid "Quick link removed"
 msgstr "Snelkoppeling verwijderd"
 
-#: src/prefs-quick-links.ts
+#: src/prefs-list.ts
 msgid "Undo"
 msgstr "Ongedaan maken"
 
@@ -471,11 +471,11 @@ msgstr "Ongedaan maken"
 msgid "Remove Quick Link"
 msgstr "Snelkoppeling verwijderen"
 
-#: src/prefs-quick-links.ts
+#: src/prefs-list.ts
 msgid "Cancel"
 msgstr "Annuleren"
 
-#: src/prefs-quick-links.ts
+#: src/prefs-list.ts src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Add"
 msgstr "Toevoegen"
 
@@ -487,7 +487,7 @@ msgstr "Snelkoppeling toevoegen"
 msgid "Edit Quick Link"
 msgstr "Snelkoppeling bewerken"
 
-#: src/prefs-quick-links.ts
+#: src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Save"
 msgstr "Opslaan"
 
@@ -499,6 +499,58 @@ msgstr "Snelkoppelingen"
 msgid "Find a link by its name, or type “!”, its keyword and what to search for."
 msgstr "Vind een snelkoppeling op naam, of typ “!”, het trefwoord en wat je zoekt."
 
+#: src/prefs-snippets.ts
+msgid "A name is one line."
+msgstr "Een naam staat op één regel."
+
+#: src/prefs-snippets.ts
+msgid "Enter a text."
+msgstr "Voer een tekst in."
+
+#: src/prefs-snippets.ts
+msgid "The text is too long. A snippet holds at most 64 KiB."
+msgstr "De tekst is te lang. Een tekstfragment is hoogstens 64 KiB."
+
+#: src/prefs-snippets.ts
+msgid "Text"
+msgstr "Tekst"
+
+#: src/prefs-snippets.ts
+msgid "Kompas stores it as plain text. Do not save passwords here."
+msgstr "Kompas bewaart dit als gewone tekst. Sla hier geen wachtwoorden op."
+
+#: src/prefs-snippets.ts
+msgid ""
+"A text that ends with a line break can run a command when you paste it in a "
+"terminal."
+msgstr ""
+"Een tekst die op een regeleinde eindigt, kan een opdracht uitvoeren als je die "
+"in een terminal plakt."
+
+#: src/prefs-snippets.ts
+msgid "Add Snippet"
+msgstr "Tekstfragment toevoegen"
+
+#: src/prefs-snippets.ts
+msgid "Edit Snippet"
+msgstr "Tekstfragment bewerken"
+
+#: src/prefs-snippets.ts
+msgid "Remove Snippet"
+msgstr "Tekstfragment verwijderen"
+
+#: src/prefs-snippets.ts
+msgid "Snippet removed"
+msgstr "Tekstfragment verwijderd"
+
+#: src/prefs-snippets.ts
+msgid "Snippets"
+msgstr "Tekstfragmenten"
+
+#: src/prefs-snippets.ts
+msgid "Saved text that Kompas pastes. Find a snippet by its name, or type “;”."
+msgstr "Bewaarde tekst die Kompas plakt. Zoek een tekstfragment op naam of typ “;”."
+
 #: src/sources/quick-links.ts
 msgid "Quick link"
 msgstr "Snelkoppeling"
@@ -507,3 +559,7 @@ msgstr "Snelkoppeling"
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
 msgstr "Op %1$s zoeken naar “%2$s”"
+
+#: src/sources/snippets.ts
+msgid "Snippet"
+msgstr "Tekstfragment"

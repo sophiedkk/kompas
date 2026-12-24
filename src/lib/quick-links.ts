@@ -1,4 +1,5 @@
-import { type AppCandidate, fold, rankApps, type Tier } from './match.js';
+import { changeList } from './list-change.js';
+import { fold, rankNamed, type Tier } from './match.js';
 import type { AddressParts } from './web-search.js';
 
 /** A quick link: a name, an address and a keyword, which is empty when it has none. */
@@ -119,29 +120,17 @@ export function readLinks(entries: readonly QuickLink[], parts: AddressParts): R
     return { links, skipped: entries.length - links.length };
 }
 
-/**
- * The list with `next` in place of `original`. A null `original` adds `next`, and a null `next`
- * removes `original`. When `original` is no longer listed, `next` is added.
- */
+function sameLink(a: QuickLink, b: QuickLink): boolean {
+    return a.name === b.name && a.keyword === b.keyword && a.address === b.address;
+}
+
+/** The list after a change, as `changeList` makes it. */
 export function changeLinks(
     links: readonly QuickLink[],
     original: QuickLink | null,
     next: QuickLink | null,
 ): QuickLink[] {
-    const changed = [...links];
-    const found =
-        original === null
-            ? -1
-            : changed.findIndex(
-                  (link) =>
-                      link.name === original.name &&
-                      link.keyword === original.keyword &&
-                      link.address === original.address,
-              );
-    const added = next === null ? [] : [next];
-    if (found === -1) return [...changed, ...added];
-    changed.splice(found, 1, ...added);
-    return changed;
+    return changeList(links, original, next, sameLink);
 }
 
 /** Reads a query that starts with `!`, or null for any other. */
@@ -174,17 +163,7 @@ export function linksByKeyword(start: string, links: readonly QuickLink[]): Quic
 
 /** The links whose name matches `query`, best first, by the name tiers of section 6.1. */
 export function rankLinks(query: string, links: readonly QuickLink[]): RankedLink[] {
-    const candidates: AppCandidate[] = links.map((link, index) => ({
-        id: String(index),
-        name: link.name,
-        keywords: [],
-        genericName: null,
-        executable: null,
-    }));
-    return rankApps(query, candidates, Infinity).flatMap(({ app, tier }) => {
-        const link = links[Number(app.id)];
-        return link === undefined ? [] : [{ link, tier }];
-    });
+    return rankNamed(query, links).map(({ item, tier }) => ({ link: item, tier }));
 }
 
 /** The address Kompas opens: the link's, with the encoded `text` in place of `%s`. */

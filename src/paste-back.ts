@@ -4,9 +4,9 @@ import type GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import type Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
-import St from 'gi://St';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import { setClipboard } from './clipboard.js';
 import { describeThrown } from './lib/contain.js';
 import { error, warn } from './lib/log.js';
 import {
@@ -116,7 +116,7 @@ export class PasteBack {
 
     /** Puts `text` on the clipboard and sends the paste keys once the window has the focus. */
     paste(session: PasteSession | null, text: string): void {
-        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+        setClipboard(text);
         const device = session?.device ?? null;
         if (device === null) {
             this.#report({ kind: 'no-device' });

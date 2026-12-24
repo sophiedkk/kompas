@@ -16,24 +16,37 @@ import {
     toEntry,
 } from './lib/quick-links.js';
 import { QUICK_LINKS_KEY } from './lib/settings.js';
-
-/** The window the group lives in: the parent of its dialog, which also shows its toast. */
-interface Host extends Gtk.Widget {
-    add_toast(toast: Adw.Toast): void;
-}
+import {
+    buildDialog,
+    formBox,
+    type Host,
+    type ListEntry,
+    listGroup,
+    type ListStore,
+    problemLabel,
+    removeGroup,
+    removeWithUndo,
+    showSentences,
+} from './prefs-list.js';
 
 interface Context {
     readonly window: Host;
     readonly settings: Gio.Settings;
+    readonly store: ListStore<QuickLink>;
 }
 
-function readSetting(settings: Gio.Settings): QuickLink[] {
-    const value: unknown = settings.get_value(QUICK_LINKS_KEY).deepUnpack();
-    return parseEntries(value);
-}
-
-function writeSetting(settings: Gio.Settings, links: readonly QuickLink[]): void {
-    settings.set_value(QUICK_LINKS_KEY, new GLib.Variant('a(sss)', links.map(toEntry)));
+function linkStore(settings: Gio.Settings): ListStore<QuickLink> {
+    return {
+        read: () => {
+            const value: unknown = settings.get_value(QUICK_LINKS_KEY).deepUnpack();
+            return parseEntries(value);
+        },
+        write: (links) => {
+            const variant = new GLib.Variant('a(sss)', links.map(toEntry));
+            settings.set_value(QUICK_LINKS_KEY, variant);
+        },
+        same: (a, b) => a.name === b.name && a.keyword === b.keyword && a.address === b.address,
+    };
 }
 
 function nameSentence(problem: LinkProblems['name']): string | null {
@@ -95,17 +108,8 @@ function buildForm(link: QuickLink | null): Form {
         description: _('In the address, %s stands for the text you type after the keyword.'),
     });
     for (const row of [name, keyword, address]) group.add(row);
-    const problem = new Gtk.Label({ wrap: true, xalign: 0, css_classes: ['error'] });
-    const box = new Gtk.Box({
-        orientation: Gtk.Orientation.VERTICAL,
-        spacing: 12,
-        margin_top: 12,
-        margin_bottom: 24,
-        margin_start: 12,
-        margin_end: 12,
-    });
-    box.append(group);
-    box.append(problem);
+    const problem = problemLabel();
+    const box = formBox(group, problem);
     const touched = link !== null;
     return {
         box,
@@ -131,84 +135,25 @@ function showProblems(form: Form, others: readonly QuickLink[]): boolean {
         keyword: keywordSentence(problems.keyword),
         address: addressSentence(problems.address),
     };
-    const shown: string[] = [];
-    for (const field of form.fields) {
-        const sentence = field.touched ? sentences[field.key] : null;
-        if (sentence === null) {
-            field.row.remove_css_class('error');
-        } else {
-            field.row.add_css_class('error');
-            shown.push(sentence);
-        }
-    }
-    form.problem.label = shown.join('\n');
-    form.problem.visible = shown.length > 0;
+    showSentences(
+        form.problem,
+        form.fields.map((field) => ({
+            widget: field.row,
+            sentence: field.touched ? sentences[field.key] : null,
+        })),
+    );
     return !hasProblems(problems);
-}
-
-function removeLink(context: Context, link: QuickLink): void {
-    const { window, settings } = context;
-    const before = readSetting(settings);
-    const after = changeLinks(before, link, null);
-    writeSetting(settings, after);
-    // NOTE: the HIG offers undo for a destructive action in a toast
-    // (https://developer.gnome.org/hig/patterns/feedback/toasts.html).
-    const toast = new Adw.Toast({ title: _('Quick link removed'), button_label: _('Undo') });
-    const index = before.findIndex((other) => other.address === link.address);
-    toast.connect('button-clicked', () => {
-        const links = readSetting(settings);
-        links.splice(Math.max(0, index), 0, link);
-        writeSetting(settings, links);
-    });
-    window.add_toast(toast);
-}
-
-function removeGroup(dialog: Adw.Dialog, remove: () => void): Adw.PreferencesGroup {
-    const group = new Adw.PreferencesGroup();
-    const row = new Adw.ButtonRow({ title: _('Remove Quick Link') });
-    // Added, not set through css_classes, which would drop the row's own style classes.
-    row.add_css_class('destructive-action');
-    row.connect('activated', () => {
-        dialog.close();
-        remove();
-    });
-    group.add(row);
-    return group;
-}
-
-// The dialog with Cancel and the button that saves in its header bar.
-function buildDialog(title: string, confirm: string, content: Gtk.Widget) {
-    const header = new Adw.HeaderBar({
-        show_start_title_buttons: false,
-        show_end_title_buttons: false,
-    });
-    const cancel = new Gtk.Button({ label: _('Cancel') });
-    const save = new Gtk.Button({ label: confirm, css_classes: ['suggested-action'] });
-    header.pack_start(cancel);
-    header.pack_end(save);
-    const view = new Adw.ToolbarView({ content });
-    view.add_top_bar(header);
-    const dialog = new Adw.Dialog({
-        title,
-        content_width: 480,
-        child: view,
-        default_widget: save,
-    });
-    cancel.connect('clicked', () => {
-        dialog.close();
-    });
-    return { dialog, save };
 }
 
 // Adds a link when `link` is null, and changes or removes `link` otherwise.
 function editLink(context: Context, link: QuickLink | null): void {
-    const { window, settings } = context;
+    const { window, store } = context;
     const form = buildForm(link);
     const { dialog, save } =
         link === null
             ? buildDialog(_('Add Quick Link'), _('Add'), form.box)
             : buildDialog(_('Edit Quick Link'), _('Save'), form.box);
-    const others = changeLinks(readSetting(settings), link, null);
+    const others = changeLinks(store.read(), link, null);
     const check = (): void => {
         save.sensitive = showProblems(form, others);
     };
@@ -219,33 +164,28 @@ function editLink(context: Context, link: QuickLink | null): void {
         });
     }
     save.connect('clicked', () => {
-        writeSetting(settings, changeLinks(readSetting(settings), link, form.read()));
+        store.write(changeLinks(store.read(), link, form.read()));
         dialog.close();
     });
     if (link !== null)
         form.box.append(
-            removeGroup(dialog, () => {
-                removeLink(context, link);
+            removeGroup(dialog, _('Remove Quick Link'), () => {
+                removeWithUndo(window, store, link, _('Quick link removed'));
             }),
         );
     check();
+    dialog.focus_widget = form.fields[0]?.row ?? null;
     dialog.present(window);
 }
 
-function linkRow(context: Context, link: QuickLink): Adw.ActionRow {
-    const row = new Adw.ActionRow({
-        // A name or an address is plain text, and `&` in one is not markup.
-        use_markup: false,
+function linkEntry(context: Context, link: QuickLink): ListEntry {
+    return {
         title: link.name,
         subtitle: link.keyword === '' ? link.address : `!${link.keyword} · ${link.address}`,
-        subtitle_lines: 1,
-        activatable: true,
-    });
-    row.add_suffix(new Gtk.Image({ icon_name: 'go-next-symbolic' }));
-    row.connect('activated', () => {
-        editLink(context, link);
-    });
-    return row;
+        activate: () => {
+            editLink(context, link);
+        },
+    };
 }
 
 /**
@@ -257,27 +197,16 @@ export function quickLinksGroup(
     settings: Gio.Settings,
     handlers: number[],
 ): Adw.PreferencesGroup {
-    const context = { window, settings };
-    const group = new Adw.PreferencesGroup({
+    const context = { window, settings, store: linkStore(settings) };
+    return listGroup({
         title: _('Quick links'),
         description: _('Find a link by its name, or type “!”, its keyword and what to search for.'),
+        settings,
+        key: QUICK_LINKS_KEY,
+        handlers,
+        add: () => {
+            editLink(context, null);
+        },
+        entries: () => context.store.read().map((link) => linkEntry(context, link)),
     });
-    const add = new Gtk.Button({
-        child: new Adw.ButtonContent({ icon_name: 'list-add-symbolic', label: _('Add') }),
-        css_classes: ['flat'],
-        valign: Gtk.Align.CENTER,
-    });
-    add.connect('clicked', () => {
-        editLink(context, null);
-    });
-    group.header_suffix = add;
-    let rows: Adw.ActionRow[] = [];
-    const show = (): void => {
-        for (const row of rows) group.remove(row);
-        rows = readSetting(settings).map((link) => linkRow(context, link));
-        for (const row of rows) group.add(row);
-    };
-    show();
-    handlers.push(settings.connect(`changed::${QUICK_LINKS_KEY}`, show));
-    return group;
 }

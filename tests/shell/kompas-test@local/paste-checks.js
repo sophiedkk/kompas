@@ -148,12 +148,17 @@ async function overWindowWithClip(window, body) {
 // Paste back through Kompas: Enter on a stand-in keyboard, as a desktop's physical keyboard
 // would press it, then Kompas's own keys. The stand-in settles only after Kompas disposed its
 // device, so the settle keys never mix with the paste keys.
-async function pasteThroughKompas(window, arrived) {
+function pasteThroughKompas(window, arrived) {
     resetTestProviders();
+    return enterPastes(window, arrived, (body) => overWindowWithClip(window, body));
+}
+
+// The same for any result: `open` opens the popup over `window` with that result selected.
+export async function enterPastes(window, arrived, open) {
     await withKeyboard(async (keyboard) => {
         await waitFor('the stand-in keyboard on the seat', hasSeatKeyboard);
         const keyboards = seatKeyboards();
-        await overWindowWithClip(window, async (target) => {
+        await open(async (target) => {
             tapKey(keyboard, Clutter.KEY_Return);
             await waitFor('Enter to close the popup', () => !target.isOpen);
         });

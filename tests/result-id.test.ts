@@ -7,6 +7,7 @@ import {
     linkResultId,
     providerPart,
     providerResultId,
+    snippetResultId,
     windowResultId,
 } from '../src/lib/result-id.js';
 
@@ -92,5 +93,11 @@ describe('commandResultId', () => {
 describe('linkResultId', () => {
     it('takes the first 16 digits of the checksum', () => {
         expect(linkResultId('0123456789abcdef0123456789abcdef')).toBe('link:0123456789abcdef');
+    });
+});
+
+describe('snippetResultId', () => {
+    it('puts the prefix before the snippet id', () => {
+        expect(snippetResultId('0b9d1a52-invented')).toBe('snippet:0b9d1a52-invented');
     });
 });

@@ -1,6 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import { setClipboard } from '../clipboard.js';
 import { dbusCall, dbusErrorName } from '../dbus.js';
 import { actionsFor, FILES_DESKTOP_ID, type ProviderAction } from '../lib/actions.js';
 import { loggableId } from '../lib/contain.js';
@@ -16,6 +17,7 @@ import {
 } from '../lib/providers.js';
 import { providerResultId } from '../lib/result-id.js';
 import type { ProviderOutcome } from '../lib/search-status.js';
+import { snippetQuery } from '../lib/snippets.js';
 import type { ActionContext, Answer, ResultItem, Source } from '../result.js';
 import { asksCalculator, CALCULATOR_BUS_NAME } from './calculator.js';
 import { FileIndex } from './file-index.js';
@@ -28,7 +30,6 @@ import {
     isNotRunning,
     type Provider,
     SETTINGS_SCHEMA,
-    setClipboard,
 } from './provider-client.js';
 import { type IconMeta, readIds, readMetas } from './provider-metas.js';
 
@@ -107,7 +108,9 @@ export class ProviderSource implements Source {
      * older terms never reach `answer()`.
      */
     search(text: string): void {
-        const terms = searchTerms(text);
+        // NOTE: docs/architecture.md section 10.9: a query behind `;` reaches no provider and
+        // no file index, so no snippet name goes to another app.
+        const terms = snippetQuery(text) === null ? searchTerms(text) : [];
         if (sameTerms(terms, this.#terms)) return;
         this.#cancel();
         this.#terms = terms;

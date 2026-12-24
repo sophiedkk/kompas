@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 19:36+0100\n"
+"POT-Creation-Date: 2026-12-24 14:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -217,7 +217,19 @@ msgstr ""
 msgid "Type to search"
 msgstr ""
 
-#: src/prefs-quick-links.ts
+#: src/prefs-list.ts
+msgid "Undo"
+msgstr ""
+
+#: src/prefs-list.ts
+msgid "Cancel"
+msgstr ""
+
+#: src/prefs-list.ts src/prefs-quick-links.ts src/prefs-snippets.ts
+msgid "Add"
+msgstr ""
+
+#: src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Enter a name."
 msgstr ""
 
@@ -247,7 +259,7 @@ msgstr ""
 msgid "Another quick link has this address."
 msgstr ""
 
-#: src/prefs-quick-links.ts
+#: src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Name"
 msgstr ""
 
@@ -265,26 +277,6 @@ msgid "In the address, %s stands for the text you type after the keyword."
 msgstr ""
 
 #: src/prefs-quick-links.ts
-msgid "Quick link removed"
-msgstr ""
-
-#: src/prefs-quick-links.ts
-msgid "Undo"
-msgstr ""
-
-#: src/prefs-quick-links.ts
-msgid "Remove Quick Link"
-msgstr ""
-
-#: src/prefs-quick-links.ts
-msgid "Cancel"
-msgstr ""
-
-#: src/prefs-quick-links.ts
-msgid "Add"
-msgstr ""
-
-#: src/prefs-quick-links.ts
 msgid "Add Quick Link"
 msgstr ""
 
@@ -292,8 +284,16 @@ msgstr ""
 msgid "Edit Quick Link"
 msgstr ""
 
-#: src/prefs-quick-links.ts
+#: src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Save"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Remove Quick Link"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Quick link removed"
 msgstr ""
 
 #: src/prefs-quick-links.ts
@@ -303,6 +303,56 @@ msgstr ""
 #: src/prefs-quick-links.ts
 msgid ""
 "Find a link by its name, or type “!”, its keyword and what to search for."
+msgstr ""
+
+#: src/prefs-snippets.ts
+msgid "A name is one line."
+msgstr ""
+
+#: src/prefs-snippets.ts
+msgid "Enter a text."
+msgstr ""
+
+#: src/prefs-snippets.ts
+msgid "The text is too long. A snippet holds at most 64 KiB."
+msgstr ""
+
+#: src/prefs-snippets.ts
+msgid "Text"
+msgstr ""
+
+#: src/prefs-snippets.ts
+msgid "Kompas stores it as plain text. Do not save passwords here."
+msgstr ""
+
+#: src/prefs-snippets.ts
+msgid ""
+"A text that ends with a line break can run a command when you paste it in a "
+"terminal."
+msgstr ""
+
+#: src/prefs-snippets.ts
+msgid "Add Snippet"
+msgstr ""
+
+#: src/prefs-snippets.ts
+msgid "Edit Snippet"
+msgstr ""
+
+#: src/prefs-snippets.ts
+msgid "Remove Snippet"
+msgstr ""
+
+#: src/prefs-snippets.ts
+msgid "Snippet removed"
+msgstr ""
+
+#: src/prefs-snippets.ts
+msgid "Snippets"
+msgstr ""
+
+#: src/prefs-snippets.ts
+msgid "Saved text that Kompas pastes. Find a snippet by its name, or type “;”."
 msgstr ""
 
 #: src/prefs-web-search.ts
@@ -503,6 +553,10 @@ msgstr ""
 #: src/sources/quick-links.ts
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
+msgstr ""
+
+#: src/sources/snippets.ts
+msgid "Snippet"
 msgstr ""
 
 #: src/sources/web-search.ts

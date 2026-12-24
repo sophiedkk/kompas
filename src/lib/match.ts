@@ -142,6 +142,24 @@ export function rankApps(query: string, apps: readonly AppCandidate[], limit: nu
     return ranked.slice(0, Math.max(0, limit)).map(({ app, tier }) => ({ app, tier }));
 }
 
+/** The items whose name matches `query`, best first, by the name tiers of section 6.1. */
+export function rankNamed<T extends { readonly name: string }>(
+    query: string,
+    items: readonly T[],
+): { readonly item: T; readonly tier: Tier }[] {
+    const candidates: AppCandidate[] = items.map((item, index) => ({
+        id: String(index),
+        name: item.name,
+        keywords: [],
+        genericName: null,
+        executable: null,
+    }));
+    return rankApps(query, candidates, Infinity).flatMap(({ app, tier }) => {
+        const item = items[Number(app.id)];
+        return item === undefined ? [] : [{ item, tier }];
+    });
+}
+
 /** A part of a displayed text in UTF-16 indices, from `start` up to but not including `end`. */
 export interface TextRange {
     readonly start: number;

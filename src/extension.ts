@@ -33,6 +33,7 @@ import { CombinedSource } from './sources/combined.js';
 import { CommandSource } from './sources/commands.js';
 import { ProviderSource } from './sources/providers.js';
 import { QuickLinkSource } from './sources/quick-links.js';
+import { SnippetSource } from './sources/snippets.js';
 import { WebSearchSource } from './sources/web-search.js';
 import { WindowSource } from './sources/windows.js';
 import { glibWaitHost } from './wait-host.js';
@@ -87,11 +88,12 @@ export default class KompasExtension extends Extension {
         undo.add('quick links', () => {
             links.destroy();
         });
+        const snippets = new SnippetSource(settings);
         const emptyState = new EmptyStateList(settings, history);
-        // NOTE: docs/architecture.md section 6.4: commands, then quick links, come after the apps, which win a tie.
+        // NOTE: docs/architecture.md section 10.9: on a tie apps win, then commands, quick links, snippets.
         const popup = new Popup(
             new CombinedSource({
-                sources: [apps, commands, links, windows, answer, providers, web],
+                sources: [apps, commands, links, snippets, windows, answer, providers, web],
                 picks: history,
                 emptyState: () => emptyState.list(),
                 maxResults: () => settings.get_uint(MAX_RESULTS_KEY),

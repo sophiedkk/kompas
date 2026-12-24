@@ -186,6 +186,20 @@
     font-size: 0.85em;
 }
 
+/* A snippet's text (docs/architecture.md section 10.9): from the start side, and no taller
+   than about 12 lines, so long lines that wrap don't stretch the popup. */
+.kompas-preview-details.kompas-preview-text {
+    max-height: 16em;
+}
+
+.kompas-preview-details.kompas-preview-text:ltr {
+    text-align: left;
+}
+
+.kompas-preview-details.kompas-preview-text:rtl {
+    text-align: right;
+}
+
 .kompas-high-contrast .kompas-preview-name {
     font-weight: bold;
 }
