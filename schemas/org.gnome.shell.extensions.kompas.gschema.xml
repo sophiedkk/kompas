@@ -46,5 +46,15 @@
       <summary>Snippets</summary>
       <description>Each snippet is an id, a name and a text of at most 64 KiB. The name is one line, and no two snippets share an id. Kompas skips a snippet that breaks a rule. The texts are stored in plain text, so keep passwords out.</description>
     </key>
+    <key name="aliases" type="a(sss)">
+      <default>[]</default>
+      <summary>Aliases</summary>
+      <description>Each alias is the alias, a result id and the result's name. An alias is 1 to 32 characters, starts with a letter and has no space at either end. No two aliases are equal without case and accents, and a result has at most one. Kompas skips an alias that breaks a rule.</description>
+    </key>
+    <key name="prefs-request" type="(sssx)">
+      <default>('', '', '', 0)</default>
+      <summary>What Kompas asks its preferences to open</summary>
+      <description>Internal: a kind, a result id, a name and the time in milliseconds since 1970. The preferences window handles the request and empties the key.</description>
+    </key>
   </schema>
 </schemalist>

@@ -6,6 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type Gio from 'gi://Gio';
 
+import { aliasHost } from './aliases.js';
 import { ClashLog } from './clash-log.js';
 import { EmptyStateList } from './empty-state-list.js';
 import { AirplaneMode } from './commands/airplane-mode.js';
@@ -97,6 +98,9 @@ export default class KompasExtension extends Extension {
                 picks: history,
                 emptyState: () => emptyState.list(),
                 maxResults: () => settings.get_uint(MAX_RESULTS_KEY),
+                aliases: aliasHost(settings, () => {
+                    this.openPreferences();
+                }),
             }),
             paster,
             () => popupSize(settings.get_uint(POPUP_WIDTH_KEY), settings.get_uint(LIST_ROWS_KEY)),

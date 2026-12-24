@@ -150,7 +150,7 @@ function createRow(first: ListEntry): ListRow {
     return { row, show };
 }
 
-/** What a list group shows: its texts, its entries and what Add does. */
+/** What a list group shows: its texts, its entries and, for one you add to here, Add. */
 export interface ListGroup {
     readonly title: string;
     readonly description: string;
@@ -158,20 +158,24 @@ export interface ListGroup {
     readonly key: string;
     /** The handler on `settings` is added here; the window disconnects it when it closes. */
     readonly handlers: number[];
-    readonly add: () => void;
+    readonly add?: () => void;
     readonly entries: () => readonly ListEntry[];
 }
 
-/** A group with an Add button whose rows follow the setting. */
-export function listGroup(list: ListGroup): Adw.PreferencesGroup {
-    const group = new Adw.PreferencesGroup({ title: list.title, description: list.description });
-    const add = new Gtk.Button({
+function addButton(add: () => void): Gtk.Button {
+    const button = new Gtk.Button({
         child: new Adw.ButtonContent({ icon_name: 'list-add-symbolic', label: _('Add') }),
         css_classes: ['flat'],
         valign: Gtk.Align.CENTER,
     });
-    add.connect('clicked', list.add);
-    group.header_suffix = add;
+    button.connect('clicked', add);
+    return button;
+}
+
+/** A group whose rows follow the setting, with an Add button when the list takes one. */
+export function listGroup(list: ListGroup): Adw.PreferencesGroup {
+    const group = new Adw.PreferencesGroup({ title: list.title, description: list.description });
+    if (list.add !== undefined) group.header_suffix = addButton(list.add);
     const rows: ListRow[] = [];
     // Rows are kept and filled anew: without the row that has the focus, the page would scroll
     // back to its top.

@@ -17,6 +17,12 @@ export const QUICK_LINKS_KEY = 'quick-links';
 /** The snippets, each an id, a name and a text (docs/architecture.md section 10.9). */
 export const SNIPPETS_KEY = 'snippets';
 
+/** The aliases, each an alias, a result id and a name (docs/architecture.md section 10.10). */
+export const ALIASES_KEY = 'aliases';
+
+/** What the preferences are asked to open, as kind, result id, name and time (section 10.10). */
+export const PREFS_REQUEST_KEY = 'prefs-request';
+
 /** Narrows the unpacked `(min, max)` of a schema key's range; `key` names it in the error. */
 export function integerRange(key: string, bounds: unknown): [number, number] {
     if (Array.isArray(bounds) && typeof bounds[0] === 'number' && typeof bounds[1] === 'number')

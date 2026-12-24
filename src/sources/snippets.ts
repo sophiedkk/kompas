@@ -56,6 +56,9 @@ function createItem(
                 case 'copy':
                     setClipboard(text);
                     return;
+                case 'set-alias':
+                    // The engine runs it (docs/architecture.md section 10.10).
+                    return;
             }
         },
     };

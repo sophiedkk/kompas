@@ -46,9 +46,9 @@ describe('powerNote', () => {
 describe('the action of a power command', () => {
     const facts = { kind: 'command', state: 'none', ownAction: 'run-power' } as const;
 
-    it('is its only action', () => {
-        expect(actionsFor(facts)).toEqual(['run-power']);
-        expect(hasOtherActions(actionsFor(facts))).toBe(false);
+    it('is its default action, followed by Set Alias alone', () => {
+        expect(actionsFor(facts)).toEqual(['run-power', 'set-alias']);
+        expect(hasOtherActions(actionsFor(facts))).toBe(true);
     });
 
     it('is what line 2 names', () => {

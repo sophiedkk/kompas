@@ -36,8 +36,10 @@ import {
     TOGGLE_KEY,
 } from './lib/settings.js';
 import { findClashLabels } from './lib/shortcut-check.js';
+import { aliasesGroup, aliasDialog } from './prefs-aliases.js';
 import { prefsBindingSets } from './prefs-bindings.js';
 import { quickLinksGroup } from './prefs-quick-links.js';
+import { handleRequests } from './prefs-requests.js';
 import { snippetsGroup } from './prefs-snippets.js';
 import { webSearchGroup } from './prefs-web-search.js';
 
@@ -323,9 +325,14 @@ export default class KompasPreferences extends ExtensionPreferences {
         page.add(webSearchGroup(settings, handlers));
         page.add(quickLinksGroup(window, settings, handlers));
         page.add(snippetsGroup(window, settings, handlers));
+        page.add(aliasesGroup(window, settings, handlers));
 
         // eslint-disable-next-line @typescript-eslint/no-deprecated -- the host's window type
         window.add(page);
+        // Last, because a waiting request presents the window with its dialog.
+        handleRequests(window, settings, handlers, {
+            alias: aliasDialog(window, settings),
+        });
 
         window.connect('close-request', () => {
             cancellable.cancel();

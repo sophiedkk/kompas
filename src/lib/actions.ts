@@ -1,5 +1,11 @@
+/**
+ * Set Alias, which ends the actions of a result whose id stays the same. The engine runs it
+ * itself (docs/architecture.md section 10.10).
+ */
+export type AliasAction = 'set-alias';
+
 /** The actions of an app result (docs/architecture.md section 7.1). */
-export type AppAction = 'open' | 'new-window' | 'quit';
+export type AppAction = 'open' | 'new-window' | 'quit' | AliasAction;
 
 /** The actions of a window result. */
 export type WindowAction = 'switch' | 'close';
@@ -27,7 +33,7 @@ export type PowerAction = 'run-power';
  * The actions of a command result; a command without a state only offers `open` or an action of
  * its own, and one that a hardware switch blocks only `show-block`, which says which switch.
  */
-export type CommandAction = 'open' | 'show-block' | PowerAction | SwitchAction;
+export type CommandAction = 'open' | 'show-block' | PowerAction | SwitchAction | AliasAction;
 
 /** The one action of the web search row, which its own name keeps out of the history. */
 export type WebAction = 'search-web';
@@ -36,10 +42,10 @@ export type WebAction = 'search-web';
  * The actions of a quick link: `open` for a link, and for the search through one `search-link`,
  * which its own name keeps out of the history (docs/architecture.md section 10.7).
  */
-export type LinkAction = 'open' | 'search-link';
+export type LinkAction = 'open' | 'search-link' | AliasAction;
 
 /** The actions of a snippet (docs/architecture.md section 10.9). */
-export type SnippetAction = 'paste' | 'copy';
+export type SnippetAction = 'paste' | 'copy' | AliasAction;
 
 /**
  * The actions of the answer row, which their own names keep out of the history
@@ -111,7 +117,9 @@ export type ResultFacts =
 export const FILES_DESKTOP_ID = 'org.gnome.Nautilus.desktop';
 
 function appActions(facts: AppFacts): readonly AppAction[] {
-    return facts.running ? ['open', 'new-window', 'quit'] : ['open', 'new-window'];
+    return facts.running
+        ? ['open', 'new-window', 'quit', 'set-alias']
+        : ['open', 'new-window', 'set-alias'];
 }
 
 function windowActions(facts: WindowFacts): readonly WindowAction[] {
@@ -130,7 +138,7 @@ function providerActions(facts: ProviderFacts): readonly ProviderAction[] {
     return facts.hasClipboardText ? ['paste', 'copy'] : ['open'];
 }
 
-function commandActions(facts: CommandFacts): readonly CommandAction[] {
+function ownActions(facts: CommandFacts): readonly CommandAction[] {
     switch (facts.state) {
         case 'on':
             return ['turn-off'];
@@ -141,6 +149,10 @@ function commandActions(facts: CommandFacts): readonly CommandAction[] {
         case 'none':
             return [facts.ownAction ?? 'open'];
     }
+}
+
+function commandActions(facts: CommandFacts): readonly CommandAction[] {
+    return [...ownActions(facts), 'set-alias'];
 }
 
 function answerActions(facts: AnswerFacts): readonly AnswerAction[] {
@@ -173,7 +185,7 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
         case 'command':
             return commandActions(facts);
         case 'snippet':
-            return ['paste', 'copy'];
+            return ['paste', 'copy', 'set-alias'];
         case 'answer':
             return answerActions(facts);
     }
@@ -196,8 +208,9 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
 /**
  * True when running `action` counts as a pick for the history (docs/architecture.md section
  * 8.2). Quit and Close end the thing you picked, and a blocked command does nothing, so none
- * of them raises it. A web search, a search through a quick link and an answer are never recorded,
- * and nor is a power command, which the recent list would then run on Enter (section 10.8).
+ * of them raises it, and nor does Set Alias, which runs nothing. A web search, a search through
+ * a quick link and an answer are never recorded, and nor is a power command, which the recent
+ * list would then run on Enter (section 10.8).
  */
 // eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
@@ -212,6 +225,7 @@ export function recordsPick(action: ActionId): boolean {
         case 'open-calculator':
         case 'run-power':
         case 'toggle-preview':
+        case 'set-alias':
             return false;
         case 'open':
         case 'new-window':

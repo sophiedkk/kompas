@@ -292,10 +292,10 @@ async function commandActions() {
                 await selectResult(keyboard, target, COMMAND_ID);
                 tapKey(keyboard, Clutter.KEY_Tab);
                 await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
-                assert(actionLabels().join(', ') === 'Turn On', `the action list shows [${actionLabels().join(', ')}]`);
+                assert(actionLabels().join(', ') === 'Turn On, Set Alias…', `the action list shows [${actionLabels().join(', ')}]`);
                 settings.set_string(KEY, 'prefer-dark');
                 await idle();
-                assert(actionLabels().join(', ') === 'Turn On', 'the action list changed under the pointer or the keys');
+                assert(actionLabels().join(', ') === 'Turn On, Set Alias…', 'the action list changed under the pointer or the keys');
                 tapKey(keyboard, Clutter.KEY_Return);
                 await waitFor('the popup to close', () => !target.isOpen);
             });
@@ -361,7 +361,7 @@ async function commandSignals() {
 }
 
 // Section 10.1 and section 10.2: the preferences row has its name, the second line "Open", no
-// badge and its icon, and the action list offers Open alone.
+// badge and its icon, and the action list offers Open and Set Alias.
 async function preferencesRow() {
     await withOpenPopup(async (target) => {
         await searchFor(target, 'preferences', PREFS_ID);
@@ -377,7 +377,7 @@ async function preferencesRow() {
             await selectResult(keyboard, target, PREFS_ID);
             tapKey(keyboard, Clutter.KEY_Tab);
             await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
-            assert(actionLabels().join(', ') === 'Open', `the action list shows [${actionLabels().join(', ')}]`);
+            assert(actionLabels().join(', ') === 'Open, Set Alias…', `the action list shows [${actionLabels().join(', ')}]`);
         });
     });
 }

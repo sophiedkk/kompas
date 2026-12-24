@@ -23,6 +23,7 @@ function secondLineText(module: CommandModule, action: CommandAction | null): st
             return module.block?.label ?? null;
         case 'run-power':
             return module.note?.() ?? null;
+        case 'set-alias':
         case null:
             return null;
     }
@@ -55,6 +56,7 @@ export class CommandSource implements Source {
     // The state each module had when it was read last, so a signal without a new state is dropped.
     readonly #states = new Map<string, CommandState | null>();
     // A result is the same object while its state and highlights stay the same (section 6.4).
+    // Each set of highlights has its own, so resolve() and a search do not replace each other's.
     readonly #items = new Map<
         string,
         { readonly key: string; readonly item: ResultItem<'command'> }
@@ -145,7 +147,8 @@ export class CommandSource implements Source {
         const id = commandResultId(module.id);
         const description = secondLineText(module, secondLineOf(state, module.ownAction));
         const key = JSON.stringify([state, highlights, description]);
-        const known = this.#items.get(id);
+        const slot = JSON.stringify([id, highlights]);
+        const known = this.#items.get(slot);
         if (known?.key === key) return known.item;
         const ran = this.#ran;
         const item: ResultItem<'command'> = {
@@ -164,7 +167,7 @@ export class CommandSource implements Source {
                 ran(module, action);
             },
         };
-        this.#items.set(id, { key, item });
+        this.#items.set(slot, { key, item });
         return item;
     }
 }

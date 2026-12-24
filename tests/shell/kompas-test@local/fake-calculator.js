@@ -20,6 +20,7 @@ const RESULTS = new Map([
     ['6*7', '42'],
     ['15%*80', '12'],
     ['kompasconstant', '9.80665'],
+    ['kompasroot(16)', '4'],
 ]);
 
 // `failing` names the method that answers with a D-Bus error, `emptyMetas` answers

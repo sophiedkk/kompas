@@ -10,6 +10,7 @@ import {
 } from 'vitest';
 
 import type { ActionId } from '../src/lib/actions.js';
+import type { Alias } from '../src/lib/aliases.js';
 import { foldQuery, History } from '../src/lib/history.js';
 import { Tier } from '../src/lib/match.js';
 import type { Placed } from '../src/lib/merge.js';
@@ -656,5 +657,187 @@ describe('CombinedSource stop', () => {
         const wiring = build();
         wiring.source.close();
         expect(wiring.providerStop).toHaveBeenCalledTimes(1);
+    });
+});
+
+interface AliasWiring {
+    readonly source: CombinedSource;
+    readonly recorded: [string, string][];
+    readonly asked: string[];
+    /** The source's results, which a test can swap before the next search. */
+    readonly items: Map<string, ResultItem>;
+    readonly read: Mock<() => readonly Alias[]>;
+    changed(): void;
+}
+
+/** A `CombinedSource` over one source that lists `listed` and resolves `items`. */
+function buildAliased(
+    aliases: readonly Alias[],
+    listed: readonly string[],
+    extra: Source[] = [],
+): AliasWiring {
+    const recorded: [string, string][] = [];
+    const asked: string[] = [];
+    const items = new Map(['one', 'two', 'three'].map((id) => [id, app(id)]));
+    const read = vi.fn(() => aliases);
+    let changed: () => void = () => undefined;
+    const apps: Source = {
+        name: 'apps',
+        open(given) {
+            changed = given;
+        },
+        search: () => undefined,
+        answer: () =>
+            answerOf(
+                listed.map((id) => ({
+                    item: items.get(id) ?? app(id),
+                    at: { kind: 'match', tier: Tier.NamePrefix },
+                })),
+            ),
+        resolve: (id) => items.get(id) ?? null,
+        close: () => undefined,
+    };
+    const source = new CombinedSource({
+        sources: [apps, ...extra],
+        picks: {
+            history: new History(),
+            record(query: string, id: string): void {
+                recorded.push([query, id]);
+            },
+        },
+        emptyState: () => ({ ids: [], limit: 0 }),
+        maxResults: () => 2,
+        aliases: {
+            read,
+            setAlias: ({ id, name }) => {
+                asked.push(`${id} ${name}`);
+            },
+        },
+    });
+    source.open();
+    return {
+        source,
+        recorded,
+        asked,
+        items,
+        read,
+        changed: () => {
+            changed();
+        },
+    };
+}
+
+function aliasFor(word: string, id: string): Alias {
+    return { alias: word, id, name: `Invented ${id}` };
+}
+
+function query(wiring: AliasWiring, typed: string): SearchResults {
+    return wiring.source.search(typed, () => undefined);
+}
+
+describe('CombinedSource aliases', () => {
+    it('lists the aliased result first, badged with its alias, and counts it', () => {
+        const wiring = buildAliased([aliasFor('zz', 'three')], ['one', 'two']);
+        const results = query(wiring, 'zz');
+        expect(ids(results)).toEqual(['three', 'one', 'two']);
+        expect(results.items[0]?.badge).toEqual({ text: 'zz', active: false });
+        expect(results.matched).toBe(3);
+    });
+
+    it('takes the aliased result out of its place before the cut', () => {
+        const wiring = buildAliased([aliasFor('zz', 'one')], ['two', 'one', 'three']);
+        expect(ids(query(wiring, 'zz'))).toEqual(['one', 'two', 'three']);
+    });
+
+    it('lists it above a result that asks to be first', () => {
+        const answer: Source = {
+            name: 'answer',
+            open: () => undefined,
+            search: () => undefined,
+            answer: () => answerOf([{ item: app('answer'), at: { kind: 'first' } }]),
+            resolve: () => null,
+            close: () => undefined,
+        };
+        const wiring = buildAliased([aliasFor('zz', 'three')], ['one'], [answer]);
+        expect(ids(query(wiring, 'zz'))).toEqual(['three', 'answer', 'one']);
+    });
+
+    it('matches the whole query without case and accents', () => {
+        const wiring = buildAliased([aliasFor('été', 'three')], ['one']);
+        expect(ids(query(wiring, ' ETE '))).toEqual(['three', 'one']);
+        expect(ids(query(wiring, 'et'))).toEqual(['one']);
+    });
+
+    it('keeps a badge the result has of its own', () => {
+        const wiring = buildAliased([aliasFor('zz', 'one')], []);
+        wiring.items.set('one', { ...app('one'), badge: { text: 'On', active: true } });
+        expect(query(wiring, 'zz').items[0]?.badge).toEqual({ text: 'On', active: true });
+    });
+
+    it('keeps the same item while the source returns the same object', () => {
+        const wiring = buildAliased([aliasFor('zz', 'three')], ['one']);
+        const updates: SearchResults[] = [];
+        const first = wiring.source.search('zz', (next) => updates.push(next));
+        wiring.changed();
+        expect(updates[0]?.items[0]).toBe(first.items[0]);
+        wiring.items.set('three', app('three'));
+        wiring.changed();
+        expect(updates[1]?.items[0]).not.toBe(first.items[0]);
+        expect(updates[1]?.items[0]?.badge?.text).toBe('zz');
+    });
+
+    it('adds nothing for an id that resolves to nothing', () => {
+        const wiring = buildAliased([aliasFor('zz', 'gone')], ['one']);
+        const results = query(wiring, 'zz');
+        expect(ids(results)).toEqual(['one']);
+        expect(results.matched).toBe(1);
+    });
+
+    it('records a pick of the aliased result under the query', () => {
+        const wiring = buildAliased([aliasFor('zz', 'three')], []);
+        activate(query(wiring, 'zz'), 'three', 'open');
+        expect(wiring.recorded).toEqual([['zz', 'three']]);
+    });
+
+    it('asks for the alias on Set Alias, which no source runs and no pick records', () => {
+        const wiring = buildAliased([], ['one']);
+        const run: ActionId[] = [];
+        wiring.items.set('one', {
+            ...app('one'),
+            activate: (action) => {
+                run.push(action);
+            },
+        });
+        activate(query(wiring, 'o'), 'one', 'set-alias');
+        expect(wiring.asked).toEqual(['one one']);
+        expect(run).toEqual([]);
+        expect(wiring.recorded).toEqual([]);
+    });
+
+    it('reads the aliases once per opening', () => {
+        const wiring = buildAliased([], []);
+        query(wiring, 'a');
+        query(wiring, 'ab');
+        wiring.source.close();
+        wiring.source.open();
+        expect(wiring.read).toHaveBeenCalledTimes(2);
+    });
+
+    it('lists the results without aliases when reading them throws', () => {
+        const wiring = buildAliased([], ['one']);
+        wiring.source.close();
+        wiring.read.mockImplementation(() => {
+            throw new TypeError('invented failure');
+        });
+        wiring.source.open();
+        expect(ids(query(wiring, 'zz'))).toEqual(['one']);
+        expect(errors).toHaveBeenCalled();
+    });
+
+    it('resolves an id while the popup is closed', () => {
+        const wiring = buildAliased([], []);
+        wiring.source.close();
+        expect(wiring.source.resolve('two')).toBe(wiring.items.get('two'));
+        expect(wiring.source.resolve('gone')).toBeNull();
     });
 });

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 14:27+0100\n"
+"POT-Creation-Date: 2026-12-24 15:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -217,6 +217,74 @@ msgstr ""
 msgid "Type to search"
 msgstr ""
 
+#: src/prefs-aliases.ts
+msgid "Enter an alias."
+msgstr ""
+
+#: src/prefs-aliases.ts
+msgid "An alias has at most 32 characters."
+msgstr ""
+
+#: src/prefs-aliases.ts
+msgid "An alias has no space at the start or the end."
+msgstr ""
+
+#: src/prefs-aliases.ts
+msgid "An alias starts with a letter."
+msgstr ""
+
+#: src/prefs-aliases.ts
+#, javascript-format
+msgid "This is already the alias of %s."
+msgstr ""
+
+#: src/prefs-aliases.ts
+msgid "Alias"
+msgstr ""
+
+#: src/prefs-aliases.ts
+msgid "Type the alias in Kompas to list this result first."
+msgstr ""
+
+#: src/prefs-aliases.ts
+msgid "Set"
+msgstr ""
+
+#: src/prefs-aliases.ts
+msgid "Set Alias"
+msgstr ""
+
+#: src/prefs-aliases.ts
+msgid "Edit Alias"
+msgstr ""
+
+#: src/prefs-aliases.ts src/prefs-quick-links.ts src/prefs-snippets.ts
+msgid "Save"
+msgstr ""
+
+#: src/prefs-aliases.ts
+msgid "Remove Alias"
+msgstr ""
+
+#: src/prefs-aliases.ts
+msgid "Alias removed"
+msgstr ""
+
+#: src/prefs-aliases.ts
+#, javascript-format
+msgid "Alias: %s"
+msgstr ""
+
+#: src/prefs-aliases.ts
+msgid "Aliases"
+msgstr ""
+
+#: src/prefs-aliases.ts
+msgid ""
+"Your own short names for results. To set one, open a result’s actions in "
+"Kompas and choose Set Alias…"
+msgstr ""
+
 #: src/prefs-list.ts
 msgid "Undo"
 msgstr ""
@@ -282,10 +350,6 @@ msgstr ""
 
 #: src/prefs-quick-links.ts
 msgid "Edit Quick Link"
-msgstr ""
-
-#: src/prefs-quick-links.ts src/prefs-snippets.ts
-msgid "Save"
 msgstr ""
 
 #: src/prefs-quick-links.ts
@@ -503,6 +567,10 @@ msgstr ""
 
 #: src/rows.ts
 msgid "Turn Off"
+msgstr ""
+
+#: src/rows.ts
+msgid "Set Alias…"
 msgstr ""
 
 #: src/rows.ts

@@ -156,6 +156,8 @@ class PowerCommand implements CommandModule {
         this.icon = new Gio.ThemedIcon({ name: spec.icon });
         this.#call = spec.call;
         this.#gate = spec.gate;
+        // A result resolves before the popup ever opened (docs/architecture.md section 10.10).
+        if (spec.gate.kind === 'can') this.#refresh(spec.gate.method);
         if (spec.gate.kind === 'lockdown' && spec.gate.owner !== null) {
             this.#watch = Gio.bus_watch_name(
                 Gio.BusType.SESSION,
@@ -201,9 +203,7 @@ class PowerCommand implements CommandModule {
             return;
         }
         // A polkit rule can change without a signal, so each opening asks again.
-        this.#ask(gate.method).catch((error: unknown) => {
-            warn(`power: ${gate.method} reply failed: ${dbusErrorName(error)}`);
-        });
+        this.#refresh(gate.method);
     }
 
     close(): void {
@@ -227,6 +227,12 @@ class PowerCommand implements CommandModule {
     #setOwned(owned: boolean): void {
         this.#owned = owned;
         this.#changed?.();
+    }
+
+    #refresh(method: string): void {
+        this.#ask(method).catch((error: unknown) => {
+            warn(`power: ${method} reply failed: ${dbusErrorName(error)}`);
+        });
     }
 
     async #ask(method: string): Promise<void> {
