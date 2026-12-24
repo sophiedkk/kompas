@@ -135,11 +135,11 @@ function paneIcon() {
     return childNamed(pane(), 'kompas-preview-icon');
 }
 
-// get_width() gives the preferred width while an actor waits for its layout.
+// get_width() gives the preferred width while an actor waits for its layout. A hidden one, such
+// as the list without results, gets none.
 function laidOut() {
-    const actors = [findActor('kompas-box'), findActor('kompas-results')];
-    if (pane().visible) actors.push(pane());
-    return actors.every((actor) => actor.has_allocation());
+    const actors = [findActor('kompas-box'), findActor('kompas-results'), pane()];
+    return actors.every((actor) => !actor.mapped || actor.has_allocation());
 }
 
 async function openPane(keyboard) {
