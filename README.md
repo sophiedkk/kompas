@@ -60,12 +60,13 @@ each release brings. Built so far:
 - **Web search:** every search ends with a "Search the web for" row. Nothing is sent until you select that row and press Enter, or click it: then your default browser opens the web search address, DuckDuckGo unless you change it, with what you typed in it. Kompas never selects the row for you and does not record it.
 - **Quick links:** a quick link is a name, an address and an optional keyword. Type `!`, the keyword and what you look for, such as `!w lighthouse`, and the first row searches that site, so Enter opens it in your browser. Type `!` alone, or the start of a keyword, to list the links. You also find a link by its name, like an app. Kompas starts with Wikipedia (`w`), GitHub (`gh`) and OpenStreetMap (`osm`), and you add, change and remove links in the settings. Kompas does not record a search through a link.
 - **Snippets:** a snippet is a saved piece of text with a name, which you write in the settings. Type part of the name, or `;` to list them all, and Enter pastes the text into the window you were in; Copy is the other action. The settings keep snippets as plain text, so don't save passwords in one.
+- **Clipboard history:** off by default. When you turn it on in the settings, Kompas keeps the last 50 texts and PNG images you copy, in memory only, until you log out. It skips what an app marks as secret, what you copy while an app you list has the focus, and the snippets it puts on the clipboard itself. Pause Clipboard History stops recording until you resume it, and Clear Clipboard History empties the history. A screen lock keeps the history; turning the history or Kompas off clears it. An app that does not mark a password as secret gives Kompas no way to tell, so the history keeps it.
 - **Aliases:** an alias is your own short name for one app, command, quick link or snippet. To set one, open the result's actions and choose Set Alias…, which opens the settings window. When what you type is the alias, that result is the first row, with the alias as its badge unless the row already has one. Capitals and accents don't matter.
 - **Hotkeys:** a hotkey is your own keyboard shortcut for one app, command, quick link or snippet. To set one, choose Set Hotkey… in the result's actions, press the keys in the settings window and choose Set. Pressing them runs the result's default action without opening Kompas, also in the overview. A snippet's hotkey pastes once you let go of Ctrl, Shift, Alt and Super; after a second the text stays on the clipboard instead. You can have ten hotkeys.
 - **Pick history:** a result you picked moves up the next time you type the same letters, within its own group. The more often and the more recently you picked it, the higher it ranks, and an old pick loses half its weight every two weeks. Kompas keeps the picks in `~/.local/share/kompas/history.json`: the letters you typed, the result's id, a count and the time of the last pick.
 - **Empty state:** before you type, the popup shows the last 5 results you opened from Kompas (apps, commands and windows that are still open). You can switch it to show nothing or the apps pinned in the dash in the settings.
 - **Result rows:** a small icon at the start of each row tells a window from an app, and a second line shows the window's app or the app's description.
-- **Settings window:** set the shortcut, what shows before you type, the number of results, the popup size, the web search address, your quick links, snippets, aliases and hotkeys, and see when another shortcut uses the same keys.
+- **Settings window:** set the shortcut, what shows before you type, the number of results, the popup size, the web search address, your quick links, snippets, clipboard history, aliases and hotkeys, and see when another shortcut uses the same keys.
 
 ## Build from source
 
@@ -119,6 +120,7 @@ Open Kompas's settings in the Extensions app (the gear next to Kompas), or run
 - **Maximum results:** how many apps and windows a search lists, 1 to 20 (default 8). Search provider groups come on top of these.
 - **Web search address:** where the web search row looks, an `http` or `https` address with `%s` for what you type (default `https://duckduckgo.com/?q=%s`).
 - **Quick links:** add, change or remove a link. A keyword is one word that no other link has. An address may hold `%s` once, for the text you type after `!` and the keyword, and must then be an `http` or `https` address.
+- **Clipboard history:** turn it on or off, and list the apps whose copies it skips. You pick an app from the installed ones, and you can undo a removal. Skipping an app is a best guess, because the clipboard does not say which app a copy comes from.
 - **Aliases and hotkeys:** change or remove an alias or a hotkey, with Undo after a removal. You set a new one from the result's actions in Kompas. An alias is 1 to 32 characters, starts with a letter, has no space at either end and belongs to one result only. A hotkey can't use the keys that open Kompas or the keys of another hotkey, and the dialog names other shortcuts that use them.
 
 Each change applies the next time you open the popup. Kompas also writes a
@@ -134,8 +136,9 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/kompas@sophiedkk.git
 
 The keys are `kompas-toggle`, `empty-state` (`recent`, `nothing` or
 `favourites`), `max-results`, `popup-width`, `list-rows`,
-`web-search-url`, `quick-links`, `snippets`, `aliases`, `hotkeys` and
-`kompas-hotkey-1` to `kompas-hotkey-10`.
+`web-search-url`, `quick-links`, `snippets`, `clipboard-history`,
+`clipboard-skip-apps`, `aliases`, `hotkeys` and `kompas-hotkey-1` to
+`kompas-hotkey-10`.
 
 ## Use of AI
 

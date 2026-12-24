@@ -7,7 +7,7 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import { setClipboard } from './clipboard.js';
+import { type ClipboardContent, setClipboard, type WriteOptions } from './clipboard.js';
 import { describeThrown } from './lib/contain.js';
 import { error, warn } from './lib/log.js';
 import {
@@ -153,9 +153,9 @@ export class PasteBack {
         session?.device?.run_dispose();
     }
 
-    /** Puts `text` on the clipboard and sends the paste keys once the window has the focus. */
-    paste(session: PasteSession | null, text: string): void {
-        setClipboard(text);
+    /** Puts `content` on the clipboard and sends the paste keys once the window has the focus. */
+    paste(session: PasteSession | null, content: ClipboardContent, options?: WriteOptions): void {
+        setClipboard(content, options);
         const target = this.#target(session);
         if (target !== null) this.#send(target, null);
     }
@@ -164,8 +164,12 @@ export class PasteBack {
      * A paste from a hotkey (docs/architecture.md section 10.10): as `paste`, once no modifier
      * is down and the overview is closed.
      */
-    pasteWhenReleased(session: PasteSession | null, text: string): void {
-        setClipboard(text);
+    pasteWhenReleased(
+        session: PasteSession | null,
+        content: ClipboardContent,
+        options?: WriteOptions,
+    ): void {
+        setClipboard(content, options);
         const target = this.#target(session);
         if (target === null) return;
         this.cancelHeld();

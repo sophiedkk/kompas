@@ -30,10 +30,19 @@ export type SwitchAction = 'turn-on' | 'turn-off';
 export type PowerAction = 'run-power';
 
 /**
+ * The action of Clear Clipboard History (docs/architecture.md section 10.12), which its own name
+ * keeps out of the history.
+ */
+export type ClearClipsAction = 'clear-clips';
+
+/** The actions a command without a state can offer in place of `open`. */
+export type OwnAction = PowerAction | ClearClipsAction;
+
+/**
  * The actions of a command result; a command without a state only offers `open` or an action of
  * its own, and one that a hardware switch blocks only `show-block`, which says which switch.
  */
-export type CommandAction = 'open' | 'show-block' | PowerAction | SwitchAction | EngineAction;
+export type CommandAction = 'open' | 'show-block' | OwnAction | SwitchAction | EngineAction;
 
 /** The one action of the web search row, which its own name keeps out of the history. */
 export type WebAction = 'search-web';
@@ -95,7 +104,7 @@ interface CommandFacts {
     readonly kind: 'command';
     readonly state: CommandState;
     /** The action of a command without a state, when it is not `open`. */
-    readonly ownAction?: PowerAction | undefined;
+    readonly ownAction?: OwnAction | undefined;
 }
 
 interface AnswerFacts {
@@ -208,9 +217,10 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
 /**
  * True when running `action` counts as a pick for the history (docs/architecture.md section
  * 8.2). Quit and Close end the thing you picked, and a blocked command does nothing, so none
- * of them raises it, and nor do Set Alias and Set Hotkey, which run nothing. A web search, a search through
- * a quick link and an answer are never recorded, and nor is a power command, which the recent
- * list would then run on Enter (section 10.8).
+ * of them raises it, and nor do Set Alias and Set Hotkey, which run nothing. A web search, a
+ * search through a quick link and an answer are never recorded, and nor are a power command and
+ * Clear Clipboard History, which the recent list would then run on Enter (sections 10.8 and
+ * 10.12).
  */
 // eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
@@ -224,6 +234,7 @@ export function recordsPick(action: ActionId): boolean {
         case 'copy-answer':
         case 'open-calculator':
         case 'run-power':
+        case 'clear-clips':
         case 'toggle-preview':
         case 'set-alias':
         case 'set-hotkey':

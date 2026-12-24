@@ -1,4 +1,4 @@
-import { actionsFor, type CommandAction, type CommandState, type PowerAction } from './actions.js';
+import { actionsFor, type CommandAction, type CommandState, type OwnAction } from './actions.js';
 import { fold, type RankedApp, rankApps, type Tier } from './match.js';
 
 /** What the ranking needs to know about a command (docs/architecture.md section 10.1). */
@@ -87,6 +87,6 @@ export function badgeOf(state: CommandState): 'on' | 'off' | 'blocked' | null {
  * The action the second line names and Enter runs, or null when the command offers none
  * (docs/architecture.md section 10.1).
  */
-export function secondLineOf(state: CommandState, ownAction?: PowerAction): CommandAction | null {
+export function secondLineOf(state: CommandState, ownAction?: OwnAction): CommandAction | null {
     return actionsFor({ kind: 'command', state, ownAction })[0] ?? null;
 }

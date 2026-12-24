@@ -1,6 +1,6 @@
 import type Gio from 'gi://Gio';
 
-import type { CommandAction, CommandState, PowerAction } from '../lib/actions.js';
+import type { CommandAction, CommandState, OwnAction } from '../lib/actions.js';
 import type { BlockTexts, SwitchTexts } from '../lib/switch-report.js';
 
 export type { BlockTexts };
@@ -25,8 +25,8 @@ export interface CommandModule {
      * or null for no OSD (section 10.1). The OSD waits until `state()` follows.
      */
     readonly texts: SwitchTexts | null;
-    /** The action of a command without a state, when it is not `open` (section 10.8). */
-    readonly ownAction?: PowerAction;
+    /** The action of a command without a state, when it is not `open` (sections 10.8 and 10.12). */
+    readonly ownAction?: OwnAction;
     /** The second line of a command with an action of its own. */
     note?(): string;
     /** The texts of the `blocked` state, for a command that a hardware switch can block. */

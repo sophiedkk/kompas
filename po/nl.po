@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 16:34+0100\n"
+"POT-Creation-Date: 2026-12-24 17:31+0100\n"
 "PO-Revision-Date: 2026-12-24 17:00+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
@@ -105,6 +105,46 @@ msgstr "Cafeïne aanzetten is niet gelukt"
 #: src/commands/caffeine.ts
 msgid "Could not turn off Caffeine"
 msgstr "Cafeïne uitzetten is niet gelukt"
+
+#: src/commands/clipboard.ts
+msgid "Clear Clipboard History"
+msgstr "Klembordgeschiedenis wissen"
+
+#: src/commands/clipboard.ts
+msgid "clipboard;erase;delete;"
+msgstr "klembord;wissen;verwijderen;"
+
+#: src/commands/clipboard.ts
+msgid "Removes every item"
+msgstr "Verwijdert alle items"
+
+#: src/commands/clipboard.ts
+msgid "Clipboard history cleared"
+msgstr "Klembordgeschiedenis gewist"
+
+#: src/commands/clipboard.ts
+msgid "Pause Clipboard History"
+msgstr "Klembordgeschiedenis pauzeren"
+
+#: src/commands/clipboard.ts
+msgid "clipboard;resume;record;"
+msgstr "klembord;hervatten;bijhouden;"
+
+#: src/commands/clipboard.ts
+msgid "Clipboard history paused"
+msgstr "Klembordgeschiedenis gepauzeerd"
+
+#: src/commands/clipboard.ts
+msgid "Clipboard history resumed"
+msgstr "Klembordgeschiedenis hervat"
+
+#: src/commands/clipboard.ts
+msgid "Could not pause Clipboard History"
+msgstr "Kon de klembordgeschiedenis niet pauzeren"
+
+#: src/commands/clipboard.ts
+msgid "Could not resume Clipboard History"
+msgstr "Kon de klembordgeschiedenis niet hervatten"
 
 #: src/commands/dark-style.ts
 msgid "Dark Style"
@@ -302,6 +342,51 @@ msgstr "Sneltoets instellen"
 msgid "These keys are already the hotkey of %s."
 msgstr "Deze toetsen zijn al de sneltoets van %s."
 
+#: src/prefs-clipboard.ts
+msgid "Search apps"
+msgstr "Apps zoeken"
+
+#: src/prefs-clipboard.ts
+msgid "No apps found"
+msgstr "Geen apps gevonden"
+
+#: src/prefs-clipboard.ts
+msgid "Add App to Skip"
+msgstr "App om over te slaan toevoegen"
+
+#: src/prefs-clipboard.ts
+msgid "Not installed"
+msgstr "Niet geïnstalleerd"
+
+#: src/prefs-clipboard.ts
+msgid "App removed"
+msgstr "App verwijderd"
+
+#: src/prefs-clipboard.ts
+msgid "Keep a clipboard history"
+msgstr "Klembordgeschiedenis bijhouden"
+
+#: src/prefs-clipboard.ts
+msgid ""
+"An app that does not mark a password as secret gives Kompas no way to tell, "
+"so the history keeps it."
+msgstr "Als een app een wachtwoord niet als geheim markeert, kan Kompas dat niet zien en komt het in de geschiedenis."
+
+#: src/prefs-clipboard.ts
+msgid ""
+"The last 50 texts and images you copy, kept in memory until you log out."
+msgstr "De laatste 50 teksten en afbeeldingen die je kopieert, in het geheugen bewaard tot je uitlogt."
+
+#: src/prefs-clipboard.ts
+msgid ""
+"Kompas skips what you copy while an app below has the focus. This is a best "
+"guess, because the clipboard does not say which app a copy comes from."
+msgstr "Kompas slaat over wat je kopieert terwijl een van de apps hieronder de focus heeft. Dit is een schatting, want het klembord zegt niet uit welke app iets komt."
+
+#: src/prefs-clipboard.ts
+msgid "Clipboard history"
+msgstr "Klembordgeschiedenis"
+
 #: src/prefs-hotkeys.ts
 msgid "None"
 msgstr "Geen"
@@ -366,6 +451,10 @@ msgstr "Sneltoets: %s"
 #: src/prefs-list.ts
 msgid "Cancel"
 msgstr "Annuleren"
+
+#: src/prefs-list.ts
+msgid "Remove"
+msgstr "Verwijderen"
 
 #: src/prefs-list.ts src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Add"

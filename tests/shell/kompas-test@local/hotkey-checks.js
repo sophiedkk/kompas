@@ -77,7 +77,7 @@ const slotKey = (number) => `kompas-hotkey-${number}`;
 
 // A key of the hotkeys: its keyval, its xkb keycode (linux/input-event-codes.h plus 8) and the
 // accelerator it makes with Ctrl and Super.
-const J = { keyval: Clutter.KEY_j, keycode: 36 + 8, keys: '<Control><Super>j' };
+export const J = { keyval: Clutter.KEY_j, keycode: 36 + 8, keys: '<Control><Super>j' };
 const K = { keyval: Clutter.KEY_k, keycode: 37 + 8, keys: '<Control><Super>k' };
 const CTRL_SUPER = Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.MOD4_MASK;
 
@@ -105,7 +105,7 @@ function clearSlots() {
 }
 
 // Binds each [slot number, id, name, key] while `body` runs, then empties every slot.
-async function withHotkeys(hotkeys, body) {
+export async function withHotkeys(hotkeys, body) {
     try {
         setHotkeys(hotkeys.map(([number, id, name]) => [slotKey(number), id, name]));
         for (const [number, , , key] of hotkeys) settings().set_strv(slotKey(number), [key.keys]);
@@ -131,7 +131,7 @@ function ctrlTap(keyboard, keyval) {
     sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
 }
 
-function pressHotkey(keyboard, key) {
+export function pressHotkey(keyboard, key) {
     holdSuper(keyboard);
     ctrlTap(keyboard, key.keyval);
     releaseSuper(keyboard);

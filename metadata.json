@@ -1,7 +1,7 @@
 {
   "uuid": "kompas@sophiedkk.github.io",
   "name": "Kompas",
-  "description": "A keyboard launcher for apps, open windows and search provider results. Kompas copies and pastes the results you choose through the clipboard.",
+  "description": "A keyboard launcher for apps, open windows and search provider results. Kompas copies and pastes the results you choose through the clipboard. If you turn on the clipboard history, which is off by default, Kompas also reads what you copy and keeps the last texts and images in memory.",
   "shell-version": ["51"],
   "url": "https://github.com/sophiedkk/kompas",
   "settings-schema": "org.gnome.shell.extensions.kompas",

@@ -14,12 +14,13 @@ import type {
 import type { TextRange } from './lib/match.js';
 import type { Placed } from './lib/merge.js';
 import { type ProviderProgress, SETTLED } from './lib/search-status.js';
+import type { ClipboardContent, WriteOptions } from './clipboard.js';
 import type { ResultGroup } from './lib/selection.js';
 
 /** What an action may ask of the popup while it runs. */
 export interface ActionContext {
-    /** Pastes `text` into the window that had the focus before the popup opened (section 7.2). */
-    pasteBack(text: string): void;
+    /** Pastes `content` into the window that had the focus before the popup opened (section 7.2). */
+    pasteBack(content: ClipboardContent, options?: WriteOptions): void;
 }
 
 /** What a result stands for; only a window row carries a kind icon (section 5.2). */

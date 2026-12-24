@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 16:34+0100\n"
+"POT-Creation-Date: 2026-12-24 17:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -107,6 +107,46 @@ msgstr ""
 
 #: src/commands/caffeine.ts
 msgid "Could not turn off Caffeine"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Clear Clipboard History"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "clipboard;erase;delete;"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Removes every item"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Clipboard history cleared"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Pause Clipboard History"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "clipboard;resume;record;"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Clipboard history paused"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Clipboard history resumed"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Could not pause Clipboard History"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Could not resume Clipboard History"
 msgstr ""
 
 #: src/commands/dark-style.ts
@@ -301,6 +341,51 @@ msgstr ""
 msgid "These keys are already the hotkey of %s."
 msgstr ""
 
+#: src/prefs-clipboard.ts
+msgid "Search apps"
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid "No apps found"
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid "Add App to Skip"
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid "Not installed"
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid "App removed"
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid "Keep a clipboard history"
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid ""
+"An app that does not mark a password as secret gives Kompas no way to tell, "
+"so the history keeps it."
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid ""
+"The last 50 texts and images you copy, kept in memory until you log out."
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid ""
+"Kompas skips what you copy while an app below has the focus. This is a best "
+"guess, because the clipboard does not say which app a copy comes from."
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid "Clipboard history"
+msgstr ""
+
 #: src/prefs-hotkeys.ts
 msgid "None"
 msgstr ""
@@ -364,6 +449,10 @@ msgstr ""
 
 #: src/prefs-list.ts
 msgid "Cancel"
+msgstr ""
+
+#: src/prefs-list.ts
+msgid "Remove"
 msgstr ""
 
 #: src/prefs-list.ts src/prefs-quick-links.ts src/prefs-snippets.ts

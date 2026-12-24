@@ -25,6 +25,7 @@ import { findClashLabels } from './lib/shortcut-check.js';
 import { aliasDialog } from './prefs-aliases.js';
 import { prefsBindingSets } from './prefs-bindings.js';
 import { captureShortcut } from './prefs-capture.js';
+import { clipboardGroup } from './prefs-clipboard.js';
 import { hotkeyDialog } from './prefs-hotkeys.js';
 import { namedResultsGroup } from './prefs-named-results.js';
 import { quickLinksGroup } from './prefs-quick-links.js';
@@ -165,6 +166,7 @@ export default class KompasPreferences extends ExtensionPreferences {
         page.add(webSearchGroup(settings, handlers));
         page.add(quickLinksGroup(window, settings, handlers));
         page.add(snippetsGroup(window, settings, handlers));
+        page.add(clipboardGroup(window, settings, handlers));
         const hotkeys = { window, settings, sets, cancellable };
         page.add(namedResultsGroup(hotkeys, handlers));
 

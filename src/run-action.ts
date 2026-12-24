@@ -26,10 +26,10 @@ export function runAction(item: ResultItem, action: ActionId, activation: Activa
         `activating ${loggableId(item.id)}`,
         () => {
             item.activate(action, {
-                pasteBack(text: string): void {
+                pasteBack(content, options): void {
                     const taken = unused;
                     unused = null;
-                    paster.paste(taken, text);
+                    paster.paste(taken, content, options);
                 },
             });
         },
