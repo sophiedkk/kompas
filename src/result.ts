@@ -46,6 +46,8 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     readonly highlights: readonly TextRange[];
     /** The second line of the row, or null for a one-line row. */
     readonly description: string | null;
+    /** A second line shortened in its middle, so its end stays (section 6.5). */
+    readonly shortensInMiddle?: boolean;
     /** The state shown at the end of the row, or null for a row without one (section 10.1). */
     readonly badge: RowBadge | null;
     readonly gicon: Gio.Icon | null;

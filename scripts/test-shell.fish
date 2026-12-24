@@ -69,6 +69,12 @@ function install_into_tree --argument-names tree
     # data directory wins and the host's Nautilus never starts (docs/architecture.md section 6.3).
     write_desktop $tree/data/applications/$files_id 'Kompas Files' Exec=true
     write_provider $providers/kompas-files-provider.ini $files_id $files_object_path
+    # The fake file index (docs/architecture.md section 6.5) and an invented copy of
+    # LocalSearch's settings schema, which shadows the host's.
+    cp $root/tests/shell/kompas-fake-index.js $tree/data/; or return 1
+    mkdir -p $tree/data/glib-2.0/schemas; or return 1
+    cp $root/tests/shell/org.freedesktop.Tracker3.Miner.Files.gschema.xml $tree/data/glib-2.0/schemas/; or return 1
+    glib-compile-schemas --strict $tree/data/glib-2.0/schemas; or return 1
     # The answer row takes the provider with Calculator's bus name. An invented desktop file and
     # provider file shadow Calculator's, on the host's object path, so the host's Calculator never
     # starts; the test extension owns the bus name (docs/architecture.md section 10.6).
@@ -315,6 +321,12 @@ end
 
 mkdir -p $tree/home $tree/config $tree/data/gnome-shell/extensions $tree/cache $tree/runtime $tree/system
 chmod 700 $tree/runtime
+# The bus reads service files from XDG_DATA_HOME first, so these keep it from starting the
+# host's LocalSearch (docs/architecture.md section 6.5).
+mkdir -p $tree/data/dbus-1/services
+for name in org.freedesktop.LocalSearch3 org.freedesktop.Tracker3.Miner.Files
+    printf '%s\n' '[D-BUS Service]' Name=$name Exec=/bin/false >$tree/data/dbus-1/services/$name.service
+end
 touch $log
 
 env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
