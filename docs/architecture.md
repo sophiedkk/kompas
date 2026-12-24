@@ -363,9 +363,9 @@ Ground: no specification governs this interface: our own design.
 
 ### 6.5 File index
 
-Kompas finds files by name in GNOME's file index, LocalSearch, and asks the Files app only when the index can't answer (owner decision 2026-12-24, issue #259). The Files app also searches folders on disk, so its answer can take seconds.
+Kompas finds files by name in GNOME's file index, LocalSearch, and asks the Files app only when the index can't answer (owner decision 2026-12-24, issue #259). The Files app can take seconds.
 
-**Place.** The index is not a source of its own. `ProviderSource` asks it in place of `org.gnome.Nautilus.desktop`, so the group keeps the provider's heading, its place in the provider order, its on and off setting (section 6.3), its actions (section 7.1) and its result ids, which are URIs in both cases. With the Files provider off or not installed, Kompas does not ask the index. Open still calls the provider's `ActivateResult`, which takes any URI and has its own fallback. The 150 ms delay and the 5 rows are those of section 6.3.
+**Place.** The index is not a source of its own. `ProviderSource` asks it in place of `org.gnome.Nautilus.desktop`, so the group keeps the provider's heading, its place in the provider order, its on and off setting (section 6.3), its actions (section 7.1) and its result ids, which are URIs in both cases. With the Files provider off or not installed, Kompas does not ask the index. Open still calls the provider's `ActivateResult`, which takes any URI and has its own fallback. The delay and the 5 rows are those of section 6.3.
 
 **Connection.** `src/sources/file-index.ts` uses the `Tsparql` 3.0 library. A static import of a library that is not installed would stop the whole extension from loading, so the module is loaded with `import()` inside a `try`. `SparqlConnection.bus_new_async` connects to `org.freedesktop.LocalSearch3` on the first file search and starts the service when needed. Searches share one pending connection, which a new query does not cancel. Kompas keeps the connection until `disable()`, which cancels a pending one and closes an open one. The code checks for `disable()` after the `import()` and after the connection. A failed connection is dropped, so a later opening tries again.
 
@@ -377,7 +377,7 @@ Kompas finds files by name in GNOME's file index, LocalSearch, and asks the File
 - Every typed word must occur in the name. Both sides pass through `tracker:case-fold` and `tracker:unaccent`, so case and accents don't count.
 - Names that start with the first word come first, then the most recently changed. The query returns at most 5 rows.
 
-The words are bound as parameters and never become part of the query text. `CONTAINS` compiles to SQLite's `GLOB`, so a typed `*` would match every file. Kompas brings each word to NFKD, because `tracker:unaccent` turns a full-width `＊` into `*`, and then wraps each `*`, `?` and `[` in brackets. `STRSTARTS` is a range comparison, so the order binds the first word a second time, without brackets. The first 8 words count; the rest are ignored.
+The words are bound as parameters and never become part of the query text. `CONTAINS` compiles to SQLite's `GLOB`, so a typed `*` would match every file. Kompas brings each word to NFKD, because `tracker:unaccent` turns a full-width `＊` into `*`, and then wraps each `*`, `?` and `[` in brackets. `STRSTARTS` is a range comparison, so the order binds the first word a second time, without brackets. The first 8 words count; the rest are ignored, and so is a word of combining marks only, which would match every name.
 
 **Rows.** Line 1 is the file name, line 2 the folder and when the file last changed, such as "~/Documents/Finance · Yesterday", shortened in the middle so the date stays. The home folder is written as `~`, and the date comes from the shell's own `formatTimeSpan` (`js/misc/dateUtils.js`), which is translated. A missing time, which the index stores as 1970-01-01, shows no date. The icon is that of the content type `Gio.content_type_guess` finds from the name, which reads no file, or the folder icon.
 
@@ -390,11 +390,11 @@ A file name can hold any byte but `/` and NUL. Shown names and folders have a sp
 - connecting, running the query or reading a row fails;
 - there is no complete answer 2 seconds after the search started, connecting included. The library sets no limit on a query, so Kompas has its own timer. The timer marks the search as timed out before it cancels it, which tells it apart from a search that a new query cancelled.
 
-After such a failure the Files provider answers until the popup closes, and the next opening tries the index again. A search that a new query or closing cancelled is not a failure, and a failure that arrives after the popup closed changes nothing. The provider stays pending until the index or the fallback has answered, so "No results" (section 8.1) does not flash. The log line has the GLib error domain and code, never a name, a path or typed text.
+After such a failure the Files provider answers until the popup closes, and the next opening tries the index again. A search that a new query or closing cancelled is not a failure, and a failure that arrives after the popup closed changes nothing. The provider stays pending until the index or the fallback has answered, so "No results" (section 8.1) does not flash. The log line has the GLib error domain and code, or the kind of any other error, never a name, a path or typed text. Missing or empty settings log nothing.
 
 **Known limits.** The index leaves out hidden files, folders with a `.git` or `.nomedia` in them and what the user excluded in Settings, and so does Kompas. While the index is still being built it returns what it has. When the service stops in the middle of an answer, the library reports a normal end, so that one list can be short. Files on removable drives, and the bookmarks and mounted drives that the Files provider also lists, don't appear.
 
-**Tests.** The shell harness serves an invented index: an in-memory `Tsparql.SparqlConnection` behind a `Tsparql.EndpointDBus` on the harness's own session bus, with the index's bus name and an invented copy of its settings schema.
+**Tests.** The shell harness serves an invented index: an in-memory `Tsparql.SparqlConnection` behind a `Tsparql.EndpointDBus` on the harness's own session bus, with an invented copy of its settings schema.
 
 Ground: `libtinysparql/bus/tracker-bus.c`, `bus/tracker-bus-cursor.c`, `LITERAL_CONTAINS` in `core/tracker-sparql.c` and `common/tracker-parser-libicu.c` (tinysparql 3.12.0); `src/indexer/tracker-indexer-methods.c`, `src/indexer/tracker-indexing-tree.c` and the `org.freedesktop.Tracker3.Miner.Files` schema (localsearch 3.12.0). The layout of the index has no stability promise. No specification governs the name matching, the order, the limits or the fallback: our own design.
 

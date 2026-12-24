@@ -18,6 +18,8 @@ import { providerResultId } from '../lib/result-id.js';
 import type { ProviderOutcome } from '../lib/search-status.js';
 import type { ActionContext, Answer, ResultItem, Source } from '../result.js';
 import { asksCalculator, CALCULATOR_BUS_NAME } from './calculator.js';
+import { FileIndex } from './file-index.js';
+import { fileMeta, localPath } from './file-rows.js';
 import {
     activateResult,
     callProvider,
@@ -36,6 +38,8 @@ const GROUP_ROWS = 5;
 // NOTE: docs/architecture.md section 6.3: js/ui/search.js (tag 51.2) waits 150 ms before
 // it calls providers; Kompas restarts the wait on each keystroke. Our own design.
 const DELAY_MS = 150;
+// NOTE: docs/architecture.md section 6.5: the file index answers in place of this provider.
+const FILES_DESKTOP_ID = 'org.gnome.Nautilus.desktop';
 
 interface ResultSet {
     readonly terms: readonly string[];
@@ -57,12 +61,6 @@ function showItems(uri: string, cancellable: Gio.Cancellable): Promise<GLib.Vari
     });
 }
 
-// NOTE: docs/architecture.md section 7.1: a Files result offers Copy Path only when its URI
-// has a local path; get_path() returns null for trash:/// and most remote URIs.
-function localPath(uri: string): string | null {
-    return Gio.File.new_for_uri(uri).get_path();
-}
-
 function chooseActions(
     provider: Provider,
     meta: ResultMeta,
@@ -73,7 +71,9 @@ function chooseActions(
         kind: 'provider',
         desktopId: provider.desktopId,
         scheme,
-        hasPath: scheme !== null && localPath(meta.id) !== null,
+        // NOTE: docs/architecture.md section 7.1: Copy Path needs a local path; get_path()
+        // returns null for trash:/// and most remote URIs.
+        hasPath: scheme !== null && localPath(Gio.File.new_for_uri(meta.id)) !== null,
         hasClipboardText: clipboardText !== null,
     });
 }
@@ -95,6 +95,9 @@ export class ProviderSource implements Source {
     #outcomes = new Map<Provider, ProviderOutcome>();
     #answers = new Map<Provider, ResultSet>();
     #changed: (() => void) | null = null;
+    readonly #index = new FileIndex();
+    // The index failed in this opening, so the Files provider answers until the popup closes.
+    #indexFailed = false;
 
     open(changed: () => void): void {
         this.#changed = changed;
@@ -156,11 +159,13 @@ export class ProviderSource implements Source {
         this.#outcomes.clear();
         this.#answers.clear();
         this.#providers = null;
+        this.#indexFailed = false;
     }
 
     destroy(): void {
         this.close();
         this.#lifetime.cancel();
+        this.#index.destroy();
     }
 
     #cancel(): void {
@@ -182,7 +187,10 @@ export class ProviderSource implements Source {
         );
         for (const provider of asked) this.#outcomes.set(provider, 'pending');
         for (const provider of asked)
-            this.#ask(provider, this.#terms, cancellable)
+            (provider.desktopId === FILES_DESKTOP_ID
+                ? this.#askFiles(provider, this.#terms, cancellable)
+                : this.#ask(provider, this.#terms, cancellable)
+            )
                 .then((outcome) => {
                     this.#settle(provider, outcome, cancellable);
                 })
@@ -196,6 +204,29 @@ export class ProviderSource implements Source {
         if (cancellable.is_cancelled()) return;
         this.#outcomes.set(provider, outcome);
         this.#changed?.();
+    }
+
+    // NOTE: docs/architecture.md section 6.5: the index answers for the Files provider, which
+    // is asked for the same words when the index can't.
+    async #askFiles(
+        provider: Provider,
+        terms: readonly string[],
+        cancellable: Gio.Cancellable,
+    ): Promise<ProviderOutcome> {
+        if (!this.#indexFailed) {
+            const hits = await this.#index.search(terms, GROUP_ROWS, cancellable);
+            if (cancellable.is_cancelled()) return 'failed';
+            if (hits !== null) {
+                const items = hits.map((hit) => this.#toItem(provider, fileMeta(hit), terms));
+                this.#groups.set(
+                    provider,
+                    items.map((item) => ({ ...item, shortensInMiddle: true })),
+                );
+                return 'answered';
+            }
+            this.#indexFailed = true;
+        }
+        return this.#ask(provider, terms, cancellable);
     }
 
     // NOTE: _doProviderSearch in js/ui/search.js (tag 51.2) ends a provider's search in a
@@ -314,7 +345,7 @@ export class ProviderSource implements Source {
                     // The popup runs this one and never calls activate (section 5.9).
                     return;
                 case 'copy-path': {
-                    const path = localPath(meta.id);
+                    const path = localPath(Gio.File.new_for_uri(meta.id));
                     if (path !== null) setClipboard(path);
                     return;
                 }

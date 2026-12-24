@@ -17,6 +17,7 @@ import { bluetoothChecks } from './bluetooth-checks.js';
 import { caffeineChecks } from './caffeine-checks.js';
 import { commandChecks } from './command-checks.js';
 import { entryChecks } from './entry-checks.js';
+import { fileIndexChecks } from './file-index-checks.js';
 import { startFakeCalculator } from './fake-calculator.js';
 import { startScreenSaver } from './fake-power.js';
 import { startTestProviders } from './fake-providers.js';
@@ -44,6 +45,7 @@ const CHECKS = [
     ...entryChecks,
     ...windowChecks,
     ...providerChecks,
+    ...fileIndexChecks,
     ...answerChecks,
     ...selectionChecks,
     ...highlightChecks,

@@ -256,6 +256,9 @@ function rowContent(item: ResultItem): RowContent {
     text.add_child(name);
     const description = descriptionLabel(item.description);
     if (description !== null) text.add_child(description);
+    // NOTE: docs/architecture.md section 6.5: a file's folder loses its middle, so the date stays.
+    if (description !== null && item.shortensInMiddle === true)
+        description.clutter_text.ellipsize = Pango.EllipsizeMode.MIDDLE;
     content.add_child(text);
     const badge = badgeLabel(item.badge);
     if (badge !== null) content.add_child(badge);
