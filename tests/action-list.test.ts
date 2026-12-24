@@ -83,3 +83,9 @@ describe('droppedSecondaryClick', () => {
         expect(droppedSecondaryClick('results', -1)).toBe('the result is no longer listed');
     });
 });
+
+describe('onListKey with F9', () => {
+    it.each(['results', 'actions'] as const)('opens or closes the preview in the %s', (mode) => {
+        expect(onListKey(mode, 'preview', -1, 0)).toEqual({ kind: 'toggle-preview' });
+    });
+});

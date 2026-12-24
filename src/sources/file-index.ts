@@ -2,6 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import type Tsparql from 'gi://Tsparql?version=3.0';
 
+import { errorCode } from '../error-code.js';
 import { parameters, searchWords, statementText } from '../lib/file-search.js';
 import { warn } from '../lib/log.js';
 
@@ -18,13 +19,6 @@ export interface FileHit {
     readonly name: string;
     readonly modified: GLib.DateTime | null;
     readonly folder: boolean;
-}
-
-// The GLib domain and code, or the error's class name; never a message, which can hold words.
-function errorCode(error: unknown): string {
-    if (error instanceof GLib.Error)
-        return `${GLib.quark_to_string(error.domain)} ${String(error.code)}`;
-    return error instanceof Error ? error.name : 'unknown error';
 }
 
 class IndexTimedOut extends Error {

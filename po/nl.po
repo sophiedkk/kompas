@@ -210,6 +210,10 @@ msgstr "Wi-Fi is uitgezet met een hardwareschakelaar"
 msgid "Copied to clipboard"
 msgstr "Gekopieerd naar klembord"
 
+#: src/preview-pane.ts
+msgid "File not available"
+msgstr "Bestand niet beschikbaar"
+
 #: src/popup.ts
 msgid "No results"
 msgstr "Geen resultaten"
@@ -355,6 +359,14 @@ msgstr "Inschakelen"
 #: src/rows.ts
 msgid "Turn Off"
 msgstr "Uitschakelen"
+
+#: src/rows.ts
+msgid "Hide Preview"
+msgstr "Voorbeeld verbergen"
+
+#: src/rows.ts
+msgid "Show Preview"
+msgstr "Voorbeeld tonen"
 
 #: src/sources/calculator.ts
 msgctxt "percentage of a number"

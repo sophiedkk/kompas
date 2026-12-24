@@ -217,7 +217,7 @@ async function indexNonUtf8() {
             assert(name === 'kompasindex%FF.txt', `line 1 is ${name}`);
             await withKeyboard(async (keyboard) => {
                 const labels = await actionsOf(target, keyboard, id(BYTES_URI));
-                assert(labels.join(', ') === 'Open, Show in Files', `actions: ${labels.join(', ')}`);
+                assert(labels.join(', ') === 'Open, Show in Files, Show Preview', `actions: ${labels.join(', ')}`);
             });
         }),
     );
@@ -231,7 +231,7 @@ async function indexActions() {
         await searchIndex('resume kompasindex', NOTES_URI, async (target) => {
             await withKeyboard(async (keyboard) => {
                 const labels = await actionsOf(target, keyboard, id(NOTES_URI));
-                assert(labels.join(', ') === 'Open, Show in Files, Copy Path', `actions: ${labels.join(', ')}`);
+                assert(labels.join(', ') === 'Open, Show in Files, Copy Path, Show Preview', `actions: ${labels.join(', ')}`);
                 tapKey(keyboard, Clutter.KEY_Down);
                 tapKey(keyboard, Clutter.KEY_Down);
                 await waitFor('Copy Path to be selected', () =>

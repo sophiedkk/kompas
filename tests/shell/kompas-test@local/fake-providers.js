@@ -122,6 +122,28 @@ export const FILES_URI = GLib.filename_to_uri(FILES_PATH, null);
 export const FILES_TRASH_URI = 'trash:///kompas-invented.txt';
 export const FILES_FAIL_URI = GLib.filename_to_uri(GLib.build_filenamev([GLib.get_home_dir(), 'kompas-files', 'kompas-fail.txt']), null);
 
+// The preview pane (section 5.9): files that preview-checks.js writes, one kind per id. A group
+// shows 5 rows (section 6.3), so the folder and the remote file have a term of their own.
+export const PICTURE_TERM = 'kompaspicture';
+export const FOLDER_TERM = 'kompasfolders';
+export const PREVIEW_DIR = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-preview']);
+function previewUri(name) {
+    return GLib.filename_to_uri(GLib.build_filenamev([PREVIEW_DIR, name]), null);
+}
+export const PREVIEW = {
+    thumbed: previewUri('lighthouse.png'),
+    plain: previewUri('shopping.txt'),
+    outdated: previewUri('outdated.png'),
+    broken: previewUri('broken.png'),
+    missing: previewUri('gone.txt'),
+    folder: previewUri('Invented folder'),
+    remote: 'sftp://invented.example/notes.txt',
+};
+const PREVIEW_URIS = new Set(Object.values(PREVIEW));
+export function previewName(uri) {
+    return decodeURIComponent(uri.slice(uri.lastIndexOf('/') + 1));
+}
+
 // Section 6.3: Characters sends its glyph only as icon-data (iiibiiay). The bad one's row
 // stride is shorter than a row, so Kompas keeps the provider's app icon.
 export const GLYPH_TERM = 'kompasglyph';
@@ -162,7 +184,16 @@ export const testProviders = {
         ],
         true,
     ),
-    files: makeProvider([[FILES_TERM, [FILES_URI, FILES_TRASH_URI, FILES_FAIL_URI]]], false),
+    files: makeProvider(
+        [
+            [FILES_TERM, [FILES_URI, FILES_TRASH_URI, FILES_FAIL_URI]],
+            [PICTURE_TERM, [PREVIEW.thumbed, PREVIEW.plain, PREVIEW.outdated, PREVIEW.broken, PREVIEW.missing]],
+            [FOLDER_TERM, [PREVIEW.folder, PREVIEW.remote]],
+        ],
+        false,
+        // The preview files show their own name, as Files does, not the probe's.
+        (id) => (PREVIEW_URIS.has(id) ? { name: new GLib.Variant('s', previewName(id)) } : {}),
+    ),
 };
 
 const FILE_MANAGER_NAME = 'org.freedesktop.FileManager1';

@@ -179,7 +179,7 @@ function describeRow(row: St.Widget, labels: readonly St.Label[]): void {
  * command's action has its name (docs/architecture.md sections 10.1, 10.6 and 10.8).
  */
 // eslint-disable-next-line complexity -- one case per action, each with its own label
-function actionLabel(action: ActionId, item: ResultItem): string {
+function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean): string {
     switch (action) {
         case 'show-block':
             return item.blockLabel ?? '';
@@ -213,6 +213,8 @@ function actionLabel(action: ActionId, item: ResultItem): string {
             return _('Turn On');
         case 'turn-off':
             return _('Turn Off');
+        case 'toggle-preview':
+            return previewShown ? _('Hide Preview') : _('Show Preview');
     }
 }
 
@@ -352,9 +354,13 @@ export function makeActionHeader(item: ResultItem, rtl: boolean): St.Button {
 }
 
 /** An action row; the caller connects its `clicked` signal. */
-export function makeActionRow(action: ActionId, item: ResultItem): St.Button {
+export function makeActionRow(
+    action: ActionId,
+    item: ResultItem,
+    previewShown: boolean,
+): St.Button {
     const label = new St.Label({
-        text: actionLabel(action, item),
+        text: actionLabel(action, item, previewShown),
         name: 'kompas-action-label',
         style_class: 'kompas-action-label',
         x_expand: true,

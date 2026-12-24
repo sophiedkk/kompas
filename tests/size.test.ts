@@ -4,7 +4,7 @@ import { popupSize } from '../src/lib/size.js';
 
 describe('popupSize', () => {
     it('gives the box its width in em', () => {
-        expect(popupSize(55, 8).box).toBe('width: 55em;');
+        expect(popupSize(55, 8).widthEm).toBe(55);
     });
 
     it('fits the default 8 rows in the list', () => {

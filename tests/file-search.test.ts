@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { shownFolder } from '../src/lib/display-name.js';
 import {
-    cleanName,
     detailLine,
     lastSegment,
     parameters,
     searchWords,
     statementText,
-    tildeFolder,
 } from '../src/lib/file-search.js';
 
 describe('searchWords', () => {
@@ -72,27 +71,6 @@ describe('statementText', () => {
     });
 });
 
-describe('cleanName', () => {
-    it('writes a space for each line break and control character', () => {
-        expect(cleanName('a\nb\tc\u2028d\u0085e')).toBe('a b c d e');
-    });
-
-    it('drops the characters that change text direction', () => {
-        expect(cleanName('invoice\u202efdp.exe\u200f\u2066\u061c')).toBe('invoicefdp.exe');
-    });
-});
-
-describe('tildeFolder', () => {
-    it.each([
-        ['/home/kim', '~'],
-        ['/home/kim/Documents', '~/Documents'],
-        ['/home/kimberly', '/home/kimberly'],
-        ['/media/disk', '/media/disk'],
-    ])('writes %s as %s', (folder, shown) => {
-        expect(tildeFolder(folder, '/home/kim')).toBe(shown);
-    });
-});
-
 describe('lastSegment', () => {
     it('takes the name from a parse name', () => {
         expect(lastSegment('file:///home/kim/a%FFb.txt')).toBe('a%FFb.txt');
@@ -101,14 +79,16 @@ describe('lastSegment', () => {
 
 describe('detailLine', () => {
     it('isolates the folder and adds the date', () => {
-        expect(detailLine('~/Documents', 'Yesterday')).toBe('\u2068~/Documents\u2069 · Yesterday');
+        expect(detailLine(shownFolder('/h/Documents', '/h'), 'Yesterday')).toBe(
+            '\u2068~/Documents\u2069 · Yesterday',
+        );
     });
 
     it('shows no date without one', () => {
-        expect(detailLine('~', null)).toBe('\u2068~\u2069');
+        expect(detailLine(shownFolder('/h', '/h'), null)).toBe('\u2068~\u2069');
     });
 
     it('cleans the folder before it isolates it', () => {
-        expect(detailLine('~/a\u2069\nb', null)).toBe('\u2068~/a b\u2069');
+        expect(detailLine(shownFolder('/h/a\u2069\nb', '/h'), null)).toBe('\u2068~/a b\u2069');
     });
 });

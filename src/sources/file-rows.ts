@@ -3,7 +3,8 @@ import GLib from 'gi://GLib';
 
 import { formatTimeSpan } from 'resource:///org/gnome/shell/misc/dateUtils.js';
 
-import { cleanName, detailLine, lastSegment, tildeFolder } from '../lib/file-search.js';
+import { displayName, shownFolder } from '../lib/display-name.js';
+import { detailLine, lastSegment } from '../lib/file-search.js';
 import type { ResultMeta } from '../lib/providers.js';
 import type { FileHit } from './file-index.js';
 import type { IconMeta } from './provider-metas.js';
@@ -24,7 +25,7 @@ function folderOf(file: Gio.File): string {
     const parent = file.get_parent();
     if (parent === null) return '';
     const folder = localPath(parent) ?? parent.get_parse_name();
-    return tildeFolder(folder, GLib.get_home_dir());
+    return shownFolder(folder, GLib.get_home_dir());
 }
 
 // NOTE: docs/architecture.md section 6.5: the index stores a missing time as 1970-01-01.
@@ -46,7 +47,7 @@ export function fileMeta(hit: FileHit): ResultMeta & IconMeta {
     const name = localPath(file) === null ? lastSegment(file.get_parse_name()) : hit.name;
     return {
         id: hit.url,
-        name: cleanName(name),
+        name: displayName(name),
         description: detailLine(folderOf(file), dateOf(hit.modified)),
         clipboardText: null,
         icon: iconOf(name, hit.folder),
