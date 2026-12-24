@@ -287,6 +287,83 @@ The type comes from `Gio.content_type_get_description`, the size from `GLib.form
 
 Ground: `get_thumbnail_attributes` in `gio/glocalfileinfo.c`, `g_file_real_query_info_async` in `gio/gfile.c` and `gio/gfileinfo.c` (GLib 2.90.2); `ensure_monitor_for_file` in `src/st/st-texture-cache.c` and the widths in `src/st/st-theme-node.c` (GNOME Shell 51.2); <https://docs.gtk.org/gdk-pixbuf/ctor.Pixbuf.new_from_stream_at_scale.html>. No specification governs what the pane shows, its sizes, the 100 ms or the action: our own design.
 
+### 5.10 Cards
+
+Results follow the layout of the overview's search (owner decision 2026-12-24, issue #274): a row of icons (section 5.12), and below it a card per group with its heading on the side. Issue #275 builds the cards, and the change that does updates what sections 5.2, 5.6, 5.7, 8.1 and 9.1 say about group headers and two-line rows.
+
+**The order.** The list holds these parts, from top to bottom, and leaves out an empty one:
+
+1. The results with the position `first` (section 6.4) that are no app or command, such as an answer, in a card without a heading.
+2. The icon row: apps and commands.
+3. The cards Windows, Quick Links and Snippets.
+4. A card for each search provider, in the order of section 6.3.
+5. The web search row (section 10.3), outside any card.
+
+**A card.** A card is a horizontal box: the heading, 10em wide and at the top, and beside it the group's rows. The heading has the app's icon at 1.65em, its name on up to two lines, and a smaller, dimmed line for the count of section 5.11. The Windows, Quick Links and Snippets cards have a symbolic icon of their own. The card takes its colours from the shell's class `search-section-content`, and `stylesheet.css` sets its own padding, margin and radius. In high contrast that class gives the border, as in the overview.
+
+**A row.** A row is one line of 2.6em: the icon at 1.65em, the name, the description, any badge and the actions button. The description has the size of the name and 70% opacity (section 5.2), and is cut off before the name is; a name is cut off once it fills the row alone. A row in the Windows card needs no kind icon, so the kind column goes. The action list (section 7.1) keeps its own rows and takes the place of all parts.
+
+**An answer** keeps its large text and its line for what you typed (section 10.6), so its row is 3.75em high.
+
+**The clipboard view** (section 10.12) is one card without a heading, because the entry's hint names the view. The time since the copy is the description.
+
+**Limits.** Windows, quick links and snippets show at most 5 each, as a provider does. `!` and `;` still list every quick link or snippet. The history promotes within each part (section 8.1).
+
+**Windows** no longer stand beside their app, so a matching window does not rank above it. Enter on a running app switches to its most recent window (`shell_app_activate`, `src/shell-app.c`), so the first Enter still reaches it. With no app or command found, the first window is selected.
+
+**Size.** The default of `popup-width` goes from 40 to 48em, to make room for the headings; a width you set yourself stays. `list-rows` keeps its key and its unit of 3.75em, so nobody's list changes height, and the preferences call it the height of the list. Below 40em the heading shows its icon alone, and its name stays its accessible name.
+
+**Late results.** A card is added, changed or removed in place, and a row whose result object did not change keeps its actor (section 6.4). The rules of section 8.1 for the selection and the scroll position hold. Selecting the first row of a card scrolls to the top of the card, and selecting an icon scrolls to the top of the list.
+
+**Screen readers.** The heading keeps the role `Atk.Role.HEADING` and the group's name (section 5.2). A row's name and description keep their relations.
+
+Ground: `ListSearchResults`, `ListSearchResult` and `ProviderInfo` in `js/ui/search.js` and `_search-results.scss` (tag 51.2). No specification governs the order of the cards, the sizes, the limits or the narrow heading: our own design.
+
+### 5.11 Headings that open the app
+
+A click on a provider's heading opens its app with the same search, as in the overview (owner decision 2026-12-24, issue #276).
+
+**The call.** Kompas calls `LaunchSearch(terms, timestamp)` on the provider with the terms the card's results answer, and `global.get_current_time()`. It uses the call flags and the 5 second timeout of section 6.3, closes the popup and hides the overview, as an action does (section 7.1). Kompas uses version 2 providers only, and each has this method. Nothing is recorded in the pick history, because no result was picked. A failed call logs the provider's desktop id, the method and the D-Bus error name, never the terms, and shows the OSD "Could not open" with the app's name.
+
+**Files.** The Files card can hold results of the file index (section 6.5). The heading then still calls the Files provider, which searches in its own way, so its window can list other files than the card. Nautilus opens a window with the terms filled in.
+
+**The keyboard.** A heading takes no selection, so the arrow keys keep to the results. The actions of each result in the card end with Search in and the app's name, `launch-search`, which does the same. It is not recorded.
+
+**The count.** Under the name, the heading shows how many results the app has beyond the ones listed: "12 more". It is the length of the provider's result set minus the rows shown, as `setMoreCount` does. The file index returns no total, so Kompas asks it for one row more than it lists, and shows "More" when that row exists.
+
+**Look.** The heading is an `St.Button` without key focus. It has the hover colour of the shell's `search-provider-icon`. The headings of Windows, Quick Links and Snippets have no app behind them: they are plain boxes, and a click on them does nothing. A secondary click on any heading does nothing.
+
+Ground: `LaunchSearch` in `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml`; `launchSearch` in `js/ui/remoteSearch.js`; the `clicked` handler and `setMoreCount` in `js/ui/search.js` (tag 51.2); `handle_launch_search` in `src/nautilus-shell-search-provider.c` (Nautilus tag 51.2). No specification governs the action, "More" or the OSD: our own design.
+
+### 5.12 Icon row
+
+Apps and commands stand in one centred row of icons above the cards (owner decision 2026-12-24, issue #277). The overview does the same with apps and the system actions (`AppSearchProvider`, `js/ui/appDisplay.js`, tag 51.2).
+
+**What it holds.** The by-match results of section 8.1 that are an app or a command, in that order, promoted by the pick history and then cut to one row. A row holds as many 7em tiles as fit the list, 6 at most, as `maxResults` in the overview. The setting `max-results` goes, because the width now decides. An app or a command found by its alias (section 10.10) comes first.
+
+**A tile.** The icon at 4.5em, the name below it on one line with the match in bold, and below that the badge, when there is one: On or Off for a command, or the alias. Tiles without a badge keep no room for one, unless another tile in the row has one. The description does not show; the preview pane (section 5.9) has it.
+
+**Selection.** The icons come before the cards in the order of the selection, so the first icon is selected at the start, unless an answer stands above it. A late result changes that only as section 8.1 allows.
+
+**Keys.** The text cursor stays in the entry, so you can always type on.
+
+| Key | On an icon | On a result in a card |
+| --- | --- | --- |
+| Right | The next icon, while the text cursor is at the end of the text | Moves the text cursor |
+| Left | The previous icon, while the text cursor is at the end; on the first icon it moves the text cursor | Moves the text cursor |
+| Down | The first result below the icons | The next result |
+| Up | The result above the icons, if any | The previous result; from the first one below the icons, the icon you left |
+
+Right and Left swap in a right-to-left layout. With text selected, or with Shift, Ctrl, Alt or Super held, both always go to the entry. "At the end" is a `cursor_position` of -1 or of the text's length. The overview has the same rule for its first step to the right (`_onKeyPress` in `js/ui/searchController.js`, tag 51.2). "The icon you left" lasts until the query changes. The rules are a pure function in `src/lib/`, tested without a shell.
+
+**Mouse.** A click, a secondary click, Ctrl and the hover work as on a row (section 5.6). The selected tile shows the actions button (section 5.2) in its top corner at the end side, over the tile, so it takes no room.
+
+**Empty state** (section 5.7). `recent` shows its apps and commands as icons and the rest in their cards, each in the order of the recent list. `favourites` shows every pinned app and wraps to more rows of icons. Down and Up then move to the icon below or above in the same column, or the last one of a shorter row.
+
+**Screen readers.** A tile sets `label_actor` to its name and a `DESCRIBED_BY` relation to its badge and to a hidden label with the description a row would show, so nothing is lost to someone who cannot see the icon.
+
+Ground: `GridSearchResults` and `GridSearchResult` in `js/ui/search.js` and `AppSearchProvider` in `js/ui/appDisplay.js` (tag 51.2). No specification governs the keys, the size of a tile, the badge, the corner button or the wrapping: our own design.
+
 ## 6. Query engine and result sources
 
 ### 6.1 Apps
@@ -322,7 +399,7 @@ The client works in four steps:
 1. **Discover:** read every file in the `gnome-shell/search-providers` folder of each directory that `GLib.get_system_data_dirs()` returns, and keep the files that have the group `Shell Search Provider`. The user data directory is not scanned, so a provider installed under `~/.local/share` is not found, as in the shell. The group has the keys `DesktopId`, `BusName`, `ObjectPath`, and optionally `Version` (default 1), `AutoStart` and `DefaultDisabled`. Kompas skips a provider when `GioUnix.DesktopAppInfo.new(DesktopId)` returns null or its `should_show()` is false, and skips a second provider with an `ObjectPath` already seen, so the first data directory wins. It uses version 2 providers only; every provider installed on a stock Fedora 45 GNOME declares `Version=2`, so none is lost. Files are read in name order within a folder. Kompas holds no proxy: each call goes through `Gio.DBus.session.call`, the shell's own session connection. A provider with `AutoStart=false` is called with `Gio.DBusCallFlags.NO_AUTO_START`, as the shell's `DO_NOT_AUTO_START` proxy flag does, and the bus's `NameHasNoOwner` or `ServiceUnknown` answer for such a provider that is not running is dropped without a log line; any other provider starts on the first call. Providers are discovered on the first search after the popup opens and kept until it closes, so a settings change applies from the next open.
 2. **Filter and order:** honour the `org.gnome.desktop.search-providers` settings. `disable-external` turns all external providers off. A provider is on unless its desktop id is in `disabled`, and a provider with `DefaultDisabled=true` is on only when its desktop id is in `enabled`. Providers listed in `sort-order` come first, in that order, and the rest follow, sorted by app name with `GLib.utf8_collate`.
 3. **Query:** call `GetInitialResultSet` for the first query and `GetSubsearchResultSet` when the new terms refine the previous ones: the terms joined with spaces start with the previous terms joined the same way, and the provider returned results for those. Then call `GetResultMetas` for the ids to show: at most 5 per provider, the overview's `MAX_LIST_SEARCH_RESULTS_ROWS`. An id that starts with `special:` is shown and activated like any other; the shell keeps such ids outside its cut, and Kompas keeps them within the 5, after the regular ids. A meta without the required `id` or `name` is dropped. The provider's app name (`get_name()` of its `GioUnix.DesktopAppInfo`, the name `ProviderInfo` in `js/ui/search.js` shows) heads its group (section 5.2). The result shows the meta's `name`, its `description` as line 2 (section 5.2), and the icon from `icon` (a serialized `GIcon`), `gicon` (a `GIcon` string) or the deprecated `icon-data` (raw pixels as `(iiibiiay)`), in that order, as `createIcon` in `js/ui/remoteSearch.js` (tag 51.2) reads them, or else the provider's app icon. Kompas reads `icon-data` because GNOME Characters sends each character only that way (`src/searchProvider.js`, gnome-characters tag 51.0). It turns the pixels into an icon with `Shell.util_create_pixbuf_from_data`, after `iconDataFits` in `src/lib/providers.ts` checks the same sizes that function checks (`src/shell-util.c`, tag 51.2), so malformed data shows the app icon without a critical warning. The result id is `provider:`, the provider's desktop id, `:` and the provider's own id, so it never equals an app or window id.
-4. **Activate:** call `ActivateResult(identifier, terms, timestamp)` for the chosen result, with `global.get_current_time()`, then copy the meta's `clipboardText`, if any, to the clipboard as the shell does. Kompas does not call `LaunchSearch`, which opens the provider's app on the terms. Ctrl changes nothing on a provider result.
+4. **Activate:** call `ActivateResult(identifier, terms, timestamp)` for the chosen result, with `global.get_current_time()`, then copy the meta's `clipboardText`, if any, to the clipboard as the shell does. Section 5.11 calls `LaunchSearch`, which opens the provider's app on the terms. Ctrl changes nothing on a provider result.
 
 A slow provider does not block the others. Kompas shows the results that have arrived and adds the rest as they come in (section 8.1). A cancelled call is dropped without a log line. A failed call logs the provider's desktop id, the method and the D-Bus error name or the GLib domain and code, never the error message, which a provider may build from the typed terms.
 
@@ -902,8 +979,9 @@ Ground: the `needs` context and its `result` values in <https://docs.github.com/
 | v0.5.0 | A calculation or conversion answered in the first row, quick links, power commands (sections 10.6 to 10.8) |
 | v0.6.0 | Files: file search through GNOME's index, preview pane (sections 6.5 and 5.9) |
 | v0.7.0 | Snippets, aliases, hotkeys for single results, clipboard history as an option that is off by default (sections 10.9 to 10.12) |
-| v0.8.0 | Scripts: your own commands, run as separate programs outside the shell process |
-| v0.9.0 | Ask an assistant: hand a question to an assistant in your browser, or read its answer in the popup |
+| v0.8.0 | Layout: apps and commands as a row of icons, other results in cards, headings that open the app with the same search (sections 5.10 to 5.12) |
+| v0.9.0 | Scripts: your own commands, run as separate programs outside the shell process |
+| v0.10.0 | Ask an assistant: hand a question to an assistant in your browser, or read its answer in the popup |
 | v1.0.0 | Measured speed, accessibility, a full manual test round |
 
 Language mode (section 11) follows v0.4.0 and has no release number yet.
