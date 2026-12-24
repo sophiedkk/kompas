@@ -289,31 +289,33 @@ Ground: `get_thumbnail_attributes` in `gio/glocalfileinfo.c`, `g_file_real_query
 
 ### 5.10 Cards
 
-Results follow the layout of the overview's search (owner decision 2026-12-24, issue #274): a row of icons (section 5.12), and below it a card per group with its heading on the side. Issue #275 builds the cards, and the change that does updates what sections 5.2, 5.6, 5.7, 8.1 and 9.1 say about group headers and two-line rows.
+Results follow the layout of the overview's search (owner decision 2026-12-24, issue #274): a row of icons (section 5.12), and below it a card per group with its heading on the side. Issues #275 to #277 build it. Until they do, sections 5.2, 5.6, 5.7, 6.2, 6.4, 7.1, 8.1, 9.1, 9.2, 10.7, 10.9 and 10.12 describe the list without cards, and each change updates the ones it touches.
 
 **The order.** The list holds these parts, from top to bottom, and leaves out an empty one:
 
-1. The results with the position `first` (section 6.4) that are no app or command, such as an answer, in a card without a heading.
-2. The icon row: apps and commands.
-3. The cards Windows, Quick Links and Snippets.
+1. The result found by its alias (section 10.10) when it is a quick link or a snippet, or an answer (section 10.6), in a card without a heading.
+2. The icon row: apps and commands. It goes above part 1 when its first icon was found by its alias, so an alias still wins over an answer.
+3. The cards Quick Links, Snippets and Windows.
 4. A card for each search provider, in the order of section 6.3.
 5. The web search row (section 10.3), outside any card.
 
-**A card.** A card is a horizontal box: the heading, 10em wide and at the top, and beside it the group's rows. The heading has the app's icon at 1.65em, its name on up to two lines, and a smaller, dimmed line for the count of section 5.11. The Windows, Quick Links and Snippets cards have a symbolic icon of their own. The card takes its colours from the shell's class `search-section-content`, and `stylesheet.css` sets its own padding, margin and radius. In high contrast that class gives the border, as in the overview.
+**Positions.** The engine still looks at no result's kind (section 6.4). Each source gives one of four positions: `row` with the match tier, for the icon row; `card` with the card's id; `first`; and `last`. The position `beside` goes, as `placeWindows` does. The rows that `!` and `;` list go in the Quick Links and Snippets cards. Each source cuts its own card.
+
+**A card.** A card is a horizontal box: the heading, 10em wide and at the top, and beside it the group's rows. The heading has the app's icon at 1.65em, its name on up to two lines, and a smaller, dimmed line for the count of section 5.11. The Quick Links, Snippets and Windows cards have a symbolic icon of their own. The background is a translucent neutral grey of Kompas's own, without a text colour, so it shows on the popup in the dark, light and high contrast styles; high contrast adds a border. The shell's class `search-section-content` does not fit: its colours are those of the overview, dark in every style and nearly equal to the popup's own dark background (`_colors.scss`, tag 51.2).
 
 **A row.** A row is one line of 2.6em: the icon at 1.65em, the name, the description, any badge and the actions button. The description has the size of the name and 70% opacity (section 5.2), and is cut off before the name is; a name is cut off once it fills the row alone. A row in the Windows card needs no kind icon, so the kind column goes. The action list (section 7.1) keeps its own rows and takes the place of all parts.
 
 **An answer** keeps its large text and its line for what you typed (section 10.6), so its row is 3.75em high.
 
-**The clipboard view** (section 10.12) is one card without a heading, because the entry's hint names the view. The time since the copy is the description.
+**The clipboard view** (section 10.12) is one card without its heading "Clipboard", because the entry's hint names the view. The time since the copy is the description, and a thumbnail gets the 1.65em of an icon.
 
-**Limits.** Windows, quick links and snippets show at most 5 each, as a provider does. `!` and `;` still list every quick link or snippet. The history promotes within each part (section 8.1).
+**Ranking.** The history promotes within the icon row and within each card (section 8.1). A quick link or a snippet found by its name therefore no longer ranks among the apps, and a picked window no longer rises above them. Quick Links, Snippets and Windows show at most 5 results each, as a provider does, while `!` and `;` list all.
 
-**Windows** no longer stand beside their app, so a matching window does not rank above it. Enter on a running app switches to its most recent window (`shell_app_activate`, `src/shell-app.c`), so the first Enter still reaches it. With no app or command found, the first window is selected.
+**Windows** no longer stand beside their app. Enter on a running app's icon switches to one window of that app: one on the active workspace before others, then the one you used last (`shell_app_compare_windows`, `src/shell-app.c`). A window found by its title is in the Windows card, and is selected at the start when nothing stands above it.
 
-**Size.** The default of `popup-width` goes from 40 to 48em, to make room for the headings; a width you set yourself stays. `list-rows` keeps its key and its unit of 3.75em, so nobody's list changes height, and the preferences call it the height of the list. Below 40em the heading shows its icon alone, and its name stays its accessible name.
+**Size.** The default of `popup-width` goes from 40em (owner decision 2026-12-20, #157) to 48em, to make room for the headings; a width you set yourself stays. `list-rows` keeps its key and its unit of 3.75em, so no list changes height, and the preferences call it the height of the list. The *list width* below is the box's width after the limit of 90% of the monitor, without the padding and the pane (section 5.9). It is computed from the settings, never read from an allocation, when the popup opens, on F9 and on `monitors-changed`. Below 35em of list width a heading shows its icon alone, and its name stays its accessible name.
 
-**Late results.** A card is added, changed or removed in place, and a row whose result object did not change keeps its actor (section 6.4). The rules of section 8.1 for the selection and the scroll position hold. Selecting the first row of a card scrolls to the top of the card, and selecting an icon scrolls to the top of the list.
+**Late results.** A card is added, changed or removed in place, and a row whose result object did not change keeps its actor (section 6.4). The rules of section 8.1 for the selection and the scroll position hold. Selecting the first row of a card scrolls its card's top edge into view, and selecting an icon in the first row of icons scrolls to the top of the list. Any other selection scrolls just enough to show it. Positions are measured against the list, because a row's allocation is relative to its card.
 
 **Screen readers.** The heading keeps the role `Atk.Role.HEADING` and the group's name (section 5.2). A row's name and description keep their relations.
 
@@ -323,15 +325,17 @@ Ground: `ListSearchResults`, `ListSearchResult` and `ProviderInfo` in `js/ui/sea
 
 A click on a provider's heading opens its app with the same search, as in the overview (owner decision 2026-12-24, issue #276).
 
-**The call.** Kompas calls `LaunchSearch(terms, timestamp)` on the provider with the terms the card's results answer, and `global.get_current_time()`. It uses the call flags and the 5 second timeout of section 6.3, closes the popup and hides the overview, as an action does (section 7.1). Kompas uses version 2 providers only, and each has this method. Nothing is recorded in the pick history, because no result was picked. A failed call logs the provider's desktop id, the method and the D-Bus error name, never the terms, and shows the OSD "Could not open" with the app's name.
+**The call.** Kompas calls `LaunchSearch(terms, timestamp)` on the provider with the terms the card's results answer, and `global.get_current_time()`. It uses the call flags of section 6.3, closes the popup and hides the overview, as an action does (section 7.1). Kompas uses version 2 providers only, and each has this method. Nothing is recorded in the pick history, because no result was picked.
 
-**Files.** The Files card can hold results of the file index (section 6.5). The heading then still calls the Files provider, which searches in its own way, so its window can list other files than the card. Nautilus opens a window with the terms filled in.
+The call keeps D-Bus's default timeout in place of the 5 seconds of section 6.3, because the app may still have to start. It has a cancellable that ends on `disable()`, since the one of the query ends as the popup closes. A failure logs the provider's desktop id, the method and the D-Bus error name, never the terms, and shows the OSD "Could not open" with the app's name. After a timeout only the log line follows, as the window can still appear.
 
-**The keyboard.** A heading takes no selection, so the arrow keys keep to the results. The actions of each result in the card end with Search in and the app's name, `launch-search`, which does the same. It is not recorded.
+**Files.** The Files card can hold results of the file index (section 6.5). The heading then still calls the Files provider, which searches in its own way, so its window can list other files than the card. Nautilus opens a new window with the terms filled in and ignores the timestamp (`handle_launch_search`), so Mutter's rules for new windows decide whether it gets the focus.
 
-**The count.** Under the name, the heading shows how many results the app has beyond the ones listed: "12 more". It is the length of the provider's result set minus the rows shown, as `setMoreCount` does. The file index returns no total, so Kompas asks it for one row more than it lists, and shows "More" when that row exists.
+**The keyboard.** A heading takes no selection, so the arrow keys keep to the results. The actions of each result in the card end with Search in and the app's name, `launch-search`, which does the same and is not recorded. So every provider result has more than one action and shows the actions button (section 5.2).
 
-**Look.** The heading is an `St.Button` without key focus. It has the hover colour of the shell's `search-provider-icon`. The headings of Windows, Quick Links and Snippets have no app behind them: they are plain boxes, and a click on them does nothing. A secondary click on any heading does nothing.
+**The count.** Under the name, the heading shows how many results the app has beyond the ones listed: "12 more". It is the length of the provider's result set minus the ids it asked the metas of, as in `setMoreCount`. The file index returns no total, so Kompas asks it for one row more than it lists, and shows "More" when that row exists. `Answer` (section 6.4) carries the terms and the count per card. The heading is updated apart from the rows, because the count can change while every row stays the same, and a click reads the terms it holds then.
+
+**Look.** The heading is an `St.Button` without key focus. Its hover colour is Kompas's own, for the reason section 5.10 gives for the card. The headings of Windows, Quick Links and Snippets have no app behind them: they are plain boxes, and a click on them does nothing. A secondary click on any heading does nothing.
 
 Ground: `LaunchSearch` in `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml`; `launchSearch` in `js/ui/remoteSearch.js`; the `clicked` handler and `setMoreCount` in `js/ui/search.js` (tag 51.2); `handle_launch_search` in `src/nautilus-shell-search-provider.c` (Nautilus tag 51.2). No specification governs the action, "More" or the OSD: our own design.
 
@@ -339,11 +343,11 @@ Ground: `LaunchSearch` in `data/dbus-interfaces/org.gnome.ShellSearchProvider2.x
 
 Apps and commands stand in one centred row of icons above the cards (owner decision 2026-12-24, issue #277). The overview does the same with apps and the system actions (`AppSearchProvider`, `js/ui/appDisplay.js`, tag 51.2).
 
-**What it holds.** The by-match results of section 8.1 that are an app or a command, in that order, promoted by the pick history and then cut to one row. A row holds as many 7em tiles as fit the list, 6 at most, as `maxResults` in the overview. The setting `max-results` goes, because the width now decides. An app or a command found by its alias (section 10.10) comes first.
+**What it holds.** The results with the position `row`, apps before commands on a tie, promoted by the pick history and then cut to one row. A row holds as many 7em tiles as fit the list width of section 5.10, 6 at most, as `maxResults` in the overview. The setting `max-results` goes, with its row in the preferences, because the width now decides. An app or a command found by its alias (section 10.10) comes first. When F9 or another monitor makes the row shorter and the selected icon drops out, the last icon is selected.
 
 **A tile.** The icon at 4.5em, the name below it on one line with the match in bold, and below that the badge, when there is one: On or Off for a command, or the alias. Tiles without a badge keep no room for one, unless another tile in the row has one. The description does not show; the preview pane (section 5.9) has it.
 
-**Selection.** The icons come before the cards in the order of the selection, so the first icon is selected at the start, unless an answer stands above it. A late result changes that only as section 8.1 allows.
+**Selection.** The selection follows the order of section 5.10, so the first icon is selected at the start, unless an answer stands above it. A late result changes that only as section 8.1 allows.
 
 **Keys.** The text cursor stays in the entry, so you can always type on.
 
@@ -351,16 +355,16 @@ Apps and commands stand in one centred row of icons above the cards (owner decis
 | --- | --- | --- |
 | Right | The next icon, while the text cursor is at the end of the text | Moves the text cursor |
 | Left | The previous icon, while the text cursor is at the end; on the first icon it moves the text cursor | Moves the text cursor |
-| Down | The first result below the icons | The next result |
-| Up | The result above the icons, if any | The previous result; from the first one below the icons, the icon you left |
+| Down | The first result below the icons; nothing without one | The next result |
+| Up | The result above the icons, if any | The previous result; from the first one below the icons, the icon you left, else the first icon |
 
-Right and Left swap in a right-to-left layout. With text selected, or with Shift, Ctrl, Alt or Super held, both always go to the entry. "At the end" is a `cursor_position` of -1 or of the text's length. The overview has the same rule for its first step to the right (`_onKeyPress` in `js/ui/searchController.js`, tag 51.2). "The icon you left" lasts until the query changes. The rules are a pure function in `src/lib/`, tested without a shell.
+Right and Left swap in a right-to-left layout. With text selected, or with Shift, Ctrl, Alt or Super held, both always go to the entry. "At the end" is a `cursor_position` of -1 or of the text's length. The overview has the same rule for its first step to the right (`_onKeyPress` in `js/ui/searchController.js`, tag 51.2). The keypad's arrow keys count as well. The icon you left is kept by its result id until the query changes; when it is no longer listed, or you came to the card with the mouse, Up goes to the first icon. The rules are a pure function in `src/lib/`, tested without a shell.
 
-**Mouse.** A click, a secondary click, Ctrl and the hover work as on a row (section 5.6). The selected tile shows the actions button (section 5.2) in its top corner at the end side, over the tile, so it takes no room.
+**Mouse.** A click, a secondary click, Ctrl and the hover work as on a row (section 5.6). The selected tile shows the actions button (section 5.2) in its top corner at the end side, over the tile, so it takes no room. The tile's `St.Button` has one child with a `Clutter.BinLayout`, which holds the column and the button's slot, so the button stays a descendant of the tile and the click rules of section 5.6 hold.
 
-**Empty state** (section 5.7). `recent` shows its apps and commands as icons and the rest in their cards, each in the order of the recent list. `favourites` shows every pinned app and wraps to more rows of icons. Down and Up then move to the icon below or above in the same column, or the last one of a shorter row.
+**Empty state** (section 5.7). `recent` shows its apps and commands as icons and the rest in their cards, each in the order of the recent list. `favourites` shows every pinned app. Both wrap to more rows of icons when one is too short. Down and Up then move to the icon below or above in the same column, or the last one of a shorter row.
 
-**Screen readers.** A tile sets `label_actor` to its name and a `DESCRIBED_BY` relation to its badge and to a hidden label with the description a row would show, so nothing is lost to someone who cannot see the icon.
+**Screen readers.** A tile sets `label_actor` to its name and a `DESCRIBED_BY` relation to its badge. The description a row would show is the description of the tile's accessible object, because a hidden label loses the state `ATK_STATE_VISIBLE` (`clutter-actor.c`, Mutter 51.2). The manual test round checks that Orca reads both.
 
 Ground: `GridSearchResults` and `GridSearchResult` in `js/ui/search.js` and `AppSearchProvider` in `js/ui/appDisplay.js` (tag 51.2). No specification governs the keys, the size of a tile, the badge, the corner button or the wrapping: our own design.
 
