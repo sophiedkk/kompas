@@ -175,6 +175,16 @@
     icon-size: 6em;
 }
 
+.kompas-preview-text {
+    font-family: monospace;
+    font-size: 0.68em;
+    text-align: left;
+}
+
+.kompas-preview-contents {
+    font-size: 0.85em;
+}
+
 /* At most three lines (st_theme_node_adjust_preferred_height in st-theme-node.c, tag 51.2):
    Pango then ellipsizes the last one that fits. */
 .kompas-preview-name {
@@ -188,15 +198,15 @@
 
 /* A snippet's text (docs/architecture.md section 10.9): from the start side, and no taller
    than about 12 lines, so long lines that wrap don't stretch the popup. */
-.kompas-preview-details.kompas-preview-text {
+.kompas-preview-details.kompas-preview-snippet {
     max-height: 16em;
 }
 
-.kompas-preview-details.kompas-preview-text:ltr {
+.kompas-preview-details.kompas-preview-snippet:ltr {
     text-align: left;
 }
 
-.kompas-preview-details.kompas-preview-text:rtl {
+.kompas-preview-details.kompas-preview-snippet:rtl {
     text-align: right;
 }
 

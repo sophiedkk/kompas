@@ -1,37 +1,49 @@
-import Atk from 'gi://Atk';
-import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import Pango from 'gi://Pango';
 import St from 'gi://St';
 
-import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
+import { gettext as _, ngettext } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { errorCode } from './error-code.js';
 import { contained, loggableId } from './lib/contain.js';
 import { displayName } from './lib/display-name.js';
 import { error, warn } from './lib/log.js';
-import { detailsText, previewFileUri, type Size } from './lib/preview.js';
-import { decodePicture, readFileDetails, readThumbnail, type Thumbnail } from './preview-file.js';
+import { shownTitles } from './lib/preview-content.js';
+import { detailsText, previewFileUri } from './lib/preview.js';
+import { showContent } from './preview-content.js';
+import { decodePicture, readFileDetails } from './preview-file.js';
+import { PreviewView } from './preview-view.js';
 import type { Picture, ResultItem } from './result.js';
-import { descriptionOpacity } from './rows.js';
 import { SignalTracker } from './signal-tracker.js';
+import { appWindowTitles } from './sources/windows.js';
+import { Thumbnailer } from './thumbnailer.js';
 
 // NOTE: docs/architecture.md section 5.9: a file is read once the selection has rested this
 // long. Our own design.
 const REST_MS = 100;
 
-/** The pane beside the result list: its actors, its wait and its reads. */
+// Line 2 of a result without a file; an app adds its window count, and its titles go below.
+function appWindows(item: ResultItem): { lines: string[]; titles: string[] } {
+    const lines = item.description === null ? [] : [displayName(item.description)];
+    const titles =
+        item.kind === 'app'
+            ? contained('listing windows', () => appWindowTitles(item.id), [], error)
+            : [];
+    const count = titles.length;
+    if (count > 0)
+        lines.push(
+            ngettext('%d open window', '%d open windows', count).replace('%d', String(count)),
+        );
+    return { lines, titles: shownTitles(titles) };
+}
+
+/** The pane beside the result list: its wait and its reads. */
 export class PreviewPane {
     readonly #content: St.BoxLayout;
     readonly #scroll: St.ScrollView;
-    readonly #actor: St.BoxLayout;
-    readonly #visual: St.Widget;
-    readonly #icon: St.Icon;
-    readonly #name: St.Label;
-    readonly #details: St.Label;
+    readonly #view = new PreviewView();
+    readonly #thumbnailer = new Thumbnailer();
     readonly #signals = new SignalTracker();
-    #image: Clutter.Actor | null = null;
     // The result shown, so a result with the same id is not read again.
     #shownId: string | null = null;
     #wait = 0;
@@ -42,68 +54,37 @@ export class PreviewPane {
     constructor(content: St.BoxLayout, scroll: St.ScrollView) {
         this.#content = content;
         this.#scroll = scroll;
-        this.#actor = new St.BoxLayout({
-            name: 'kompas-preview',
-            style_class: 'kompas-preview',
-            orientation: Clutter.Orientation.VERTICAL,
-            y_align: Clutter.ActorAlign.START,
-            x_align: Clutter.ActorAlign.END,
-            visible: false,
-        });
-        this.#visual = new St.Widget({
-            name: 'kompas-preview-visual',
-            style_class: 'kompas-preview-visual',
-            layout_manager: new Clutter.BinLayout(),
-        });
-        this.#icon = new St.Icon({
-            name: 'kompas-preview-icon',
-            style_class: 'kompas-preview-icon',
-            fallback_icon_name: 'application-x-executable',
-            x_expand: true,
-            y_expand: true,
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this.#name = PreviewPane.#label('kompas-preview-name');
-        this.#name.clutter_text.line_wrap = true;
-        this.#name.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
-        this.#name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        // Each line is a paragraph of its own, so a long folder is cut in the middle.
-        this.#details = PreviewPane.#label('kompas-preview-details');
-        this.#details.clutter_text.ellipsize = Pango.EllipsizeMode.MIDDLE;
-        this.#visual.add_child(this.#icon);
-        this.#actor.add_child(this.#visual);
-        this.#actor.add_child(this.#name);
-        this.#actor.add_child(this.#details);
-        content.add_child(this.#actor);
-    }
-
-    static #label(name: string): St.Label {
-        return new St.Label({ name, style_class: name, x_expand: true });
+        content.add_child(this.#view.actor);
     }
 
     get isOpen(): boolean {
-        return this.#actor.visible;
+        return this.#view.actor.visible;
     }
 
     /** Opens or closes the pane; the caller then calls `follow`. */
     toggle(): void {
         if (this.isOpen) this.close();
         else {
-            this.#actor.show();
+            this.#view.actor.show();
             this.applyContrast();
         }
     }
 
     /** Hides the pane, empties it and drops its wait and its reads. */
     close(): void {
-        this.#actor.hide();
+        this.#view.actor.hide();
         this.#clear();
         this.#describe(null);
     }
 
+    /** Closes the pane for good and lets go of the thumbnailer. */
+    destroy(): void {
+        this.close();
+        this.#thumbnailer.destroy();
+    }
+
     applyContrast(): void {
-        this.#details.opacity = descriptionOpacity();
+        this.#view.applyContrast();
     }
 
     /**
@@ -114,7 +95,7 @@ export class PreviewPane {
         const listed = this.#scroll.visible;
         this.#content.visible = listed || this.isOpen;
         // Without a list the pane keeps its place at the end.
-        this.#actor.x_expand = !listed;
+        this.#view.actor.x_expand = !listed;
         if (!this.isOpen) return;
         this.#describe(row);
         if (item === null) this.#clear();
@@ -124,53 +105,36 @@ export class PreviewPane {
     #clear(): void {
         this.#drop();
         this.#shownId = null;
-        this.#removeImage();
-        this.#icon.hide();
-        this.#name.text = '';
-        this.#details.text = '';
+        this.#view.clearVisual();
+        this.#view.name = '';
+        this.#view.details = '';
+        this.#view.contents = [];
     }
 
-    // A result with a file keeps what was read; any other one costs no read, so its text
-    // follows: rows such as the web search keep their id while their name changes. A copied
+    // A file keeps what was read and an app its windows. Any other result costs no read, so its
+    // text follows: rows such as the web search keep their id while their name changes. A copied
     // image keeps its picture, while the time on its line 2 follows.
     #show(item: ResultItem): void {
         const uri = previewFileUri(item.id);
-        if (item.id === this.#shownId && uri !== null) return;
-        if (item.id !== this.#shownId) {
-            this.#drop();
-            this.#removeImage();
-        }
-        const decoded = item.id === this.#shownId && item.picture !== undefined;
+        const same = item.id === this.#shownId;
+        if (same && (uri !== null || item.kind === 'app')) return;
+        if (!same) this.#drop();
+        const decoded = same && item.picture !== undefined;
+        if (!decoded || !this.#view.hasImage) this.#view.showIcon(item.gicon);
         this.#shownId = item.id;
-        this.#icon.gicon = item.gicon;
-        this.#icon.visible = !decoded || this.#image === null;
-        this.#name.text = displayName(item.name);
-        this.#wrapDetails(item.previewText !== undefined);
-        this.#details.text =
-            uri === null ? (item.previewText ?? displayName(item.description ?? '')) : '';
+        this.#view.name = displayName(item.name);
+        this.#view.wrapDetails(item.previewText !== undefined);
+        const { lines, titles } = uri === null ? appWindows(item) : { lines: [], titles: [] };
+        this.#view.details = item.previewText ?? lines.join('\n');
+        this.#view.contents = titles;
         if (uri !== null) {
             this.#waitThen((cancellable) => this.#readAndShow(item.id, uri, cancellable), item.id);
-        }
-        const { picture } = item;
-        if (picture !== undefined && !decoded) {
-            this.#waitThen(
-                (cancellable) => this.#decodeAndShow(item.id, picture, cancellable),
-                item.id,
-            );
-        }
+        } else if (!decoded) this.#waitForPicture(item);
     }
 
-    // NOTE: docs/architecture.md section 10.9: a text's lines wrap, and the style's max-height
-    // ends them with an ellipsis; other details keep a line each, cut in the middle.
-    #wrapDetails(wrap: boolean): void {
-        const text = this.#details.clutter_text;
-        text.line_wrap = wrap;
-        text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
-        text.ellipsize = wrap ? Pango.EllipsizeMode.END : Pango.EllipsizeMode.MIDDLE;
-        // The text is a block in the middle, its lines from the start side.
-        this.#details.x_align = wrap ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.FILL;
-        if (wrap) this.#details.add_style_class_name('kompas-preview-text');
-        else this.#details.remove_style_class_name('kompas-preview-text');
+    #waitForPicture({ id, picture }: ResultItem): void {
+        if (picture === undefined) return;
+        this.#waitThen((cancellable) => this.#decodeAndShow(id, picture, cancellable), id);
     }
 
     #drop(): void {
@@ -204,14 +168,6 @@ export class PreviewPane {
         });
     }
 
-    #box(): Size {
-        const theme = this.#visual.get_theme_node();
-        return {
-            width: theme.get_length('-kompas-thumbnail-width'),
-            height: theme.get_length('-kompas-thumbnail-height'),
-        };
-    }
-
     // NOTE: docs/architecture.md section 10.12: the pane decodes its larger picture itself.
     async #decodeAndShow(
         id: string,
@@ -219,8 +175,8 @@ export class PreviewPane {
         cancellable: Gio.Cancellable,
     ): Promise<void> {
         try {
-            const thumbnail = await decodePicture(picture, this.#box(), cancellable);
-            if (!cancellable.is_cancelled()) this.#showImage(thumbnail);
+            const thumbnail = await decodePicture(picture, this.#view.pictureBox, cancellable);
+            if (!cancellable.is_cancelled()) this.#view.showImage(thumbnail);
         } catch (thrown: unknown) {
             if (cancellable.is_cancelled()) return;
             warn(`preview of ${loggableId(id)}: the thumbnail failed: ${errorCode(thrown)}`);
@@ -228,61 +184,32 @@ export class PreviewPane {
     }
 
     async #readAndShow(id: string, uri: string, cancellable: Gio.Cancellable): Promise<void> {
-        let read;
+        const logId = loggableId(id);
+        let file;
         try {
-            read = await readFileDetails(uri, cancellable);
+            file = await readFileDetails(uri, cancellable);
         } catch (thrown: unknown) {
             if (cancellable.is_cancelled()) return;
-            warn(`preview of ${loggableId(id)}: reading the file failed: ${errorCode(thrown)}`);
-            this.#details.text = _('File not available');
+            warn(`preview of ${logId}: reading the file failed: ${errorCode(thrown)}`);
+            this.#view.details = _('File not available');
             return;
         }
         if (cancellable.is_cancelled()) return;
-        this.#details.text = detailsText(read);
-        if (read.thumbnail === null) return;
-        try {
-            const thumbnail = await readThumbnail(read.thumbnail, this.#box(), cancellable);
-            if (!cancellable.is_cancelled()) this.#showImage(thumbnail);
-        } catch (thrown: unknown) {
-            if (cancellable.is_cancelled()) return;
-            warn(`preview of ${loggableId(id)}: the thumbnail failed: ${errorCode(thrown)}`);
-        }
+        this.#view.details = detailsText(file);
+        const read = { view: this.#view, thumbnailer: this.#thumbnailer, cancellable, logId };
+        await showContent(read, file);
     }
 
-    #showImage({ content, width, height }: Thumbnail): void {
-        this.#removeImage();
-        this.#image = new Clutter.Actor({
-            name: 'kompas-preview-image',
-            content,
-            width,
-            height,
-            x_expand: true,
-            y_expand: true,
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this.#icon.hide();
-        this.#visual.add_child(this.#image);
-    }
-
-    #removeImage(): void {
-        this.#image?.destroy();
-        this.#image = null;
-    }
-
-    // NOTE: docs/architecture.md section 5.9: the selected row is DESCRIBED_BY the details
-    // while the pane is open, and the relation goes when the selection moves.
+    // The relation goes when the selection moves or the pane closes.
     #describe(row: St.Widget | null): void {
         if (row === this.#described) return;
-        const target = this.#details.get_accessible();
         if (this.#described !== null) {
             this.#described.disconnectObject(this.#signals);
-            const old = this.#described.get_accessible();
-            old.remove_relationship(Atk.RelationType.DESCRIBED_BY, target);
+            this.#view.describe(this.#described, false);
         }
         this.#described = row;
         if (row === null) return;
-        row.get_accessible().add_relationship(Atk.RelationType.DESCRIBED_BY, target);
+        this.#view.describe(row, true);
         // A destroyed row takes its relation with it.
         this.#signals.connectToOwned(row, 'destroy', () => {
             this.#described = null;

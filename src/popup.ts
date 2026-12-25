@@ -237,6 +237,7 @@ export class Popup {
         if (this.#destroyed) return;
         this.#destroyed = true;
         this.close();
+        this.#preview.destroy();
         this.#signals.disconnectAll();
         this.#views.destroy();
         this.#entry.destroy();

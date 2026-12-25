@@ -5,8 +5,16 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import type Clutter from 'gi://Clutter';
 
-import { errorCode } from './error-code.js';
+import { CodedError, coded } from './error-code.js';
 import { shownFolder } from './lib/display-name.js';
+import {
+    FOLDER_ENTRIES,
+    type FolderContents,
+    type FolderEntry,
+    folderContents,
+    SNIPPET_BYTES,
+    textSnippet,
+} from './lib/preview-content.js';
 import { type FileFacts, fittedSize, type Size } from './lib/preview.js';
 import type { Picture } from './result.js';
 
@@ -19,9 +27,20 @@ const ATTRIBUTES = [
     'thumbnail::*',
 ].join(',');
 
-/** What the pane shows of a file; `thumbnail` is the path of a valid one. */
+const ENTRY_ATTRIBUTES = 'standard::display-name,standard::is-hidden,standard::type';
+// How many entries one call to the enumerator asks for.
+const ENTRY_BATCH = 100;
+
+/** What the pane shows of a file, and what it needs to read more of it. */
 export interface FileRead extends FileFacts {
+    /** The path of a valid thumbnail. */
     readonly thumbnail: string | null;
+    readonly kind: 'folder' | 'regular' | 'other';
+    /** The URI as GIO writes it, which names the thumbnail in the cache. */
+    readonly uri: string;
+    readonly contentType: string | null;
+    /** Seconds since 1970, or null without a modification time. */
+    readonly mtime: number | null;
 }
 
 /** A decoded thumbnail at the size the pane shows it. */
@@ -29,18 +48,6 @@ export interface Thumbnail {
     readonly content: Clutter.Content;
     readonly width: number;
     readonly height: number;
-}
-
-/** A failure that keeps only the GLib domain and code: a message can carry the file's path. */
-class CodedError extends Error {
-    constructor(readonly code: string) {
-        super(code);
-        this.name = code;
-    }
-}
-
-function coded(thrown: unknown): CodedError {
-    return new CodedError(errorCode(thrown));
 }
 
 function queryInfo(file: Gio.File, cancellable: Gio.Cancellable): Promise<Gio.FileInfo> {
@@ -85,6 +92,12 @@ function folderOf(file: Gio.File): string | null {
     return parent === null ? null : shownFolder(parent.get_parse_name(), GLib.get_home_dir());
 }
 
+function kindOf(info: Gio.FileInfo): FileRead['kind'] {
+    const type = info.get_file_type();
+    if (type === Gio.FileType.DIRECTORY) return 'folder';
+    return type === Gio.FileType.REGULAR ? 'regular' : 'other';
+}
+
 /** Reads the details of the file at `uri` in a worker thread (g_file_real_query_info_async). */
 export async function readFileDetails(
     uri: string,
@@ -92,19 +105,24 @@ export async function readFileDetails(
 ): Promise<FileRead> {
     const file = Gio.File.new_for_uri(uri);
     const info = await queryInfo(file, cancellable);
-    const folder = info.get_file_type() === Gio.FileType.DIRECTORY;
+    const kind = kindOf(info);
     const contentType = info.get_attribute_string('standard::fast-content-type');
     return {
         type: contentType === null ? null : Gio.content_type_get_description(contentType),
-        size: folder ? null : GLib.format_size(info.get_size()),
+        size: kind === 'folder' ? null : GLib.format_size(info.get_size()),
         modified: modifiedDate(info),
         folder: folderOf(file),
         thumbnail: validThumbnail(info),
+        kind,
+        uri: file.get_uri(),
+        contentType,
+        mtime: info.has_attribute('time::modified')
+            ? info.get_attribute_uint64('time::modified')
+            : null,
     };
 }
 
-function openStream(path: string, cancellable: Gio.Cancellable): Promise<Gio.FileInputStream> {
-    const file = Gio.File.new_for_path(path);
+function openStream(file: Gio.File, cancellable: Gio.Cancellable): Promise<Gio.FileInputStream> {
     return new Promise((resolve, reject) => {
         file.read_async(GLib.PRIORITY_DEFAULT, cancellable, (source, result) => {
             try {
@@ -114,6 +132,112 @@ function openStream(path: string, cancellable: Gio.Cancellable): Promise<Gio.Fil
             }
         });
     });
+}
+
+function readBytes(
+    stream: Gio.InputStream,
+    count: number,
+    cancellable: Gio.Cancellable,
+): Promise<Uint8Array> {
+    return new Promise((resolve, reject) => {
+        stream.read_bytes_async(count, GLib.PRIORITY_DEFAULT, cancellable, (_source, result) => {
+            try {
+                resolve(stream.read_bytes_finish(result).toArray());
+            } catch (error: unknown) {
+                reject(coded(error));
+            }
+        });
+    });
+}
+
+/** The first lines of the text file at `uri`, or null when it holds no text to show. */
+export async function readTextSnippet(
+    uri: string,
+    cancellable: Gio.Cancellable,
+): Promise<string | null> {
+    const stream = await openStream(Gio.File.new_for_uri(uri), cancellable);
+    try {
+        const bytes = new Uint8Array(SNIPPET_BYTES);
+        let length = 0;
+        // A read may give fewer bytes than asked before the end of the file.
+        while (length < SNIPPET_BYTES) {
+            const part = await readBytes(stream, SNIPPET_BYTES - length, cancellable);
+            if (part.length === 0) break;
+            bytes.set(part, length);
+            length += part.length;
+        }
+        return textSnippet(bytes.subarray(0, length));
+    } finally {
+        stream.close_async(GLib.PRIORITY_DEFAULT, null, null);
+    }
+}
+
+function enumerate(folder: Gio.File, cancellable: Gio.Cancellable): Promise<Gio.FileEnumerator> {
+    return new Promise((resolve, reject) => {
+        folder.enumerate_children_async(
+            ENTRY_ATTRIBUTES,
+            Gio.FileQueryInfoFlags.NONE,
+            GLib.PRIORITY_DEFAULT,
+            cancellable,
+            (source, result) => {
+                try {
+                    resolve((source ?? folder).enumerate_children_finish(result));
+                } catch (error: unknown) {
+                    reject(coded(error));
+                }
+            },
+        );
+    });
+}
+
+function nextFiles(
+    enumerator: Gio.FileEnumerator,
+    count: number,
+    cancellable: Gio.Cancellable,
+): Promise<Gio.FileInfo[]> {
+    return new Promise((resolve, reject) => {
+        enumerator.next_files_async(
+            count,
+            GLib.PRIORITY_DEFAULT,
+            cancellable,
+            (_source, result) => {
+                try {
+                    resolve(enumerator.next_files_finish(result));
+                } catch (error: unknown) {
+                    reject(coded(error));
+                }
+            },
+        );
+    });
+}
+
+function folderEntry(info: Gio.FileInfo): FolderEntry {
+    return {
+        name: info.get_display_name(),
+        hidden: info.get_is_hidden(),
+        folder: info.get_file_type() === Gio.FileType.DIRECTORY,
+    };
+}
+
+/** Counts the folder at `uri` and names its first entries. */
+export async function readFolder(
+    uri: string,
+    cancellable: Gio.Cancellable,
+): Promise<FolderContents> {
+    const enumerator = await enumerate(Gio.File.new_for_uri(uri), cancellable);
+    try {
+        const entries: FolderEntry[] = [];
+        // One entry past the limit tells that the folder holds more.
+        while (entries.length <= FOLDER_ENTRIES) {
+            const wanted = Math.min(ENTRY_BATCH, FOLDER_ENTRIES + 1 - entries.length);
+            const infos = await nextFiles(enumerator, wanted, cancellable);
+            if (infos.length === 0) break;
+            entries.push(...infos.map(folderEntry));
+        }
+        return folderContents(entries);
+    } finally {
+        enumerator.close_async(GLib.PRIORITY_DEFAULT, null, null);
+    }
 }
 
 // NOTE: docs/architecture.md section 5.9: gdk_pixbuf_new_from_stream_at_scale_async decodes in
@@ -161,7 +285,7 @@ function pictureSize(path: string, cancellable: Gio.Cancellable): Promise<Size> 
 
 // NOTE: the screenshot notification in js/ui/screenshot.js (tag 51.2) fills an
 // St.ImageContent the same way; st-texture-cache.c would keep a monitor per image.
-function imageContent(pixbuf: GdkPixbuf.Pixbuf): Thumbnail {
+function imageOf(pixbuf: GdkPixbuf.Pixbuf): Thumbnail {
     const size = { width: pixbuf.get_width(), height: pixbuf.get_height() };
     const content = St.ImageContent.new_with_preferred_size(size.width, size.height);
     // new_with_preferred_size is typed as Clutter.Content, and returns an StImageContent.
@@ -184,8 +308,8 @@ export async function readThumbnail(
     cancellable: Gio.Cancellable,
 ): Promise<Thumbnail> {
     const size = fittedSize(await pictureSize(path, cancellable), box);
-    const stream = await openStream(path, cancellable);
-    return imageContent(await decode(stream, size, cancellable));
+    const stream = await openStream(Gio.File.new_for_path(path), cancellable);
+    return imageOf(await decode(stream, size, cancellable));
 }
 
 /** Decodes a PNG held in memory to fit `box`, never enlarged (section 10.12). */
@@ -195,5 +319,15 @@ export async function decodePicture(
     cancellable: Gio.Cancellable,
 ): Promise<Thumbnail> {
     const stream = Gio.MemoryInputStream.new_from_bytes(picture.bytes);
-    return imageContent(await decode(stream, fittedSize(picture, box), cancellable));
+    return imageOf(await decode(stream, fittedSize(picture, box), cancellable));
+}
+
+/** A thumbnail already in memory, scaled down to fit `box`. */
+export function scaledThumbnail(pixbuf: GdkPixbuf.Pixbuf, box: Size): Thumbnail {
+    const [width, height] = [pixbuf.get_width(), pixbuf.get_height()];
+    const size = fittedSize({ width, height }, box);
+    if (size.width === width && size.height === height) return imageOf(pixbuf);
+    const scaled = pixbuf.scale_simple(size.width, size.height, GdkPixbuf.InterpType.BILINEAR);
+    if (scaled === null) throw new CodedError('scaling failed');
+    return imageOf(scaled);
 }

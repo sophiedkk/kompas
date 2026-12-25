@@ -705,6 +705,24 @@ msgstr "Hoogte van de lijst"
 msgid "Results shown before the list scrolls"
 msgstr "Resultaten die je ziet voordat de lijst scrolt"
 
+#: src/preview-content.ts
+msgid "More than 1,000 items"
+msgstr "Meer dan 1.000 items"
+
+#: src/preview-content.ts
+#, javascript-format
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] "%d item"
+msgstr[1] "%d items"
+
+#: src/preview-pane.ts
+#, javascript-format
+msgid "%d open window"
+msgid_plural "%d open windows"
+msgstr[0] "%d open venster"
+msgstr[1] "%d open vensters"
+
 #: src/preview-pane.ts
 msgid "File not available"
 msgstr "Bestand niet beschikbaar"
