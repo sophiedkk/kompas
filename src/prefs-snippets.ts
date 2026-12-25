@@ -222,7 +222,7 @@ export function snippetsGroup(
         title: _('Snippets'),
         description: _('Saved text that Kompas pastes. Find a snippet by its name, or type “;”.'),
         settings,
-        key: SNIPPETS_KEY,
+        keys: [SNIPPETS_KEY],
         handlers,
         add: () => {
             editSnippet(context, null);

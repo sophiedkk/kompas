@@ -138,6 +138,51 @@ describe('sendPaste', () => {
     });
 });
 
+describe('sendPaste with mayPress', () => {
+    function refusing(after: number): FakeIo {
+        const io = fakeIo(true);
+        let asked = 0;
+        return Object.assign(io, { mayPress: () => asked++ < after });
+    }
+
+    it('sends nothing when the first press is refused', async () => {
+        const io = refusing(0);
+        await expect(sendPaste(pasteSteps(false), io)).resolves.toEqual({
+            kind: 'wrong-mode',
+            sent: false,
+        });
+        expect(io.log).toEqual([]);
+    });
+
+    it('releases the held key when a later press is refused', async () => {
+        const io = refusing(1);
+        await expect(sendPaste(pasteSteps(false), io)).resolves.toEqual({
+            kind: 'wrong-mode',
+            sent: true,
+        });
+        expect(io.log).toEqual(['+control', 'wait control down', '-control']);
+    });
+
+    it('asks no permission for a release', async () => {
+        const io = refusing(2);
+        await expect(sendPaste(pasteSteps(false), io)).resolves.toEqual({ kind: 'pasted' });
+    });
+
+    it('keeps the device only when keys went out', () => {
+        expect(mayDispose({ kind: 'wrong-mode', sent: false })).toBe(true);
+        expect(mayDispose({ kind: 'wrong-mode', sent: true })).toBe(false);
+        expect(mayDispose({ kind: 'modifiers-held', limitMs: 1000 })).toBe(true);
+    });
+
+    it('shows the message and logs a line that names no text', () => {
+        const held = { kind: 'modifiers-held', limitMs: 1000 } as const;
+        const mode = { kind: 'wrong-mode', sent: false } as const;
+        expect([held, mode].map(showsCopiedMessage)).toEqual([true, true]);
+        expect(describeOutcome(held, 250)).toContain('1000 ms');
+        expect(describeOutcome(mode, 250)).toContain('normal mode');
+    });
+});
+
 describe('mayDispose', () => {
     it('disposes after a paste', () => {
         expect(mayDispose({ kind: 'pasted' })).toBe(true);

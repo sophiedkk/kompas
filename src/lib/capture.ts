@@ -107,3 +107,12 @@ export function acceptsAccelerator(gtkValid: boolean, keyval: number, bits: numb
 export function keyCharacter(code: number): string {
     return code === 0 ? '' : String.fromCodePoint(code);
 }
+
+// No specification governs this: our own design. A dialog with a Save button leaves these keys
+// to GTK, so the keyboard still reaches its buttons.
+/** Whether a press moves the focus or presses a button in a dialog. */
+export function movesInDialog(press: KeyPress): boolean {
+    if (press.isModifier) return false;
+    if (press.keyName === 'Tab') return press.modifiers !== 'other';
+    return press.modifiers === 'none' && /^(Return|KP_Enter|space)$/.test(press.keyName);
+}

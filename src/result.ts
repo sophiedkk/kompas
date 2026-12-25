@@ -1,5 +1,6 @@
 import type Gio from 'gi://Gio';
 
+import type { Alias } from './lib/aliases.js';
 import type {
     AnswerAction,
     AppAction,
@@ -113,10 +114,23 @@ export interface Source {
     search(query: string): void;
     /** What the source knows now for the last query. It starts no work. */
     answer(): Answer;
-    /** The result with this id, or null; the empty state resolves its ids with it (section 5.7). */
+    /**
+     * The result with this id, or null, also while the popup is closed; the empty state and
+     * aliases resolve their ids with it (sections 5.7 and 10.10).
+     */
     resolve(id: string): ResultItem | null;
     /** The popup closed: disconnect the signals of `open` and drop pending work. */
     close(): void;
+}
+
+/** What the engine needs for aliases and hotkeys (section 10.10). */
+export interface AliasHost {
+    /** The aliases that hold the rules; the engine reads them on each opening. */
+    read(): readonly Alias[];
+    /** Set Alias: asks the preferences for the alias of the result `item`. */
+    setAlias(item: { readonly id: string; readonly name: string }): void;
+    /** Set Hotkey: asks the preferences for the hotkey of the result `item`. */
+    setHotkey(item: { readonly id: string; readonly name: string }): void;
 }
 
 /** What the popup talks to: the query engine. */
@@ -128,6 +142,8 @@ export interface Engine {
      * as the full new list, until the next search or `close()`.
      */
     search(query: string, update: (results: SearchResults) => void): SearchResults;
+    /** The result with this id, or null, also while the popup is closed (section 10.10). */
+    resolve(id: string): ResultItem | null;
     /** The popup closed: drop pending work. */
     close(): void;
 }

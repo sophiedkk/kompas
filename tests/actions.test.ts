@@ -23,16 +23,32 @@ function provider(
 }
 
 describe('actionsFor', () => {
-    it('offers a snippet Paste first and Copy', () => {
-        expect(actionsFor({ kind: 'snippet' })).toEqual(['paste', 'copy']);
+    it('offers a snippet Paste first, then Copy and Set Alias', () => {
+        expect(actionsFor({ kind: 'snippet' })).toEqual([
+            'paste',
+            'copy',
+            'set-alias',
+            'set-hotkey',
+        ]);
     });
 
-    it('offers a stopped app Open and New window', () => {
-        expect(actionsFor({ kind: 'app', running: false })).toEqual(['open', 'new-window']);
+    it('offers a stopped app Open, New window and Set Alias', () => {
+        expect(actionsFor({ kind: 'app', running: false })).toEqual([
+            'open',
+            'new-window',
+            'set-alias',
+            'set-hotkey',
+        ]);
     });
 
-    it('adds Quit for a running app', () => {
-        expect(actionsFor({ kind: 'app', running: true })).toEqual(['open', 'new-window', 'quit']);
+    it('adds Quit before Set Alias for a running app', () => {
+        expect(actionsFor({ kind: 'app', running: true })).toEqual([
+            'open',
+            'new-window',
+            'quit',
+            'set-alias',
+            'set-hotkey',
+        ]);
     });
 
     it('offers a window Switch and Close', () => {
@@ -127,15 +143,28 @@ describe('recordsPick', () => {
     it('does not record a search through a quick link', () => {
         expect(recordsPick('search-link')).toBe(false);
     });
+
+    it('does not record Set Alias', () => {
+        expect(recordsPick('set-alias')).toBe(false);
+        expect(recordsPick('set-hotkey')).toBe(false);
+    });
 });
 
 describe('actionsFor a command', () => {
     it('offers Turn off to a command that is on', () => {
-        expect(actionsFor({ kind: 'command', state: 'on' })).toEqual(['turn-off']);
+        expect(actionsFor({ kind: 'command', state: 'on' })).toEqual([
+            'turn-off',
+            'set-alias',
+            'set-hotkey',
+        ]);
     });
 
     it('offers Turn on to a command that is off', () => {
-        expect(actionsFor({ kind: 'command', state: 'off' })).toEqual(['turn-on']);
+        expect(actionsFor({ kind: 'command', state: 'off' })).toEqual([
+            'turn-on',
+            'set-alias',
+            'set-hotkey',
+        ]);
     });
 
     it('never offers a toggle', () => {
@@ -143,11 +172,16 @@ describe('actionsFor a command', () => {
             ...actionsFor({ kind: 'command', state: 'on' }),
             ...actionsFor({ kind: 'command', state: 'off' }),
         ];
-        expect(offered.every((action) => action.startsWith('turn-'))).toBe(true);
+        const switches = offered.filter((action) => !action.startsWith('set-'));
+        expect(switches.every((action) => action.startsWith('turn-'))).toBe(true);
     });
 
-    it('offers a command without a state only Open', () => {
-        expect(actionsFor({ kind: 'command', state: 'none' })).toEqual(['open']);
+    it('offers a command without a state Open and Set Alias', () => {
+        expect(actionsFor({ kind: 'command', state: 'none' })).toEqual([
+            'open',
+            'set-alias',
+            'set-hotkey',
+        ]);
     });
 
     it('runs the default of a command with Ctrl held', () => {
@@ -156,8 +190,12 @@ describe('actionsFor a command', () => {
 });
 
 describe('a blocked command', () => {
-    it('offers only the action that names the switch', () => {
-        expect(actionsFor({ kind: 'command', state: 'blocked' })).toEqual(['show-block']);
+    it('offers the action that names the switch and Set Alias', () => {
+        expect(actionsFor({ kind: 'command', state: 'blocked' })).toEqual([
+            'show-block',
+            'set-alias',
+            'set-hotkey',
+        ]);
     });
 
     it('records no pick for it', () => {

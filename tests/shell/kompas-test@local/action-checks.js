@@ -93,7 +93,8 @@ async function withActionList(target, query, id, name, body) {
     });
 }
 
-// Section 7.1: the test app is not running, so it offers Open and New Window, and no Quit.
+// Section 7.1: the test app is not running, so it offers Open, New Window, Set Alias and Set Hotkey,
+// and no Quit.
 async function actionListTab() {
     await withOpenPopup(async (target) => {
         await withKeyboard(async (keyboard) => {
@@ -102,7 +103,7 @@ async function actionListTab() {
             const results = target.resultIds.length;
             await showActions(keyboard, 'Kompas Test App');
             const labels = actionLabels().join(', ');
-            assert(labels === 'Open, New Window', `the action list shows [${labels}]`);
+            assert(labels === 'Open, New Window, Set Alias…, Set Hotkey…', `the action list shows [${labels}]`);
             assert(selectedAction() === 0, `action ${selectedAction()} is selected, expected the default`);
             assert(findActors('kompas-row').length === 0, 'result rows show beside the action list');
             tapKey(keyboard, Clutter.KEY_Down);
@@ -134,7 +135,7 @@ async function actionListAccessibleNames() {
             assert(header.describedBy === `Kompas Test App, ${comment}`, `action header described by [${header.describedBy}]`);
             const rows = findActors('kompas-action-row').map((row) => accessibleParts(row));
             const labels = rows.map((row) => row.labelledBy).join('; ');
-            assert(labels === 'Open; New Window', `action rows labelled by [${labels}]`);
+            assert(labels === 'Open; New Window; Set Alias…; Set Hotkey…', `action rows labelled by [${labels}]`);
             assert(rows.every((row) => row.describedBy === ''), 'an action row has a description');
         });
     });
@@ -230,7 +231,7 @@ async function actionAppNewWindow() {
         await withOpenPopup((target) =>
             withActionList(target, 'Kompas Window App', WINDOW_APP_ID, 'Kompas Window App', async (keyboard) => {
                 const labels = actionLabels().join(', ');
-                assert(labels === 'Open, New Window, Quit', `the running app's action list shows [${labels}]`);
+                assert(labels === 'Open, New Window, Quit, Set Alias…, Set Hotkey…', `the running app's action list shows [${labels}]`);
                 await runAction(keyboard, 'New Window');
                 await waitFor('New Window to close the popup', () => !target.isOpen);
                 await waitFor('the app to open another window', () => windowAppWindows().length > before, CLIENT_LIMIT_MS);

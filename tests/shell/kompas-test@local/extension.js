@@ -13,6 +13,7 @@ import { actionChecks } from './action-checks.js';
 import { actionsButtonChecks } from './actions-button-checks.js';
 import { answerChecks } from './answer-checks.js';
 import { airplaneChecks } from './airplane-checks.js';
+import { aliasChecks } from './alias-checks.js';
 import { bluetoothChecks } from './bluetooth-checks.js';
 import { caffeineChecks } from './caffeine-checks.js';
 import { commandChecks } from './command-checks.js';
@@ -24,6 +25,7 @@ import { startTestProviders } from './fake-providers.js';
 import { describe, kompas, say, waitFor } from './helpers.js';
 import { highlightChecks } from './highlight-checks.js';
 import { historyChecks } from './history-checks.js';
+import { hotkeyChecks } from './hotkey-checks.js';
 import { inputChecks } from './input-checks.js';
 import { lifecycleChecks } from './lifecycle-checks.js';
 import { pasteChecks } from './paste-checks.js';
@@ -67,6 +69,8 @@ const CHECKS = [
     ...quickLinkChecks,
     ...previewChecks,
     ...snippetChecks,
+    ...aliasChecks,
+    ...hotkeyChecks,
     ...previewContentChecks,
     ...screenshotChecks,
 ];

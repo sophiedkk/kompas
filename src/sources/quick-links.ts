@@ -16,6 +16,7 @@ import {
     type Prefixed,
     type QuickLink,
     rankLinks,
+    type ReadLinks,
     readLinks,
     searchLinkFor,
 } from '../lib/quick-links.js';
@@ -52,7 +53,8 @@ export class QuickLinkSource implements Source {
     // Cancelled by destroy(), so a launch still running then ends with disable().
     readonly #cancellable = new Gio.Cancellable();
     // Read once per opening, so the skipped links are logged once and not on each keystroke.
-    #links: readonly QuickLink[] = [];
+    // Null while the popup is closed.
+    #links: readonly QuickLink[] | null = null;
     #answered: Answer = NOTHING;
     // A result is the same object while its highlights stay the same (section 6.4).
     readonly #items = new Map<
@@ -65,8 +67,7 @@ export class QuickLinkSource implements Source {
     }
 
     open(): void {
-        const value: unknown = this.#settings.get_value(QUICK_LINKS_KEY).deepUnpack();
-        const { links, skipped } = readLinks(parseEntries(value), addressParts);
+        const { links, skipped } = this.#read();
         this.#links = links;
         // A count only: a name or an address is the user's own.
         if (skipped > 0) warn(`quick links: skipped ${String(skipped)} invalid links`);
@@ -76,7 +77,7 @@ export class QuickLinkSource implements Source {
         const prefixed = parsePrefixed(query);
         const first = prefixed === null ? [] : this.#behindPrefix(prefixed);
         const listed = new Set(first.map(({ item }) => item.id));
-        const named = rankLinks(query, this.#links).flatMap(({ link, tier }) => {
+        const named = rankLinks(query, this.#links ?? []).flatMap(({ link, tier }) => {
             const item = this.#item(link, matchRanges(link.name, query));
             return listed.has(item.id) ? [] : [{ item, at: { kind: 'match' as const, tier } }];
         });
@@ -87,13 +88,16 @@ export class QuickLinkSource implements Source {
         return this.#answered;
     }
 
+    // NOTE: docs/architecture.md section 10.10: a result resolves with the popup closed too.
     resolve(id: string): ResultItem | null {
-        const link = this.#links.find((candidate) => idOf(candidate) === id);
-        return link === undefined ? null : this.#item(link, []);
+        const links = this.#links ?? this.#read().links;
+        const link = links.find((candidate) => idOf(candidate) === id);
+        if (link === undefined) return null;
+        return this.#links === null ? this.#create(link, []) : this.#item(link, []);
     }
 
     close(): void {
-        this.#links = [];
+        this.#links = null;
         this.#answered = NOTHING;
         this.#items.clear();
     }
@@ -102,14 +106,19 @@ export class QuickLinkSource implements Source {
         this.#cancellable.cancel();
     }
 
+    #read(): ReadLinks {
+        const value: unknown = this.#settings.get_value(QUICK_LINKS_KEY).deepUnpack();
+        return readLinks(parseEntries(value), addressParts);
+    }
+
     #behindPrefix({ keyword, text }: Prefixed): Placed<ResultItem>[] {
         const at = { kind: 'first' as const };
         if (text === '')
-            return linksByKeyword(keyword, this.#links).map((link) => ({
+            return linksByKeyword(keyword, this.#links ?? []).map((link) => ({
                 item: this.#item(link, []),
                 at,
             }));
-        const link = searchLinkFor(keyword, this.#links);
+        const link = searchLinkFor(keyword, this.#links ?? []);
         return link === null ? [] : [{ item: this.#searchItem(link, text), at }];
     }
 
@@ -118,7 +127,14 @@ export class QuickLinkSource implements Source {
         const key = JSON.stringify(highlights);
         const known = this.#items.get(id);
         if (known?.key === key) return known.item;
-        const item: ResultItem<'link'> = {
+        const item = this.#create(link, highlights);
+        this.#items.set(id, { key, item });
+        return item;
+    }
+
+    #create(link: QuickLink, highlights: readonly TextRange[]): ResultItem<'link'> {
+        const id = idOf(link);
+        return {
             id,
             kind: 'link',
             name: link.name,
@@ -127,13 +143,11 @@ export class QuickLinkSource implements Source {
             badge: null,
             gicon: icon(),
             group: null,
-            actions: ['open'],
+            actions: ['open', 'set-alias', 'set-hotkey'],
             activate: () => {
                 this.#open(link, '');
             },
         };
-        this.#items.set(id, { key, item });
-        return item;
     }
 
     #searchItem(link: QuickLink, text: string): ResultItem<'link'> {

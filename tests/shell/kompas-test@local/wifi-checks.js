@@ -180,7 +180,7 @@ async function wifiBlocked() {
                 tapKey(keyboard, Clutter.KEY_Tab);
                 await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
                 const labels = findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label').text);
-                assert(labels.join(', ') === BLOCK_LABEL, `the action list shows [${labels.join(', ')}]`);
+                assert(labels.join(', ') === `${BLOCK_LABEL}, Set Alias…, Set Hotkey…`, `the action list shows [${labels.join(', ')}]`);
             });
         });
         await withOsd(BLOCK_MESSAGE, WIFI_ICON, runWifi);

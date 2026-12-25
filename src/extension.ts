@@ -6,6 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type Gio from 'gi://Gio';
 
+import { aliasHost } from './aliases.js';
 import { ClashLog } from './clash-log.js';
 import { EmptyStateList } from './empty-state-list.js';
 import { AirplaneMode } from './commands/airplane-mode.js';
@@ -17,6 +18,7 @@ import { powerCommands } from './commands/power.js';
 import { Preferences } from './commands/preferences.js';
 import { Wifi } from './commands/wifi.js';
 import { GioHistoryFile } from './history-file.js';
+import { type HotkeyParts, Hotkeys } from './hotkeys.js';
 import { HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
 import { LIST_ROWS_KEY, MAX_RESULTS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
@@ -25,6 +27,7 @@ import { SwitchReports } from './lib/switch-report.js';
 import { UndoList } from './lib/undo.js';
 import { showOsd } from './osd.js';
 import { PasteBack } from './paste-back.js';
+import { showPreferences } from './preferences-window.js';
 import { Popup } from './popup.js';
 import { Rfkill } from './rfkill.js';
 import { AnswerSource } from './sources/answer.js';
@@ -91,21 +94,24 @@ export default class KompasExtension extends Extension {
         const snippets = new SnippetSource(settings);
         const emptyState = new EmptyStateList(settings, history);
         // NOTE: docs/architecture.md section 10.9: on a tie apps win, then commands, quick links, snippets.
-        const popup = new Popup(
-            new CombinedSource({
-                sources: [apps, commands, links, snippets, windows, answer, providers, web],
-                picks: history,
-                emptyState: () => emptyState.list(),
-                maxResults: () => settings.get_uint(MAX_RESULTS_KEY),
+        const engine = new CombinedSource({
+            sources: [apps, commands, links, snippets, windows, answer, providers, web],
+            picks: history,
+            emptyState: () => emptyState.list(),
+            maxResults: () => settings.get_uint(MAX_RESULTS_KEY),
+            aliases: aliasHost(settings, () => {
+                this.#showPreferences();
             }),
-            paster,
-            () => popupSize(settings.get_uint(POPUP_WIDTH_KEY), settings.get_uint(LIST_ROWS_KEY)),
+        });
+        const popup = new Popup(engine, paster, () =>
+            popupSize(settings.get_uint(POPUP_WIDTH_KEY), settings.get_uint(LIST_ROWS_KEY)),
         );
         this.#popup = popup;
         undo.add('popup', () => {
             this.#popup = null;
             popup.destroy();
         });
+        this.#addHotkeys({ settings, engine, paster });
         this.#addShortcut(settings);
         const clashes = new ClashLog(settings, this.uuid);
         undo.add('clash log', () => {
@@ -121,7 +127,7 @@ export default class KompasExtension extends Extension {
             },
         );
         const preferences = new Preferences(() => {
-            this.openPreferences();
+            this.#showPreferences();
         });
         // NOTE: docs/architecture.md section 10.5: registered before the commands that share
         // it, so it goes after them.
@@ -165,6 +171,19 @@ export default class KompasExtension extends Extension {
             error('pick history: loading failed');
         });
         return history;
+    }
+
+    #showPreferences(): void {
+        showPreferences(this.metadata.name, () => {
+            this.openPreferences();
+        });
+    }
+
+    #addHotkeys(parts: HotkeyParts): void {
+        const hotkeys = new Hotkeys(parts);
+        this.#undo.add('hotkeys', () => {
+            hotkeys.destroy();
+        });
     }
 
     #addShortcut(settings: Gio.Settings): void {

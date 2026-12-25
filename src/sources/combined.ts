@@ -1,4 +1,5 @@
 import { type ActionId, recordsPick } from '../lib/actions.js';
+import { type Alias, matchAlias } from '../lib/aliases.js';
 import { contained } from '../lib/contain.js';
 import { type EmptyList, resolveIds } from '../lib/empty-state.js';
 import { foldQuery, type History } from '../lib/history.js';
@@ -7,6 +8,7 @@ import { arrange, list } from '../lib/merge.js';
 import { SETTLED } from '../lib/search-status.js';
 import {
     type ActionContext,
+    type AliasHost,
     type Answer,
     type Engine,
     NOTHING_FOUND,
@@ -29,6 +31,8 @@ export interface CombinedSources {
     /** The ids the empty state lists (section 5.7), read on each search of an empty query. */
     readonly emptyState: () => EmptyList;
     readonly maxResults: () => number;
+    /** Where aliases come from; a list without it has none (section 10.10). */
+    readonly aliases?: AliasHost;
 }
 
 const NOTHING: Answer = { results: [], progress: SETTLED };
@@ -43,6 +47,11 @@ export class CombinedSource implements Engine {
     readonly #picks: PickRecorder;
     readonly #emptyState: () => EmptyList;
     readonly #maxResults: () => number;
+    readonly #aliasHost: AliasHost | undefined;
+    // The aliases as read on this opening.
+    #aliases: readonly Alias[] = [];
+    // The copy with the alias as its badge, so an unchanged result keeps its row (section 6.4).
+    #badged = new WeakMap<ResultItem, ResultItem>();
     // Each opening gets its own number, so a `changed` from an earlier one does nothing.
     #generation = 0;
     #open = false;
@@ -64,6 +73,7 @@ export class CombinedSource implements Engine {
         this.#picks = parts.picks;
         this.#emptyState = parts.emptyState;
         this.#maxResults = parts.maxResults;
+        this.#aliasHost = parts.aliases;
     }
 
     open(): void {
@@ -71,6 +81,9 @@ export class CombinedSource implements Engine {
         this.#open = true;
         const generation = ++this.#generation;
         this.#forget();
+        this.#badged = new WeakMap();
+        const host = this.#aliasHost;
+        this.#aliases = contained('aliases', () => host?.read() ?? [], [], error);
         // NOTE: docs/architecture.md section 4.4: closing can run at any step of opening, so
         // the mark is checked before each source opens, and one that opens late is closed.
         for (const [index, source] of this.#sources.entries()) {
@@ -99,6 +112,10 @@ export class CombinedSource implements Engine {
         }
         this.#answers = answers;
         return this.#compose(query);
+    }
+
+    resolve(id: string): ResultItem | null {
+        return this.#resolveId(id);
     }
 
     close(): void {
@@ -206,18 +223,42 @@ export class CombinedSource implements Engine {
         return null;
     }
 
+    // The result that `query` is the alias of, badged with that alias, or null.
+    #aliased(query: string): ResultItem | null {
+        const match = matchAlias(query, this.#aliases);
+        if (match === null) return null;
+        const item = this.#resolveId(match.id);
+        // A result with a badge of its own keeps it.
+        if (item?.badge !== null) return item;
+        const known = this.#badged.get(item);
+        if (known !== undefined) return known;
+        const badged: ResultItem = { ...item, badge: { text: match.alias, active: false } };
+        this.#badged.set(item, badged);
+        return badged;
+    }
+
     #compose(query: string): SearchResults {
         const now = Date.now();
         const history = this.#picks.history;
-        const arranged = arrange(this.#answers.map((answer) => answer.results));
+        // NOTE: docs/architecture.md section 10.10: the aliased result goes above every other
+        // one, an answer included, and leaves its normal place before the list is cut.
+        const aliased = this.#aliased(query);
+        const arranged = arrange(
+            this.#answers.map(({ results }) =>
+                results.filter(({ item }) => item.id !== aliased?.id),
+            ),
+        );
         // NOTE: docs/architecture.md section 8.4: a pick from the empty state is recorded under
         // the empty prefix, which moves it up the recent picks and applies to no typed query.
         const recorded = this.#fixed === null ? query : '';
-        const items = list(arranged, {
+        const listed = list(arranged, {
             limit: this.#limit,
             score: (item) => history.score(query, item.id, now),
             ...(this.#fixed === null ? {} : { fixed: this.#fixed }),
-        }).map((item) => this.#recording(recorded, item));
+        });
+        const items = (aliased === null ? listed : [aliased, ...listed]).map((item) =>
+            this.#recording(recorded, item),
+        );
         const matched = items.length - arranged.last.length;
         return { items, matched, progress: this.#progress() };
     }
@@ -229,14 +270,24 @@ export class CombinedSource implements Engine {
         };
     }
 
-    // Wraps activate so a pick is recorded under the query that listed the result.
+    // Wraps activate so a pick is recorded under the query that listed the result, and runs
+    // Set Alias and Set Hotkey, which no source does.
     #recording(query: string, item: ResultItem): ResultItem {
         const known = this.#wrapped.get(item);
         if (known !== undefined) return known;
         const picks = this.#picks;
+        const aliases = this.#aliasHost;
         const wrapper: ResultItem = {
             ...item,
             activate(action: ActionId, context: ActionContext): void {
+                if (action === 'set-alias') {
+                    aliases?.setAlias(item);
+                    return;
+                }
+                if (action === 'set-hotkey') {
+                    aliases?.setHotkey(item);
+                    return;
+                }
                 if (recordsPick(action)) picks.record(query, item.id);
                 item.activate(action, context);
             },
