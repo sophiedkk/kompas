@@ -31,6 +31,7 @@ import { lifecycleChecks } from './lifecycle-checks.js';
 import { pasteChecks } from './paste-checks.js';
 import { powerChecks } from './power-checks.js';
 import { previewChecks } from './preview-checks.js';
+import { previewContentChecks } from './preview-content-checks.js';
 import { providerChecks } from './provider-checks.js';
 import { quickLinkChecks } from './quick-link-checks.js';
 import { screenshotChecks } from './screenshot-checks.js';
@@ -70,6 +71,7 @@ const CHECKS = [
     ...snippetChecks,
     ...aliasChecks,
     ...hotkeyChecks,
+    ...previewContentChecks,
     ...screenshotChecks,
 ];
 
