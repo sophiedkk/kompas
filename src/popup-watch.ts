@@ -1,0 +1,53 @@
+import Clutter from 'gi://Clutter';
+import Graphene from 'gi://Graphene';
+import St from 'gi://St';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import type { PopupEntry } from './entry.js';
+import type { PopupLayout } from './popup-layout.js';
+import type { SignalTracker } from './signal-tracker.js';
+
+/** What the open popup follows outside itself (docs/architecture.md section 5.5). */
+export interface OpenPopup {
+    readonly root: St.Widget;
+    readonly entry: PopupEntry;
+    readonly layout: PopupLayout;
+    readonly close: () => void;
+}
+
+function onKeyFocusChanged({ root, entry, close }: OpenPopup): void {
+    const focus = global.stage.key_focus;
+    if (entry.menuHolds(focus)) return;
+    if (focus === null || !root.contains(focus)) close();
+}
+
+function onMonitorsChanged({ layout, close }: OpenPopup): void {
+    if (Main.layoutManager.primaryMonitor === null) close();
+    else {
+        layout.resize();
+        layout.place();
+    }
+}
+
+/** Connects on `tracker`, the open popup's, which closing disconnects. */
+export function watchOpenPopup(tracker: SignalTracker, popup: OpenPopup): void {
+    tracker.connect(global.stage, 'notify::key-focus', () => {
+        onKeyFocusChanged(popup);
+    });
+    tracker.connect(Main.layoutManager, 'monitors-changed', () => {
+        onMonitorsChanged(popup);
+    });
+    // NOTE: js/ui/main.js (tag 51.2) reloads the theme on notify::high-contrast, so the
+    // open popup follows a change too; extension stylesheets have no high-contrast variant
+    // (_loadExtensionStylesheet in js/ui/extensionSystem.js), so the class marks it.
+    tracker.connect(St.Settings.get(), 'notify::high-contrast', () => {
+        popup.layout.applyContrast();
+    });
+}
+
+/** True when a press lies outside `box`, so it closes the popup. */
+export function pressedOutside(event: Clutter.Event, box: Clutter.Actor): boolean {
+    const [x, y] = event.get_coords();
+    return !box.get_transformed_extents().contains_point(new Graphene.Point({ x, y }));
+}

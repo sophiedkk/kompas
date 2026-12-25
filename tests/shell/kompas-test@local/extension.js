@@ -16,6 +16,8 @@ import { airplaneChecks } from './airplane-checks.js';
 import { aliasChecks } from './alias-checks.js';
 import { bluetoothChecks } from './bluetooth-checks.js';
 import { caffeineChecks } from './caffeine-checks.js';
+import { clipboardChecks } from './clipboard-checks.js';
+import { clipboardViewChecks } from './clipboard-view-checks.js';
 import { commandChecks } from './command-checks.js';
 import { entryChecks } from './entry-checks.js';
 import { fileIndexChecks } from './file-index-checks.js';
@@ -69,6 +71,8 @@ const CHECKS = [
     ...quickLinkChecks,
     ...previewChecks,
     ...snippetChecks,
+    ...clipboardChecks,
+    ...clipboardViewChecks,
     ...aliasChecks,
     ...hotkeyChecks,
     ...previewContentChecks,

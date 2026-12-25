@@ -254,3 +254,29 @@ describe('the preview action', () => {
         expect(recordsPick('toggle-preview')).toBe(false);
     });
 });
+
+describe('the actions of a clipboard item', () => {
+    it('offers Save as Snippet for a text a snippet can hold', () => {
+        expect(actionsFor({ kind: 'clip', savable: true })).toEqual([
+            'paste-clip',
+            'copy-clip',
+            'save-snippet',
+            'remove-clip',
+        ]);
+    });
+
+    it('leaves Save as Snippet out for any other item', () => {
+        expect(actionsFor({ kind: 'clip', savable: false })).toEqual([
+            'paste-clip',
+            'copy-clip',
+            'remove-clip',
+        ]);
+    });
+
+    it.each(['paste-clip', 'copy-clip', 'save-snippet', 'remove-clip', 'show-history'] as const)(
+        'records no pick for %s',
+        (action) => {
+            expect(recordsPick(action)).toBe(false);
+        },
+    );
+});

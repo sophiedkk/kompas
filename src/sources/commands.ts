@@ -1,7 +1,12 @@
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import type { CommandModule } from '../commands/command.js';
-import { actionsFor, type CommandAction, type CommandState } from '../lib/actions.js';
+import {
+    actionsFor,
+    type CommandAction,
+    type CommandState,
+    type OwnAction,
+} from '../lib/actions.js';
 import type { ModuleCalls } from '../lib/command-modules.js';
 import { badgeOf, rankCommands, secondLineOf } from '../lib/commands.js';
 import { openModules, readState, releaseModules } from '../lib/command-modules.js';
@@ -12,8 +17,8 @@ import { SETTLED } from '../lib/search-status.js';
 import type { Answer, ResultItem, RowBadge, Source } from '../result.js';
 
 // The line of an action whose words the module gives.
-function moduleLine(module: CommandModule, action: 'show-block' | 'run-power'): string | null {
-    return (action === 'run-power' ? module.note?.() : module.block?.label) ?? null;
+function moduleLine(module: CommandModule, action: 'show-block' | OwnAction): string | null {
+    return (action === 'show-block' ? module.block?.label : module.note?.()) ?? null;
 }
 
 function secondLineText(module: CommandModule, action: CommandAction | null): string | null {
@@ -26,6 +31,8 @@ function secondLineText(module: CommandModule, action: CommandAction | null): st
             return _('Turn off');
         case 'show-block':
         case 'run-power':
+        case 'clear-clips':
+        case 'show-history':
             return moduleLine(module, action);
         case 'set-alias':
         case 'set-hotkey':

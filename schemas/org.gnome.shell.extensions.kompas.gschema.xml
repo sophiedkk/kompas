@@ -96,6 +96,16 @@
       <default>[]</default>
       <summary>Hotkey slot 10</summary>
     </key>
+    <key name="clipboard-history" type="b">
+      <default>false</default>
+      <summary>Keep a clipboard history</summary>
+      <description>Kompas keeps the last 50 texts and images you copy, in memory only. It skips what an app marks as secret.</description>
+    </key>
+    <key name="clipboard-skip-apps" type="as">
+      <default>[]</default>
+      <summary>Apps whose copies the clipboard history skips</summary>
+      <description>Desktop file ids. Kompas skips a copy made while one of these apps has the focus.</description>
+    </key>
     <key name="prefs-request" type="(sssx)">
       <default>('', '', '', 0)</default>
       <summary>What Kompas asks its preferences to open</summary>

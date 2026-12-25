@@ -19,6 +19,13 @@ export function ctrlHeld(): boolean {
     return held(Clutter.ModifierType.CONTROL_MASK);
 }
 
+// NOTE: Mutter marks an autorepeated key with CLUTTER_EVENT_FLAG_REPEATED
+// (meta_seat_impl_notify_key_in_impl, src/backends/native/meta-seat-impl.c, Mutter 51.2).
+export function keyRepeated(): boolean {
+    const event = currentEvent();
+    return event !== null && (event.get_flags() & Clutter.EventFlags.FLAG_REPEATED) !== 0;
+}
+
 // Super arrives as Mod4 or the virtual Super mask.
 const F9_BLOCKERS: Clutter.ModifierType =
     Clutter.ModifierType.SHIFT_MASK |

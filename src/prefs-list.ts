@@ -117,30 +117,52 @@ export function buildDialog(title: string, confirm: string, content: Gtk.Widget)
     return { dialog, save };
 }
 
-/** What a row of the list shows, and what opens when you activate it. */
-export interface ListEntry {
+/**
+ * What a row of the list shows, and what opens when you activate it, or for a row with nothing
+ * to change, what its remove button does.
+ */
+export type ListEntry = {
     readonly title: string;
     readonly subtitle: string;
-    readonly activate: () => void;
-}
+} & ({ readonly activate: () => void } | { readonly remove: () => void });
 
 interface ListRow {
     readonly row: Adw.ActionRow;
     show(entry: ListEntry): void;
 }
 
+function removeButton(remove: () => void): Gtk.Button {
+    const button = new Gtk.Button({
+        icon_name: 'user-trash-symbolic',
+        tooltip_text: _('Remove'),
+        css_classes: ['flat'],
+        valign: Gtk.Align.CENTER,
+    });
+    button.connect('clicked', remove);
+    return button;
+}
+
+// The rows of one list are all of the first one's kind.
 function createRow(first: ListEntry): ListRow {
     let entry = first;
     const row = new Adw.ActionRow({
         // The user's text is plain, and `&` in it is not markup.
         use_markup: false,
         subtitle_lines: 1,
-        activatable: true,
     });
-    row.add_suffix(new Gtk.Image({ icon_name: 'go-next-symbolic' }));
-    row.connect('activated', () => {
-        entry.activate();
-    });
+    if ('remove' in first) {
+        row.add_suffix(
+            removeButton(() => {
+                if ('remove' in entry) entry.remove();
+            }),
+        );
+    } else {
+        row.activatable = true;
+        row.add_suffix(new Gtk.Image({ icon_name: 'go-next-symbolic' }));
+        row.connect('activated', () => {
+            if ('activate' in entry) entry.activate();
+        });
+    }
     const show = (next: ListEntry): void => {
         entry = next;
         row.title = next.title;
@@ -160,12 +182,16 @@ export interface ListGroup {
     /** The handlers on `settings` are added here; the window disconnects it when it closes. */
     readonly handlers: number[];
     readonly add?: () => void;
+    /** The label of the Add button, when "Add" alone does not say what it adds. */
+    readonly addLabel?: string;
+    /** A row that stays above the list's. */
+    readonly lead?: Gtk.Widget;
     readonly entries: () => readonly ListEntry[];
 }
 
-function addButton(add: () => void): Gtk.Button {
+function addButton(label: string, add: () => void): Gtk.Button {
     const button = new Gtk.Button({
-        child: new Adw.ButtonContent({ icon_name: 'list-add-symbolic', label: _('Add') }),
+        child: new Adw.ButtonContent({ icon_name: 'list-add-symbolic', label }),
         css_classes: ['flat'],
         valign: Gtk.Align.CENTER,
     });
@@ -176,7 +202,9 @@ function addButton(add: () => void): Gtk.Button {
 /** A group whose rows follow the setting, with an Add button when the list takes one. */
 export function listGroup(list: ListGroup): Adw.PreferencesGroup {
     const group = new Adw.PreferencesGroup({ title: list.title, description: list.description });
-    if (list.add !== undefined) group.header_suffix = addButton(list.add);
+    if (list.add !== undefined)
+        group.header_suffix = addButton(list.addLabel ?? _('Add'), list.add);
+    if (list.lead !== undefined) group.add(list.lead);
     const rows: ListRow[] = [];
     // Rows are kept and filled anew: without the row that has the focus, the page would scroll
     // back to its top.

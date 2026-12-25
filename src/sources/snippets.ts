@@ -51,10 +51,10 @@ function createItem(
         activate(action: SnippetAction, context: ActionContext): void {
             switch (action) {
                 case 'paste':
-                    context.pasteBack(text);
+                    context.pasteBack(text, { unrecorded: true });
                     return;
                 case 'copy':
-                    setClipboard(text);
+                    setClipboard(text, { unrecorded: true });
                     return;
                 case 'set-alias':
                 case 'set-hotkey':

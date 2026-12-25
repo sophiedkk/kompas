@@ -11,9 +11,9 @@ import { error, warn } from './lib/log.js';
 import { shownTitles } from './lib/preview-content.js';
 import { detailsText, previewFileUri } from './lib/preview.js';
 import { showContent } from './preview-content.js';
-import { readFileDetails } from './preview-file.js';
+import { decodePicture, readFileDetails } from './preview-file.js';
 import { PreviewView } from './preview-view.js';
-import type { ResultItem } from './result.js';
+import type { Picture, ResultItem } from './result.js';
 import { SignalTracker } from './signal-tracker.js';
 import { appWindowTitles } from './sources/windows.js';
 import { Thumbnailer } from './thumbnailer.js';
@@ -112,20 +112,29 @@ export class PreviewPane {
     }
 
     // A file keeps what was read and an app its windows. Any other result costs no read, so its
-    // text follows: rows such as the web search keep their id while their name changes.
+    // text follows: rows such as the web search keep their id while their name changes. A copied
+    // image keeps its picture, while the time on its line 2 follows.
     #show(item: ResultItem): void {
         const uri = previewFileUri(item.id);
         const same = item.id === this.#shownId;
         if (same && (uri !== null || item.kind === 'app')) return;
         if (!same) this.#drop();
-        this.#view.showIcon(item.gicon);
+        const decoded = same && item.picture !== undefined;
+        if (!decoded || !this.#view.hasImage) this.#view.showIcon(item.gicon);
         this.#shownId = item.id;
         this.#view.name = displayName(item.name);
         this.#view.wrapDetails(item.previewText !== undefined);
         const { lines, titles } = uri === null ? appWindows(item) : { lines: [], titles: [] };
         this.#view.details = item.previewText ?? lines.join('\n');
         this.#view.contents = titles;
-        if (uri !== null) this.#waitThenRead(item.id, uri);
+        if (uri !== null) {
+            this.#waitThen((cancellable) => this.#readAndShow(item.id, uri, cancellable), item.id);
+        } else if (!decoded) this.#waitForPicture(item);
+    }
+
+    #waitForPicture({ id, picture }: ResultItem): void {
+        if (picture === undefined) return;
+        this.#waitThen((cancellable) => this.#decodeAndShow(id, picture, cancellable), id);
     }
 
     #drop(): void {
@@ -135,13 +144,13 @@ export class PreviewPane {
         this.#read = null;
     }
 
-    #waitThenRead(id: string, uri: string): void {
+    #waitThen(read: (cancellable: Gio.Cancellable) => Promise<void>, id: string): void {
         this.#wait = GLib.timeout_add(GLib.PRIORITY_DEFAULT, REST_MS, () => {
             this.#wait = 0;
             contained(
                 'reading a preview',
                 () => {
-                    this.#startRead(id, uri);
+                    this.#start(read, id);
                 },
                 undefined,
                 error,
@@ -150,13 +159,28 @@ export class PreviewPane {
         });
     }
 
-    #startRead(id: string, uri: string): void {
+    #start(read: (cancellable: Gio.Cancellable) => Promise<void>, id: string): void {
         const cancellable = new Gio.Cancellable();
         this.#read = cancellable;
-        this.#readAndShow(id, uri, cancellable).catch((thrown: unknown) => {
+        read(cancellable).catch((thrown: unknown) => {
             if (!cancellable.is_cancelled())
                 error(`preview of ${loggableId(id)} failed: ${errorCode(thrown)}`);
         });
+    }
+
+    // NOTE: docs/architecture.md section 10.12: the pane decodes its larger picture itself.
+    async #decodeAndShow(
+        id: string,
+        picture: Picture,
+        cancellable: Gio.Cancellable,
+    ): Promise<void> {
+        try {
+            const thumbnail = await decodePicture(picture, this.#view.pictureBox, cancellable);
+            if (!cancellable.is_cancelled()) this.#view.showImage(thumbnail);
+        } catch (thrown: unknown) {
+            if (cancellable.is_cancelled()) return;
+            warn(`preview of ${loggableId(id)}: the thumbnail failed: ${errorCode(thrown)}`);
+        }
     }
 
     async #readAndShow(id: string, uri: string, cancellable: Gio.Cancellable): Promise<void> {

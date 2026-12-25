@@ -4,6 +4,7 @@ import type { Alias } from './lib/aliases.js';
 import type {
     AnswerAction,
     AppAction,
+    ClipAction,
     CommandAction,
     LinkAction,
     ProviderAction,
@@ -11,20 +12,22 @@ import type {
     WebAction,
     WindowAction,
 } from './lib/actions.js';
+import type GLib from 'gi://GLib';
 import type { TextRange } from './lib/match.js';
 import type { Placed } from './lib/merge.js';
 import { type ProviderProgress, SETTLED } from './lib/search-status.js';
+import type { ClipboardContent, WriteOptions } from './clipboard.js';
 import type { ResultGroup } from './lib/selection.js';
 
 /** What an action may ask of the popup while it runs. */
 export interface ActionContext {
-    /** Pastes `text` into the window that had the focus before the popup opened (section 7.2). */
-    pasteBack(text: string): void;
+    /** Pastes `content` into the window that had the focus before the popup opened (section 7.2). */
+    pasteBack(content: ClipboardContent, options?: WriteOptions): void;
 }
 
 /** What a result stands for; only a window row carries a kind icon (section 5.2). */
 export type ResultKind =
-    'app' | 'window' | 'provider' | 'command' | 'web' | 'link' | 'snippet' | 'answer';
+    'app' | 'window' | 'provider' | 'command' | 'web' | 'link' | 'snippet' | 'answer' | 'clip';
 
 /** The actions each kind of result offers; a result of kind `K` takes only these. */
 interface ActionsByKind {
@@ -36,6 +39,7 @@ interface ActionsByKind {
     readonly link: LinkAction;
     readonly snippet: SnippetAction;
     readonly answer: AnswerAction;
+    readonly clip: ClipAction;
 }
 
 /**
@@ -54,6 +58,8 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     readonly shortensInMiddle?: boolean;
     /** The lines the preview pane shows in place of the second line (section 5.9). */
     readonly previewText?: string;
+    /** A copied image, whose thumbnail stands for the icon (section 10.12). */
+    readonly picture?: Picture;
     /** The state shown at the end of the row, or null for a row without one (section 10.1). */
     readonly badge: RowBadge | null;
     readonly gicon: Gio.Icon | null;
@@ -66,6 +72,13 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     /** The label of `open-calculator`, as Calculator words it (section 10.6). */
     readonly calculatorLabel?: string;
     activate(action: ActionsByKind[K], context: ActionContext): void;
+}
+
+/** A PNG held in memory and the size its header gives. */
+export interface Picture {
+    readonly bytes: GLib.Bytes;
+    readonly width: number;
+    readonly height: number;
 }
 
 /** A badge at the end of a row: its text, and whether it shows an active state (section 10.1). */

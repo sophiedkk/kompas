@@ -3,7 +3,8 @@ import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
-import type { Box, Thumbnail } from './preview-file.js';
+import type { Size } from './lib/preview.js';
+import type { Thumbnail } from './preview-file.js';
 import { descriptionOpacity } from './rows.js';
 
 function label(name: string): St.Label {
@@ -101,12 +102,16 @@ export class PreviewView {
     }
 
     /** The room a picture has, from the stylesheet. */
-    get pictureBox(): Box {
+    get pictureBox(): Size {
         const theme = this.#visual.get_theme_node();
         return {
             width: theme.get_length('-kompas-thumbnail-width'),
             height: theme.get_length('-kompas-thumbnail-height'),
         };
+    }
+
+    get hasImage(): boolean {
+        return this.#image !== null;
     }
 
     showImage({ content, width, height }: Thumbnail): void {

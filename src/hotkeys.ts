@@ -110,8 +110,8 @@ export class Hotkeys {
         const session = action === 'paste' ? paster.begin() : null;
         runAction(item, action, {
             paster: {
-                paste: (taken, text) => {
-                    paster.pasteWhenReleased(taken, text);
+                paste: (taken, content, options) => {
+                    paster.pasteWhenReleased(taken, content, options);
                 },
                 end: (unused) => {
                     paster.end(unused);

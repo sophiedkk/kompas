@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 17:31+0100\n"
+"POT-Creation-Date: 2026-12-24 19:04+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -108,6 +108,58 @@ msgstr ""
 
 #: src/commands/caffeine.ts
 msgid "Could not turn off Caffeine"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Clear Clipboard History"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "clipboard;erase;delete;"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Removes every item"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Clipboard history cleared"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Pause Clipboard History"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "clipboard;resume;record;"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Clipboard history paused"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Clipboard history resumed"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Could not pause Clipboard History"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Could not resume Clipboard History"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Clipboard History"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "clipboard;paste;copied;"
+msgstr ""
+
+#: src/commands/clipboard.ts
+msgid "Search what you copied"
 msgstr ""
 
 #: src/commands/dark-style.ts
@@ -222,6 +274,14 @@ msgstr ""
 msgid "Type to search"
 msgstr ""
 
+#: src/popup-view.ts
+msgid "Search clipboard history"
+msgstr ""
+
+#: src/popup-view.ts
+msgid "Clipboard history is empty"
+msgstr ""
+
 #: src/prefs-aliases.ts
 msgid "Enter an alias."
 msgstr ""
@@ -302,6 +362,51 @@ msgstr ""
 msgid "These keys are already the hotkey of %s."
 msgstr ""
 
+#: src/prefs-clipboard.ts
+msgid "Search apps"
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid "No apps found"
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid "Add App to Skip"
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid "Not installed"
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid "App removed"
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid "Keep a clipboard history"
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid ""
+"An app that does not mark a password as secret gives Kompas no way to tell, "
+"so the history keeps it."
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid ""
+"The last 50 texts and images you copy, kept in memory until you log out."
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid ""
+"Kompas skips what you copy while an app below has the focus. This is a best "
+"guess, because the clipboard does not say which app a copy comes from."
+msgstr ""
+
+#: src/prefs-clipboard.ts
+msgid "Clipboard history"
+msgstr ""
+
 #: src/prefs-hotkeys.ts
 msgid "None"
 msgstr ""
@@ -365,6 +470,10 @@ msgstr ""
 
 #: src/prefs-list.ts
 msgid "Cancel"
+msgstr ""
+
+#: src/prefs-list.ts src/rows.ts
+msgid "Remove"
 msgstr ""
 
 #: src/prefs-list.ts src/prefs-quick-links.ts src/prefs-snippets.ts
@@ -465,7 +574,7 @@ msgstr ""
 msgid "The text is too long. A snippet holds at most 64 KiB."
 msgstr ""
 
-#: src/prefs-snippets.ts
+#: src/prefs-snippets.ts src/sources/clipboard.ts
 msgid "Text"
 msgstr ""
 
@@ -644,6 +753,10 @@ msgid "Copy"
 msgstr ""
 
 #: src/rows.ts
+msgid "Save as Snippet"
+msgstr ""
+
+#: src/rows.ts
 msgid "Turn On"
 msgstr ""
 
@@ -678,6 +791,28 @@ msgstr ""
 #: src/sources/calculator.ts
 msgctxt "percentage of a number"
 msgid "of"
+msgstr ""
+
+#: src/sources/clipboard.ts
+#, javascript-format
+msgid "Image, %d × %d"
+msgstr ""
+
+#: src/sources/clipboard.ts
+msgid "Could not save the snippet"
+msgstr ""
+
+#: src/sources/clipboard.ts
+msgid "Saved as snippet, in plain text"
+msgstr ""
+
+#: src/sources/clipboard.ts
+msgctxt "clipboard search word"
+msgid "image"
+msgstr ""
+
+#: src/sources/clipboard.ts
+msgid "Clipboard"
 msgstr ""
 
 #: src/sources/commands.ts

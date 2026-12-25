@@ -31,6 +31,12 @@ export const HOTKEY_SLOTS: readonly string[] = Array.from(
     (_, index) => `kompas-hotkey-${String(index + 1)}`,
 );
 
+/** Whether Kompas keeps a clipboard history (docs/architecture.md section 10.11). */
+export const CLIPBOARD_HISTORY_KEY = 'clipboard-history';
+
+/** The desktop ids of the apps whose copies the history skips (section 10.11). */
+export const CLIPBOARD_SKIP_APPS_KEY = 'clipboard-skip-apps';
+
 /** What the preferences are asked to open, as kind, result id, name and time (section 10.10). */
 export const PREFS_REQUEST_KEY = 'prefs-request';
 

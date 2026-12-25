@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { boxWidthEm, detailsText, limitedWidth, previewFileUri } from '../src/lib/preview.js';
+import {
+    boxWidthEm,
+    detailsText,
+    fittedSize,
+    limitedWidth,
+    previewFileUri,
+} from '../src/lib/preview.js';
 
 const FILES = 'provider:org.gnome.Nautilus.desktop:';
 
@@ -52,5 +58,21 @@ describe('limitedWidth', () => {
 
     it('cuts a width that passes the limit to the limit less the padding', () => {
         expect(limitedWidth(861, 1000, 40)).toBe(860);
+    });
+});
+
+describe('fittedSize', () => {
+    const BOX = { width: 36, height: 36 };
+
+    it('shrinks a wide picture in its own proportions', () => {
+        expect(fittedSize({ width: 1920, height: 1080 }, BOX)).toEqual({ width: 36, height: 20 });
+    });
+
+    it('never enlarges a small picture', () => {
+        expect(fittedSize({ width: 7, height: 4 }, BOX)).toEqual({ width: 7, height: 4 });
+    });
+
+    it('keeps at least one pixel of a very thin picture', () => {
+        expect(fittedSize({ width: 100_000, height: 1 }, BOX)).toEqual({ width: 36, height: 1 });
     });
 });

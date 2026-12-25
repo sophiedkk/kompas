@@ -15,7 +15,8 @@ import {
     SNIPPET_BYTES,
     textSnippet,
 } from './lib/preview-content.js';
-import type { FileFacts } from './lib/preview.js';
+import { type FileFacts, fittedSize, type Size } from './lib/preview.js';
+import type { Picture } from './result.js';
 
 const ATTRIBUTES = [
     // From the name, so no file is opened.
@@ -40,12 +41,6 @@ export interface FileRead extends FileFacts {
     readonly contentType: string | null;
     /** Seconds since 1970, or null without a modification time. */
     readonly mtime: number | null;
-}
-
-/** The room a thumbnail has, in pixels. */
-export interface Box {
-    readonly width: number;
-    readonly height: number;
 }
 
 /** A decoded thumbnail at the size the pane shows it. */
@@ -248,12 +243,10 @@ export async function readFolder(
 // NOTE: docs/architecture.md section 5.9: gdk_pixbuf_new_from_stream_at_scale_async decodes in
 // a thread and keeps the proportions within the given box, and a broken image rejects.
 async function decode(
-    path: string,
-    width: number,
-    height: number,
+    stream: Gio.InputStream,
+    { width, height }: Size,
     cancellable: Gio.Cancellable,
 ): Promise<GdkPixbuf.Pixbuf> {
-    const stream = await openStream(Gio.File.new_for_path(path), cancellable);
     try {
         return await new Promise((resolve, reject) => {
             GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
@@ -276,27 +269,18 @@ async function decode(
     }
 }
 
-function pictureSize(path: string, cancellable: Gio.Cancellable): Promise<[number, number]> {
+function pictureSize(path: string, cancellable: Gio.Cancellable): Promise<Size> {
     return new Promise((resolve, reject) => {
         GdkPixbuf.Pixbuf.get_file_info_async(path, cancellable, (_source, result) => {
             try {
                 const [format, width, height] = GdkPixbuf.Pixbuf.get_file_info_finish(result);
                 if (format === null) reject(new CodedError('unknown image format'));
-                else resolve([width, height]);
+                else resolve({ width, height });
             } catch (error: unknown) {
                 reject(coded(error));
             }
         });
     });
-}
-
-// The scale that fits `width` by `height` in the box, never above 1.
-function fit(width: number, height: number, box: Box): { width: number; height: number } {
-    const scale = Math.min(1, box.width / width, box.height / height);
-    return {
-        width: Math.max(1, Math.round(width * scale)),
-        height: Math.max(1, Math.round(height * scale)),
-    };
 }
 
 // NOTE: the screenshot notification in js/ui/screenshot.js (tag 51.2) fills an
@@ -320,18 +304,28 @@ function imageOf(pixbuf: GdkPixbuf.Pixbuf): Thumbnail {
 /** Decodes the thumbnail at `path` to fit `box`, never enlarged. */
 export async function readThumbnail(
     path: string,
-    box: Box,
+    box: Size,
     cancellable: Gio.Cancellable,
 ): Promise<Thumbnail> {
-    const [ownWidth, ownHeight] = await pictureSize(path, cancellable);
-    const size = fit(ownWidth, ownHeight, box);
-    return imageOf(await decode(path, size.width, size.height, cancellable));
+    const size = fittedSize(await pictureSize(path, cancellable), box);
+    const stream = await openStream(Gio.File.new_for_path(path), cancellable);
+    return imageOf(await decode(stream, size, cancellable));
+}
+
+/** Decodes a PNG held in memory to fit `box`, never enlarged (section 10.12). */
+export async function decodePicture(
+    picture: Picture,
+    box: Size,
+    cancellable: Gio.Cancellable,
+): Promise<Thumbnail> {
+    const stream = Gio.MemoryInputStream.new_from_bytes(picture.bytes);
+    return imageOf(await decode(stream, fittedSize(picture, box), cancellable));
 }
 
 /** A thumbnail already in memory, scaled down to fit `box`. */
-export function scaledThumbnail(pixbuf: GdkPixbuf.Pixbuf, box: Box): Thumbnail {
+export function scaledThumbnail(pixbuf: GdkPixbuf.Pixbuf, box: Size): Thumbnail {
     const [width, height] = [pixbuf.get_width(), pixbuf.get_height()];
-    const size = fit(width, height, box);
+    const size = fittedSize({ width, height }, box);
     if (size.width === width && size.height === height) return imageOf(pixbuf);
     const scaled = pixbuf.scale_simple(size.width, size.height, GdkPixbuf.InterpType.BILINEAR);
     if (scaled === null) throw new CodedError('scaling failed');
