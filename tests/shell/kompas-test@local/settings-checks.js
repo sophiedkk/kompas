@@ -167,7 +167,12 @@ function callShell(connection, method, parameters, replyType) {
 // NOTE: OpenExtensionPrefs in js/extensionsService.js (org.gnome.Shell.Extensions, tag 51.2)
 // shows the window only after fillPreferencesWindow returned, and a failure replaces the
 // title with "Extension Error" (js/extensionPrefsDialog.js).
-async function prefsWindow() {
+function prefsWindow() {
+    return withPrefsWindow(() => {});
+}
+
+// Opens Kompas's preferences, asserts that the window loaded, and closes it after `body`.
+export async function withPrefsWindow(body) {
     const connection = Gio.DBus.session;
     await passDisplay(connection);
     await callShell(connection, 'OpenExtensionPrefs', new GLib.Variant('(ssa{sv})', [KOMPAS_UUID, '', {}]), null);
@@ -176,6 +181,7 @@ async function prefsWindow() {
     try {
         await waitFor('the window title', () => (window.get_title() ?? '') !== '');
         assert(window.get_title() === KOMPAS_NAME, `the preferences window is titled "${window.get_title()}"`);
+        await body(window);
     } finally {
         await closePrefsWindows();
     }

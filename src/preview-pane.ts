@@ -121,8 +121,9 @@ export class PreviewPane {
         this.#view.showIcon(item.gicon);
         this.#shownId = item.id;
         this.#view.name = displayName(item.name);
+        this.#view.wrapDetails(item.previewText !== undefined);
         const { lines, titles } = uri === null ? appWindows(item) : { lines: [], titles: [] };
-        this.#view.details = lines.join('\n');
+        this.#view.details = item.previewText ?? lines.join('\n');
         this.#view.contents = titles;
         if (uri !== null) this.#waitThenRead(item.id, uri);
     }

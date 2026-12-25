@@ -23,6 +23,10 @@ function provider(
 }
 
 describe('actionsFor', () => {
+    it('offers a snippet Paste first and Copy', () => {
+        expect(actionsFor({ kind: 'snippet' })).toEqual(['paste', 'copy']);
+    });
+
     it('offers a stopped app Open and New window', () => {
         expect(actionsFor({ kind: 'app', running: false })).toEqual(['open', 'new-window']);
     });

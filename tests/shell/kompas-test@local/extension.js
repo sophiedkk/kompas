@@ -35,6 +35,7 @@ import { quickLinkChecks } from './quick-link-checks.js';
 import { screenshotChecks } from './screenshot-checks.js';
 import { selectionChecks } from './selection-checks.js';
 import { settingsChecks } from './settings-checks.js';
+import { snippetChecks } from './snippet-checks.js';
 import { styleChecks } from './style-checks.js';
 import { systemBusThrowaway, wifiChecks } from './wifi-checks.js';
 import { webChecks } from './web-checks.js';
@@ -65,6 +66,7 @@ const CHECKS = [
     ...webChecks,
     ...quickLinkChecks,
     ...previewChecks,
+    ...snippetChecks,
     ...previewContentChecks,
     ...screenshotChecks,
 ];

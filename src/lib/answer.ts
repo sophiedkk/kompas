@@ -34,7 +34,8 @@ function percentage(ofWords: readonly string[]): RegExp {
  */
 export function asksForAnswer(query: string, ofWords: readonly string[]): boolean {
     const text = collapse(query);
-    if (text.startsWith('!') || DATE.test(text) || ZERO_HYPHEN.test(text)) return false;
+    // NOTE: docs/architecture.md sections 10.7 and 10.9: text behind `!` or `;` asks no provider.
+    if (/^[!;]/u.test(text) || DATE.test(text) || ZERO_HYPHEN.test(text)) return false;
     return (
         OPERATOR.test(text.replace(HYPHENATED_NAME, '$1 ')) ||
         FUNCTION.test(text) ||

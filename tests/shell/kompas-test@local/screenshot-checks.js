@@ -16,6 +16,7 @@ import { CAFFEINE_ID, runCaffeine, withSessionManager } from './caffeine-checks.
 import { COMMANDS as POWER_COMMANDS, withPower } from './power-checks.js';
 import { linkId } from './quick-link-checks.js';
 import { AIRPLANE, BLUETOOTH, run, withRadios } from './radio-helpers.js';
+import { snippetId, withSnippets } from './snippet-checks.js';
 import { WIFI_ICON, WIFI_ID, runWifi, withNetworkManager } from './wifi-checks.js';
 
 import {
@@ -578,6 +579,54 @@ async function previewScreenshots() {
     }
 }
 
+// Section 10.9: the snippets behind `;`, one found by name, and the pane with a snippet, in the
+// dark and the light style.
+async function snippetScreenshots() {
+    const entries = [
+        ['shot-1', 'Sign-off', 'Kind regards,\nRobin Invented\nInvented Lantern Company'],
+        ['shot-2', 'Home address', 'Lantern Row 4\n9999 ZZ Inventedtown'],
+        [
+            'shot-3',
+            'Meeting reply',
+            'Hello,\n\nThank you for the invitation. Thursday at ten works for me, and I can stay for about an hour. Could you send the agenda beforehand, so I can prepare the points on the new lantern design?\n\nKind regards,\nRobin',
+        ],
+    ];
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(() =>
+            withSnippets(entries, async () => {
+                for (const [scheme, suffix] of [['default', 'dark'], ['prefer-light', 'light']]) {
+                    await setColorScheme(scheme);
+                    for (const [query, id, name, pane] of [
+                        [';', snippetId('shot-1'), 'snippet-list', false],
+                        ['sign-o', snippetId('shot-1'), 'snippet-name', false],
+                        [';', snippetId('shot-3'), 'snippet-pane', true],
+                        [';', snippetId('shot-2'), 'snippet-pane-short', true],
+                    ]) {
+                        await withOpenPopup(async (target) => {
+                            await searchFor(target, query, id);
+                            const box = findActor('kompas-box');
+                            if (pane) {
+                                await withKeyboard(async (keyboard) => {
+                                    await selectResult(keyboard, target, id);
+                                    tapKey(keyboard, Clutter.KEY_F9);
+                                    await waitFor('the pane', () => findActor('kompas-preview').visible);
+                                });
+                                await waitFor('the pane to be laid out', () => findActor('kompas-preview').has_allocation());
+                            }
+                            await waitFor('the popup to be laid out', () => rowFor(target, id).has_allocation() && box.has_allocation());
+                            await saveScreenshot(box, `${name}-${suffix}`);
+                        });
+                    }
+                }
+            }),
+        );
+    } finally {
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Section 5.13: the pane with a text file, a folder, a new thumbnail and an app's windows. The
 // thumbnail comes from the system's own thumbnailer, so this needs one for PNG files.
 async function previewContentScreenshots() {
@@ -634,6 +683,7 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['power-screenshots', powerScreenshots],
           ['quick-link-screenshots', quickLinkScreenshots],
           ['preview-screenshots', previewScreenshots],
+          ['snippet-screenshots', snippetScreenshots],
           ['preview-content-screenshots', previewContentScreenshots],
       ]
     : [];

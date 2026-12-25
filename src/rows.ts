@@ -21,6 +21,7 @@ function kindIconName(kind: ResultKind): string | null {
         case 'command':
         case 'web':
         case 'link':
+        case 'snippet':
         case 'answer':
             return null;
     }

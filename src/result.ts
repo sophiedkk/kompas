@@ -6,6 +6,7 @@ import type {
     CommandAction,
     LinkAction,
     ProviderAction,
+    SnippetAction,
     WebAction,
     WindowAction,
 } from './lib/actions.js';
@@ -21,7 +22,8 @@ export interface ActionContext {
 }
 
 /** What a result stands for; only a window row carries a kind icon (section 5.2). */
-export type ResultKind = 'app' | 'window' | 'provider' | 'command' | 'web' | 'link' | 'answer';
+export type ResultKind =
+    'app' | 'window' | 'provider' | 'command' | 'web' | 'link' | 'snippet' | 'answer';
 
 /** The actions each kind of result offers; a result of kind `K` takes only these. */
 interface ActionsByKind {
@@ -31,6 +33,7 @@ interface ActionsByKind {
     readonly command: CommandAction;
     readonly web: WebAction;
     readonly link: LinkAction;
+    readonly snippet: SnippetAction;
     readonly answer: AnswerAction;
 }
 
@@ -48,6 +51,8 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     readonly description: string | null;
     /** A second line shortened in its middle, so its end stays (section 6.5). */
     readonly shortensInMiddle?: boolean;
+    /** The lines the preview pane shows in place of the second line (section 5.9). */
+    readonly previewText?: string;
     /** The state shown at the end of the row, or null for a row without one (section 10.1). */
     readonly badge: RowBadge | null;
     readonly gicon: Gio.Icon | null;

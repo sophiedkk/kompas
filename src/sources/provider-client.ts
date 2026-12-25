@@ -1,7 +1,6 @@
 import Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
-import St from 'gi://St';
 
 import { dbusCall, dbusErrorName } from '../dbus.js';
 import { logLine, warn } from '../lib/log.js';
@@ -165,8 +164,4 @@ export function activateResult(
             `search provider ${provider.desktopId}: ActivateResult failed: ${dbusErrorName(thrown)}`,
         );
     });
-}
-
-export function setClipboard(text: string): void {
-    St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
 }

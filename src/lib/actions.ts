@@ -38,6 +38,9 @@ export type WebAction = 'search-web';
  */
 export type LinkAction = 'open' | 'search-link';
 
+/** The actions of a snippet (docs/architecture.md section 10.9). */
+export type SnippetAction = 'paste' | 'copy';
+
 /**
  * The actions of the answer row, which their own names keep out of the history
  * (docs/architecture.md section 10.6).
@@ -52,6 +55,7 @@ export type ActionId =
     | CommandAction
     | WebAction
     | LinkAction
+    | SnippetAction
     | AnswerAction;
 
 /**
@@ -94,8 +98,13 @@ interface AnswerFacts {
     readonly canOpen: boolean;
 }
 
+interface SnippetFacts {
+    readonly kind: 'snippet';
+}
+
 /** What decides the actions of a result; the adapters read each fact from the shell. */
-export type ResultFacts = AppFacts | WindowFacts | ProviderFacts | CommandFacts | AnswerFacts;
+export type ResultFacts =
+    AppFacts | WindowFacts | ProviderFacts | CommandFacts | SnippetFacts | AnswerFacts;
 
 // NOTE: docs/architecture.md section 7.1: Nautilus 51.2 uses the hit's URI as the result id
 // (src/nautilus-shell-search-provider.c), and Files results are this provider's.
@@ -151,6 +160,7 @@ export function actionsFor(facts: AppFacts): readonly AppAction[];
 export function actionsFor(facts: WindowFacts): readonly WindowAction[];
 export function actionsFor(facts: ProviderFacts): readonly ProviderAction[];
 export function actionsFor(facts: CommandFacts): readonly CommandAction[];
+export function actionsFor(facts: SnippetFacts): readonly SnippetAction[];
 export function actionsFor(facts: AnswerFacts): readonly AnswerAction[];
 export function actionsFor(facts: ResultFacts): readonly ActionId[] {
     switch (facts.kind) {
@@ -162,6 +172,8 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
             return providerActions(facts);
         case 'command':
             return commandActions(facts);
+        case 'snippet':
+            return ['paste', 'copy'];
         case 'answer':
             return answerActions(facts);
     }

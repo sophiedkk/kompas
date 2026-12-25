@@ -81,6 +81,19 @@ export class PreviewView {
         this.#details.text = text;
     }
 
+    // NOTE: docs/architecture.md section 10.9: a text's lines wrap, and the style's max-height
+    // ends them with an ellipsis; other details keep a line each, cut in the middle.
+    wrapDetails(wrap: boolean): void {
+        const text = this.#details.clutter_text;
+        text.line_wrap = wrap;
+        text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+        text.ellipsize = wrap ? Pango.EllipsizeMode.END : Pango.EllipsizeMode.MIDDLE;
+        // The text is a block in the middle, its lines from the start side.
+        this.#details.x_align = wrap ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.FILL;
+        if (wrap) this.#details.add_style_class_name('kompas-preview-snippet');
+        else this.#details.remove_style_class_name('kompas-preview-snippet');
+    }
+
     /** The lines below the details, such as a folder's names; none hides the label. */
     set contents(lines: readonly string[]) {
         this.#contents.text = lines.join('\n');

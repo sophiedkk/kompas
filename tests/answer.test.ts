@@ -62,6 +62,8 @@ describe('asksForAnswer', () => {
         '020-1234567',
         '!w 5',
         '!w 2+2',
+        ';2+2',
+        '  ;5 km in miles',
         'firefox',
         '42',
         '50%',

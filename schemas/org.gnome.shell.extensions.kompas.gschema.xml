@@ -41,5 +41,10 @@
       <summary>Quick links</summary>
       <description>Each link is a name, a keyword and an address. The keyword may be empty. The address may hold %s once, where Kompas puts the text you type after ! and the keyword. Kompas skips a link that breaks a rule.</description>
     </key>
+    <key name="snippets" type="a(sss)">
+      <default>[]</default>
+      <summary>Snippets</summary>
+      <description>Each snippet is an id, a name and a text of at most 64 KiB. The name is one line, and no two snippets share an id. Kompas skips a snippet that breaks a rule. The texts are stored in plain text, so keep passwords out.</description>
+    </key>
   </schema>
 </schemalist>

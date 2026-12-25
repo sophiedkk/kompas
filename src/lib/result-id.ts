@@ -23,6 +23,11 @@ export function linkResultId(addressChecksum: string): string {
     return `link:${addressChecksum.slice(0, 16)}`;
 }
 
+/** The id of a snippet: `snippet:` and the snippet's own id (section 10.9). */
+export function snippetResultId(id: string): string {
+    return `snippet:${id}`;
+}
+
 /** The id of a search provider result: `provider:<desktop id>:<result id>`. */
 export function providerResultId(desktopId: string, resultId: string): string {
     return `${PROVIDER_PREFIX}${desktopId}:${resultId}`;

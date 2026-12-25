@@ -1,6 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import { setClipboard } from '../clipboard.js';
 import { dbusErrorName } from '../dbus.js';
 import { actionsFor, type AnswerAction } from '../lib/actions.js';
 import { type CalculatorAnswer, pickAnswer } from '../lib/answer.js';
@@ -18,7 +19,6 @@ import {
     isNotRunning,
     type Provider,
     SETTINGS_SCHEMA,
-    setClipboard,
 } from './provider-client.js';
 import { readIds, readMetas } from './provider-metas.js';
 

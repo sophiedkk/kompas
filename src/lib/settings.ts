@@ -14,6 +14,9 @@ export const WEB_SEARCH_URL_KEY = 'web-search-url';
 /** The quick links, each a name, a keyword and an address (docs/architecture.md section 10.7). */
 export const QUICK_LINKS_KEY = 'quick-links';
 
+/** The snippets, each an id, a name and a text (docs/architecture.md section 10.9). */
+export const SNIPPETS_KEY = 'snippets';
+
 /** Narrows the unpacked `(min, max)` of a schema key's range; `key` names it in the error. */
 export function integerRange(key: string, bounds: unknown): [number, number] {
     if (Array.isArray(bounds) && typeof bounds[0] === 'number' && typeof bounds[1] === 'number')
