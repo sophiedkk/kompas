@@ -4,11 +4,17 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { droppedSecondaryClick, type ListMode, onListKey } from './lib/action-list.js';
+import {
+    droppedSecondaryClick,
+    type KeyOutcome,
+    type ListMode,
+    onListKey,
+} from './lib/action-list.js';
 import { type ActionId, chosenAction } from './lib/actions.js';
 import { Deferred } from './deferred.js';
 import type { PopupEntry } from './entry.js';
 import { ctrlHeld, keyRepeated, listKey } from './keys.js';
+import { PopupIcons } from './popup-icons.js';
 import { makeFrame } from './popup-frame.js';
 import { PopupLayout } from './popup-layout.js';
 import { PopupRows, type RowClicks } from './popup-rows.js';
@@ -54,6 +60,7 @@ export class Popup {
     #actionItem: ResultItem | null = null;
     readonly #session: PopupSession;
     #opening = 0;
+    readonly #icons: PopupIcons;
 
     /**
      * `paster` runs paste back (section 7.2). `size` returns the popup's size from its
@@ -71,8 +78,10 @@ export class Popup {
             this.#followSelection();
         });
         this.#preview = new PreviewPane(frame.content, frame.scroll);
-        this.#layout = new PopupLayout(frame, this.#preview, size, (narrow) => {
+        this.#icons = new PopupIcons(this.#view, this.#choice, frame);
+        this.#layout = new PopupLayout(frame, this.#preview, size, (narrow, tiles) => {
             this.#view.setNarrow(narrow);
+            this.#fitIcons(tiles);
         });
         this.#views = new PopupView(source, frame);
         this.#rows = new PopupRows(
@@ -97,7 +106,7 @@ export class Popup {
                 this.close();
             },
             motion: (event) => {
-                if (this.#view.onPointerMotion(event)) this.#choice.make();
+                this.#icons.hover(event, this.#found);
             },
             shellExits: () => {
                 this.destroy();
@@ -289,6 +298,17 @@ export class Popup {
         this.#view.select(next.selected);
     }
 
+    // Another pane or monitor changes how many icons fit, so the engine cuts the row anew.
+    #fitIcons(tiles: number): void {
+        this.#icons.setColumns(tiles);
+        const found = this.#source.setRowLimit(tiles);
+        if (found === null) return;
+        const item = this.#actionItem ?? this.#found.items[this.#view.selected];
+        const last = this.#icons.droppedBy(item?.id ?? null, this.#found, found);
+        this.#update(found);
+        if (last !== null && this.#mode === 'results') this.#view.select(last);
+    }
+
     #render(): void {
         this.#view.clear();
         this.#showFound();
@@ -296,7 +316,9 @@ export class Popup {
 
     // Over rows that show already, a result that is the same object keeps its row (section 6.4).
     #showFound(): void {
-        this.#view.render(this.#found.parts, (item) => this.#rows.result(item));
+        this.#view.render(this.#found.parts, (item, kind) =>
+            this.#rows.result(item, kind === 'row'),
+        );
         this.#showStatus();
     }
 
@@ -307,6 +329,7 @@ export class Popup {
         const item = this.#found.items[index];
         if (item === undefined) return;
         this.#choice.make();
+        this.#icons.showingActions();
         this.#actionItem = item;
         this.#view.showActions(
             this.#rows.header(item),
@@ -320,7 +343,7 @@ export class Popup {
         const id = this.#actionItem?.id ?? null;
         this.#actionItem = null;
         this.#render();
-        this.#view.select(selectionIn(id, this.#found));
+        this.#view.select(this.#icons.backFromActions(id, this.#found));
     }
 
     // NOTE: docs/architecture.md section 4.4: the widget that emitted `clicked` is destroyed
@@ -423,9 +446,15 @@ export class Popup {
             this.#enter('results');
             return Clutter.EVENT_STOP;
         }
+        if (this.#mode === 'results' && this.#icons.onKey(symbol, this.#found))
+            return Clutter.EVENT_STOP;
         const key = listKey(symbol);
         if (key === undefined) return Clutter.EVENT_PROPAGATE;
-        const outcome = onListKey(this.#mode, key, this.#view.selected, this.#view.count);
+        this.#apply(onListKey(this.#mode, key, this.#view.selected, this.#view.count));
+        return Clutter.EVENT_STOP;
+    }
+
+    #apply(outcome: KeyOutcome): void {
         switch (outcome.kind) {
             case 'move':
                 this.#choice.make();
@@ -450,6 +479,5 @@ export class Popup {
             case 'none':
                 break;
         }
-        return Clutter.EVENT_STOP;
     }
 }

@@ -153,6 +153,7 @@ export function accessibleParts(row) {
         labelledBy: relatedTexts(row, Atk.RelationType.LABELLED_BY).join(', '),
         labelActor: row.label_actor?.text ?? null,
         describedBy: relatedTexts(row, Atk.RelationType.DESCRIBED_BY).join(', '),
+        description: row.get_accessible().get_description(),
     };
 }
 
@@ -233,8 +234,10 @@ function startX(row, name) {
 
 export function rowParts(target, id) {
     const row = rowFor(target, id);
+    // A tile shows no description; it is the description of its accessible object (section 5.12).
+    const description = isTile(row) ? row.get_accessible().get_description() || null : (childNamed(row, 'kompas-row-description')?.text ?? null);
     return {
-        description: childNamed(row, 'kompas-row-description')?.text ?? null,
+        description,
         iconX: startX(row, 'kompas-row-icon'),
         textX: startX(row, 'kompas-row-text'),
     };
@@ -330,14 +333,32 @@ export function ctrlEnter(keyboard) {
     sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
 }
 
-// Moves the selection from the selected row, or row 0, to the row of `id`.
+// An app or command stands as a tile in the row of icons (section 5.12).
+export function isTile(row) {
+    return row.has_style_class_name('kompas-tile');
+}
+
+// The arrow that moves the selection one step from result `from` towards result `to`: Right
+// and Left along the icons, mirrored right to left, and Down and Up elsewhere (section 5.12).
+function arrowTowards(rows, from, to) {
+    const forward = to > from;
+    if (from >= 0 && isTile(rows[from]) && isTile(rows[to])) {
+        const rtl = findActor('kompas-results-list').get_text_direction() === Clutter.TextDirection.RTL;
+        return forward === rtl ? Clutter.KEY_Left : Clutter.KEY_Right;
+    }
+    return forward ? Clutter.KEY_Down : Clutter.KEY_Up;
+}
+
+// Moves the selection from the selected result, or none, to the result of `id` with the keys.
 export async function selectResult(keyboard, target, id) {
     const index = target.resultIds.indexOf(id);
     assert(index !== -1, `${id} is not listed: [${[...target.resultIds].join(', ')}]`);
-    const from = Math.max(selectedRow(), 0);
-    const key = index > from ? Clutter.KEY_Down : Clutter.KEY_Up;
-    for (let step = 0; step < Math.abs(index - from); step++) tapKey(keyboard, key);
-    await waitFor(`row ${index} to be selected`, () => selectedRow() === index);
+    for (let step = 0; selectedRow() !== index; step++) {
+        const from = selectedRow();
+        assert(step <= 2 * target.resultIds.length, `the keys did not reach row ${index}, row ${from} is selected`);
+        tapKey(keyboard, arrowTowards(findActors('kompas-row'), from, index));
+        await waitFor(`the selection to leave row ${from} towards row ${index}`, () => selectedRow() !== from);
+    }
     return index;
 }
 
@@ -463,6 +484,23 @@ export async function focusWindow(window) {
     assert(global.display.focus_window === window, `${windowResultId(window)} lost the focus right after it took it`);
 }
 
+// The app source answers with the apps of `ids` alone while `body` runs, so a command keeps
+// its place in the row of icons however many apps match (section 5.12). It patches the
+// prototype of the class Kompas uses (section 13.2).
+export async function withAppsOnly(ids, body) {
+    const { AppSource } = await import(`${kompas().dir.get_uri()}/sources/apps.js`);
+    const original = AppSource.prototype.answer;
+    AppSource.prototype.answer = function () {
+        const answer = original.call(this);
+        return { ...answer, results: answer.results.filter(({ item }) => ids.includes(item.id)) };
+    };
+    try {
+        await body();
+    } finally {
+        AppSource.prototype.answer = original;
+    }
+}
+
 // The empty state setting (docs/architecture.md section 5.7); Kompas reads it when the popup opens.
 export function withEmptyState(value, body) {
     return withSetting(settings(), 'empty-state', new GLib.Variant('s', value), body);
@@ -471,7 +509,8 @@ export function withEmptyState(value, body) {
 // Sets `key` to `value` while `body` runs, then restores the old value.
 export async function withSetting(settings, key, value, body) {
     const old = settings.get_value(key);
-    settings.set_value(key, value);
+    // GSettings refuses a value outside the key's type or range and keeps the old one.
+    assert(settings.set_value(key, value), `GSettings refused ${value.print(true)} for ${key}`);
     try {
         await body();
     } finally {

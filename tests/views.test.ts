@@ -14,6 +14,10 @@ function fake(name: string, calls: string[]): Engine {
             return NOTHING_FOUND;
         },
         resolve: () => item,
+        setRowLimit: (limit) => {
+            calls.push(`${name} limit ${String(limit)}`);
+            return name === 'results' ? NOTHING_FOUND : null;
+        },
         close: () => {
             calls.push(`${name} close`);
         },
@@ -70,6 +74,19 @@ describe('ViewSwitch', () => {
         calls.length = 0;
         views.close();
         expect([calls, views.view]).toEqual([['clipboard close'], 'results']);
+    });
+
+    it('gives the row limit to both engines and returns what the shown one lists', () => {
+        const { views, calls } = switched();
+        expect(views.setRowLimit(4)).toBe(NOTHING_FOUND);
+        views.show('clipboard');
+        expect(views.setRowLimit(5)).toBeNull();
+        expect(calls).toEqual([
+            'results limit 4',
+            'clipboard limit 4',
+            'clipboard limit 5',
+            'results limit 5',
+        ]);
     });
 
     it('resolves in the normal engine also in the clipboard view', () => {

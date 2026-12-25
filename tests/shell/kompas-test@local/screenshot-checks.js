@@ -26,6 +26,7 @@ import {
     BETA_TITLE,
     HISTORY_PATH,
     KOMPAS_UUID,
+    LAUNCH_ID,
     WEB_ID,
     WINDOW_APP_ID,
     assert,
@@ -46,6 +47,7 @@ import {
     waitFor,
     windowCleanup,
     windowResultId,
+    withEmptyState,
     withKeyboard,
     withOpenPopup,
     withOsd,
@@ -143,7 +145,7 @@ async function screenshots() {
     try {
         await withEmptyHistory(() => withOpenPopup(async (target) => {
             // "Kompas" lists both test windows and the test apps, with and without a comment.
-            // More apps match than max-results lists, so the window app itself may be cut off.
+            // More apps match than the row of icons holds, so the window app may be cut off.
             await searchFor(target, 'Kompas', APP_ID);
             for (const title of [ALPHA_TITLE, BETA_TITLE]) {
                 await searchFor(target, 'Kompas', windowResultId(testWindow(title)));
@@ -669,6 +671,82 @@ async function previewContentScreenshots() {
     }
 }
 
+// Section 5.12: the row of icons above the cards with an alias badge, selected, hovered, right to
+// left and beside the pane, and the favourites on two lines, narrow and with Large Text.
+async function tileScreenshots() {
+    const shoot = async (name) => {
+        const box = findActor('kompas-box');
+        await waitFor('the popup to be laid out', () => box.has_allocation() && findActors('kompas-row').every((row) => row.has_allocation()));
+        await saveScreenshot(box, name);
+    };
+    const mixed = (body) =>
+        withSetting(settings(), 'aliases', new GLib.Variant('a(sss)', [['kompas', APP_ID, 'Kompas Test App']]), () => withMixedResults(body));
+    const styles = [
+        ['default', false, 'dark'],
+        ['prefer-light', false, 'light'],
+        ['default', true, 'high-contrast'],
+    ];
+    const shell = new Gio.Settings({ schema_id: 'org.gnome.shell' });
+    const favourites = new GLib.Variant('as', [APP_ID, LAUNCH_ID, 'kompas-dark-app.desktop', 'kompas-settings-app.desktop', WINDOW_APP_ID, 'local.kompas.PasteEntry.desktop', 'local.kompas.PasteTerminal.desktop']);
+    const wrapped = (name) => withOpenPopup(() => shoot(name));
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            for (const [scheme, contrast, style] of styles) {
+                await setColorScheme(scheme);
+                await setHighContrast(contrast);
+                await mixed(async (target) => {
+                    await shoot(`tiles-alias-${style}`);
+                    await withKeyboard(async (keyboard) => {
+                        await selectResult(keyboard, target, target.resultIds[1]);
+                        await shoot(`tiles-second-${style}`);
+                    });
+                    await withPointer(async (pointer) => {
+                        const tile = rowFor(target, target.resultIds[2]);
+                        await moveToCentre(pointer, tile);
+                        const button = childNamed(tile, 'kompas-row-actions');
+                        await waitFor('the button to be laid out', () => button.visible && button.has_allocation());
+                        await moveToCentre(pointer, button);
+                        await waitFor('the button to show hover', () => button.has_style_pseudo_class('hover'));
+                        await shoot(`tiles-hover-${style}`);
+                    });
+                });
+                await withSetting(shell, 'favorite-apps', favourites, () => withEmptyState('favourites', () => wrapped(`tiles-favourites-${style}`)));
+            }
+            await setHighContrast(false);
+            await setColorScheme('default');
+            await mixed(async () => {
+                const root = findActor('kompas-popup');
+                const old = root.get_text_direction();
+                try {
+                    root.set_text_direction(Clutter.TextDirection.RTL);
+                    await shoot('tiles-rtl');
+                } finally {
+                    root.set_text_direction(old);
+                }
+                await withKeyboard(async (keyboard) => {
+                    tapKey(keyboard, Clutter.KEY_F9);
+                    await waitFor('the pane', () => findActor('kompas-preview').visible);
+                    await shoot('tiles-pane');
+                    tapKey(keyboard, Clutter.KEY_F9);
+                });
+            });
+            await withSetting(settings(), 'popup-width', new GLib.Variant('u', 30), () => mixed(() => shoot('tiles-narrow')));
+            await withSetting(shell, 'favorite-apps', favourites, () =>
+                withEmptyState('favourites', async () => {
+                    await withSetting(settings(), 'popup-width', new GLib.Variant('u', 30), () => wrapped('tiles-favourites-narrow'));
+                    const iface = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+                    await withSetting(iface, 'text-scaling-factor', new GLib.Variant('d', 1.5), () => wrapped('tiles-favourites-large-text'));
+                }),
+            );
+        });
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
 // Section 5.10: the cards of a mixed list in each style, right to left, narrow and with the pane
 // open, and the Windows card and the lists behind `!` and `;`.
@@ -733,6 +811,7 @@ export const screenshotChecks = SCREENSHOT_DIR
     ? [
           ['screenshots', screenshots],
           ['card-screenshots', cardScreenshots],
+          ['tile-screenshots', tileScreenshots],
           ['group-screenshots', groupScreenshots],
           ['scroll-screenshots', scrollScreenshots],
           ['command-screenshots', commandScreenshots],

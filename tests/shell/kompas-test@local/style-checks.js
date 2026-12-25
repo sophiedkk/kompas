@@ -7,16 +7,24 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import { APP_ID, assert, childNamed, findActor, findActors, rowFor, searchFor, selectResult, setHighContrast, tapKey, waitFor, withKeyboard, withOpenPopup } from './helpers.js';
+import { snippetId, withSnippets } from './snippet-checks.js';
 
 const DIMMED = 178;
 const FULL = 255;
 
+const NOTE_ID = snippetId('style-1');
+
+// The description of a card's row, and the name of the app's tile, which shows no description.
 function appRowStyle(target) {
-    const row = rowFor(target, APP_ID);
-    const name = childNamed(row, 'kompas-row-name');
-    const description = childNamed(row, 'kompas-row-description');
-    assert(name && description, `the ${APP_ID} row lacks a name or a description`);
+    const name = childNamed(rowFor(target, APP_ID), 'kompas-row-name');
+    const description = childNamed(rowFor(target, NOTE_ID), 'kompas-row-description');
+    assert(name && description, `the ${APP_ID} tile lacks a name or the ${NOTE_ID} row a description`);
     return { opacity: description.opacity, weight: name.get_theme_node().get_font().get_weight() };
+}
+
+async function searchBoth(target) {
+    await searchFor(target, 'Kompas', APP_ID);
+    await searchFor(target, 'Kompas', NOTE_ID);
 }
 
 // Section 5.2: high contrast drops the dimming of line 2 and bolds the name, both on a live
@@ -26,8 +34,9 @@ async function highContrast() {
     const old = settings.get_boolean('high-contrast');
     await setHighContrast(false);
     try {
+        await withSnippets([['style-1', 'Kompas invented note', 'Invented note text']], async () => {
         await withOpenPopup(async (target) => {
-            await searchFor(target, 'Kompas Test', APP_ID);
+            await searchBoth(target);
             const normal = appRowStyle(target);
             assert(normal.opacity === DIMMED, `line 2 has opacity ${normal.opacity} without high contrast`);
             assert(normal.weight < Pango.Weight.BOLD, `the name has weight ${normal.weight} without high contrast`);
@@ -36,16 +45,17 @@ async function highContrast() {
             await waitFor('the name to turn bold', () => appRowStyle(target).weight === Pango.Weight.BOLD);
         });
         await withOpenPopup(async (target) => {
-            await searchFor(target, 'Kompas Test', APP_ID);
+            await searchBoth(target);
             const { opacity, weight } = appRowStyle(target);
             assert(opacity === FULL, `line 2 has opacity ${opacity} on the next open in high contrast`);
             assert(weight === Pango.Weight.BOLD, `the name has weight ${weight} on the next open in high contrast`);
         });
         await setHighContrast(false);
         await withOpenPopup(async (target) => {
-            await searchFor(target, 'Kompas Test', APP_ID);
+            await searchBoth(target);
             const { opacity } = appRowStyle(target);
             assert(opacity === DIMMED, `line 2 has opacity ${opacity} after high contrast is off`);
+        });
         });
     } finally {
         await setHighContrast(old);

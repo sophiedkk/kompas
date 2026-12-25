@@ -8,6 +8,7 @@ import { ctrlHeld } from './keys.js';
 import type { PreviewPane } from './preview-pane.js';
 import type { ResultItem } from './result.js';
 import { makeActionHeader, makeActionRow, makeResultRow } from './rows.js';
+import { makeResultTile } from './tiles.js';
 import type { SignalTracker } from './signal-tracker.js';
 
 /** What a click on a row asks of the popup. */
@@ -42,8 +43,9 @@ export class PopupRows {
         this.#clicks = clicks;
     }
 
-    result(item: ResultItem): St.Button {
-        const row = makeResultRow(item);
+    /** A result's row, or its tile in the row of icons. */
+    result(item: ResultItem, tile: boolean): St.Button {
+        const row = tile ? makeResultTile(item) : makeResultRow(item);
         this.#parts.thumbnails.watch(row, item);
         // NOTE: js/ui/environment.js (tag 51.2) registers Clutter.Actor as destroyable,
         // so destroying a row on the next render disconnects its handler.

@@ -9,6 +9,7 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {
+    isTile,
     APP_ID,
     LAUNCH_ID,
     LAUNCH_MARKER,
@@ -41,8 +42,11 @@ import {
     withPointer,
     withSetting,
 } from './helpers.js';
+import { snippetId, withSnippets } from './snippet-checks.js';
 
 const COMMAND_ID = 'command:dark-style';
+// An app that ties with the command, so "dark" lists both in the row of icons.
+const DARK_APP_ID = 'kompas-dark-app.desktop';
 
 function buttonOf(row) {
     return childNamed(row, 'kompas-row-actions');
@@ -76,7 +80,7 @@ async function searchAndSettle(target, query, id) {
 
 // The text is not reactive, so the pick at its centre is the row itself.
 async function moveToText(pointer, row) {
-    const text = extents(childNamed(row, 'kompas-row-text'));
+    const text = extents(childNamed(row, 'kompas-row-name'));
     const x = Math.floor(text.x + text.width / 2);
     const y = Math.floor(text.y + text.height / 2);
     await movePointer(pointer, x, y);
@@ -110,26 +114,26 @@ function assertOnlySelected(context) {
     assert(shown.join() === expected.join(), `${context}: buttons show on rows [${shown.join()}], expected [${expected.join()}]`);
 }
 
-// Section 5.2: the button is on the selected row only, only when the result has more than one
-// action, and it moves with the keys and with the pointer.
+// Section 5.2: the button is on the selected result only, only when the result has more than
+// one action, and it moves with the keys and with the pointer.
 async function buttonSelectedRow() {
     await withOpenPopup(async (target) => {
-        await searchAndSettle(target, 'app', COMMAND_ID);
-        assert(target.resultIds.indexOf(COMMAND_ID) > 1 && target.resultIds.includes(APP_ID), `unexpected results: [${target.resultIds.join(', ')}]`);
+        await searchAndSettle(target, 'dark', COMMAND_ID);
+        const command = target.resultIds.indexOf(COMMAND_ID);
+        assert(command > 0 && target.resultIds.includes(DARK_APP_ID), `unexpected results: [${target.resultIds.join(', ')}]`);
         const without = findActors('kompas-row').flatMap((row, index) => (buttonOf(row) === null ? [target.resultIds[index]] : []));
         assert(without.join() === WEB_ID, `rows [${without.join()}] have no button, expected only the web row`);
         assert(buttonOf(rowFor(target, WEB_ID)) === null, 'the web search row has an actions button');
         assert(shownButtons().join() === '0', `after a search, buttons show on rows [${shownButtons().join()}]`);
         await withKeyboard(async (keyboard) => {
-            const command = target.resultIds.indexOf(COMMAND_ID);
             for (let row = 1; row <= command; row++) {
-                tapKey(keyboard, Clutter.KEY_Down);
-                await waitFor(`row ${row} to be selected`, () => selectedRow() === row);
-                assertOnlySelected(`Down to row ${row}`);
+                tapKey(keyboard, Clutter.KEY_Right);
+                await waitFor(`tile ${row} to be selected`, () => selectedRow() === row);
+                assertOnlySelected(`Right to tile ${row}`);
             }
-            tapKey(keyboard, Clutter.KEY_Up);
-            await waitFor('Up to select the row above', () => selectedRow() === command - 1);
-            assertOnlySelected('Up');
+            tapKey(keyboard, Clutter.KEY_Left);
+            await waitFor('Left to select the tile before', () => selectedRow() === command - 1);
+            assertOnlySelected('Left');
             // The web search row is last and offers one action.
             await selectResult(keyboard, target, WEB_ID);
             assert(shownButtons().length === 0, 'a result with one action shows a button');
@@ -137,28 +141,28 @@ async function buttonSelectedRow() {
         });
         await withPointer(async (pointer) => {
             await hoverRowText(pointer, target, target.resultIds[1]);
-            assertOnlySelected('hover on row 1');
+            assertOnlySelected('hover on tile 1');
             await hoverRowText(pointer, target, target.resultIds[0]);
-            assertOnlySelected('hover on row 0');
+            assertOnlySelected('hover on tile 0');
         });
     });
 }
 
-// Section 5.2: a row that can show the button keeps its room, so neither its text nor its height
-// changes when the selection moves, and every row has one height.
+// Section 5.2: a result that can show the button keeps its room, so neither its name nor its
+// height changes when the selection moves, and the tiles of a row have one height.
 async function buttonNoShift() {
     await withOpenPopup(async (target) => {
-        await searchAndSettle(target, 'app', COMMAND_ID);
+        await searchAndSettle(target, 'dark', COMMAND_ID);
         const measure = () =>
             findActors('kompas-row').map((row) => {
-                const text = extents(childNamed(row, 'kompas-row-text'));
-                return `${text.x},${text.width},${extents(row).height}`;
+                const name = extents(childNamed(row, 'kompas-row-name'));
+                return `${name.x},${name.width},${extents(row).height}`;
             });
         const before = measure();
-        const heights = new Set(findActors('kompas-row').map((row) => extents(row).height));
-        assert(heights.size === 1, `rows have the heights [${[...heights].join(', ')}]`);
+        const heights = new Set(findActors('kompas-row').filter(isTile).map((row) => extents(row).height));
+        assert(heights.size === 1, `tiles have the heights [${[...heights].join(', ')}]`);
         await withKeyboard(async (keyboard) => {
-            for (const id of [target.resultIds[1], COMMAND_ID, target.resultIds[0]]) {
+            for (const id of [target.resultIds[1], COMMAND_ID, target.resultIds[0], WEB_ID]) {
                 await selectResult(keyboard, target, id);
                 await waitForLayout(target, [...target.resultIds]);
                 await idle();
@@ -206,9 +210,9 @@ async function buttonPressLeaves() {
         'released on the row text': async (pointer, _keyboard, target) => {
             await moveToText(pointer, rowFor(target, target.resultIds[0]));
         },
-        'released after Down hid the button': async (_pointer, keyboard) => {
-            tapKey(keyboard, Clutter.KEY_Down);
-            await waitFor('Down to select the next row', () => selectedRow() === 1);
+        'released after Right hid the button': async (_pointer, keyboard) => {
+            tapKey(keyboard, Clutter.KEY_Right);
+            await waitFor('Right to select the next tile', () => selectedRow() === 1);
         },
         'dragged to another row': async (pointer, _keyboard, target) => {
             await hoverRowText(pointer, target, target.resultIds[1]);
@@ -293,13 +297,13 @@ async function buttonHover() {
             await waitFor('the row of the hidden button to be selected', () => selectedRow() === 2);
             assertOnlySelected('hover on a hidden button');
             await withKeyboard(async (keyboard) => {
-                tapKey(keyboard, Clutter.KEY_Down);
-                await waitFor('Down to select row 3', () => selectedRow() === 3);
+                tapKey(keyboard, Clutter.KEY_Right);
+                await waitFor('Right to select tile 3', () => selectedRow() === 3);
             });
             await idle();
             await idle();
-            assert(selectedRow() === 3, `row ${selectedRow()} is selected under a still pointer after Down`);
-            assertOnlySelected('Down under a still pointer');
+            assert(selectedRow() === 3, `row ${selectedRow()} is selected under a still pointer after Right`);
+            assertOnlySelected('Right under a still pointer');
         });
     });
 }
@@ -334,7 +338,7 @@ async function buttonAccessible() {
 }
 
 // Section 5.2: the button is round, at least 2em wide and high, and its icon is one the shell
-// finds. A row is 2.6em high, which gives the size of an em.
+// finds. The web search row is 2.6em high, which gives the size of an em.
 async function buttonSize() {
     assert(new St.IconTheme().has_icon('view-more-symbolic'), 'the icon theme has no view-more-symbolic');
     await withOpenPopup(async (target) => {
@@ -342,7 +346,7 @@ async function buttonSize() {
         const row = rowFor(target, APP_ID);
         const button = buttonOf(row);
         await waitFor('the button to be laid out', () => button.visible && button.has_allocation());
-        const em = extents(row).height / 2.6;
+        const em = extents(rowFor(target, WEB_ID)).height / 2.6;
         const { width, height } = extents(button);
         assert(width >= 2 * em - 0.5 && height >= 2 * em - 0.5, `the button is ${width} by ${height} px with an em of ${em} px`);
         assert(width === height, `the button is ${width} by ${height} px, not round`);
@@ -353,8 +357,8 @@ async function buttonSize() {
 
 // The row's end holds text, badge and button in that order along the text direction, all beside
 // the scroll bar.
-function assertRowEnd(target, rtl) {
-    const row = rowFor(target, COMMAND_ID);
+function assertRowEnd(target, id, rtl) {
+    const row = rowFor(target, id);
     const [text, badge, button] = ['kompas-row-text', 'kompas-row-badge', 'kompas-row-actions'].map((name) => extents(childNamed(row, name)));
     const [first, second, third] = rtl ? [button, badge, text] : [text, badge, button];
     const where = rtl ? 'right to left' : 'left to right';
@@ -367,29 +371,36 @@ function assertRowEnd(target, rtl) {
 }
 
 // Section 5.2: a badge and the button fit in one row beside the scroll bar, left to right and
-// right to left. The direction is set on Kompas's own root only (section 13.2).
+// right to left, here the alias badge of a snippet. The direction is set on Kompas's own root
+// only (section 13.2).
 async function buttonDirection() {
+    const id = snippetId('button-1');
+    const snippets = [1, 2, 3, 4].map((number) => [`button-${number}`, `Kompas note ${number}`, 'Invented']);
     await withSetting(settings(), 'list-rows', new GLib.Variant('u', 4), () =>
-        withOpenPopup(async (target) => {
-            await searchAndSettle(target, 'app', COMMAND_ID);
-            const root = findActor('kompas-popup');
-            const old = root.get_text_direction();
-            try {
-                await withKeyboard((keyboard) => selectResult(keyboard, target, COMMAND_ID));
-                const adjustment = findActor('kompas-results').vadjustment;
-                await waitFor('the list to scroll', () => adjustment.upper > adjustment.page_size);
-                await idle();
-                assertRowEnd(target, false);
-                root.set_text_direction(Clutter.TextDirection.RTL);
-                await waitFor('the button to move to the left', () => {
-                    const row = rowFor(target, COMMAND_ID);
-                    return extents(childNamed(row, 'kompas-row-actions')).x < extents(childNamed(row, 'kompas-row-text')).x;
-                });
-                assertRowEnd(target, true);
-            } finally {
-                root.set_text_direction(old);
-            }
-        }),
+        withSetting(settings(), 'aliases', new GLib.Variant('a(sss)', [['kompas', id, 'Kompas note 1']]), () =>
+            withSnippets(snippets, () =>
+                withOpenPopup(async (target) => {
+                    await searchAndSettle(target, 'kompas', id);
+                    const root = findActor('kompas-popup');
+                    const old = root.get_text_direction();
+                    try {
+                        await withKeyboard((keyboard) => selectResult(keyboard, target, id));
+                        const adjustment = findActor('kompas-results').vadjustment;
+                        await waitFor('the list to scroll', () => adjustment.upper > adjustment.page_size);
+                        await idle();
+                        assertRowEnd(target, id, false);
+                        root.set_text_direction(Clutter.TextDirection.RTL);
+                        await waitFor('the button to move to the left', () => {
+                            const row = rowFor(target, id);
+                            return extents(childNamed(row, 'kompas-row-actions')).x < extents(childNamed(row, 'kompas-row-text')).x;
+                        });
+                        assertRowEnd(target, id, true);
+                    } finally {
+                        root.set_text_direction(old);
+                    }
+                }),
+            ),
+        ),
     );
 }
 

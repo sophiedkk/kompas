@@ -43,6 +43,20 @@ export function isNarrow(contentPx: number, emPx: number, paneOpen: boolean): bo
     return contentPx / emPx - (paneOpen ? PANE_EM : 0) < NARROW_LIST_EM;
 }
 
+/** A tile's width in em, which stylesheet.css gives the icon row too. */
+export const TILE_EM = 7;
+/** The most icons on one line, as `maxResults` of the overview's app search. */
+export const MAX_TILES = 6;
+
+// NOTE: docs/architecture.md section 5.12: as many tiles as fit the list width, 6 at most
+// (`AppSearchProvider` in js/ui/appDisplay.js, tag 51.2). One shrinks rather than none show.
+/** How many icons one line of the row holds, for the widths `isNarrow` takes. */
+export function tilesThatFit(contentPx: number, emPx: number, paneOpen: boolean): number {
+    const listEm = contentPx / emPx - (paneOpen ? PANE_EM : 0);
+    // An exact multiple of a tile can come out a hair short in floating point.
+    return Math.min(MAX_TILES, Math.max(1, Math.floor(listEm / TILE_EM + 1e-6)));
+}
+
 /** The box's width in em: the popup-width setting, and the pane when it is open. */
 export function boxWidthEm(widthEm: number, paneOpen: boolean): number {
     return paneOpen ? widthEm + PANE_EM : widthEm;

@@ -1,4 +1,4 @@
-// Checks for the settings of docs/architecture.md section 9 (max-results, the popup's size and
+// Checks for the settings of docs/architecture.md section 9 (the popup's size and
 // the preferences window) and for the popup following the system text size (section 5.2).
 
 import Clutter from 'gi://Clutter';
@@ -7,6 +7,11 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {
+    findActors,
+    windowResultId,
+    testWindow,
+    BETA_TITLE,
+    ALPHA_TITLE,
     KOMPAS_UUID,
     PREFS_APP,
     PREFS_LIMIT_MS,
@@ -65,16 +70,6 @@ function localResults() {
     });
 }
 
-// Section 9.1: Kompas reads max-results on each search, so a change applies to the next one.
-async function maxResults() {
-    const all = await localResults();
-    assert(all.length > 2, `"${LOCAL_QUERY}" lists ${all.length} apps and commands, the check needs more than 2`);
-    await withSetting(settings(), 'max-results', new GLib.Variant('u', 2), async () => {
-        const cut = await localResults();
-        assert(cut.length === 2, `max-results 2 lists ${cut.length}: ${cut.join(', ')}`);
-    });
-}
-
 // Section 9.1: popup-width and list-rows apply the next time the popup opens: the box grows
 // with the width, and the list's max-height is list-rows units of 3.75em, each.
 async function popupSizeSettings() {
@@ -108,17 +103,19 @@ function rightEdge(actor) {
 async function scrollbarBesideRows() {
     await requireTestWindows();
     try {
-        await withSetting(settings(), 'max-results', new GLib.Variant('u', 20), async () => {
+        await withSetting(settings(), 'list-rows', new GLib.Variant('u', 4), async () => {
             await withOpenPopup(async (target) => {
-                await searchFor(target, LOCAL_QUERY, LOCAL_ID);
+                const windows = [ALPHA_TITLE, BETA_TITLE].map((title) => windowResultId(testWindow(title)));
+                for (const id of [LOCAL_ID, ...windows]) await searchFor(target, LOCAL_QUERY, id);
                 const scroll = findActor('kompas-results');
                 await waitFor('the list to scroll', () => scroll.vscrollbar_visible);
                 const bar = scroll.get_children().find((child) => child instanceof St.ScrollBar && child.orientation === Clutter.Orientation.VERTICAL);
                 assert(bar, 'the scroll view has no vertical scroll bar');
-                const row = rowFor(target, target.resultIds[selectedRow()]);
-                await waitFor('the bar and the row to be laid out', () => bar.has_allocation() && row.has_allocation() && bar.width > 0);
+                const row = rowFor(target, windows[0]);
+                await waitFor('the bar and the rows to be laid out', () => bar.has_allocation() && findActors('kompas-row').every((actor) => actor.has_allocation()) && bar.width > 0);
                 const barLeft = bar.get_transformed_extents().get_x();
-                assert(rightEdge(row) <= barLeft + 0.5, `the selected row ends at ${rightEdge(row)} px, under the bar at ${barLeft} px`);
+                for (const actor of findActors('kompas-row'))
+                    assert(rightEdge(actor) <= barLeft + 0.5, `a row or tile ends at ${rightEdge(actor)} px, under the bar at ${barLeft} px`);
                 const trough = bar.get_first_child();
                 const root = findActor('kompas-popup');
                 const space = (rtl) => {
@@ -231,7 +228,6 @@ async function prefsClash() {
 
 export const settingsChecks = [
     ['text-scaling', textScaling],
-    ['max-results', maxResults],
     ['popup-size-settings', popupSizeSettings],
     ['scrollbar-beside-rows', scrollbarBesideRows],
     ['prefs-clash', prefsClash],

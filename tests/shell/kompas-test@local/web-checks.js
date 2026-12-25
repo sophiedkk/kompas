@@ -7,6 +7,7 @@ import GLib from 'gi://GLib';
 
 import { SLOW_ONLY_ID, SLOW_ONLY_TERM, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
 import {
+    isTile,
     APP_ID,
     WEB_ID,
     assert,
@@ -108,15 +109,14 @@ async function webRowLast() {
     });
 }
 
-// Section 10.3, with section 8.1: max-results cuts the apps and windows, not the web row.
+// Section 10.3, with section 5.12: the apps and commands are cut to one row of six tiles, not
+// the web row.
 async function webRowOutsideCut() {
-    await withSetting(settings(), 'max-results', new GLib.Variant('u', 1), () =>
-        withOpenPopup(async (target) => {
-            await searchFor(target, 'Kompas Test', APP_ID);
-            const local = target.resultIds.filter((id) => !id.startsWith('provider:'));
-            assert(local.join() === [APP_ID, WEB_ID].join(), `max-results 1 lists ${listed(target)}`);
-        }),
-    );
+    await withOpenPopup(async (target) => {
+        await searchFor(target, 'Kompas', APP_ID);
+        const tiles = findActors('kompas-row').filter(isTile);
+        assert(tiles.length === 6 && target.resultIds.at(-1) === WEB_ID, `${tiles.length} tiles; ${listed(target)}`);
+    });
 }
 
 // Section 10.3: with no other result no row is selected, "No results" shows between the entry

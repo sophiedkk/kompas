@@ -682,14 +682,6 @@ msgid "What Kompas lists while the search is empty"
 msgstr "Wat Kompas toont zolang de zoekbalk leeg is"
 
 #: src/prefs.ts
-msgid "Maximum results"
-msgstr "Maximaal aantal resultaten"
-
-#: src/prefs.ts
-msgid "Apps and commands listed for a search"
-msgstr "Apps en opdrachten die een zoekopdracht toont"
-
-#: src/prefs.ts
 msgid "Popup width"
 msgstr "Breedte van de pop-up"
 

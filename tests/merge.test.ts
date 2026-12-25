@@ -199,9 +199,10 @@ describe('list an aliased result', () => {
         ]);
     });
 
-    it('keeps an aliased app outside the cut', () => {
+    // Section 5.12: the apps and commands are cut to one row, which the aliased one leads.
+    it('counts an aliased app against the cut, so the row stays one line', () => {
         expect(listed([[inRow('app')]], { limit: 1, aliased: inRow('zz') })).toEqual([
-            ['row', ['zz', 'app']],
+            ['row', ['zz']],
         ]);
     });
 

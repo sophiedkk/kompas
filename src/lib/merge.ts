@@ -110,7 +110,7 @@ export function arrange<T, C extends CardRef>(
 
 /** What `list` needs to rank and cut the arranged results. */
 export interface ListOptions<T, C extends CardRef> {
-    /** The most apps and commands (section 9.1). */
+    /** The most apps and commands, one row of icons (section 5.12). */
     readonly limit: number;
     /** The pick history's score of a result for the typed query. */
     readonly score: (item: T) => number;
@@ -142,10 +142,11 @@ export function list<T extends { readonly id: string }, C extends CardRef>(
         ranked ? promote(items, () => '', score) : items;
     const inRow = aliased?.at.kind === 'row';
     const rows = rank(arranged.row);
-    const row = ranked ? rows.slice(0, Math.max(0, options.limit)) : rows;
     const lead = aliased === null ? [] : [aliased.item];
     const top = part<T, C>('first', inRow ? arranged.first : [...lead, ...arranged.first]);
-    const icons = part<T, C>('row', inRow ? [...lead, ...row] : row);
+    // An aliased app or command takes one of the row's places.
+    const row = inRow ? [...lead, ...rows] : rows;
+    const icons = part<T, C>('row', ranked ? row.slice(0, Math.max(0, options.limit)) : row);
     const cards = arranged.cards.map(
         ({ card, items }): Part<T, C> => ({
             key: `card:${card.id}`,

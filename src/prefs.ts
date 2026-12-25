@@ -14,13 +14,7 @@ import {
     parseEmptyState,
 } from './lib/empty-state.js';
 import { error, warn } from './lib/log.js';
-import {
-    integerRange,
-    LIST_ROWS_KEY,
-    MAX_RESULTS_KEY,
-    POPUP_WIDTH_KEY,
-    TOGGLE_KEY,
-} from './lib/settings.js';
+import { integerRange, LIST_ROWS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { findClashLabels } from './lib/shortcut-check.js';
 import { aliasDialog } from './prefs-aliases.js';
 import { prefsBindingSets } from './prefs-bindings.js';
@@ -148,10 +142,6 @@ export default class KompasPreferences extends ExtensionPreferences {
         resultsGroup.add(emptyRow);
 
         const spinRows = [
-            spinRow(settings, MAX_RESULTS_KEY, 1, {
-                title: _('Maximum results'),
-                subtitle: _('Apps and commands listed for a search'),
-            }),
             spinRow(settings, POPUP_WIDTH_KEY, 5, {
                 title: _('Popup width'),
                 subtitle: _('In units of the text size'),

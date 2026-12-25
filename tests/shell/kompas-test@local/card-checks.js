@@ -7,6 +7,7 @@ import St from 'gi://St';
 
 import { FAST_PROVIDER, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
 import {
+    isTile,
     ALPHA_TITLE,
     APP_ID,
     BETA_TITLE,
@@ -85,8 +86,9 @@ export async function withMixedResults(body) {
         await withSetting(settings(), 'quick-links', links([['Kompas invented link', 'zz1', LINK]]), () =>
             withSnippets([['card-1', 'Kompas invented note', 'Invented note text']], () =>
                 withOpenPopup(async (target) => {
-                    for (const id of [APP_ID, LINK_ID, NOTE_ID, ...windows]) await searchFor(target, 'Kompas', id);
-                    await waitForLayout(target, [APP_ID, LINK_ID, NOTE_ID, ...windows]);
+                    // No app is named: a narrow row of icons cuts any one of them (section 5.12).
+                    for (const id of [LINK_ID, NOTE_ID, ...windows]) await searchFor(target, 'Kompas', id);
+                    await waitForLayout(target, [LINK_ID, NOTE_ID, ...windows]);
                     await body(target, windows);
                 }),
             ),
@@ -106,8 +108,10 @@ function assertHeadingBeside(card, rtl) {
 }
 
 function assertCards(target, windows) {
+    // Section 5.12: the apps stand in a row of icons without a card behind it.
     const apps = cardOf(rowFor(target, APP_ID));
-    assert(apps === list().get_first_child() && headingOf(apps) === null, 'the apps are not in a first card without a heading');
+    assert(apps === list().get_first_child() && headingOf(apps) === null, 'the apps are not in a first row without a heading');
+    assert(!apps.has_style_class_name('kompas-card') && apps.get_theme_node().get_background_color().alpha === 0, 'the row of icons has a card behind it');
     assert(headingNames() === CARD_HEADINGS, `headings: [${headingNames()}]`);
     const cards = [LINK_ID, NOTE_ID, windows[0]].map((id) => cardOf(rowFor(target, id)));
     assert(new Set([apps, ...cards]).size === 4, 'two groups share a card');
@@ -152,7 +156,7 @@ async function cardsRightToLeft() {
         const old = root.get_text_direction();
         try {
             root.set_text_direction(Clutter.TextDirection.RTL);
-            const row = () => rowFor(target, APP_ID);
+            const row = () => rowFor(target, LINK_ID);
             const part = (name) => extents(childNamed(row(), name));
             await waitFor('the icon to move right of the name', () => part('kompas-row-icon').x >= part('kompas-row-name').right);
             assert(part('kompas-row-description').right <= part('kompas-row-name').x, 'the description is not left of the name');
@@ -214,11 +218,13 @@ function insideScroll(actor) {
     return y >= view.y - 1 && bottom <= view.bottom + 1;
 }
 
-// Section 5.10: Down and Up go through every row of every card in order, and the list scrolls along.
+// Section 5.10 with section 5.12: Right goes along the icons, Down and Up through every row of every
+// card in order, and the list scrolls along. Up from the first card returns to the icon left.
 async function cardsKeys() {
     await withSetting(settings(), 'list-rows', new GLib.Variant('u', 4), () =>
         withMixedResults(async (target) => {
             const count = target.resultIds.length;
+            const icons = findActors('kompas-row').filter(isTile).length;
             const adjustment = findActor('kompas-results').vadjustment;
             await waitFor('a list that scrolls', () => adjustment.upper > adjustment.page_size);
             const step = async (keyboard, key, index) => {
@@ -226,13 +232,17 @@ async function cardsKeys() {
                 await waitFor(`row ${index} to be selected; ${listed(target)}`, () => selectedRow() === index);
                 const row = findActors('kompas-row')[index];
                 await waitFor(`row ${index} to be in view`, () => insideScroll(row));
+                if (isTile(row)) await waitFor('the list to show its top', () => adjustment.value === 0);
                 const card = cardOf(row);
                 if (findActors('kompas-row', card)[0] === row && headingOf(card) !== null)
                     await waitFor(`the card of row ${index} to show its top`, () => extents(card).y >= extents(findActor('kompas-results')).y - 1);
             };
             await withKeyboard(async (keyboard) => {
-                for (let index = 1; index < count; index++) await step(keyboard, Clutter.KEY_Down, index);
-                for (let index = count - 2; index >= 0; index--) await step(keyboard, Clutter.KEY_Up, index);
+                for (let index = 1; index < icons; index++) await step(keyboard, Clutter.KEY_Right, index);
+                for (let index = icons; index < count; index++) await step(keyboard, Clutter.KEY_Down, index);
+                for (let index = count - 2; index >= icons; index--) await step(keyboard, Clutter.KEY_Up, index);
+                await step(keyboard, Clutter.KEY_Up, icons - 1);
+                for (let index = icons - 2; index >= 0; index--) await step(keyboard, Clutter.KEY_Left, index);
             });
         }),
     );

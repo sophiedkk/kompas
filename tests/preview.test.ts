@@ -7,6 +7,7 @@ import {
     fittedSize,
     limitedWidth,
     previewFileUri,
+    tilesThatFit,
 } from '../src/lib/preview.js';
 
 const FILES = 'provider:org.gnome.Nautilus.desktop:';
@@ -88,5 +89,24 @@ describe('isNarrow', () => {
         ['less than 35em of list beside the pane', 55 * 16, true, true],
     ])('judges %s', (_name, contentPx, paneOpen, narrow) => {
         expect(isNarrow(contentPx, 16, paneOpen)).toBe(narrow);
+    });
+});
+
+describe('tilesThatFit', () => {
+    it.each([
+        ['six on the default width', 48 * 16, false, 6],
+        ['no more than six on a wide popup', 80 * 16, false, 6],
+        ['six on exactly six tiles', 42 * 16, false, 6],
+        ['five just below six tiles', 41.9 * 16, false, 5],
+        ['four on the narrowest width', 30 * 16, false, 4],
+        ['the list beside the pane', 49 * 16, true, 4],
+        ['one when not even one fits', 5 * 16, false, 1],
+    ])('gives %s', (_name, contentPx, paneOpen, tiles) => {
+        expect(tilesThatFit(contentPx, 16, paneOpen)).toBe(tiles);
+    });
+
+    // An em that is no whole number of pixels must not cost a tile.
+    it('counts an exact multiple of a tile despite floating point', () => {
+        expect(tilesThatFit(42 * 14.666666666666666, 14.666666666666666, false)).toBe(6);
     });
 });

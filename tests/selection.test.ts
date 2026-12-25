@@ -120,6 +120,22 @@ describe('QueryChoice', () => {
         expect(chosen().afterChange('gone', 0, found('a', 'b')).selected).toBe(0);
     });
 
+    it('keeps the icon you left until a new query', () => {
+        const choice = chosen();
+        choice.leaveIcon('b');
+        choice.make();
+        expect(choice.leftIcon).toBe('b');
+        choice.reset();
+        expect(choice.leftIcon).toBeNull();
+    });
+
+    it('forgets the icon you left when the mouse brought you to a card', () => {
+        const choice = chosen();
+        choice.leaveIcon('b');
+        choice.forgetIcon();
+        expect(choice.leftIcon).toBeNull();
+    });
+
     it('starts over for a new query', () => {
         const choice = chosen();
         choice.reset();

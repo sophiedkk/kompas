@@ -15,11 +15,6 @@
       <summary>What Kompas shows before you type</summary>
       <description>recent: the last 5 results you opened from Kompas. nothing: only the entry. favourites: the apps pinned in the dash.</description>
     </key>
-    <key name="max-results" type="u">
-      <range min="1" max="20"/>
-      <default>8</default>
-      <summary>Most apps and commands Kompas lists for a search</summary>
-    </key>
     <key name="popup-width" type="u">
       <range min="30" max="80"/>
       <default>48</default>

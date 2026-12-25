@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 20:41+0100\n"
+"POT-Creation-Date: 2026-12-25 22:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -664,14 +664,6 @@ msgstr ""
 
 #: src/prefs.ts
 msgid "What Kompas lists while the search is empty"
-msgstr ""
-
-#: src/prefs.ts
-msgid "Maximum results"
-msgstr ""
-
-#: src/prefs.ts
-msgid "Apps and commands listed for a search"
 msgstr ""
 
 #: src/prefs.ts

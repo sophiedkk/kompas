@@ -109,7 +109,7 @@ interface Wiring {
     setEmptyIds: (ids: string[], limit?: number) => void;
 }
 
-function wire(sources: readonly Source[], maxResults = 100): Wiring {
+function wire(sources: readonly Source[], rowLimit = 100): Wiring {
     const history = new History();
     const recorded: [string, string][] = [];
     const updates: SearchResults[] = [];
@@ -123,8 +123,8 @@ function wire(sources: readonly Source[], maxResults = 100): Wiring {
             },
         },
         emptyState: () => empty,
-        maxResults: () => maxResults,
     });
+    engine.setRowLimit(rowLimit);
     return {
         engine,
         history,
@@ -815,7 +815,6 @@ describe('a first result', () => {
             sources: [source],
             picks: { history: new History(), record: () => undefined },
             emptyState: () => ({ ids: [], limit: 0 }),
-            maxResults: () => 8,
         });
         engine.open();
         const found = engine.search('2+2', () => undefined);

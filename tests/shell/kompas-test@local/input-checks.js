@@ -15,6 +15,7 @@ import {
     THROW_MARKER,
     assert,
     click,
+    WEB_ID,
     describe,
     findActor,
     firstRow,
@@ -91,10 +92,10 @@ async function keyboardNavigation() {
             target.setQuery('Kompas');
             await waitFor('two results', () => target.resultIds.includes(APP_ID) && target.resultIds.includes(LAUNCH_ID));
             assert(selectedRow() === 0, `row ${selectedRow()} is selected after a search, expected 0`);
-            tapKey(keyboard, Clutter.KEY_Down);
-            await waitFor('Down to select row 1', () => selectedRow() === 1);
-            tapKey(keyboard, Clutter.KEY_Up);
-            await waitFor('Up to select row 0', () => selectedRow() === 0);
+            tapKey(keyboard, Clutter.KEY_Right);
+            await waitFor('Right to select row 1', () => selectedRow() === 1);
+            tapKey(keyboard, Clutter.KEY_Left);
+            await waitFor('Left to select row 0', () => selectedRow() === 0);
             tapKey(keyboard, Clutter.KEY_Escape);
             await waitFor('Escape to close the popup', () => !target.isOpen);
         });
@@ -164,14 +165,14 @@ async function clickOutsideBox(target) {
     }
 }
 
-// The popup shows at most 8 results by default (max-results in the Kompas schema).
+// The list is list-rows units high, 8 by default, and a row takes less than a unit.
 const MAX_ROWS = 8;
 
 // Section 5.2: the list's max-height fits the default number of rows.
 async function eightRowsFit() {
     await withOpenPopup(async (target) => {
         await searchFor(target, 'Kompas Test', APP_ID);
-        const row = rowFor(target, APP_ID);
+        const row = rowFor(target, WEB_ID);
         await waitFor('the row to be laid out', () => row.has_allocation());
         const maxHeight = findActor('kompas-results').get_theme_node().get_max_height();
         assert(maxHeight > 0, `kompas-results has no max-height: ${maxHeight}`);
@@ -312,12 +313,12 @@ async function hoverNeedsMotion() {
             const extents = row.get_transformed_extents();
             const [x, y] = [extents.get_x() + extents.get_width() / 2, extents.get_y() + extents.get_height() / 2];
             await withKeyboard(async (keyboard) => {
-                tapKey(keyboard, Clutter.KEY_Down);
-                await waitFor('Down to select the next row', () => selectedRow() === 3);
+                tapKey(keyboard, Clutter.KEY_Right);
+                await waitFor('Right to select the next tile', () => selectedRow() === 3);
             });
             const old = rowFor(target, target.resultIds[2]);
             await idle();
-            assert(selectedRow() === 3, `row ${selectedRow()} is selected after Down under a still pointer`);
+            assert(selectedRow() === 3, `row ${selectedRow()} is selected after Right under a still pointer`);
             // "Kompas P" lists other rows, so new row actors come to lie under the still pointer.
             target.setQuery('Kompas P');
             await waitFor('new rows for "Kompas P"', () => !target.resultIds.includes(APP_ID) && target.resultIds.length > 2);

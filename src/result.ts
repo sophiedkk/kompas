@@ -175,6 +175,11 @@ export interface Engine {
     search(query: string, update: (results: SearchResults) => void): SearchResults;
     /** The result with this id, or null, also while the popup is closed (section 10.10). */
     resolve(id: string): ResultItem | null;
+    /**
+     * Cuts the apps and commands of a query to `limit` (section 5.12). Returns the new list
+     * when the limit changed and a query is listed, else null. It searches nothing.
+     */
+    setRowLimit(limit: number): SearchResults | null;
     /** The popup closed: drop pending work. */
     close(): void;
 }

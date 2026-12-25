@@ -4,6 +4,7 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import type { CardHeading, ResultPart } from './result.js';
+import { makeTileGrid } from './tiles.js';
 
 // The room of the name on up to two lines, then an ellipsis, which the stylesheet's
 // max-height gives (st_theme_node_adjust_preferred_height in st-theme-node.c, tag 51.2).
@@ -70,28 +71,41 @@ export class HeadingView {
 /** The actors of one part of the list. */
 export interface PartView {
     readonly actor: St.BoxLayout;
-    /** Holds the part's rows. */
-    readonly rows: St.BoxLayout;
+    /** Holds the part's rows, or its icons. */
+    readonly rows: St.Widget;
     readonly heading: HeadingView | null;
+    /** How many icons the row part holds on a line; other parts ignore it. */
+    setColumns(columns: number): void;
 }
 
-// NOTE: docs/architecture.md section 5.10: every part but the web search row is a card. The
-// class `kompas-part-<kind>` names the part for the stylesheet and the shell checks.
+function rowBox(): St.BoxLayout {
+    return new St.BoxLayout({
+        name: 'kompas-card-rows',
+        orientation: Clutter.Orientation.VERTICAL,
+        x_expand: true,
+    });
+}
+
+// NOTE: docs/architecture.md sections 5.10 and 5.12: every part but the row of icons and the
+// web search row is a card. The class `kompas-part-<kind>` names the part for the stylesheet
+// and the shell checks.
 /** An empty part: its heading, when its card has one, beside the box of its rows. */
 export function makePartView({ kind, card }: ResultPart): PartView {
-    const framed = kind !== 'last';
+    const framed = kind === 'first' || kind === 'card';
     const actor = new St.BoxLayout({
         name: framed ? 'kompas-card' : 'kompas-bare',
         style_class: framed ? `kompas-card kompas-part-${kind}` : `kompas-part-${kind}`,
         x_expand: true,
     });
     const heading = card?.heading ? new HeadingView(card.heading) : null;
-    const rows = new St.BoxLayout({
-        name: 'kompas-card-rows',
-        orientation: Clutter.Orientation.VERTICAL,
-        x_expand: true,
-    });
+    const grid = kind === 'row' ? makeTileGrid() : null;
+    const rows = grid?.actor ?? rowBox();
     if (heading !== null) actor.add_child(heading.actor);
     actor.add_child(rows);
-    return { actor, rows, heading };
+    return {
+        actor,
+        rows,
+        heading,
+        setColumns: (columns) => grid?.setColumns(columns),
+    };
 }

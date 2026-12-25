@@ -2,7 +2,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { boxWidthEm, isNarrow } from './lib/preview.js';
+import { boxWidthEm, isNarrow, tilesThatFit } from './lib/preview.js';
 import type { PopupSize } from './lib/size.js';
 import { type PopupFrame, setBoxWidth } from './popup-frame.js';
 import type { PreviewPane } from './preview-pane.js';
@@ -16,21 +16,24 @@ export class PopupLayout {
     readonly #frame: PopupFrame;
     readonly #preview: PreviewPane;
     readonly #readSize: () => PopupSize;
-    readonly #narrowChanged: (narrow: boolean) => void;
+    readonly #resized: (narrow: boolean, tiles: number) => void;
     // The popup's size as read on this opening (section 9.1).
     #size: PopupSize | null = null;
 
-    /** `narrowChanged` runs on each sizing with whether the list is narrow (section 5.10). */
+    /**
+     * `resized` runs on each sizing with whether the list is narrow (section 5.10) and how
+     * many icons fit on a line (section 5.12).
+     */
     constructor(
         frame: PopupFrame,
         preview: PreviewPane,
         readSize: () => PopupSize,
-        narrowChanged: (narrow: boolean) => void,
+        resized: (narrow: boolean, tiles: number) => void,
     ) {
         this.#frame = frame;
         this.#preview = preview;
         this.#readSize = readSize;
-        this.#narrowChanged = narrowChanged;
+        this.#resized = resized;
     }
 
     /** Reads the size settings, sizes the popup and puts it on the primary monitor. */
@@ -48,7 +51,8 @@ export class PopupLayout {
         const width = boxWidthEm(size.widthEm, this.#preview.isOpen);
         const { contentPx, emPx } = setBoxWidth(this.#frame.box, width, monitor.width);
         this.#frame.scroll.set_style(size.list);
-        this.#narrowChanged(isNarrow(contentPx, emPx, this.#preview.isOpen));
+        const open = this.#preview.isOpen;
+        this.#resized(isNarrow(contentPx, emPx, open), tilesThatFit(contentPx, emPx, open));
     }
 
     place(): void {

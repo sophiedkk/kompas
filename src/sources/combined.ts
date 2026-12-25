@@ -5,6 +5,7 @@ import { type EmptyList, resolveIds } from '../lib/empty-state.js';
 import { foldQuery, type History } from '../lib/history.js';
 import { error } from '../lib/log.js';
 import { arrange, list } from '../lib/merge.js';
+import { MAX_TILES } from '../lib/preview.js';
 import { SETTLED } from '../lib/search-status.js';
 import {
     type ActionContext,
@@ -24,14 +25,13 @@ export interface PickRecorder {
     record(query: string, id: string): void;
 }
 
-/** What a `CombinedSource` merges. `maxResults` returns the max-results setting, read on each search (section 9.1). */
+/** What a `CombinedSource` merges. */
 export interface CombinedSources {
     /** The sources in the order that settles ties between their results (section 6.4). */
     readonly sources: readonly Source[];
     readonly picks: PickRecorder;
     /** The ids the empty state lists (section 5.7), read on each search of an empty query. */
     readonly emptyState: () => EmptyList;
-    readonly maxResults: () => number;
     /** Where aliases come from; a list without it has none (section 10.10). */
     readonly aliases?: AliasHost;
 }
@@ -58,7 +58,6 @@ export class CombinedSource implements Engine {
     readonly #sources: readonly Source[];
     readonly #picks: PickRecorder;
     readonly #emptyState: () => EmptyList;
-    readonly #maxResults: () => number;
     readonly #aliasHost: AliasHost | undefined;
     // The aliases as read on this opening.
     #aliases: readonly Alias[] = [];
@@ -72,7 +71,8 @@ export class CombinedSource implements Engine {
     readonly #busy = new Set<number>();
     // Null until the first search of the opening: before it there is no query to answer.
     #query: string | null = null;
-    #limit = 0;
+    // The most apps and commands listed for a query: one row of icons (section 5.12).
+    #limit = MAX_TILES;
     #update: ((results: SearchResults) => void) | null = null;
     #answers: Answer[] = [];
     // The empty state's results while it shows, else null.
@@ -84,7 +84,6 @@ export class CombinedSource implements Engine {
         this.#sources = parts.sources;
         this.#picks = parts.picks;
         this.#emptyState = parts.emptyState;
-        this.#maxResults = parts.maxResults;
         this.#aliasHost = parts.aliases;
     }
 
@@ -115,7 +114,6 @@ export class CombinedSource implements Engine {
         this.#forget();
         this.#query = query;
         this.#update = update;
-        this.#limit = this.#maxResults();
         this.#fixed = foldQuery(query) === '' ? this.#resolveEmptyState() : null;
         const answers: Answer[] = [];
         for (const index of this.#sources.keys()) {
@@ -128,6 +126,12 @@ export class CombinedSource implements Engine {
 
     resolve(id: string): ResultItem | null {
         return this.#resolveId(id)?.item ?? null;
+    }
+
+    setRowLimit(limit: number): SearchResults | null {
+        if (limit === this.#limit) return null;
+        this.#limit = limit;
+        return this.#query === null ? null : this.#compose(this.#query);
     }
 
     close(): void {

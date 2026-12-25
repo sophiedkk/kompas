@@ -11,6 +11,7 @@ import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
+    withAppsOnly,
     APP_ID,
     KOMPAS_UUID,
     PREFS_LIMIT_MS,
@@ -112,7 +113,8 @@ async function commandRow() {
             assert(badgeText(target) === 'Off', `the badge is ${badgeText(target)} while dark style is off`);
             const accessible = accessibleParts(rowFor(target, COMMAND_ID));
             assert(accessible.labelActor === 'Dark Style', `a screen reader names the row ${accessible.labelActor}`);
-            assert(accessible.describedBy === 'Turn on, Off', `a screen reader describes the row as ${accessible.describedBy}`);
+            assert(accessible.describedBy === 'Off', `a screen reader reads the badge ${accessible.describedBy}`);
+            assert(accessible.description === 'Turn on', `a screen reader describes the tile as ${accessible.description}`);
             const icon = childNamed(rowFor(target, COMMAND_ID), 'kompas-row-icon').gicon.get_names();
             assert(icon.includes(ICON), `the row icon is [${icon.join(', ')}]`);
         }),
@@ -126,28 +128,30 @@ async function commandRow() {
     );
 }
 
-// Section 10.1: the badge keeps its width, and it is the last part of the row: at the right in a
-// left-to-right list and at the left in a right-to-left one. The check sets the direction on
-// Kompas's own root only, as the `rtl-padding` check does (section 13.2).
+// Section 5.12: a command shows its state under its name, in full and centred, in both text
+// directions. The check sets the direction on Kompas's own root only, as the `rtl-padding`
+// check does (section 13.2).
 async function commandBadgeEnd() {
     await withOpenPopup(async (target) => {
         await searchFor(target, 'dark', COMMAND_ID);
         await waitForLayout(target, [COMMAND_ID]);
         const root = findActor('kompas-popup');
         const old = root.get_text_direction();
-        const place = () => {
-            const row = rowFor(target, COMMAND_ID);
-            const badge = childNamed(row, 'kompas-row-badge');
-            const text = childNamed(row, 'kompas-row-text');
-            const [min, natural] = badge.get_preferred_width(-1);
-            return { badge: badge.get_transformed_position()[0], text: text.get_transformed_position()[0], min, natural, width: badge.get_transformed_size()[0] };
+        const assertUnderName = (direction) => {
+            const tile = rowFor(target, COMMAND_ID);
+            const [badge, name, whole] = [childNamed(tile, 'kompas-row-badge'), childNamed(tile, 'kompas-row-name'), tile].map((actor) => actor.get_transformed_extents());
+            const centre = (rect) => rect.get_x() + rect.get_width() / 2;
+            assert(badge.get_y() >= name.get_y() + name.get_height(), `${direction}, the badge at y ${badge.get_y()} is not under the name`);
+            assert(Math.abs(centre(badge) - centre(whole)) <= 1, `${direction}, the badge is centred at ${centre(badge)}, the tile at ${centre(whole)}`);
+            const natural = childNamed(tile, 'kompas-row-badge').get_preferred_width(-1)[1];
+            assert(badge.get_width() >= natural - 0.5, `${direction}, the badge has ${badge.get_width()} of ${natural} px`);
         };
         try {
-            const ltr = place();
-            assert(ltr.badge > ltr.text, `left to right, the badge starts at ${ltr.badge} px and the text at ${ltr.text} px`);
-            assert(ltr.min === ltr.natural, `the badge can shrink from ${ltr.natural} px to ${ltr.min} px`);
+            assertUnderName('left to right');
             root.set_text_direction(Clutter.TextDirection.RTL);
-            await waitFor('the badge to move to the left', () => place().badge < place().text);
+            await idle();
+            await waitForLayout(target, [COMMAND_ID]);
+            assertUnderName('right to left');
         } finally {
             root.set_text_direction(old);
         }
@@ -253,7 +257,7 @@ async function withChangedCount(body) {
 // its keyword "appearance", so the command is last.
 async function commandFollowsState() {
     await withChangedCount((count) =>
-        withColorScheme('default', async (settings) => {
+        withColorScheme('default', (settings) => withAppsOnly([APP_ID], async () => {
             await withOpenPopup(async (target) => {
                 await withKeyboard(async (keyboard) => {
                     await searchFor(target, 'app', COMMAND_ID);
@@ -270,13 +274,13 @@ async function commandFollowsState() {
                     assert(target.isOpen, 'the popup closed on a state change');
                     assert(selectedRow() === index, `row ${selectedRow()} is selected after the change, expected ${index}`);
                     assert(target.resultIds[index] === COMMAND_ID, `the command moved: ${listed(target)}`);
-                    assert(rowFor(target, APP_ID) === appRow, 'the app row before the command was rebuilt');
+                    assert(rowFor(target, APP_ID) === appRow, 'the app tile before the command was rebuilt');
                     settings.set_string(KEY, 'default');
                     await waitForRow(target, 'Off', 'Turn on');
                     assert(selectedRow() === index, `row ${selectedRow()} is selected after the change back, expected ${index}`);
                 });
             });
-        }),
+        })),
     );
 }
 
@@ -388,19 +392,20 @@ async function preferencesRow() {
 // and for "settings" the apps whose names start with it come first. Many apps match "kompas",
 // and the host may add its own for "settings", so the list is at its longest.
 async function preferencesQueries() {
-    await withSetting(settings(), 'max-results', new GLib.Variant('u', 20), async () => {
-        for (const query of ['kompas', 'settings', 'preferences']) {
-            await withOpenPopup(async (target) => {
-                await searchFor(target, query, PREFS_ID);
-                if (query !== 'settings') return;
-                await waitForLayout(target, [PREFS_ID, SETTINGS_APP_ID]);
-                const ids = [...target.resultIds];
-                assert(ids.indexOf(SETTINGS_APP_ID) < ids.indexOf(PREFS_ID), `the command lists before ${SETTINGS_APP_ID}: [${ids.join(', ')}]`);
-                const first = childNamed(rowFor(target, ids[0]), 'kompas-row-name').text;
-                assert(first.startsWith('Settings'), `the first result for "settings" is "${first}": [${ids.join(', ')}]`);
-            });
-        }
-    });
+    // Six or more apps start with "Kompas" and fill the row of section 5.12, so that query
+    // runs without the apps.
+    await withAppsOnly([], () => withOpenPopup((target) => searchFor(target, 'kompas', PREFS_ID)));
+    for (const query of ['settings', 'preferences']) {
+        await withOpenPopup(async (target) => {
+            await searchFor(target, query, PREFS_ID);
+            if (query !== 'settings') return;
+            await waitForLayout(target, [PREFS_ID, SETTINGS_APP_ID]);
+            const ids = [...target.resultIds];
+            assert(ids.indexOf(SETTINGS_APP_ID) < ids.indexOf(PREFS_ID), `the command lists before ${SETTINGS_APP_ID}: [${ids.join(', ')}]`);
+            const first = childNamed(rowFor(target, ids[0]), 'kompas-row-name').text;
+            assert(first.startsWith('Settings'), `the first result for "settings" is "${first}": [${ids.join(', ')}]`);
+        });
+    }
 }
 
 // Section 10.2 and section 5.5: Enter closes the popup and then calls openPreferences(), which

@@ -1,8 +1,8 @@
 import type Clutter from 'gi://Clutter';
 import type St from 'gi://St';
 
-import { CardList } from './card-list.js';
-import type { ResultItem, ResultPart } from './result.js';
+import { CardList, type MakeRow } from './card-list.js';
+import type { ResultPart } from './result.js';
 import { boxInList } from './row-position.js';
 import { showActionsButton } from './rows.js';
 
@@ -20,6 +20,8 @@ export class RowList {
     #rows: St.Button[] = [];
     readonly #cards: CardList;
     #selected = -1;
+    // How many icons stand on one line of the row part.
+    #columns = 1;
     readonly #selectionChanged: () => void;
 
     /** `selectionChanged` runs after each `select`, the hover's included. */
@@ -67,8 +69,13 @@ export class RowList {
         this.#cards.setNarrow(narrow);
     }
 
+    setColumns(columns: number): void {
+        this.#columns = columns;
+        this.#cards.setColumns(columns);
+    }
+
     /** Shows the results in their parts, with no selection; the caller then selects. */
-    render(parts: readonly ResultPart[], makeRow: (item: ResultItem) => St.Button): void {
+    render(parts: readonly ResultPart[], makeRow: MakeRow): void {
         this.#rows[this.#selected]?.remove_style_pseudo_class('selected');
         this.#list.add_style_class_name('kompas-cards');
         this.#rows = this.#cards.render(parts, makeRow);
@@ -133,17 +140,24 @@ export class RowList {
     }
 
     // NOTE: docs/architecture.md section 5.10: the first row of a card shows with the card's
-    // top edge; any other row scrolls just enough.
+    // top edge, an icon of the first line with the top of the list; else just enough.
     #scrollTo(row: St.Button): void {
         const adjustment = this.#scroll.vadjustment;
         const { y1, y2 } = boxInList(row, this.#list);
-        const rows = row.get_parent();
-        const card = rows === this.#list ? null : (rows?.get_parent() ?? null);
-        const first = card !== null && rows?.get_first_child() === row;
-        const start = first ? boxInList(card, this.#list).y1 : y1;
+        const start = this.#startOf(row) ?? y1;
         const top = adjustment.value;
         const page = adjustment.page_size;
         if (start < top) adjustment.value = start;
         else if (y2 > top + page) adjustment.value = y2 - page;
+    }
+
+    // Where the list shows `row` from when it lies above the view, if not from its own top.
+    #startOf(row: St.Button): number | null {
+        const rows = row.get_parent();
+        if (rows === null || rows === this.#list) return null;
+        const at = rows.get_children().indexOf(row);
+        if (row.has_style_class_name('kompas-tile')) return at < this.#columns ? 0 : null;
+        const card = rows.get_parent();
+        return at === 0 && card !== null ? boxInList(card, this.#list).y1 : null;
     }
 }

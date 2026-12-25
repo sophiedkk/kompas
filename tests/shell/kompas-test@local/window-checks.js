@@ -64,8 +64,11 @@ async function rowLayout() {
         assert(findActors('kompas-row-kind').length === 0, 'a row has a kind column');
         const window = rowParts(target, windowResultId(alpha));
         const app = rowParts(target, WINDOW_APP_ID);
-        const [windowStep, appStep] = [window, app].map((parts) => parts.textX - parts.iconX);
-        assert(windowStep > 0 && Math.abs(windowStep - appStep) <= 0.5, `text starts ${windowStep} px after the icon of a window, ${appStep} px of an app`);
+        assert(window.textX - window.iconX > 0, `text starts ${window.textX - window.iconX} px after the icon of a window`);
+        // Section 5.12: an app's name stands below its icon.
+        const tile = rowFor(target, WINDOW_APP_ID);
+        const [icon, name] = ['kompas-row-icon', 'kompas-row-name'].map((part) => childNamed(tile, part).get_transformed_extents());
+        assert(name.get_y() >= icon.get_y() + icon.get_height(), `the name at y ${name.get_y()} is not below the icon`);
         assert(window.description === 'Kompas Window App', `window row description: ${window.description}`);
         // The window app's desktop file has no Comment, so its row has a name alone.
         assert(app.description === null, `app row without a comment has a description: ${app.description}`);
@@ -77,8 +80,8 @@ async function rowLayout() {
     });
 }
 
-// Section 5.2: a row is labelled by its line 1 and described by its line 2, as the overview's
-// list results are; a one-line row has no description.
+// Section 5.2: a row is labelled by its name and described by its description, as the overview's
+// list results are. Section 5.12: a tile's description is its accessible object's.
 async function rowAccessibleNames() {
     const { alpha } = await requireTestWindows();
     await withOpenPopup(async (target) => {
@@ -97,7 +100,7 @@ async function rowAccessibleNames() {
         assert(app.labelActor === 'Kompas Test App', `app row label_actor: ${app.labelActor}`);
         assert(app.labelledBy === 'Kompas Test App', `app row labelled by [${app.labelledBy}]`);
         const comment = 'Invented application for the headless shell test';
-        assert(app.describedBy === comment, `app row described by [${app.describedBy}]`);
+        assert(app.describedBy === '' && app.description === comment, `app tile described by [${app.describedBy}], ${app.description}`);
     });
 }
 

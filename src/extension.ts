@@ -23,7 +23,7 @@ import { GioHistoryFile } from './history-file.js';
 import { type HotkeyParts, Hotkeys } from './hotkeys.js';
 import { History, HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
-import { LIST_ROWS_KEY, MAX_RESULTS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
+import { LIST_ROWS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { popupSize } from './lib/size.js';
 import { SwitchReports } from './lib/switch-report.js';
 import { UndoList } from './lib/undo.js';
@@ -111,7 +111,6 @@ export default class KompasExtension extends Extension {
             sources: [apps, commands, links, snippets, windows, answer, providers, web],
             picks: history,
             emptyState: () => emptyState.list(),
-            maxResults: () => settings.get_uint(MAX_RESULTS_KEY),
             aliases: aliasHost(settings, () => {
                 this.#showPreferences();
             }),
@@ -140,7 +139,6 @@ export default class KompasExtension extends Extension {
             sources: [new ClipboardSource({ settings, history })],
             picks: { history: new History(), record: () => undefined },
             emptyState: () => ({ ids: [], limit: 0 }),
-            maxResults: () => 0,
         });
         return new ViewSwitch(results, clipboard, () => history.items.length === 0);
     }

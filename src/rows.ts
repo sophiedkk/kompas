@@ -41,7 +41,7 @@ function nameMarkup(name: string, highlights: readonly TextRange[]): string {
 
 // NOTE: clutter_text_set_markup (clutter-text.c, Mutter 51.2) stores the parsed text, so the
 // label's text stays the plain name; a row without a match keeps plain text.
-function nameLabel(item: ResultItem): St.Label {
+export function nameLabel(item: ResultItem): St.Label {
     const label = new St.Label({
         text: item.name,
         name: 'kompas-row-name',
@@ -85,7 +85,7 @@ export function noResultsLabel(): St.Label {
 // St.Label ellipsizes by default, st-label.c, tag 51.2). A box lays out right to left in a
 // right-to-left list, so the end of the row follows the text direction. Its colours are the
 // shell's own `.button` and `.button.default` (gnome-shell-dark.css, tag 51.2).
-function badgeLabel(badge: RowBadge | null): St.Label | null {
+export function badgeLabel(badge: RowBadge | null): St.Label | null {
     if (badge === null) return null;
     const label = new St.Label({
         text: badge.text,
@@ -110,7 +110,7 @@ interface RowContent {
 
 // NOTE: ListSearchResult in js/ui/search.js (tag 51.2) names a row by its title label and
 // links its second line with DESCRIBED_BY, so a screen reader reads both.
-function labelRow(row: St.Widget, name: St.Label, described: readonly St.Label[]): void {
+export function labelRow(row: St.Widget, name: St.Label, described: readonly St.Label[]): void {
     row.label_actor = name;
     describeRow(row, described);
 }
@@ -290,7 +290,7 @@ function actionsButton(row: St.Button): St.Button {
 }
 
 // The slot keeps the button's room while it is hidden, so the text never shifts.
-function actionsSlot(row: St.Button): St.Bin {
+export function actionsSlot(row: St.Button): St.Bin {
     return new St.Bin({
         name: ACTIONS_SLOT_NAME,
         style_class: ACTIONS_SLOT_NAME,

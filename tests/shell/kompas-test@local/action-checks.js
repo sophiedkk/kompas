@@ -200,7 +200,14 @@ async function actionListBackClick() {
             await waitFor('a secondary click to show the action list', () => actionHeaderName() === 'Kompas Test App');
             const header = findActor('kompas-action-header');
             assert(childNamed(header, 'kompas-back-icon').icon_name === 'go-previous-symbolic', `the back arrow is ${childNamed(header, 'kompas-back-icon').icon_name}`);
-            await moveToCentre(pointer, header);
+            // The header stands above the clicked tile, so the pointer travels to it, and a press
+            // sent while that motion is still queued reaches nothing (hoverUntil).
+            let moved = false;
+            header.connect('captured-event', (_header, event) => {
+                moved ||= event.type() === Clutter.EventType.MOTION;
+                return Clutter.EVENT_PROPAGATE;
+            });
+            await hoverUntil(pointer, header, 'the header to get a motion', () => moved);
             click(pointer);
             await waitFor('a click on the header to show the results again', () => actionHeaderName() === null && findActors('kompas-row').length > 0);
         });

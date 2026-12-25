@@ -54,6 +54,14 @@ export class ViewSwitch implements Engine {
         return this.#results.resolve(id);
     }
 
+    /** Both engines take the limit, so a view switched to later has it. */
+    setRowLimit(limit: number): SearchResults | null {
+        const shown = this.#current.setRowLimit(limit);
+        const other = this.#view === 'clipboard' ? this.#results : this.#clipboard;
+        other.setRowLimit(limit);
+        return shown;
+    }
+
     /** Closing returns to the normal view. */
     close(): void {
         const current = this.#current;

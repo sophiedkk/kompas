@@ -86,7 +86,7 @@ interface Parts {
     windows?: (query: string) => ResultItem[];
     providers?: (query: string, listener: (results: ProviderResults) => void) => ProviderResults;
     emptyState?: () => readonly ResultItem[];
-    maxResults?: () => number;
+    rowLimit?: number;
 }
 
 interface Wiring {
@@ -181,8 +181,8 @@ function build(parts: Parts = {}): Wiring {
             },
         },
         emptyState: () => ({ ids: emptyItems().map((item) => item.id), limit: Infinity }),
-        maxResults: parts.maxResults ?? (() => 100),
     });
+    source.setRowLimit(parts.rowLimit ?? 100);
     source.open();
     return { source, history, recorded, appSearch, windowSearch, providerSearch, providerStop };
 }
@@ -284,17 +284,17 @@ describe('CombinedSource promotion', () => {
     it('promotes before the cut, so a pick from beyond the last row rises into it', () => {
         const wiring = build({
             apps: () => [app('a1'), app('a2'), app('a3'), app('a4')],
-            maxResults: () => 2,
+            rowLimit: 2,
         });
         pick(wiring.history, 'a', 'a4');
         expect(ids(search(wiring, 'a'))).toEqual(['a4', 'a1']);
     });
 
-    it('cuts the apps to max-results, and no card', () => {
+    it('cuts the apps to the row limit, and no card', () => {
         const wiring = build({
             apps: () => [app('a1'), app('a2'), app('a3')],
             windows: () => [windowOf('w1'), windowOf('w2')],
-            maxResults: () => 2,
+            rowLimit: 2,
         });
         expect(ids(search(wiring, 'a'))).toEqual(['a1', 'a2', 'w1', 'w2']);
     });
@@ -308,18 +308,59 @@ describe('CombinedSource promotion', () => {
         expect(ids(search(wiring, 'a'))).toEqual(['a1', 'w2', 'w1']);
     });
 
-    it('reads max-results again on each search', () => {
-        let limit = 1;
-        const wiring = build({
-            apps: () => [app('a1'), app('a2')],
-            maxResults: () => limit,
-        });
+    it('cuts the listed query anew when the row limit changes, without searching', () => {
+        const wiring = build({ apps: () => [app('a1'), app('a2'), app('a3')] });
         search(wiring, 'a');
-        limit = 2;
-        expect(ids(search(wiring, 'a'))).toEqual(['a1', 'a2']);
+        const cut = wiring.source.setRowLimit(1);
+        expect(cut === null ? null : ids(cut)).toEqual(['a1']);
+        const grown = wiring.source.setRowLimit(3);
+        expect(grown === null ? null : ids(grown)).toEqual(['a1', 'a2', 'a3']);
+        expect(wiring.appSearch).toHaveBeenCalledTimes(1);
     });
 
-    it('does not cut the provider groups to max-results', () => {
+    it('keeps each result object through a new cut, so its row stays', () => {
+        const wiring = build({ apps: () => [app('a1'), app('a2')] });
+        const before = search(wiring, 'a').items[0];
+        expect(wiring.source.setRowLimit(1)?.items[0]).toBe(before);
+    });
+
+    it('returns nothing for a row limit that did not change', () => {
+        const wiring = build({ rowLimit: 4 });
+        search(wiring, 'a');
+        expect(wiring.source.setRowLimit(4)).toBeNull();
+    });
+
+    it('returns nothing for a new row limit while no query is listed', () => {
+        const wiring = build({ apps: () => [app('a1'), app('a2')] });
+        expect(wiring.source.setRowLimit(1)).toBeNull();
+        expect(ids(search(wiring, 'a'))).toEqual(['a1']);
+    });
+
+    it('cuts to one row of six before any limit is set', () => {
+        const apps: Source = {
+            name: 'apps',
+            open: () => undefined,
+            search: () => undefined,
+            answer: () =>
+                answerOf(
+                    ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'].map((id) => ({
+                        item: app(id),
+                        at: IN_ROW,
+                    })),
+                ),
+            resolve: () => null,
+            close: () => undefined,
+        };
+        const source = new CombinedSource({
+            sources: [apps],
+            picks: { history: new History(), record: () => undefined },
+            emptyState: () => ({ ids: [], limit: 0 }),
+        });
+        source.open();
+        expect(source.search('a', () => undefined).items).toHaveLength(6);
+    });
+
+    it('does not cut the provider groups to the row limit', () => {
         const wiring = build({
             apps: () => [app('a1'), app('a2')],
             providers: () => ({
@@ -330,7 +371,7 @@ describe('CombinedSource promotion', () => {
                 ],
                 progress: SETTLED,
             }),
-            maxResults: () => 1,
+            rowLimit: 1,
         });
         expect(ids(search(wiring, 'a'))).toEqual(['a1', 'p1', 'p2', 'p3']);
     });
@@ -464,10 +505,10 @@ describe('CombinedSource empty state', () => {
         expect(ids(search(wiring, 'a'))).toEqual([]);
     });
 
-    it('does not cut the empty-state items to max-results', () => {
+    it('does not cut the empty-state items to the row limit', () => {
         const wiring = build({
             emptyState: () => [app('fav1'), app('fav2'), app('fav3')],
-            maxResults: () => 1,
+            rowLimit: 1,
         });
         expect(ids(search(wiring, ''))).toEqual(['fav1', 'fav2', 'fav3']);
     });
@@ -727,7 +768,6 @@ function buildAliased(
             },
         },
         emptyState: () => ({ ids: [], limit: 0 }),
-        maxResults: () => 2,
         aliases: {
             read,
             setAlias: ({ id, name }) => {
@@ -771,6 +811,14 @@ describe('CombinedSource aliases', () => {
     it('takes the aliased result out of its place before the cut', () => {
         const wiring = buildAliased([aliasFor('zz', 'one')], ['two', 'one', 'three']);
         expect(ids(query(wiring, 'zz'))).toEqual(['one', 'two', 'three']);
+    });
+
+    it('keeps an aliased app first in a row cut to one tile', () => {
+        const wiring = buildAliased([aliasFor('zz', 'three')], ['one', 'two']);
+        wiring.source.setRowLimit(1);
+        const results = query(wiring, 'zz');
+        expect(results.parts.map((part) => [part.kind, part.items.length])).toEqual([['row', 1]]);
+        expect(ids(results)).toEqual(['three']);
     });
 
     const answering: Source = {

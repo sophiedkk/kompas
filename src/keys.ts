@@ -1,6 +1,7 @@
 import Clutter from 'gi://Clutter';
 
 import type { ListKey } from './lib/action-list.js';
+import type { ArrowKey } from './lib/icon-keys.js';
 
 // TODO(#26): @girs types get_current_event as non-null, but it returns NULL when no event
 // is being handled (clutter-event.c, Mutter 51.2).
@@ -26,17 +27,39 @@ export function keyRepeated(): boolean {
     return event !== null && (event.get_flags() & Clutter.EventFlags.FLAG_REPEATED) !== 0;
 }
 
-// Super arrives as Mod4 or the virtual Super mask.
-const F9_BLOCKERS: Clutter.ModifierType =
+// Shift, Ctrl, Alt and Super, which arrives as Mod4 or the virtual Super mask. Caps Lock
+// and Num Lock are no part of it.
+const MODIFIERS: Clutter.ModifierType =
     Clutter.ModifierType.SHIFT_MASK |
     Clutter.ModifierType.CONTROL_MASK |
     Clutter.ModifierType.MOD1_MASK |
     Clutter.ModifierType.MOD4_MASK |
     Clutter.ModifierType.SUPER_MASK;
 
+export function modifierHeld(): boolean {
+    return held(MODIFIERS);
+}
+
+const ARROW_KEYS = new Map<number, ArrowKey>([
+    [Clutter.KEY_Up, 'up'],
+    [Clutter.KEY_KP_Up, 'up'],
+    [Clutter.KEY_Down, 'down'],
+    [Clutter.KEY_KP_Down, 'down'],
+    [Clutter.KEY_Left, 'left'],
+    [Clutter.KEY_KP_Left, 'left'],
+    [Clutter.KEY_Right, 'right'],
+    [Clutter.KEY_KP_Right, 'right'],
+]);
+
+export function arrowKey(symbol: number): ArrowKey | undefined {
+    return ARROW_KEYS.get(symbol);
+}
+
 const LIST_KEYS = new Map<number, ListKey>([
     [Clutter.KEY_Up, 'up'],
+    [Clutter.KEY_KP_Up, 'up'],
     [Clutter.KEY_Down, 'down'],
+    [Clutter.KEY_KP_Down, 'down'],
     [Clutter.KEY_Return, 'enter'],
     [Clutter.KEY_KP_Enter, 'enter'],
     [Clutter.KEY_ISO_Enter, 'enter'],
@@ -52,7 +75,7 @@ const LIST_KEYS = new Map<number, ListKey>([
 export function listKey(symbol: number): ListKey | undefined {
     // NOTE: docs/architecture.md section 5.9: F9 is the HIG's key for a side pane; with a
     // modifier held it does nothing, and Caps Lock and Num Lock don't count.
-    if (symbol === Clutter.KEY_F9) return held(F9_BLOCKERS) ? undefined : 'preview';
+    if (symbol === Clutter.KEY_F9) return modifierHeld() ? undefined : 'preview';
     if (symbol === Clutter.KEY_F10) {
         return held(Clutter.ModifierType.SHIFT_MASK) ? 'menu' : undefined;
     }

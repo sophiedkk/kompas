@@ -24,6 +24,40 @@
     spacing: 0.7em;
 }
 
+/* The row of icons above the cards, without a card behind it, as in the overview's search
+   (docs/architecture.md section 5.12). A tile is 7em wide (TILE_EM in src/lib/preview.ts). */
+.kompas-icon-grid {
+    -kompas-tile-width: 7em;
+}
+
+.kompas-tile {
+    padding: 0.5em 0.4em;
+    margin: 0;
+    border-radius: 1.2em;
+}
+
+/* Keeps a tile's room for the border high contrast draws round the selected one. */
+.kompas-high-contrast .kompas-tile {
+    border: 1px solid transparent;
+}
+
+.kompas-high-contrast .kompas-tile:selected {
+    border-color: rgba(128, 128, 128, 0.9);
+}
+
+.kompas-tile-column {
+    spacing: 0.35em;
+}
+
+.kompas-tile-icon {
+    icon-size: 4.5em;
+}
+
+.kompas-tile-name {
+    text-align: center;
+    max-height: 2.8em;
+}
+
 /* A card: its heading beside its rows. The grey is Kompas's own and translucent, so it shows on
    the popup in every style, and it sets no text colour. */
 .kompas-card {
@@ -86,7 +120,8 @@
    has the shell's own classes `button` (a neutral surface mixed from the theme's text colour) and,
    while the state is on, `default` (the accent colour behind the accent text colour), so the colours
    come from the dark, light and high contrast stylesheets. Three classes win over `.button.default`. */
-.kompas-row .kompas-row-content .kompas-row-badge {
+.kompas-row .kompas-row-content .kompas-row-badge,
+.kompas-tile .kompas-tile-content .kompas-row-badge {
     font-size: 0.8em;
     font-weight: normal;
     padding: 0.15em 0.65em;
@@ -94,7 +129,8 @@
     border-radius: 999px;
 }
 
-.kompas-high-contrast .kompas-row .kompas-row-content .kompas-row-badge {
+.kompas-high-contrast .kompas-row .kompas-row-content .kompas-row-badge,
+.kompas-high-contrast .kompas-tile .kompas-tile-content .kompas-row-badge {
     font-weight: bold;
 }
 
@@ -121,6 +157,22 @@
 
 .kompas-row-actions-icon {
     icon-size: 1.1em;
+}
+
+/* On a tile the button stands in the top corner at the end side, over the icon's corner. */
+.kompas-tile .kompas-tile-content .kompas-row-actions-slot,
+.kompas-tile .kompas-tile-content .kompas-row-actions {
+    width: 2em;
+    height: 2em;
+}
+
+.kompas-tile .kompas-tile-content .kompas-row-actions {
+    padding: 0;
+    border-radius: 999px;
+}
+
+.kompas-tile .kompas-tile-content .kompas-row-actions:hover {
+    box-shadow: inset 0 0 0 0.15em -st-accent-color;
 }
 
 /* The "No results" label (docs/architecture.md section 8.1), dimmed in code like line 2. */

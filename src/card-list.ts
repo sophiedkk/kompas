@@ -6,7 +6,7 @@ import { makePartView, type PartView } from './cards.js';
 import type { ResultItem, ResultPart } from './result.js';
 
 // Puts the wanted actors in `box` in order, leaving those that keep their place untouched.
-function placeChildren(box: St.BoxLayout, wanted: readonly Clutter.Actor[]): void {
+function placeChildren(box: Clutter.Actor, wanted: readonly Clutter.Actor[]): void {
     const { removed, placed } = planChildren(box.get_children(), wanted);
     for (const child of removed) box.remove_child(child);
     for (const { child, index, added } of placed) {
@@ -14,6 +14,9 @@ function placeChildren(box: St.BoxLayout, wanted: readonly Clutter.Actor[]): voi
         else box.set_child_at_index(child, index);
     }
 }
+
+/** Makes the actor of a result that stands in a part of `kind`. */
+export type MakeRow = (item: ResultItem, kind: ResultPart['kind']) => St.Button;
 
 /**
  * The parts and result rows of the list. A later list of the same query keeps the actor of
@@ -25,6 +28,7 @@ export class CardList {
     #parts = new Map<string, PartView>();
     #rows = new Map<ResultItem, St.Button>();
     #narrow = false;
+    #columns = 1;
 
     constructor(list: St.BoxLayout) {
         this.#list = list;
@@ -42,15 +46,21 @@ export class CardList {
         for (const part of this.#parts.values()) part.heading?.setNarrow(narrow);
     }
 
+    /** The row of icons holds `columns` of them on a line (section 5.12). */
+    setColumns(columns: number): void {
+        this.#columns = columns;
+        for (const part of this.#parts.values()) part.setColumns(columns);
+    }
+
     /** Shows `parts` and returns their rows in the order of the list. */
-    render(parts: readonly ResultPart[], makeRow: (item: ResultItem) => St.Button): St.Button[] {
+    render(parts: readonly ResultPart[], makeRow: MakeRow): St.Button[] {
         const views = new Map(
             parts.map((part) => [part.key, this.#parts.get(part.key) ?? this.#newPart(part)]),
         );
         const rows = new Map(
-            parts
-                .flatMap((part) => part.items)
-                .map((item) => [item, this.#rows.get(item) ?? makeRow(item)]),
+            parts.flatMap((part) =>
+                part.items.map((item) => [item, this.#rows.get(item) ?? makeRow(item, part.kind)]),
+            ),
         );
         const rowsOf = (part: ResultPart): St.Button[] =>
             part.items.flatMap((item) => rows.get(item) ?? []);
@@ -72,6 +82,7 @@ export class CardList {
     #newPart(part: ResultPart): PartView {
         const view = makePartView(part);
         view.heading?.setNarrow(this.#narrow);
+        view.setColumns(this.#columns);
         return view;
     }
 

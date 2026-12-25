@@ -232,15 +232,15 @@ async function clipboardViewSmallImage() {
 }
 
 // Section 10.12: typing keeps the texts with every word, folded, and images for "image"; more
-// than max-results rows list; without a match the view says "No results".
+// than a row of icons lists; without a match the view says "No results".
 async function clipboardViewSearch() {
     await withHistory(async () => {
         await copy(`${MARK} Café by the harbour`);
         await copyImage(8, 8);
         await copy(`${MARK} lighthouse note`);
-        await withSetting(settings(), 'max-results', new GLib.Variant('u', 1), () =>
-            withView(async (target) => {
-                assert(target.resultIds.length === 3, listed(target));
+        for (let extra = 1; extra <= 5; extra++) await copy(`${MARK} extra ${extra}`);
+        await withView(async (target) => {
+                assert(target.resultIds.length === 8, listed(target));
                 target.setQuery('HARBOUR cafe');
                 assert(names().join() === `${MARK} Café by the harbour`, names().join());
                 assert(childNamed(rowFor(target, target.resultIds[0]), 'kompas-row-name').clutter_text.use_markup === false, 'two words bold nothing');
@@ -250,8 +250,7 @@ async function clipboardViewSearch() {
                 assert(names().join() === 'Image, 8 × 8', names().join());
                 target.setQuery(`${MARK} nowhere`);
                 assert(target.resultIds.length === 0 && status() === 'No results', `${listed(target)}, ${status()}`);
-            }),
-        );
+        });
     });
 }
 

@@ -42,6 +42,7 @@ import { selectionChecks } from './selection-checks.js';
 import { settingsChecks } from './settings-checks.js';
 import { snippetChecks } from './snippet-checks.js';
 import { styleChecks } from './style-checks.js';
+import { tileChecks } from './tile-checks.js';
 import { systemBusThrowaway, wifiChecks } from './wifi-checks.js';
 import { webChecks } from './web-checks.js';
 import { windowChecks } from './window-checks.js';
@@ -75,6 +76,7 @@ const CHECKS = [
     ...clipboardChecks,
     ...clipboardViewChecks,
     ...cardChecks,
+    ...tileChecks,
     ...aliasChecks,
     ...hotkeyChecks,
     ...previewContentChecks,

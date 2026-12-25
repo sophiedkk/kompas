@@ -41,10 +41,26 @@ export function selectionIn(
  */
 export class QueryChoice {
     #made = false;
+    #left: string | null = null;
 
     /** A new query starts over. */
     reset(): void {
         this.#made = false;
+        this.#left = null;
+    }
+
+    /** The id of the icon the keys last left, which Up returns to (section 5.12). */
+    get leftIcon(): string | null {
+        return this.#left;
+    }
+
+    leaveIcon(id: string): void {
+        this.#left = id;
+    }
+
+    /** You came to a card with the mouse, so Up goes to the first icon. */
+    forgetIcon(): void {
+        this.#left = null;
     }
 
     /** You chose a row: a selection key, a hover, or opening a result's actions. */
