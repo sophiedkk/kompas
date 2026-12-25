@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 14:27+0100\n"
+"POT-Creation-Date: 2026-12-24 15:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
 #: src/commands/airplane-mode.ts
 msgid "Airplane Mode"
@@ -452,6 +453,24 @@ msgstr ""
 #: src/prefs.ts
 msgid "Results shown before the list scrolls"
 msgstr ""
+
+#: src/preview-content.ts
+msgid "More than 1,000 items"
+msgstr ""
+
+#: src/preview-content.ts
+#, javascript-format
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/preview-pane.ts
+#, javascript-format
+msgid "%d open window"
+msgid_plural "%d open windows"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/preview-pane.ts
 msgid "File not available"

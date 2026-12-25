@@ -330,7 +330,7 @@ async function snippetPreview() {
                 await selectResult(keyboard, target, WEB_ID);
                 await waitFor('the web row in the pane', () => label.text !== expected);
                 assert(!text.line_wrap && text.ellipsize === Pango.EllipsizeMode.MIDDLE, 'the other details keep the text layout');
-                assert(!label.has_style_class_name('kompas-preview-text'), 'the other details keep the text style');
+                assert(!label.has_style_class_name('kompas-preview-snippet'), 'the other details keep the text style');
             });
         }),
     );
