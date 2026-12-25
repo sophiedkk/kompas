@@ -2,6 +2,7 @@
 // (docs/architecture.md section 13.2).
 
 import Clutter from 'gi://Clutter';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
@@ -24,6 +25,7 @@ import {
     HISTORY_PATH,
     KOMPAS_UUID,
     WEB_ID,
+    WINDOW_APP_ID,
     assert,
     childNamed,
     findActor,
@@ -48,8 +50,20 @@ import {
     withPointer,
     withSetting,
 } from './helpers.js';
-import { FAST_PROVIDER, PICTURE_TERM, PREVIEW, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
+import {
+    FAST_PROVIDER,
+    MAKE_TERM,
+    PICTURE_TERM,
+    PREVIEW,
+    SHELF_TERM,
+    SLOW_PROVIDER,
+    TEXT_TERM,
+    providerResultId,
+    testProviders,
+    withProviderQuery,
+} from './fake-providers.js';
 import { resultId, writeFixtures } from './preview-checks.js';
+import { writeContent, writePictures } from './preview-content-checks.js';
 
 // scripts/test-shell.fish --screenshots sets this to an absolute folder.
 const SCREENSHOT_DIR = GLib.getenv('KOMPAS_TEST_SCREENSHOTS');
@@ -529,6 +543,7 @@ async function previewScreenshots() {
                     tapKey(keyboard, Clutter.KEY_F9);
                     await waitFor('the details', () => childNamed(findActor('kompas-preview'), 'kompas-preview-details').text.includes('kompas-preview'));
                     if (uri === PREVIEW.thumbed) await waitFor('the thumbnail', () => findActors('kompas-preview-image').length === 1);
+                    if (uri === PREVIEW.plain) await waitFor('the text', () => childNamed(findActor('kompas-preview'), 'kompas-preview-text').visible);
                 });
                 const box = findActor('kompas-box');
                 await waitFor('the popup to be laid out', () => box.has_allocation() && findActor('kompas-preview').has_allocation());
@@ -563,6 +578,45 @@ async function previewScreenshots() {
     }
 }
 
+// Section 5.13: the pane with a text file, a folder, a new thumbnail and an app's windows. The
+// thumbnail comes from the system's own thumbnailer, so this needs one for PNG files.
+async function previewContentScreenshots() {
+    writeContent();
+    writePictures();
+    // Larger than a thumbnail, so the thumbnailer scales it down.
+    const [large] = GLib.filename_from_uri(PREVIEW.madeA);
+    const pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, false, 8, 800, 500);
+    pixbuf.fill(0x26a269ff);
+    pixbuf.savev(large, 'png', [], []);
+    await requireTestWindows();
+    const shoot = (name, term, id, ready) =>
+        withOpenPopup(async (target) => {
+            await searchFor(target, term, id);
+            await waitFor('every provider to answer', () => !target.searching);
+            await withKeyboard(async (keyboard) => {
+                await selectResult(keyboard, target, id);
+                tapKey(keyboard, Clutter.KEY_F9);
+                const pane = () => findActor('kompas-preview');
+                await waitFor(`the pane of ${name}`, () => pane().visible && ready(pane()), 20000);
+                await waitFor('the popup to be laid out', () => findActor('kompas-box').has_allocation() && pane().has_allocation());
+                await saveScreenshot(findActor('kompas-box'), name);
+            });
+        });
+    const shown = (part) => (pane) => childNamed(pane, part).visible;
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            await shoot('preview-text', TEXT_TERM, resultId(PREVIEW.notes), shown('kompas-preview-text'));
+            await shoot('preview-folder', SHELF_TERM, resultId(PREVIEW.shelf), shown('kompas-preview-contents'));
+            await shoot('preview-windows', 'Kompas Window App', WINDOW_APP_ID, shown('kompas-preview-contents'));
+            await shoot('preview-new-thumbnail', MAKE_TERM, resultId(PREVIEW.madeA), () => findActors('kompas-preview-image').length === 1);
+        });
+    } finally {
+        await setAnimations(true);
+        await windowCleanup();
+    }
+}
+
 // Only a run with --screenshots takes them.
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
@@ -580,5 +634,6 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['power-screenshots', powerScreenshots],
           ['quick-link-screenshots', quickLinkScreenshots],
           ['preview-screenshots', previewScreenshots],
+          ['preview-content-screenshots', previewContentScreenshots],
       ]
     : [];

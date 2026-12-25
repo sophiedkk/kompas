@@ -116,7 +116,7 @@ Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines
 - The shortcut and the hotkey slots (section 10.10) are removed with `Main.wm.removeKeybinding(name)`.
 - The clipboard watcher's signal, reads and timers (section 10.11).
 - The popup's modal grab is released, and the popup is removed from the chrome before it is destroyed (section 5.5).
-- Every `Gio.Cancellable` is cancelled: the provider calls of section 6.3 and the index queries of section 6.5 (also on close), the index connection, the pane's file and image reads of section 5.9 (also on close), the history read and write of section 8.2, the web search launch of section 10.3 and the proxies and writes of section 10.5.
+- Every `Gio.Cancellable` is cancelled: the provider calls of section 6.3 and the index queries of section 6.5 (also on close), the index connection, the pane's reads of sections 5.9 and 5.13 (also on close), the history read and write of section 8.2, the web search launch of section 10.3 and the proxies and writes of section 10.5.
 - Every virtual input device (section 7.2) is dropped and its field set to null, after its signals are disconnected. An extra `Gio.Settings` object (`org.gnome.shell` in section 5.7, `org.gnome.desktop.search-providers` in section 6.3, `org.gnome.desktop.interface` for dark style in section 10.2) with a connected signal is disconnected on `disable()`. One without a connected signal is left to the garbage collector.
 
 `enable()` registers an undo for each resource as it creates it, in an `UndoList` (`src/lib/undo.ts`), and `disable()` runs the list newest first, so the order of `disable()` follows the order of `enable()`. An undo that throws is logged without user data and does not stop the rest. The same list releases the partial work when `enable()` throws (section 4.1).
@@ -269,11 +269,12 @@ A pane beside the result list shows more about the selected result. It is closed
 
 | Result | Pane |
 | --- | --- |
-| A `file:` result of the Files provider | The thumbnail GNOME already made, else the result's icon; the name; the type; the size, except for a folder; when it last changed; the folder |
+| A `file:` result of the Files provider | The thumbnail, the first lines of a text file, or else the result's icon; the name; the type; the size, or a folder's number of items; when it last changed; the folder; for a folder the names of its first items |
+| An app | The result's icon, its name and its line 2; the titles of its open windows |
 | Any other result | The result's icon, its name and its line 2 |
 | No row selected | Nothing; the pane keeps its width |
 
-Kompas makes no thumbnails. A window shows its app's icon, because a live window picture needs a clone of the window's actor, which is work of its own.
+Section 5.13 has how the pane gets thumbnails, text, folder contents and window titles. A window shows its app's icon, because a live window picture needs a clone of the window's actor, which is work of its own.
 
 **Reading a file.** The icon and name show at once. After the selection rests for 100 ms, `Gio.File.query_info_async` reads `standard::fast-content-type` (from the name, so no file is opened), `standard::size`, `standard::type`, `time::modified` and the `thumbnail::` attributes in a worker thread. A new selection, closing the pane and closing the popup each cancel the read and the wait, and an answer for an earlier selection is dropped. A read that fails, such as for a file that is gone, keeps the icon and name, shows "File not available" in place of the details, and logs the GLib error domain and code only. On a network folder that hangs, the details stay empty. A result of another scheme, such as `sftp:`, is treated as any other result.
 
@@ -367,6 +368,28 @@ Right and Left swap in a right-to-left layout. With text selected, or with Shift
 **Screen readers.** A tile sets `label_actor` to its name and a `DESCRIBED_BY` relation to its badge. The description a row would show is the description of the tile's accessible object, because a hidden label loses the state `ATK_STATE_VISIBLE` (`clutter-actor.c`, Mutter 51.2). The manual test round checks that Orca reads both.
 
 Ground: `GridSearchResults` and `GridSearchResult` in `js/ui/search.js` and `AppSearchProvider` in `js/ui/appDisplay.js` (tag 51.2). No specification governs the keys, the size of a tile, the badge, the corner button or the wrapping: our own design.
+
+### 5.13 What the preview pane reads
+
+The pane of section 5.9 shows a file's content, so it tells more than the row (owner decision 2026-12-25, after the v0.6.0 test round). Everything here starts after the details of section 5.9 are read, uses the same cancellable, and is dropped with it. Text, names and titles never reach the log.
+
+**Making a thumbnail.** GNOME makes a thumbnail when Files shows a folder, so most files have none. When `thumbnail::is-valid` is not true, Kompas asks `GnomeDesktop.DesktopThumbnailFactory`, as Files does (`src/nautilus-thumbnails.c`, Nautilus 51.2). `can_thumbnail` answers whether the system has a thumbnailer for the type, respects the settings that turn thumbnailers off, and refuses a file that failed before. `generate_thumbnail_async` runs the thumbnailer in a worker thread and in a Bubblewrap sandbox without network (`gnome-desktop-thumbnail-script.c`, gnome-desktop 51.0), so the shell process decodes no unknown file itself. The type comes from the name (`standard::fast-content-type`). A PDF shows a page only where a PDF thumbnailer is installed.
+
+The pane shows the returned image, scaled as in section 5.9. `save_thumbnail_async` then stores it in the shared cache, so Files and the next preview use it. A failure is stored with `create_failed_thumbnail_async`, as Files does, so it is not tried again until the file changes; a cancelled one is not a failure. The size is `LARGE` (256 pixels), or `XLARGE` when the shell's scale factor is above 1.
+
+A thumbnailer has no time limit and a cancellable does not stop one that runs: the thread waits for it (`g_spawn_sync` in the same file). So at most two run at once. A further one waits for a free place, and the wait ends without a start when the selection moves on. The limit of two is our own design: one thumbnailer that hangs does not stop the others. After `disable()` a running thumbnailer can still end in its thread, and its answer is dropped: nothing is shown or saved.
+
+The factory reads the thumbnailer files when it is made and watches their folders, so Kompas makes it at the first file that needs it and lets go of it on `disable()`.
+
+**Text.** A regular file whose type is `text/plain` or a subtype of it (`g_content_type_is_a`) shows its first lines in place of the icon, in a monospace font, left-aligned as text of its own direction. A thumbnail wins over text. Kompas reads the first 4 KiB with `read_bytes_async`, decodes them as UTF-8, drops a character cut off at the end, and shows the whole lines that fit in the picture's room, at most 16, each cut off at the pane's edge. A file with a NUL byte, with text that is not UTF-8, or without any visible character keeps its icon. The limits are our own design.
+
+**A folder.** `enumerate_children_async` and `next_files_async` read at most 1,000 entries, with `standard::display-name`, `standard::is-hidden` and `standard::type`. Hidden entries don't count. The number of items takes the place of the size, as "More than 1,000 items" when the read stopped early. Below the details come the names of the first eight, folders first and then in the order of the user's language.
+
+**An app's windows.** Below the description come the number of open windows and the titles of the first eight, the most recently used first. The windows are the ones section 6.2 lists for that app, on every workspace. They are read when the pane shows the app, and don't change while it stays selected. An app without windows shows nothing here.
+
+**Screen readers.** The names and titles are one more label, and the selected row has the `DESCRIBED_BY` relation to it too (section 5.9). A text file's lines are left out, because Orca would read them on every step through the list.
+
+**Failure.** A failed read of any of these keeps what the pane shows already and logs the GLib error domain and code only.
 
 ## 6. Query engine and result sources
 
@@ -981,7 +1004,7 @@ Ground: the `needs` context and its `result` values in <https://docs.github.com/
 | v0.3.0 | No new features: build limits on complexity and the refactors that keep the code within them |
 | v0.4.0 | Commands: dark style, caffeine, Wi-Fi, Bluetooth, airplane mode, Kompas preferences, and a web search row (section 10) |
 | v0.5.0 | A calculation or conversion answered in the first row, quick links, power commands (sections 10.6 to 10.8) |
-| v0.6.0 | Files: file search through GNOME's index, preview pane (sections 6.5 and 5.9) |
+| v0.6.0 | Files: file search through GNOME's index, preview pane (sections 6.5, 5.9 and 5.13) |
 | v0.7.0 | Snippets, aliases, hotkeys for single results, clipboard history as an option that is off by default (sections 10.9 to 10.12) |
 | v0.8.0 | Layout: apps and commands as a row of icons, other results in cards, headings that open the app with the same search (sections 5.10 to 5.12) |
 | v0.9.0 | Scripts: your own commands, run as separate programs outside the shell process |
