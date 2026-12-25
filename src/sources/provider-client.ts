@@ -10,7 +10,7 @@ import {
     parseProviderFile,
     uniqueByObjectPath,
 } from '../lib/providers.js';
-import type { ProviderGroup } from '../result.js';
+import type { ResultCard } from '../result.js';
 
 // The D-Bus client of the search providers that the provider groups and the answer row share
 // (docs/architecture.md sections 6.3 and 10.6).
@@ -21,7 +21,7 @@ export const SETTINGS_SCHEMA = 'org.gnome.desktop.search-providers';
 export interface Provider extends ProviderFile {
     readonly name: string;
     readonly icon: Gio.Icon | null;
-    readonly group: ProviderGroup;
+    readonly card: ResultCard;
 }
 
 interface ProviderRequest {
@@ -94,10 +94,11 @@ export function discoverProviders(settings: Gio.Settings): Provider[] {
             const app = lookupDesktopApp(file.desktopId);
             if (!app?.should_show()) continue;
             // NOTE: ProviderInfo in js/ui/search.js (tag 51.2) labels a provider's results
-            // with appInfo.get_name(); Kompas shows the same name as the group header.
+            // with appInfo.get_name(); Kompas shows the same name as the card's heading.
             const name = app.get_name();
             const icon = app.get_icon();
-            found.push({ ...file, name, icon, group: { id: file.desktopId, name, gicon: icon } });
+            const card = { id: file.desktopId, heading: { name, gicon: icon } };
+            found.push({ ...file, name, icon, card });
         }
     }
     return chooseProviders(

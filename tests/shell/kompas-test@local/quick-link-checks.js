@@ -105,7 +105,7 @@ async function linkPrefixLists() {
         assert(target.resultIds.filter((id) => id.startsWith('link:')).length === 3, `! repeats a link: ${listed(target)}`);
         assert(selectedRow() === 0, `row ${selectedRow()} is selected`);
         const line = rowText(target, linkId(WIKIPEDIA), 'kompas-row-description');
-        assert(line === 'Quick link · !w', `line 2 is ${line}`);
+        assert(line === '!w', `the description is ${line}`);
 
         await searchFor(target, '!O', linkId(OSM));
         await waitFor('the other links to go', () => target.resultIds.filter((id) => id.startsWith('link:')).join() === linkId(OSM));
@@ -135,8 +135,8 @@ async function linkRanksAfterApp() {
             const app = target.resultIds.indexOf(APP_ID);
             const link = target.resultIds.indexOf(linkId(address));
             assert(app !== -1 && app < link, listed(target));
-            const line = rowText(target, linkId(address), 'kompas-row-description');
-            assert(line === 'Quick link', `line 2 is ${line}`);
+            const description = childNamed(rowFor(target, linkId(address)), 'kompas-row-description');
+            assert(description === null, 'a link without a keyword has a description');
         }),
     );
 }

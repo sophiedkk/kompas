@@ -48,7 +48,7 @@ export class WebSearchSource implements Source {
     }
 
     // The row is never recorded, so the empty state never asks for it.
-    resolve(): ResultItem | null {
+    resolve(): null {
         return null;
     }
 
@@ -69,7 +69,6 @@ export class WebSearchSource implements Source {
             description: null,
             badge: null,
             gicon: Gio.ThemedIcon.new('system-search-symbolic'),
-            group: null,
             actions: ['search-web'],
             activate: () => {
                 this.#openSearch(query);

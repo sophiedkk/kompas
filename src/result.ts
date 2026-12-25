@@ -14,10 +14,9 @@ import type {
 } from './lib/actions.js';
 import type GLib from 'gi://GLib';
 import type { TextRange } from './lib/match.js';
-import type { Placed } from './lib/merge.js';
+import type { Part, Placed, Position } from './lib/merge.js';
 import { type ProviderProgress, SETTLED } from './lib/search-status.js';
 import type { ClipboardContent, WriteOptions } from './clipboard.js';
-import type { ResultGroup } from './lib/selection.js';
 
 /** What an action may ask of the popup while it runs. */
 export interface ActionContext {
@@ -25,7 +24,7 @@ export interface ActionContext {
     pasteBack(content: ClipboardContent, options?: WriteOptions): void;
 }
 
-/** What a result stands for; only a window row carries a kind icon (section 5.2). */
+/** What a result stands for, which the rows and the preview pane read. */
 export type ResultKind =
     'app' | 'window' | 'provider' | 'command' | 'web' | 'link' | 'snippet' | 'answer' | 'clip';
 
@@ -63,8 +62,6 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     /** The state shown at the end of the row, or null for a row without one (section 10.1). */
     readonly badge: RowBadge | null;
     readonly gicon: Gio.Icon | null;
-    /** The provider group the result belongs to, or null for an app or a window. */
-    readonly group: ProviderGroup | null;
     /** The actions the result offers, the default first (docs/architecture.md section 7.1). */
     readonly actions: readonly ActionsByKind[K][];
     /** The label of `show-block`, for a command that a hardware switch can block (section 10.1). */
@@ -87,25 +84,46 @@ export interface RowBadge {
     readonly active: boolean;
 }
 
-/** A provider group as the popup shows it: its app's icon beside its name. */
-export interface ProviderGroup extends ResultGroup {
+/** What a card's heading shows (docs/architecture.md section 5.10). */
+export interface CardHeading {
+    readonly name: string;
     readonly gicon: Gio.Icon | null;
 }
 
+/** A card of the list: a provider's, Kompas's own, or the clipboard view's. */
+export interface ResultCard {
+    /** Tells the cards apart; a provider's is its desktop id. */
+    readonly id: string;
+    /** Null for a card without a heading. */
+    readonly heading: CardHeading | null;
+}
+
+export type PlacedResult = Placed<ResultItem, ResultCard>;
+export type ResultPosition = Position<ResultCard>;
+export type ResultPart = Part<ResultItem, ResultCard>;
+
 /** The results listed for a query, and how far the search providers are with it. */
 export interface SearchResults {
+    /** Every listed result, in the order the list shows them. */
     readonly items: readonly ResultItem[];
+    /** The same results by the part they stand in (docs/architecture.md section 5.10). */
+    readonly parts: readonly ResultPart[];
     /** How many leading items are results of the query; the rest are only offered (section 10.3). */
     readonly matched: number;
     readonly progress: ProviderProgress;
 }
 
 /** The results before any search. */
-export const NOTHING_FOUND: SearchResults = { items: [], matched: 0, progress: SETTLED };
+export const NOTHING_FOUND: SearchResults = {
+    items: [],
+    parts: [],
+    matched: 0,
+    progress: SETTLED,
+};
 
 /** What a source knows now for its last query, and how far it is (section 6.4). */
 export interface Answer {
-    readonly results: readonly Placed<ResultItem>[];
+    readonly results: readonly PlacedResult[];
     /** Only a source that waits for others, such as the search providers, reports more than settled. */
     readonly progress: ProviderProgress;
 }
@@ -128,10 +146,10 @@ export interface Source {
     /** What the source knows now for the last query. It starts no work. */
     answer(): Answer;
     /**
-     * The result with this id, or null, also while the popup is closed; the empty state and
-     * aliases resolve their ids with it (sections 5.7 and 10.10).
+     * The result with this id and its place in the list, or null, also while the popup is
+     * closed; the empty state and aliases resolve their ids with it (sections 5.7 and 10.10).
      */
-    resolve(id: string): ResultItem | null;
+    resolve(id: string): PlacedResult | null;
     /** The popup closed: disconnect the signals of `open` and drop pending work. */
     close(): void;
 }

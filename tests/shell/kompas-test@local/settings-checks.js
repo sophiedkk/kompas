@@ -68,7 +68,7 @@ function localResults() {
 // Section 9.1: Kompas reads max-results on each search, so a change applies to the next one.
 async function maxResults() {
     const all = await localResults();
-    assert(all.length > 2, `"${LOCAL_QUERY}" lists ${all.length} apps and windows, the check needs more than 2`);
+    assert(all.length > 2, `"${LOCAL_QUERY}" lists ${all.length} apps and commands, the check needs more than 2`);
     await withSetting(settings(), 'max-results', new GLib.Variant('u', 2), async () => {
         const cut = await localResults();
         assert(cut.length === 2, `max-results 2 lists ${cut.length}: ${cut.join(', ')}`);
@@ -76,22 +76,22 @@ async function maxResults() {
 }
 
 // Section 9.1: popup-width and list-rows apply the next time the popup opens: the box grows
-// with the width, and the list's max-height fits exactly list-rows rows.
+// with the width, and the list's max-height is list-rows units of 3.75em, each.
 async function popupSizeSettings() {
-    const [normalWidth, rowHeight] = await withOpenPopup(async (target) => {
+    const normalWidth = await withOpenPopup(async (target) => {
         await searchFor(target, LOCAL_QUERY, LOCAL_ID);
-        const row = rowFor(target, LOCAL_ID);
-        await waitFor('the row to be laid out', () => row.has_allocation());
-        return [boxWidth(), row.height];
+        return boxWidth();
     });
-    assert(normalWidth > 0 && rowHeight > 0, `box ${normalWidth} px, row ${rowHeight} px at the defaults`);
-    await withSetting(settings(), 'popup-width', new GLib.Variant('u', 60), () =>
+    assert(normalWidth > 0, `box ${normalWidth} px at the defaults`);
+    // The box is 48em wide at the default popup-width.
+    const unit = (normalWidth / 48) * 3.75;
+    await withSetting(settings(), 'popup-width', new GLib.Variant('u', 72), () =>
         withSetting(settings(), 'list-rows', new GLib.Variant('u', 5), () =>
             withOpenPopup(() => {
                 const width = boxWidth();
-                assert(Math.abs(width - normalWidth * 1.5) <= 1, `popup-width 60 gives ${width} px, 40 gave ${normalWidth} px`);
+                assert(Math.abs(width - normalWidth * 1.5) <= 1, `popup-width 72 gives ${width} px, 48 gave ${normalWidth} px`);
                 const maxHeight = findActor('kompas-results').get_theme_node().get_max_height();
-                assert(Math.abs(maxHeight - 5 * rowHeight) <= 1, `list-rows 5 gives a max-height of ${maxHeight} px for rows of ${rowHeight} px`);
+                assert(Math.abs(maxHeight - 5 * unit) <= 1, `list-rows 5 gives a max-height of ${maxHeight} px for units of ${unit} px`);
             }),
         ),
     );

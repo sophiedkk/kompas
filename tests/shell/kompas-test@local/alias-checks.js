@@ -398,11 +398,11 @@ async function aliasResolvesLinkClosed() {
     const links = (name) => new GLib.Variant('a(sss)', [[name, '', LINK], ['', '', 'https://broken.invalid/']]);
     try {
         await withSetting(settings(), 'quick-links', links('Invented first'), () => {
-            assert(source.resolve(linkId(LINK))?.name === 'Invented first', 'the link did not resolve');
+            assert(source.resolve(linkId(LINK))?.item.name === 'Invented first', 'the link did not resolve');
             assert(source.resolve(linkId('https://broken.invalid/')) === null, 'a broken link resolved');
             assert(source.resolve(linkId('https://unknown.invalid/')) === null, 'an unknown id resolved');
             settings().set_value('quick-links', links('Invented second'));
-            assert(source.resolve(linkId(LINK))?.name === 'Invented second', 'resolve kept the old name');
+            assert(source.resolve(linkId(LINK))?.item.name === 'Invented second', 'resolve kept the old name');
         });
     } finally {
         source.destroy();

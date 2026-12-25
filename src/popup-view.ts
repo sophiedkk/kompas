@@ -23,7 +23,7 @@ export class PopupView {
         this.#frame = frame;
         this.#hint = frame.entry.actor.hint_text ?? '';
         this.#noResults = frame.noResults.text;
-        this.thumbnails = new ClipThumbnails(frame.scroll);
+        this.thumbnails = new ClipThumbnails(frame.scroll, frame.list);
     }
 
     get inClipboard(): boolean {

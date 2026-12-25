@@ -36,6 +36,7 @@ import {
     findActors,
     kompasLogLines,
     listed,
+    hoverUntil,
     moveToCentre,
     requireTestWindows,
     rowFor,
@@ -198,7 +199,7 @@ async function actionListBackClick() {
             click(pointer, Clutter.BUTTON_SECONDARY);
             await waitFor('a secondary click to show the action list', () => actionHeaderName() === 'Kompas Test App');
             const header = findActor('kompas-action-header');
-            assert(childNamed(header, 'kompas-row-kind').icon_name === 'go-previous-symbolic', `the back arrow is ${childNamed(header, 'kompas-row-kind').icon_name}`);
+            assert(childNamed(header, 'kompas-back-icon').icon_name === 'go-previous-symbolic', `the back arrow is ${childNamed(header, 'kompas-back-icon').icon_name}`);
             await moveToCentre(pointer, header);
             click(pointer);
             await waitFor('a click on the header to show the results again', () => actionHeaderName() === null && findActors('kompas-row').length > 0);
@@ -217,8 +218,10 @@ async function actionListHover() {
             click(pointer, Clutter.BUTTON_SECONDARY);
             await waitFor('a secondary click to show the action list', () => actionHeaderName() === 'Kompas Test App');
             assert(selectedAction() === 0, `action ${selectedAction()} is selected, expected the default`);
-            await moveToCentre(pointer, findActors('kompas-action-row')[1]);
-            await waitFor('the hovered action to be selected', () => selectedAction() === 1);
+            // The list can end above the pointer, and the first motion onto a new row can
+            // then reach the actor the pointer was on before, so the pointer moves until
+            // the row is selected, as a hand does.
+            await hoverUntil(pointer, findActors('kompas-action-row')[1], 'the hovered action to be selected', () => selectedAction() === 1);
         });
     });
 }

@@ -8,25 +8,8 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 
 import { type ActionId, hasOtherActions } from './lib/actions.js';
 import { splitRanges, type TextRange } from './lib/match.js';
-import type { ProviderGroup, ResultItem, ResultKind, RowBadge } from './result.js';
-
-// NOTE: focus-windows-symbolic ships in adwaita-icon-theme 51.0, the theme the shell falls back
-// to. Apps and provider results show none, as in the overview (docs/architecture.md section 5.2).
-function kindIconName(kind: ResultKind): string | null {
-    switch (kind) {
-        case 'window':
-            return 'focus-windows-symbolic';
-        case 'app':
-        case 'provider':
-        case 'command':
-        case 'web':
-        case 'link':
-        case 'snippet':
-        case 'answer':
-        case 'clip':
-            return null;
-    }
-}
+import type { ResultItem, RowBadge } from './result.js';
+import { TextLineLayout } from './text-line.js';
 
 // 70% of full opacity; no specification governs this: our own design.
 const DESCRIPTION_OPACITY = 178;
@@ -83,37 +66,6 @@ function descriptionLabel(description: string | null): St.Label | null {
     });
 }
 
-// NOTE: docs/architecture.md section 5.2: ProviderInfo in js/ui/search.js (tag 51.2) shows a
-// provider's app icon and appInfo.get_name(), with that name as its accessible name. ATK_ROLE_HEADING
-// is "a heading for content which follows it" (atk/atkobject.h, at-spi2-core 2.62.2).
-export function makeHeader(group: ProviderGroup): St.BoxLayout {
-    const header = new St.BoxLayout({
-        name: 'kompas-group-header',
-        style_class: 'kompas-group-header',
-        accessible_role: Atk.Role.HEADING,
-        accessible_name: group.name,
-        x_expand: true,
-    });
-    header.add_child(
-        new St.Icon({
-            name: 'kompas-group-icon',
-            style_class: 'kompas-group-icon',
-            gicon: group.gicon,
-            visible: group.gicon !== null,
-            y_align: Clutter.ActorAlign.CENTER,
-        }),
-    );
-    header.add_child(
-        new St.Label({
-            name: 'kompas-group-name',
-            style_class: 'kompas-group-name',
-            text: group.name,
-            y_align: Clutter.ActorAlign.CENTER,
-        }),
-    );
-    return header;
-}
-
 // NOTE: docs/architecture.md section 8.1: the overview's status text sits outside its result
 // list (SearchResultsView in js/ui/search.js, tag 51.2); this one is no row, so the keys skip
 // it. StLabel's accessible takes its text as its name (st-label.c, same tag).
@@ -151,9 +103,8 @@ function badgeLabel(badge: RowBadge | null): St.Label | null {
 /** A row's content and the labels a screen reader names the row by. */
 interface RowContent {
     readonly content: St.BoxLayout;
-    readonly kind: St.Icon;
     readonly name: St.Label;
-    /** The second line and the badge, which a screen reader reads as the row's description. */
+    /** The description and the badge, which a screen reader reads as the row's description. */
     readonly described: readonly St.Label[];
 }
 
@@ -254,44 +205,55 @@ function rowIcon(item: ResultItem): St.Widget {
     });
 }
 
-function rowContent(item: ResultItem): RowContent {
+// NOTE: an St.Label ellipsizes at the end and does not wrap (st-label.c, tag 51.2), so each
+// label stays one line. The answer keeps what you typed on a second line (section 10.6).
+function textBox(labels: readonly St.Label[], twoLines: boolean): St.Widget {
+    const params = {
+        name: 'kompas-row-text',
+        x_expand: true,
+        y_align: Clutter.ActorAlign.CENTER,
+    };
+    const box = twoLines
+        ? new St.BoxLayout({
+              ...params,
+              style_class: 'kompas-row-text',
+              orientation: Clutter.Orientation.VERTICAL,
+          })
+        : new St.Widget({
+              ...params,
+              style_class: 'kompas-row-text kompas-row-line',
+              layout_manager: new TextLineLayout(),
+          });
+    for (const label of labels) {
+        // A label with no room left paints nothing outside it.
+        label.clip_to_allocation = true;
+        box.add_child(label);
+    }
+    return box;
+}
+
+function rowContent(item: ResultItem, twoLines: boolean): RowContent {
     const content = new St.BoxLayout({
         name: 'kompas-row-content',
         style_class: 'kompas-row-content',
         x_expand: true,
     });
-    // NOTE: an StIcon without an icon has no child (st_icon_update, st-icon.c, tag 51.2), and
-    // the stylesheet's `width` fixes the column, so every row's icon and text line up.
-    const kind = new St.Icon({
-        name: 'kompas-row-kind',
-        style_class: 'kompas-row-kind',
-        y_align: Clutter.ActorAlign.CENTER,
-    });
-    const kindIcon = kindIconName(item.kind);
-    if (kindIcon !== null) kind.icon_name = kindIcon;
-    content.add_child(kind);
     content.add_child(rowIcon(item));
-    const text = new St.BoxLayout({
-        name: 'kompas-row-text',
-        style_class: 'kompas-row-text',
-        orientation: Clutter.Orientation.VERTICAL,
-        x_expand: true,
-        y_align: Clutter.ActorAlign.CENTER,
-    });
-    // NOTE: an St.Label ellipsizes at the end and does not wrap (st-label.c, tag 51.2),
-    // so each line stays one line.
     const name = nameLabel(item);
-    text.add_child(name);
     const description = descriptionLabel(item.description);
-    if (description !== null) text.add_child(description);
     // NOTE: docs/architecture.md section 6.5: a file's folder loses its middle, so the date stays.
     if (description !== null && item.shortensInMiddle === true)
         description.clutter_text.ellipsize = Pango.EllipsizeMode.MIDDLE;
-    content.add_child(text);
+    content.add_child(
+        textBox(
+            [name, description].filter((label) => label !== null),
+            twoLines,
+        ),
+    );
     const badge = badgeLabel(item.badge);
     if (badge !== null) content.add_child(badge);
     const described = [description, badge].filter((label) => label !== null);
-    return { content, kind, name, described };
+    return { content, name, described };
 }
 
 const ACTIONS_SLOT_NAME = 'kompas-row-actions-slot';
@@ -346,10 +308,14 @@ export function showActionsButton(row: St.Button, shown: boolean): void {
 
 /** A result row; the caller connects its `clicked` signal. */
 export function makeResultRow(item: ResultItem): St.Button {
-    const { content, name, described } = rowContent(item);
+    // The answer keeps its large text above what you typed (docs/architecture.md section 10.6).
+    const answer = item.kind === 'answer';
+    const { content, name, described } = rowContent(item, answer);
     const row = new St.Button({
         name: 'kompas-row',
-        style_class: 'popup-menu-item kompas-row',
+        style_class: answer
+            ? 'popup-menu-item kompas-row kompas-answer-row'
+            : 'popup-menu-item kompas-row',
         can_focus: false,
         track_hover: false,
         x_expand: true,
@@ -361,12 +327,12 @@ export function makeResultRow(item: ResultItem): St.Button {
     return row;
 }
 
-// NOTE: docs/architecture.md section 7.1: the header is the back button, its arrow in the
-// kind column so the text keeps its place. libadwaita 1.10 draws back as go-previous-symbolic,
-// a left arrow in adwaita-icon-theme 51.0; right to left, back points right (go-next).
+// NOTE: docs/architecture.md section 7.1: the header is the back button, its arrow before
+// the icon. libadwaita 1.10 draws back as go-previous-symbolic, a left arrow in
+// adwaita-icon-theme 51.0; right to left, back points right (go-next).
 /** The action list's header and back button; the caller connects its `clicked` signal. */
 export function makeActionHeader(item: ResultItem, rtl: boolean): St.Button {
-    const { content, kind, name, described } = rowContent(item);
+    const { content, name, described } = rowContent(item, true);
     const header = new St.Button({
         name: 'kompas-action-header',
         style_class: 'popup-menu-item kompas-row kompas-action-header',
@@ -376,7 +342,13 @@ export function makeActionHeader(item: ResultItem, rtl: boolean): St.Button {
         accessible_name: _('Back'),
         child: content,
     });
-    kind.icon_name = rtl ? 'go-next-symbolic' : 'go-previous-symbolic';
+    const arrow = new St.Icon({
+        name: 'kompas-back-icon',
+        style_class: 'kompas-back-icon',
+        icon_name: rtl ? 'go-next-symbolic' : 'go-previous-symbolic',
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    content.insert_child_at_index(arrow, 0);
     describeRow(header, [name, ...described]);
     return header;
 }

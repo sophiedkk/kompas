@@ -93,9 +93,12 @@ async function webRowLast() {
         assert(target.resultIds.filter((id) => id.startsWith('provider:')).length === 3, listed(target));
         assert(target.resultIds.at(-1) === WEB_ID, `the web row is not last: ${listed(target)}`);
         const row = rowFor(target, WEB_ID);
-        assert(findActor('kompas-results-list').get_last_child() === row, 'the web row is not the last actor of the list');
+        const last = findActor('kompas-results-list').get_last_child();
+        assert(last.contains(row) && findActors('kompas-row', last).length === 1, 'the web row is not alone at the end of the list');
+        assert(childNamed(last, 'kompas-group-header') === null && !last.has_style_class_name('kompas-card'), 'the web row is in a card');
         const above = rowFor(target, target.resultIds.at(-2));
-        const gap = () => row.get_allocation_box().y1 - above.get_allocation_box().y2;
+        const top = (actor) => actor.get_transformed_position()[1];
+        const gap = () => top(row) - top(above) - above.height;
         await waitFor('space between the last group and the web row', () => gap() >= 10);
         const name = childNamed(row, 'kompas-row-name').text;
         assert(name === 'Search the web for “kompasprobe”', `the row reads ${name}`);

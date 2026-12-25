@@ -302,7 +302,7 @@ async function clipboardOwnItems() {
             const paster = new PasteBack();
             try {
                 const context = { pasteBack: (content, options) => paster.paste(null, content, options) };
-                const item = new SnippetSource(settings()).resolve(id);
+                const { item } = new SnippetSource(settings()).resolve(id);
                 for (const action of ['copy', 'paste']) {
                     item.activate(action, context);
                     assert(!keeper().reading && items().length === 0, `${action} of a snippet: ${kept()}`);

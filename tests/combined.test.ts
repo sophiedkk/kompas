@@ -13,12 +13,19 @@ import type { ActionId } from '../src/lib/actions.js';
 import type { Alias } from '../src/lib/aliases.js';
 import { foldQuery, History } from '../src/lib/history.js';
 import { Tier } from '../src/lib/match.js';
-import type { Placed } from '../src/lib/merge.js';
 import { SETTLED } from '../src/lib/search-status.js';
 import type { ProviderProgress } from '../src/lib/search-status.js';
-import type { ActionContext, Answer, ResultItem, SearchResults, Source } from '../src/result.js';
+import type {
+    ActionContext,
+    Answer,
+    PlacedResult,
+    ResultCard,
+    ResultItem,
+    ResultPosition,
+    SearchResults,
+    Source,
+} from '../src/result.js';
 import { CombinedSource } from '../src/sources/combined.js';
-import type { WindowItem } from '../src/sources/windows.js';
 
 interface ProviderResults {
     readonly groups: readonly ResultItem[];
@@ -35,28 +42,26 @@ const PENDING: ProviderProgress = { starting: false, outcomes: ['pending'] };
 const ANSWERED: ProviderProgress = { starting: false, outcomes: ['answered'] };
 
 function app(id: string, activations: Activation[] = []): ResultItem {
-    return result(id, 'app', null, activations);
+    return result(id, 'app', activations);
 }
 
-function windowOf(id: string, appId: string | null, activations: Activation[] = []): WindowItem {
-    return { ...result(id, 'window', null, activations), kind: 'window', actions: [], appId };
+function windowOf(id: string, activations: Activation[] = []): ResultItem {
+    return result(id, 'window', activations);
 }
 
-function providerItem(id: string, groupId: string, activations: Activation[] = []): ResultItem {
-    return result(
-        id,
-        'provider',
-        { id: groupId, name: `Group ${groupId}`, gicon: null },
-        activations,
-    );
+// The card each fake provider result stands in.
+const providerCards = new WeakMap<ResultItem, ResultCard>();
+
+function providerItem(id: string, cardId: string, activations: Activation[] = []): ResultItem {
+    const made = result(id, 'provider', activations);
+    providerCards.set(made, {
+        id: cardId,
+        heading: { name: `Invented ${cardId}`, gicon: null },
+    });
+    return made;
 }
 
-function result(
-    id: string,
-    kind: ResultItem['kind'],
-    group: ResultItem['group'],
-    activations: Activation[],
-): ResultItem {
+function result(id: string, kind: ResultItem['kind'], activations: Activation[]): ResultItem {
     return {
         id,
         kind,
@@ -65,7 +70,6 @@ function result(
         description: null,
         badge: null,
         gicon: null,
-        group,
         actions: [],
         activate(action: ActionId): void {
             activations.push({ id, action });
@@ -79,7 +83,7 @@ function ids(results: SearchResults): string[] {
 
 interface Parts {
     apps?: (query: string) => ResultItem[];
-    windows?: (query: string) => WindowItem[];
+    windows?: (query: string) => ResultItem[];
     providers?: (query: string, listener: (results: ProviderResults) => void) => ProviderResults;
     emptyState?: () => readonly ResultItem[];
     maxResults?: () => number;
@@ -91,14 +95,17 @@ interface Wiring {
     /** Every `[query, id]` the picks recorder received, in order. */
     readonly recorded: [string, string][];
     readonly appSearch: Mock<(query: string) => ResultItem[]>;
-    readonly windowSearch: Mock<(query: string) => WindowItem[]>;
+    readonly windowSearch: Mock<(query: string) => ResultItem[]>;
     readonly providerSearch: Mock<
         (query: string, listener: (results: ProviderResults) => void) => ProviderResults
     >;
     readonly providerStop: Mock<() => void>;
 }
 
-function answerOf(results: Placed<ResultItem>[], progress = SETTLED): Answer {
+const IN_ROW: ResultPosition = { kind: 'row', tier: Tier.NamePrefix };
+const WINDOWS: ResultCard = { id: 'windows', heading: { name: 'Windows', gicon: null } };
+
+function answerOf(results: PlacedResult[], progress = SETTLED): Answer {
     return { results, progress };
 }
 
@@ -122,12 +129,14 @@ function build(parts: Parts = {}): Wiring {
         search(query) {
             apps = foldQuery(query) === '' ? [] : appSearch(query);
         },
-        answer: () =>
-            answerOf(apps.map((item) => ({ item, at: { kind: 'match', tier: Tier.NamePrefix } }))),
-        resolve: (id) => emptyItems().find((item) => item.id === id) ?? null,
+        answer: () => answerOf(apps.map((item) => ({ item, at: IN_ROW }))),
+        resolve: (id) => {
+            const found = emptyItems().find((item) => item.id === id);
+            return found === undefined ? null : { item: found, at: IN_ROW };
+        },
         close: () => undefined,
     };
-    let windows: WindowItem[] = [];
+    let windows: ResultItem[] = [];
     const windowSource: Source = {
         name: 'windows',
         open: () => undefined,
@@ -135,7 +144,7 @@ function build(parts: Parts = {}): Wiring {
             windows = foldQuery(query) === '' ? [] : windowSearch(query);
         },
         answer: () =>
-            answerOf(windows.map((item) => ({ item, at: { kind: 'beside', appId: item.appId } }))),
+            answerOf(windows.map((item) => ({ item, at: { kind: 'card', card: WINDOWS } }))),
         resolve: () => null,
         close: () => undefined,
     };
@@ -154,10 +163,10 @@ function build(parts: Parts = {}): Wiring {
         },
         answer: () =>
             answerOf(
-                current.groups.map((item) => ({
-                    item,
-                    at: { kind: 'group', id: item.group?.id ?? '' },
-                })),
+                current.groups.flatMap((item) => {
+                    const card = providerCards.get(item);
+                    return card === undefined ? [] : [{ item, at: { kind: 'card', card } }];
+                }),
                 current.progress,
             ),
         resolve: () => null,
@@ -203,18 +212,18 @@ afterEach(() => {
 });
 
 describe('CombinedSource order', () => {
-    it('lists a window right before the app that owns it', () => {
+    it('lists the windows in their card below the apps', () => {
         const wiring = build({
             apps: () => [app('alpha.desktop'), app('beta.desktop')],
-            windows: () => [windowOf('win-beta', 'beta.desktop')],
+            windows: () => [windowOf('win-beta')],
         });
-        expect(ids(search(wiring, 'a'))).toEqual(['alpha.desktop', 'win-beta', 'beta.desktop']);
+        expect(ids(search(wiring, 'a'))).toEqual(['alpha.desktop', 'beta.desktop', 'win-beta']);
     });
 
-    it('lists the windows of an unlisted app after all apps', () => {
+    it('keeps the windows of their source in its order', () => {
         const wiring = build({
             apps: () => [app('alpha.desktop'), app('beta.desktop')],
-            windows: () => [windowOf('win-stray', 'gamma.desktop'), windowOf('win-none', null)],
+            windows: () => [windowOf('win-stray'), windowOf('win-none')],
         });
         expect(ids(search(wiring, 'a'))).toEqual([
             'alpha.desktop',
@@ -227,13 +236,13 @@ describe('CombinedSource order', () => {
     it('lists the provider groups after the apps and windows, in the order given', () => {
         const wiring = build({
             apps: () => [app('alpha.desktop')],
-            windows: () => [windowOf('win-alpha', 'alpha.desktop')],
+            windows: () => [windowOf('win-alpha')],
             providers: () => ({
                 groups: [providerItem('one', 'g1'), providerItem('two', 'g2')],
                 progress: SETTLED,
             }),
         });
-        expect(ids(search(wiring, 'a'))).toEqual(['win-alpha', 'alpha.desktop', 'one', 'two']);
+        expect(ids(search(wiring, 'a'))).toEqual(['alpha.desktop', 'win-alpha', 'one', 'two']);
     });
 
     it('asks the providers for the typed query', () => {
@@ -281,13 +290,22 @@ describe('CombinedSource promotion', () => {
         expect(ids(search(wiring, 'a'))).toEqual(['a4', 'a1']);
     });
 
-    it('cuts the apps and windows to max-results', () => {
+    it('cuts the apps to max-results, and no card', () => {
         const wiring = build({
             apps: () => [app('a1'), app('a2'), app('a3')],
-            windows: () => [windowOf('w1', 'a1')],
-            maxResults: () => 3,
+            windows: () => [windowOf('w1'), windowOf('w2')],
+            maxResults: () => 2,
         });
-        expect(ids(search(wiring, 'a'))).toEqual(['w1', 'a1', 'a2']);
+        expect(ids(search(wiring, 'a'))).toEqual(['a1', 'a2', 'w1', 'w2']);
+    });
+
+    it('promotes a picked window inside its card, not above the apps', () => {
+        const wiring = build({
+            apps: () => [app('a1')],
+            windows: () => [windowOf('w1'), windowOf('w2')],
+        });
+        pick(wiring.history, 'a', 'w2', 3);
+        expect(ids(search(wiring, 'a'))).toEqual(['a1', 'w2', 'w1']);
     });
 
     it('reads max-results again on each search', () => {
@@ -495,7 +513,7 @@ describe('CombinedSource picks', () => {
     });
 
     it('records a window pick under the query that listed it', () => {
-        const wiring = build({ windows: () => [windowOf('w1', null)] });
+        const wiring = build({ windows: () => [windowOf('w1')] });
         activate(search(wiring, 'tea'), 'w1', 'switch');
         expect(wiring.recorded).toEqual([['tea', 'w1']]);
     });
@@ -529,7 +547,7 @@ describe('CombinedSource picks', () => {
     });
 
     it('does not record Close', () => {
-        const wiring = build({ windows: () => [windowOf('w1', null)] });
+        const wiring = build({ windows: () => [windowOf('w1')] });
         activate(search(wiring, 'a'), 'w1', 'close');
         expect(wiring.recorded).toEqual([]);
     });
@@ -572,7 +590,7 @@ describe('CombinedSource failing sources', () => {
     it('lists the windows and providers when the apps search throws', () => {
         const wiring = build({
             apps: boom,
-            windows: () => [windowOf('w1', null)],
+            windows: () => [windowOf('w1')],
             providers: () => ({ groups: [providerItem('p1', 'g1')], progress: SETTLED }),
         });
         expect(ids(search(wiring, 'a'))).toEqual(['w1', 'p1']);
@@ -606,10 +624,10 @@ describe('CombinedSource failing sources', () => {
     it('lists the apps and windows when the providers search throws', () => {
         const wiring = build({
             apps: () => [app('a1')],
-            windows: () => [windowOf('w1', 'a1')],
+            windows: () => [windowOf('w1')],
             providers: boom,
         });
-        expect(ids(search(wiring, 'a'))).toEqual(['w1', 'a1']);
+        expect(ids(search(wiring, 'a'))).toEqual(['a1', 'w1']);
     });
 
     it('reports settled progress when the providers search throws', () => {
@@ -691,10 +709,13 @@ function buildAliased(
             answerOf(
                 listed.map((id) => ({
                     item: items.get(id) ?? app(id),
-                    at: { kind: 'match', tier: Tier.NamePrefix },
+                    at: IN_ROW,
                 })),
             ),
-        resolve: (id) => items.get(id) ?? null,
+        resolve: (id) => {
+            const found = items.get(id);
+            return found === undefined ? null : { item: found, at: IN_ROW };
+        },
         close: () => undefined,
     };
     const source = new CombinedSource({
@@ -752,17 +773,46 @@ describe('CombinedSource aliases', () => {
         expect(ids(query(wiring, 'zz'))).toEqual(['one', 'two', 'three']);
     });
 
-    it('lists it above a result that asks to be first', () => {
-        const answer: Source = {
-            name: 'answer',
+    const answering: Source = {
+        name: 'answer',
+        open: () => undefined,
+        search: () => undefined,
+        answer: () => answerOf([{ item: app('answer'), at: { kind: 'first' } }]),
+        resolve: () => null,
+        close: () => undefined,
+    };
+
+    // Section 5.10: the apps go above the answer when the first of them was found by its alias.
+    it('lists an aliased app, and the apps, above a result that asks to be first', () => {
+        const wiring = buildAliased([aliasFor('zz', 'three')], ['one'], [answering]);
+        const results = query(wiring, 'zz');
+        expect(ids(results)).toEqual(['three', 'one', 'answer']);
+        expect(results.parts.map((part) => part.key)).toEqual(['row', 'first']);
+    });
+
+    it('lists the answer above the apps when no app was found by its alias', () => {
+        const wiring = buildAliased([], ['one'], [answering]);
+        expect(ids(query(wiring, 'zz'))).toEqual(['answer', 'one']);
+    });
+
+    it('lists an aliased card result on top, above the answer, and out of its card', () => {
+        const card: ResultCard = { id: 'links', heading: { name: 'Links', gicon: null } };
+        const found = [app('link'), app('other-link')];
+        const links: Source = {
+            name: 'links',
             open: () => undefined,
             search: () => undefined,
-            answer: () => answerOf([{ item: app('answer'), at: { kind: 'first' } }]),
-            resolve: () => null,
+            answer: () => answerOf(found.map((item) => ({ item, at: { kind: 'card', card } }))),
+            resolve: (id) => {
+                const item = found.find((candidate) => candidate.id === id);
+                return item === undefined ? null : { item, at: { kind: 'card', card } };
+            },
             close: () => undefined,
         };
-        const wiring = buildAliased([aliasFor('zz', 'three')], ['one'], [answer]);
-        expect(ids(query(wiring, 'zz'))).toEqual(['three', 'answer', 'one']);
+        const wiring = buildAliased([aliasFor('zz', 'link')], ['one'], [links, answering]);
+        const results = query(wiring, 'zz');
+        expect(ids(results)).toEqual(['link', 'answer', 'one', 'other-link']);
+        expect(results.parts.map((part) => part.key)).toEqual(['first', 'row', 'card:links']);
     });
 
     it('matches the whole query without case and accents', () => {

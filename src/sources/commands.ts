@@ -11,10 +11,10 @@ import type { ModuleCalls } from '../lib/command-modules.js';
 import { badgeOf, rankCommands, secondLineOf } from '../lib/commands.js';
 import { openModules, readState, releaseModules } from '../lib/command-modules.js';
 import { error } from '../lib/log.js';
-import { matchRanges, type TextRange } from '../lib/match.js';
+import { matchRanges, type TextRange, Tier } from '../lib/match.js';
 import { commandResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
-import type { Answer, ResultItem, RowBadge, Source } from '../result.js';
+import type { Answer, PlacedResult, ResultItem, RowBadge, Source } from '../result.js';
 
 // The line of an action whose words the module gives.
 function moduleLine(module: CommandModule, action: 'show-block' | OwnAction): string | null {
@@ -104,11 +104,12 @@ export class CommandSource implements Source {
         return this.#answered;
     }
 
-    resolve(id: string): ResultItem | null {
+    resolve(id: string): PlacedResult | null {
         const module = this.#modules.find((candidate) => commandResultId(candidate.id) === id);
         if (module === undefined) return null;
         const state = this.#read(module);
-        return state === null ? null : this.#item(module, state, []);
+        if (state === null) return null;
+        return { item: this.#item(module, state, []), at: { kind: 'row', tier: Tier.NamePrefix } };
     }
 
     close(): void {
@@ -146,7 +147,7 @@ export class CommandSource implements Source {
             const state = this.#states.get(command.id) ?? null;
             if (state === null) return [];
             const item = this.#item(command, state, matchRanges(command.name, query));
-            return [{ item, at: { kind: 'match' as const, tier } }];
+            return [{ item, at: { kind: 'row' as const, tier } }];
         });
         return { results, progress: SETTLED };
     }
@@ -167,7 +168,6 @@ export class CommandSource implements Source {
             id,
             kind: 'command',
             name: module.name,
-            group: null,
             highlights,
             description,
             ...(module.block === undefined ? {} : { blockLabel: module.block.label }),

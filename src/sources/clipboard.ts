@@ -15,14 +15,7 @@ import { SETTLED } from '../lib/search-status.js';
 import { SNIPPETS_KEY } from '../lib/settings.js';
 import { firstLine, parseSnippetEntries, previewText, toSnippetEntry } from '../lib/snippets.js';
 import { showOsd } from '../osd.js';
-import type {
-    ActionContext,
-    Answer,
-    Picture,
-    ProviderGroup,
-    ResultItem,
-    Source,
-} from '../result.js';
+import type { ActionContext, Answer, Picture, ResultCard, ResultItem, Source } from '../result.js';
 
 const NOTHING: Answer = { results: [], progress: SETTLED };
 
@@ -80,7 +73,8 @@ export interface ClipboardSourceParts {
 
 /**
  * The rows of the clipboard view (docs/architecture.md section 10.12): the items that hold
- * every typed word, the newest first, under one heading. It follows the history while open.
+ * every typed word, the newest first, in one card without a heading. It follows the history
+ * while open.
  */
 export class ClipboardSource implements Source {
     readonly name = 'clipboard history';
@@ -126,7 +120,7 @@ export class ClipboardSource implements Source {
     }
 
     /** No alias or hotkey names an item, so none resolves. */
-    resolve(): ResultItem | null {
+    resolve(): null {
         return null;
     }
 
@@ -144,17 +138,12 @@ export class ClipboardSource implements Source {
         this.#forgetGone(new Set(clips.map((clip) => clip.id)));
         const words = searchWords(this.#query);
         const imageWords = ['image', fold(pgettext('clipboard search word', 'image'))];
-        const group: ProviderGroup = {
-            id: 'clipboard',
-            name: _('Clipboard'),
-            gicon: Gio.ThemedIcon.new('edit-paste-symbolic'),
-        };
+        // The entry's hint names the view, so the card has no heading (section 5.10).
+        const card: ResultCard = { id: 'clipboard', heading: null };
+        const at = { kind: 'card' as const, card };
         const results = clips
             .filter((clip) => matchesWords(clip, words, imageWords))
-            .map((clip) => ({
-                item: this.#item(clip, group),
-                at: { kind: 'first' as const },
-            }));
+            .map((clip) => ({ item: this.#item(clip), at }));
         this.#answered = { results, progress: SETTLED };
     }
 
@@ -165,7 +154,7 @@ export class ClipboardSource implements Source {
         }
     }
 
-    #item(clip: ClipItem<GLib.Bytes>, group: ProviderGroup): ResultItem<'clip'> {
+    #item(clip: ClipItem<GLib.Bytes>): ResultItem<'clip'> {
         const shown = this.#shown.get(clip.id) ?? shownOf(clip);
         this.#shown.set(clip.id, shown);
         const highlights = matchRanges(shown.name, this.#query);
@@ -173,7 +162,7 @@ export class ClipboardSource implements Source {
         const key = JSON.stringify([highlights, when, clip.copiedAt]);
         const known = this.#items.get(clip.id);
         if (known?.key === key) return known.item;
-        const item = this.#create(clip.id, shown, { group, highlights, description: when });
+        const item = this.#create(clip.id, shown, { highlights, description: when });
         this.#items.set(clip.id, { key, item });
         return item;
     }
@@ -182,7 +171,6 @@ export class ClipboardSource implements Source {
         id: string,
         shown: Shown,
         row: {
-            readonly group: ProviderGroup;
             readonly highlights: readonly TextRange[];
             readonly description: string;
         },

@@ -84,16 +84,26 @@ export function makeFrame(): PopupFrame {
 
 // NOTE: docs/architecture.md section 5.9: St has no percentage widths, so the wanted width is
 // compared in pixels. St multiplies a CSS px by the scale factor (st-theme-node.c, tag 51.2).
-/** Gives `box` a width of `widthEm`, at most 90% of a monitor `monitorWidth` pixels wide. */
-export function setBoxWidth(box: St.BoxLayout, widthEm: number, monitorWidth: number): void {
+/**
+ * Gives `box` a width of `widthEm`, at most 90% of a monitor `monitorWidth` pixels wide, and
+ * returns the content width it takes and the size of an em, both in pixels.
+ */
+export function setBoxWidth(
+    box: St.BoxLayout,
+    widthEm: number,
+    monitorWidth: number,
+): { contentPx: number; emPx: number } {
     box.set_style(`width: ${String(widthEm)}em;`);
     const node = box.get_theme_node();
     const inset = [St.Side.LEFT, St.Side.RIGHT].reduce(
         (sum, side) => sum + node.get_padding(side) + node.get_border_width(side),
         0,
     );
-    const limit = limitedWidth(node.get_length('width'), monitorWidth, inset);
-    if (limit === null) return;
+    const wanted = node.get_length('width');
+    const emPx = wanted / widthEm;
+    const limit = limitedWidth(wanted, monitorWidth, inset);
+    if (limit === null) return { contentPx: wanted, emPx };
     const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
     box.set_style(`width: ${String(limit / scale)}px;`);
+    return { contentPx: limit, emPx };
 }

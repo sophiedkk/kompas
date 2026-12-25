@@ -8,6 +8,7 @@ import { contained } from './lib/contain.js';
 import { error, warn } from './lib/log.js';
 import { decodePicture, type Thumbnail } from './preview-file.js';
 import type { Picture, ResultItem } from './result.js';
+import { boxInList } from './row-position.js';
 import { SignalTracker } from './signal-tracker.js';
 
 interface Watched {
@@ -22,6 +23,7 @@ interface Watched {
  */
 export class ClipThumbnails {
     readonly #scroll: St.ScrollView;
+    readonly #list: St.BoxLayout;
     readonly #tracker = new SignalTracker();
     readonly #rows = new Map<St.Widget, Watched>();
     // By the picture object, so a removed item's thumbnail goes with it. Null for a picture that
@@ -30,8 +32,10 @@ export class ClipThumbnails {
     #decoding: Gio.Cancellable | null = null;
     #idle = 0;
 
-    constructor(scroll: St.ScrollView) {
+    /** `list` holds the rows, and `scroll` scrolls it. */
+    constructor(scroll: St.ScrollView, list: St.BoxLayout) {
         this.#scroll = scroll;
+        this.#list = list;
         for (const signal of ['notify::value', 'changed'] as const) {
             this.#tracker.connect(scroll.vadjustment, signal, () => {
                 this.#schedule();
@@ -41,7 +45,10 @@ export class ClipThumbnails {
 
     /** Follows `row`, whose icon slot gets the thumbnail of `item` once it is on screen. */
     watch(row: St.Button, item: ResultItem): void {
-        const bin = row.get_child()?.get_children()[1];
+        const bin = row
+            .get_child()
+            ?.get_children()
+            .find((part) => part.name === 'kompas-row-icon');
         const { id, picture } = item;
         if (picture === undefined || !(bin instanceof St.Bin)) return;
         const watched = { id, picture, bin };
@@ -89,10 +96,11 @@ export class ClipThumbnails {
     }
 
     #onScreen(row: St.Widget): boolean {
-        if (!row.has_allocation()) return false;
-        const { y1, y2 } = row.get_allocation_box();
+        const { y1, y2 } = boxInList(row, this.#list);
         const { value, page_size } = this.#scroll.vadjustment;
-        return y2 > value && y1 < value + page_size;
+        // NOTE: a pending relayout makes has_allocation() false, and a row whose box then stays
+        // the same notifies nothing, so the last box counts; it is empty before the first layout.
+        return y2 > y1 && y2 > value && y1 < value + page_size;
     }
 
     #next(): void {

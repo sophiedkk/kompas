@@ -19,30 +19,59 @@
     padding: 0 0.25em;
 }
 
-/* Fits a name line and a smaller description line. The list's max-height counts rows of this
-   height (ROW_HEIGHT_EM in src/lib/size.ts); rows carry no vertical padding or margin. */
+/* The parts of the list, from top to bottom (docs/architecture.md section 5.10). */
+.kompas-results-list.kompas-cards {
+    spacing: 0.7em;
+}
+
+/* A card: its heading beside its rows. The grey is Kompas's own and translucent, so it shows on
+   the popup in every style, and it sets no text colour. */
+.kompas-card {
+    padding: 0.4em;
+    border-radius: 1.2em;
+    background-color: rgba(128, 128, 128, 0.12);
+}
+
+.kompas-high-contrast .kompas-card {
+    border: 1px solid rgba(128, 128, 128, 0.9);
+}
+
+/* The web search row stands outside any card, in line with what the cards hold. */
+.kompas-part-last {
+    padding: 0 0.4em;
+}
+
+.kompas-high-contrast .kompas-part-last {
+    border: 1px solid transparent;
+}
+
+/* One line. Rows carry no vertical padding or margin. */
 .kompas-row {
-    height: 3.75em;
-    padding: 0 1em;
+    height: 2.6em;
+    padding: 0 0.75em;
     margin: 0;
 }
 
+/* Two lines: the answer above what you typed. Its height is the unit of list-rows (LIST_UNIT_EM
+   in src/lib/size.ts). */
+.kompas-row.kompas-answer-row {
+    height: 3.75em;
+}
+
 .kompas-row-content {
-    spacing: 0.9em;
+    spacing: 0.75em;
 }
 
 .kompas-row-icon {
-    icon-size: 2em;
+    icon-size: 1.65em;
 }
 
-/* The kind column keeps its width on rows without a kind icon: in St, `width` also sets
-   min-width and max-width (st-theme-node.c, tag 51.2). */
-.kompas-row-kind {
-    icon-size: 1.1em;
-    width: 1.1em;
+/* Between a name and its description on their one line. */
+.kompas-row-line {
+    spacing: 0.75em;
 }
 
-.kompas-row-description {
+.kompas-answer-row .kompas-row-description {
     font-size: 0.85em;
 }
 
@@ -110,45 +139,63 @@
    shorter row per action. 5.9em is the row padding, both icons and their spacing, so the
    label lines up with the result's name. Each side padding has an :ltr and an :rtl rule,
    as in _popovers.scss (GNOME Shell 51.2). */
-.kompas-action-row {
-    height: 2.5em;
+.kompas-row.kompas-action-header {
+    height: 3.75em;
+    padding: 0 1em;
 }
 
-.kompas-action-row:ltr {
+.kompas-action-header .kompas-row-content {
+    spacing: 0.9em;
+}
+
+.kompas-action-header .kompas-row-icon {
+    icon-size: 2em;
+}
+
+.kompas-action-header .kompas-row-description {
+    font-size: 0.85em;
+}
+
+.kompas-back-icon {
+    icon-size: 1.1em;
+    width: 1.1em;
+}
+
+.kompas-row.kompas-action-row {
+    height: 2.5em;
+    padding: 0 1em;
+}
+
+.kompas-row.kompas-action-row:ltr {
     padding-left: 5.9em;
 }
 
-/* A provider group's header above its rows (docs/architecture.md section 5.2): its app icon and
-   name in bold at 1.1em, between a result's name (1em) and the entry (1.15em). The 1em side padding lines the icon up with the rows' kind
-   icons, and 1em of space above a header sets it apart from the rows above. The list's first
-   child has none. NOTE: St sets the first-child pseudo-class on a widget's first visible child
-   (st_widget_update_child_styles in st-widget.c, GNOME Shell 51.2). */
+.kompas-row.kompas-action-row:rtl {
+    padding-right: 5.9em;
+}
+
+/* A card's heading (docs/architecture.md section 5.10): 10em wide with its padding, its app's
+   icon at a row icon's size and its name in bold at 1.1em on up to two lines. Its least height
+   holds those two lines, because the box asks a heading for its height without its width. */
 .kompas-group-header {
-    padding: 0.6em 1em 0.2em;
-    spacing: 0.5em;
-    margin-top: 1em;
+    width: 8.5em;
+    min-height: 2.8em;
+    padding: 0 0.75em;
+    spacing: 0.75em;
 }
 
-.kompas-group-header:first-child {
-    margin-top: 0;
-}
-
-/* A row below a provider group that is not in it, such as the web search row (section 10.3). */
-.kompas-after-group {
-    margin-top: 1em;
+.kompas-group-header.kompas-narrow {
+    width: 1.65em;
 }
 
 .kompas-group-icon {
-    icon-size: 1.1em;
+    icon-size: 1.65em;
 }
 
 .kompas-group-name {
     font-weight: 700;
     font-size: 1.1em;
-}
-
-.kompas-action-row:rtl {
-    padding-right: 5.9em;
+    max-height: 2.8em;
 }
 
 /* The preview pane beside the list (docs/architecture.md section 5.9): 20em wide with 1em to
@@ -227,6 +274,13 @@
 /* A copied image's slot (docs/architecture.md section 10.12): the size of a row's icon, which
    the custom properties give the thumbnail to fit. */
 .kompas-row-thumbnail {
+    width: 1.65em;
+    height: 1.65em;
+    -kompas-thumbnail-width: 1.65em;
+    -kompas-thumbnail-height: 1.65em;
+}
+
+.kompas-action-header .kompas-row-thumbnail {
     width: 2em;
     height: 2em;
     -kompas-thumbnail-width: 2em;

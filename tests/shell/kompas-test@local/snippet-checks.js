@@ -82,7 +82,7 @@ function recorded(id, prefix) {
     }
 }
 
-// Section 10.9: part of a name lists the snippet with the badge and the start of its text, and
+// Section 10.9: part of a name lists the snippet with the start of its text, and
 // its actions are Paste, Copy, Set Alias and Set Hotkey.
 async function snippetByName() {
     const id = snippetId('by-name');
@@ -90,9 +90,7 @@ async function snippetByName() {
         withOpenPopup(async (target) => {
             await searchFor(target, 'ed sign', id);
             assert(rowText(target, id, 'kompas-row-name') === 'Zyxw Invented Sign-off', 'the row has another name');
-            const badge = rowText(target, id, 'kompas-row-badge');
-            assert(badge === 'Snippet', `the badge reads ${badge}`);
-            assert(!childNamed(rowFor(target, id), 'kompas-row-badge').has_style_class_name('default'), 'the badge looks switched on');
+            assert(childNamed(rowFor(target, id), 'kompas-row-badge') === null, 'the row repeats its heading in a badge');
             const line = rowText(target, id, 'kompas-row-description');
             assert(line === `Kind ${MARK} regards,`, `line 2 is ${line}`);
             await withKeyboard(async (keyboard) => {
@@ -288,7 +286,7 @@ async function snippetResolvesClosed() {
         async () => {
             assert(source.resolve(snippetId('z-9')) === null, 'an unknown id resolved');
             assert(source.resolve(snippetId('z-2')) === null, 'a broken snippet resolved');
-            const item = source.resolve(id);
+            const item = source.resolve(id)?.item;
             assert(item?.name === 'Invented closed' && item.kind === 'snippet', 'the snippet did not resolve');
             const pasted = [];
             item.activate('paste', { pasteBack: (text) => pasted.push(text) });
@@ -296,7 +294,7 @@ async function snippetResolvesClosed() {
             item.activate('copy', { pasteBack: () => {} });
             await clipboardHolds('first text');
             settings().set_value('snippets', new GLib.Variant('a(sss)', [['z-1', 'Invented closed', 'second text']]));
-            assert(source.resolve(id)?.previewText === 'second text', 'resolve kept the old text');
+            assert(source.resolve(id)?.item.previewText === 'second text', 'resolve kept the old text');
         },
     );
 }

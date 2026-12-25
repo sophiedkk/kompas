@@ -2,11 +2,11 @@
 // key name, because a keybinding key missing from the schema aborts the shell.
 /** The keybinding key and the binding name that open Kompas. */
 export const TOGGLE_KEY = 'kompas-toggle';
-/** The most apps and windows the popup lists (docs/architecture.md section 8.1). */
+/** The most apps and commands the popup lists (docs/architecture.md section 8.1). */
 export const MAX_RESULTS_KEY = 'max-results';
 /** The popup's width in em (docs/architecture.md section 9.1). */
 export const POPUP_WIDTH_KEY = 'popup-width';
-/** The result rows the list shows before it scrolls (docs/architecture.md section 9.1). */
+/** The list's height, in units of 3.75em (docs/architecture.md section 9.1). */
 export const LIST_ROWS_KEY = 'list-rows';
 /** The address of the web search, with `%s` for the query (docs/architecture.md section 10.3). */
 export const WEB_SEARCH_URL_KEY = 'web-search-url';

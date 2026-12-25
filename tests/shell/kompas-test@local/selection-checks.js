@@ -1,5 +1,5 @@
 // Checks for which row stays selected when late results arrive (docs/architecture.md section 8.1).
-// The slow provider's group sorts above the fast one's (section 6.3).
+// The slow provider's card sorts above the fast one's (section 6.3).
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -41,10 +41,10 @@ function scroll() {
 }
 
 // Runs `body` with the fast group listed in a list short enough to scroll, while the slow
-// provider still holds its answer. Its six rows leave room for the first three fast rows after
-// the slow group lands, so keeping one of them selected needs no scroll.
+// provider still holds its answer. Four units leave room for the first three fast rows after
+// the slow card lands, so keeping one of them selected needs no scroll.
 async function withTallList(body) {
-    await withSetting(settings(), 'list-rows', new GLib.Variant('u', 6), () =>
+    await withSetting(settings(), 'list-rows', new GLib.Variant('u', 4), () =>
         withProviderQuery(TALL_TERM, async (target) => {
             await searchFor(target, TALL_TERM, FAST_IDS.at(-1));
             await waitFor('the slow provider to hold the query', () => testProviders.slow.pending.length > 0);

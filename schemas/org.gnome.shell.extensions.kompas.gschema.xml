@@ -18,18 +18,19 @@
     <key name="max-results" type="u">
       <range min="1" max="20"/>
       <default>8</default>
-      <summary>Most apps and windows Kompas lists for a search</summary>
+      <summary>Most apps and commands Kompas lists for a search</summary>
     </key>
     <key name="popup-width" type="u">
       <range min="30" max="80"/>
-      <default>40</default>
+      <default>48</default>
       <summary>Width of the popup, in em</summary>
       <description>The width in units of the text size, so it grows with Large Text.</description>
     </key>
     <key name="list-rows" type="u">
       <range min="4" max="20"/>
       <default>8</default>
-      <summary>Result rows the list shows before it scrolls</summary>
+      <summary>Height of the result list</summary>
+      <description>The list scrolls when it is taller than this many units of 3.75em.</description>
     </key>
     <key name="web-search-url" type="s">
       <default>'https://duckduckgo.com/?q=%s'</default>

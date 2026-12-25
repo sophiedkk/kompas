@@ -1,17 +1,22 @@
-import type Gio from 'gi://Gio';
+import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
+import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
+
 import { actionsFor, type WindowAction } from '../lib/actions.js';
 import { matchRanges, type TextRange } from '../lib/match.js';
+import { CARD_ROWS } from '../lib/merge.js';
 import { isWindowResultId, windowResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
 import { matchWindows, type WindowCandidate } from '../lib/windows.js';
-import type { Answer, ResultItem, Source } from '../result.js';
+import type { Answer, PlacedResult, ResultCard, ResultItem, Source } from '../result.js';
 
-/** A window result, with the desktop id of the app that owns the window. */
-export interface WindowItem extends ResultItem<'window'> {
-    readonly appId: string | null;
+// NOTE: docs/architecture.md section 5.10: the card of the open windows. Its icon is
+// adwaita-icon-theme's, which the shell falls back to.
+function windowsCard(): ResultCard {
+    const gicon = Gio.ThemedIcon.new('focus-windows-symbolic');
+    return { id: 'windows', heading: { name: _('Windows'), gicon } };
 }
 
 interface Entry {
@@ -120,17 +125,15 @@ function runWindowAction(window: Meta.Window, action: WindowAction): void {
     }
 }
 
-function toItem(entry: Entry, highlights: readonly TextRange[]): WindowItem {
+function toItem(entry: Entry, highlights: readonly TextRange[]): ResultItem<'window'> {
     const { candidate } = entry;
     return {
         id: candidate.id,
         kind: 'window',
         name: candidate.title,
-        group: null,
         highlights,
         description: candidate.appName,
         badge: null,
-        appId: candidate.appId,
         gicon: entry.icon,
         actions: actionsFor({ kind: 'window', closable: entry.closable }),
         activate(action: WindowAction): void {
@@ -162,7 +165,10 @@ function signature(entry: Entry): string {
 export class WindowSource implements Source {
     readonly name = 'windows';
     #answered: Answer = { results: [], progress: SETTLED };
-    #resolved = new Map<string, { readonly signature: string; readonly item: WindowItem }>();
+    #resolved = new Map<
+        string,
+        { readonly signature: string; readonly item: ResultItem<'window'> }
+    >();
 
     open(): void {
         // A window list is read on each search and follows no live state.
@@ -171,14 +177,13 @@ export class WindowSource implements Source {
     search(query: string): void {
         const entries = listEntries();
         const candidates = Array.from(entries.values(), (entry) => entry.candidate);
-        const items = matchWindows(query, candidates, Infinity).flatMap((candidate) => {
+        const at = { kind: 'card' as const, card: windowsCard() };
+        const results = matchWindows(query, candidates, CARD_ROWS).flatMap((candidate) => {
             const entry = entries.get(candidate.id);
-            return entry === undefined ? [] : [toItem(entry, matchRanges(candidate.title, query))];
+            if (entry === undefined) return [];
+            return [{ item: toItem(entry, matchRanges(candidate.title, query)), at }];
         });
-        this.#answered = {
-            results: items.map((item) => ({ item, at: { kind: 'beside', appId: item.appId } })),
-            progress: SETTLED,
-        };
+        this.#answered = { results, progress: SETTLED };
     }
 
     answer(): Answer {
@@ -186,7 +191,12 @@ export class WindowSource implements Source {
     }
 
     /** The window with result id `id` if it is open and a search could list it. */
-    resolve(id: string): ResultItem | null {
+    resolve(id: string): PlacedResult | null {
+        const item = this.#resolveItem(id);
+        return item === null ? null : { item, at: { kind: 'card', card: windowsCard() } };
+    }
+
+    #resolveItem(id: string): ResultItem | null {
         if (!isWindowResultId(id)) return null;
         const entry = listEntries().get(id);
         if (entry === undefined) return null;

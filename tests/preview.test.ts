@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
     boxWidthEm,
     detailsText,
+    isNarrow,
     fittedSize,
     limitedWidth,
     previewFileUri,
@@ -74,5 +75,18 @@ describe('fittedSize', () => {
 
     it('keeps at least one pixel of a very thin picture', () => {
         expect(fittedSize({ width: 100_000, height: 1 }, BOX)).toEqual({ width: 36, height: 1 });
+    });
+});
+
+// Section 5.10: below 35em of list width the headings show their icon alone.
+describe('isNarrow', () => {
+    it.each([
+        ['the default width', 48 * 16, false, false],
+        ['35em', 35 * 16, false, false],
+        ['below 35em', 34 * 16, false, true],
+        ['35em of list beside the pane', 56 * 16, true, false],
+        ['less than 35em of list beside the pane', 55 * 16, true, true],
+    ])('judges %s', (_name, contentPx, paneOpen, narrow) => {
+        expect(isNarrow(contentPx, 16, paneOpen)).toBe(narrow);
     });
 });

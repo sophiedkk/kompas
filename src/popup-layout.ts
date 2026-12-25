@@ -2,7 +2,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { boxWidthEm } from './lib/preview.js';
+import { boxWidthEm, isNarrow } from './lib/preview.js';
 import type { PopupSize } from './lib/size.js';
 import { type PopupFrame, setBoxWidth } from './popup-frame.js';
 import type { PreviewPane } from './preview-pane.js';
@@ -16,13 +16,21 @@ export class PopupLayout {
     readonly #frame: PopupFrame;
     readonly #preview: PreviewPane;
     readonly #readSize: () => PopupSize;
+    readonly #narrowChanged: (narrow: boolean) => void;
     // The popup's size as read on this opening (section 9.1).
     #size: PopupSize | null = null;
 
-    constructor(frame: PopupFrame, preview: PreviewPane, readSize: () => PopupSize) {
+    /** `narrowChanged` runs on each sizing with whether the list is narrow (section 5.10). */
+    constructor(
+        frame: PopupFrame,
+        preview: PreviewPane,
+        readSize: () => PopupSize,
+        narrowChanged: (narrow: boolean) => void,
+    ) {
         this.#frame = frame;
         this.#preview = preview;
         this.#readSize = readSize;
+        this.#narrowChanged = narrowChanged;
     }
 
     /** Reads the size settings, sizes the popup and puts it on the primary monitor. */
@@ -38,8 +46,9 @@ export class PopupLayout {
         const monitor = Main.layoutManager.primaryMonitor;
         if (size === null || monitor === null) return;
         const width = boxWidthEm(size.widthEm, this.#preview.isOpen);
-        setBoxWidth(this.#frame.box, width, monitor.width);
+        const { contentPx, emPx } = setBoxWidth(this.#frame.box, width, monitor.width);
         this.#frame.scroll.set_style(size.list);
+        this.#narrowChanged(isNarrow(contentPx, emPx, this.#preview.isOpen));
     }
 
     place(): void {

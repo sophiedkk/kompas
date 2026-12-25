@@ -150,15 +150,15 @@ export default class KompasPreferences extends ExtensionPreferences {
         const spinRows = [
             spinRow(settings, MAX_RESULTS_KEY, 1, {
                 title: _('Maximum results'),
-                subtitle: _('Apps and windows listed for a search'),
+                subtitle: _('Apps and commands listed for a search'),
             }),
             spinRow(settings, POPUP_WIDTH_KEY, 5, {
                 title: _('Popup width'),
                 subtitle: _('In units of the text size'),
             }),
             spinRow(settings, LIST_ROWS_KEY, 1, {
-                title: _('List height'),
-                subtitle: _('Results shown before the list scrolls'),
+                title: _('Height of the list'),
+                subtitle: _('The list scrolls when it is taller'),
             }),
         ];
         for (const row of spinRows) resultsGroup.add(row);

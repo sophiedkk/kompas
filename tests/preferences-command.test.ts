@@ -46,16 +46,16 @@ describe('the preferences command', () => {
             'settings',
             [{ ...app, keywords: [], genericName: null, executable: null }],
             8,
-        ).map(({ tier }): Placed<{ id: string }> => ({ item: app, at: { kind: 'match', tier } }));
+        ).map(({ tier }): Placed<{ id: string }> => ({ item: app, at: { kind: 'row', tier } }));
         const commands = rankCommands('settings', [PREFERENCES], 8).map(
             ({ command, tier }): Placed<{ id: string }> => ({
                 item: command,
-                at: { kind: 'match', tier },
+                at: { kind: 'row', tier },
             }),
         );
         // The apps come first in extension.ts, so the order here holds the tier, not the tie.
-        const { local } = arrange([commands, apps]);
-        expect(local.map((item) => item.id)).toEqual(['settings.desktop', 'preferences']);
+        const { row } = arrange([commands, apps]);
+        expect(row.map((item) => item.id)).toEqual(['settings.desktop', 'preferences']);
     });
 
     it('records a pick for Open', () => {

@@ -334,7 +334,7 @@ async function buttonAccessible() {
 }
 
 // Section 5.2: the button is round, at least 2em wide and high, and its icon is one the shell
-// finds. A row is 3.75em high, which gives the size of an em.
+// finds. A row is 2.6em high, which gives the size of an em.
 async function buttonSize() {
     assert(new St.IconTheme().has_icon('view-more-symbolic'), 'the icon theme has no view-more-symbolic');
     await withOpenPopup(async (target) => {
@@ -342,7 +342,7 @@ async function buttonSize() {
         const row = rowFor(target, APP_ID);
         const button = buttonOf(row);
         await waitFor('the button to be laid out', () => button.visible && button.has_allocation());
-        const em = extents(row).height / 3.75;
+        const em = extents(row).height / 2.6;
         const { width, height } = extents(button);
         assert(width >= 2 * em - 0.5 && height >= 2 * em - 0.5, `the button is ${width} by ${height} px with an em of ${em} px`);
         assert(width === height, `the button is ${width} by ${height} px, not round`);

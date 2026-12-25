@@ -6,7 +6,6 @@ import Clutter from 'gi://Clutter';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import St from 'gi://St';
 
 import {
     BROKEN_ERROR,
@@ -70,6 +69,14 @@ function headerNames() {
     return findActors('kompas-group-header').map(headerName).join(', ');
 }
 
+// The heading stands at the start of its card, beside the rows and level with the first one.
+function assertBeside(header, row, name) {
+    assert(header.get_parent().contains(row), `the ${name} heading is not in the card of its rows`);
+    const [heading, first] = [header, row].map((actor) => actor.get_transformed_extents());
+    assert(heading.get_x() + heading.get_width() <= first.get_x() + 0.5, `the ${name} heading is not beside its rows`);
+    assert(Math.abs(heading.get_y() - first.get_y()) <= 1, `the ${name} heading is not level with its first row`);
+}
+
 function groupHeader(name) {
     const header = findActors('kompas-group-header').find((actor) => headerName(actor) === name);
     assert(header, `no ${name} header: [${headerNames()}]`);
@@ -85,16 +92,13 @@ async function showBothGroups(target) {
     await searchFor(target, 'kompasprobe', SLOW_ID);
 }
 
-// Section 5.2 and section 6.3: provider results show without a kind icon, keep the empty kind column
-// and show line 2.
+// Section 5.10 and section 6.3: a provider result shows its description on its one line.
 async function providerResults() {
     await withProviderQuery('kompasprobe', async (target) => {
         await searchFor(target, 'kompasprobe', providerResultId(FAST_PROVIDER, 'probe-two'));
         await waitForLayout(target, [providerResultId(FAST_PROVIDER, 'probe-one')]);
         const parts = rowParts(target, providerResultId(FAST_PROVIDER, 'probe-one'));
-        assert(parts.kind === null, `provider row kind icon: ${parts.kind}`);
-        assert(parts.kindWidth > 0, `provider row kind column width: ${parts.kindWidth}`);
-        assert(parts.description === 'Invented provider result', `provider row line 2: ${parts.description}`);
+        assert(parts.description === 'Invented provider result', `provider row description: ${parts.description}`);
     });
 }
 
@@ -284,47 +288,40 @@ async function providerGroupHeaders() {
         await showBothGroups(target);
         const texts = headerNames();
         assert(texts === `${SLOW_NAME}, ${FAST_NAME}`, `group headers: [${texts}]`);
+        await waitForLayout(target, [SLOW_ID, FAST_ID]);
         for (const [name, id] of [[SLOW_NAME, SLOW_ID], [FAST_NAME, FAST_ID]]) {
-            assert(rowFor(target, id).get_previous_sibling() === groupHeader(name), `the ${name} header is not right above ${id}`);
+            assertBeside(groupHeader(name), rowFor(target, id), name);
+            // Section 5.10: a name wider than the heading takes a second line.
+            const label = childNamed(groupHeader(name), 'kompas-group-name');
+            await waitFor(`the ${name} heading to take two lines`, () => label.clutter_text.get_layout().get_line_count() === 2);
         }
     });
 }
 
-// Section 5.2: apps and windows, the first group, get no header; a provider group after them does.
+// Section 5.10: the card of the apps has no heading; the provider's card after it has one.
 async function providerHeaderAfterApps() {
     await withOpenPopup(async (target) => {
         await searchFor(target, LATE_TERM, APP_ID);
         const lateId = providerResultId(FAST_PROVIDER, LATE_ID);
         await waitFor('the fast provider group', () => target.resultIds.includes(lateId));
         const first = findActor('kompas-results-list').get_first_child();
-        assert(first === rowFor(target, APP_ID), `the list starts with ${first?.name}, not the app row`);
+        assert(first.contains(rowFor(target, APP_ID)), `the list starts with ${first?.name}, not the card of the app row`);
+        assert(childNamed(first, 'kompas-group-header') === null, 'the card of the apps has a heading');
         assert(findActors('kompas-group-header').length === 1, `${findActors('kompas-group-header').length} group headers`);
-        assert(rowFor(target, lateId).get_previous_sibling() === groupHeader(FAST_NAME), 'the provider header is not above its group');
+        assert(groupHeader(FAST_NAME).get_parent().contains(rowFor(target, lateId)), 'the provider heading is not in the card of its rows');
     });
 }
 
-// Section 5.2: space sets each provider group apart from the group above it, so the list's
-// first group has none; no separator line is drawn.
+// Section 5.10: space sets each card apart from the one above it; no separator line is drawn.
 async function providerGroupSpace() {
     await withProviderQuery('kompasprobe', async (target) => {
         await showBothGroups(target);
-        const [first, second] = [groupHeader(SLOW_NAME), groupHeader(FAST_NAME)];
-        await waitFor('the headers to be laid out', () => first.has_allocation() && second.has_allocation());
-        assert(first.get_previous_sibling() === null, `the first group has ${first.get_previous_sibling()?.name} above its header`);
-        assert(second.get_previous_sibling() === rowFor(target, SLOW_ID), `above the ${FAST_NAME} header is ${second.get_previous_sibling()?.name}`);
-        const [firstTop, secondTop] = [first, second].map((header) => header.get_theme_node().get_margin(St.Side.TOP));
-        assert(firstTop === 0, `the first header has ${firstTop}px of space above it`);
-        assert(secondTop > 0, `the ${FAST_NAME} header has no space above it`);
+        const [first, second] = [groupHeader(SLOW_NAME), groupHeader(FAST_NAME)].map((header) => header.get_parent());
+        await waitFor('the cards to be laid out', () => first.has_allocation() && second.has_allocation());
+        assert(findActor('kompas-results-list').get_first_child() === first, 'the first card does not start the list');
+        const gap = () => second.get_allocation_box().y1 - first.get_allocation_box().y2;
+        await waitFor('space between the two cards', () => gap() > 0);
         assert(findActors('kompas-group-line').length === 0, 'a group line is drawn');
-    });
-    await withOpenPopup(async (target) => {
-        await searchFor(target, LATE_TERM, APP_ID);
-        const lateId = providerResultId(FAST_PROVIDER, LATE_ID);
-        await waitFor('the fast provider group', () => target.resultIds.includes(lateId));
-        const header = groupHeader(FAST_NAME);
-        await waitFor('the header to be laid out', () => header.has_allocation());
-        const top = header.get_theme_node().get_margin(St.Side.TOP);
-        assert(top > 0, 'the provider header after the app group has no space above it');
     });
 }
 
@@ -337,7 +334,7 @@ async function providerGroupIcon() {
         assert(expected !== null, `${FAST_PROVIDER} has no icon to show`);
         const icon = childNamed(groupHeader(FAST_NAME), 'kompas-group-icon');
         assert(icon?.visible && icon.gicon?.equal(expected), `the ${FAST_NAME} header shows ${icon?.gicon}, not ${expected}`);
-        assert(icon.get_next_sibling() === childNamed(groupHeader(FAST_NAME), 'kompas-group-name'), 'the icon is not before the name');
+        assert(icon.get_next_sibling() === childNamed(groupHeader(FAST_NAME), 'kompas-group-text'), 'the icon is not before the name');
         const none = childNamed(groupHeader(SLOW_NAME), 'kompas-group-icon');
         assert(none && !none.visible, `the ${SLOW_NAME} header shows an icon its app does not have`);
     });

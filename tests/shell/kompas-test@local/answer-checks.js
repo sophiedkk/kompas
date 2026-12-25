@@ -87,7 +87,11 @@ async function answerRowShows() {
         await waitForLayout(target, [ANSWER_ID, WEB_ID]);
         const row = answerRow(target);
         const height = (actor) => actor.get_transformed_size()[1];
-        assert(Math.abs(height(row) - height(rowFor(target, WEB_ID))) < 0.5, `the answer row is ${height(row)} px high, another ${height(rowFor(target, WEB_ID))}`);
+        // The box is 48em wide at the default popup-width.
+        const em = findActor('kompas-box').get_theme_node().get_width() / 48;
+        const other = height(rowFor(target, WEB_ID));
+        assert(Math.abs(height(row) - 3.75 * em) <= 0.5, `the answer row is ${height(row)} px high, not 3.75em of ${em} px`);
+        assert(Math.abs(other - 2.6 * em) <= 0.5, `another row is ${other} px high, not 2.6em of ${em} px`);
         const [, needed] = childNamed(row, 'kompas-row-text').get_preferred_height(-1);
         assert(needed <= height(row), `the two lines need ${needed} px in a row of ${height(row)} px`);
         const fontSize = (name) => childNamed(row, name).get_theme_node().get_font().get_size();

@@ -6,7 +6,7 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 import { addressParts } from '../address-parts.js';
 import { warn } from '../lib/log.js';
 import { matchRanges, type TextRange } from '../lib/match.js';
-import type { Placed } from '../lib/merge.js';
+import { CARD_ROWS } from '../lib/merge.js';
 import {
     linkAddress,
     linksByKeyword,
@@ -24,7 +24,7 @@ import { LINK_SEARCH_ID, linkResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
 import { QUICK_LINKS_KEY } from '../lib/settings.js';
 import { openAddress } from '../open-address.js';
-import type { Answer, ResultItem, Source } from '../result.js';
+import type { Answer, PlacedResult, ResultCard, ResultItem, Source } from '../result.js';
 
 const NOTHING: Answer = { results: [], progress: SETTLED };
 
@@ -34,18 +34,25 @@ function idOf(link: QuickLink): string {
     return linkResultId(checksum);
 }
 
-// No specification governs the separator or the icon: our own design.
-function secondLine(link: QuickLink): string {
-    return link.keyword === '' ? _('Quick link') : `${_('Quick link')} · !${link.keyword}`;
+// The card's heading names the kind, so the description is only the keyword (section 10.7).
+function shownKeyword(link: QuickLink): string | null {
+    return link.keyword === '' ? null : `!${link.keyword}`;
 }
 
+// No specification governs the icon: our own design.
 function icon(): Gio.Icon {
     return Gio.ThemedIcon.new('web-browser-symbolic');
 }
 
+// NOTE: docs/architecture.md section 5.10: the card of the quick links.
+function linksCard(): ResultCard {
+    const gicon = Gio.ThemedIcon.new('insert-link-symbolic');
+    return { id: 'quick-links', heading: { name: _('Quick Links'), gicon } };
+}
+
 /**
  * Quick link rows (docs/architecture.md section 10.7): behind `!` the search through a link or
- * the links of a keyword, listed first, and otherwise the links whose name matches.
+ * all links of a keyword, and otherwise at most five links whose name matches, in one card.
  */
 export class QuickLinkSource implements Source {
     readonly name = 'quick links';
@@ -75,13 +82,15 @@ export class QuickLinkSource implements Source {
 
     search(query: string): void {
         const prefixed = parsePrefixed(query);
-        const first = prefixed === null ? [] : this.#behindPrefix(prefixed);
-        const listed = new Set(first.map(({ item }) => item.id));
-        const named = rankLinks(query, this.#links ?? []).flatMap(({ link, tier }) => {
-            const item = this.#item(link, matchRanges(link.name, query));
-            return listed.has(item.id) ? [] : [{ item, at: { kind: 'match' as const, tier } }];
-        });
-        this.#answered = { results: [...first, ...named], progress: SETTLED };
+        const at = { kind: 'card' as const, card: linksCard() };
+        const behind = prefixed === null ? [] : this.#behindPrefix(prefixed);
+        const listed = new Set(behind.map((item) => item.id));
+        const named = rankLinks(query, this.#links ?? [])
+            .map(({ link }) => this.#item(link, matchRanges(link.name, query)))
+            .filter((item) => !listed.has(item.id))
+            .slice(0, CARD_ROWS);
+        const results = [...behind, ...named].map((item) => ({ item, at }));
+        this.#answered = { results, progress: SETTLED };
     }
 
     answer(): Answer {
@@ -89,11 +98,12 @@ export class QuickLinkSource implements Source {
     }
 
     // NOTE: docs/architecture.md section 10.10: a result resolves with the popup closed too.
-    resolve(id: string): ResultItem | null {
+    resolve(id: string): PlacedResult | null {
         const links = this.#links ?? this.#read().links;
         const link = links.find((candidate) => idOf(candidate) === id);
         if (link === undefined) return null;
-        return this.#links === null ? this.#create(link, []) : this.#item(link, []);
+        const item = this.#links === null ? this.#create(link, []) : this.#item(link, []);
+        return { item, at: { kind: 'card', card: linksCard() } };
     }
 
     close(): void {
@@ -111,15 +121,11 @@ export class QuickLinkSource implements Source {
         return readLinks(parseEntries(value), addressParts);
     }
 
-    #behindPrefix({ keyword, text }: Prefixed): Placed<ResultItem>[] {
-        const at = { kind: 'first' as const };
+    #behindPrefix({ keyword, text }: Prefixed): ResultItem[] {
         if (text === '')
-            return linksByKeyword(keyword, this.#links ?? []).map((link) => ({
-                item: this.#item(link, []),
-                at,
-            }));
+            return linksByKeyword(keyword, this.#links ?? []).map((link) => this.#item(link, []));
         const link = searchLinkFor(keyword, this.#links ?? []);
-        return link === null ? [] : [{ item: this.#searchItem(link, text), at }];
+        return link === null ? [] : [this.#searchItem(link, text)];
     }
 
     #item(link: QuickLink, highlights: readonly TextRange[]): ResultItem<'link'> {
@@ -139,10 +145,9 @@ export class QuickLinkSource implements Source {
             kind: 'link',
             name: link.name,
             highlights,
-            description: secondLine(link),
+            description: shownKeyword(link),
             badge: null,
             gicon: icon(),
-            group: null,
             actions: ['open', 'set-alias', 'set-hotkey'],
             activate: () => {
                 this.#open(link, '');
@@ -159,7 +164,6 @@ export class QuickLinkSource implements Source {
             description: null,
             badge: null,
             gicon: icon(),
-            group: null,
             actions: ['search-link'],
             activate: () => {
                 this.#open(link, text);

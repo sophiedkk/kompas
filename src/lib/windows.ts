@@ -94,31 +94,3 @@ export function matchWindows<W extends WindowCandidate>(
     ranked.sort(compare);
     return ranked.slice(0, Math.max(0, limit)).map((entry) => entry.window);
 }
-
-/**
- * Puts each window right before the app result that owns it, and the windows of
- * unlisted apps after all apps, then keeps the first `limit` (docs/architecture.md
- * section 8.1). Both lists keep their own order.
- */
-export function placeWindows<
-    A extends { readonly id: string },
-    W extends { readonly appId: string | null },
->(apps: readonly A[], windows: readonly W[], limit: number): (A | W)[] {
-    const placed: (A | W)[] = [];
-    const used = new Set<W>();
-    for (const app of apps) {
-        for (const window of windows) {
-            if (window.appId === app.id && !used.has(window)) {
-                placed.push(window);
-                used.add(window);
-            }
-        }
-        placed.push(app);
-    }
-    for (const window of windows) {
-        if (!used.has(window)) {
-            placed.push(window);
-        }
-    }
-    return placed.slice(0, Math.max(0, limit));
-}

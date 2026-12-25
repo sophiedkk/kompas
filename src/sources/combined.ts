@@ -12,6 +12,7 @@ import {
     type Answer,
     type Engine,
     NOTHING_FOUND,
+    type PlacedResult,
     type ResultItem,
     type SearchResults,
     type Source,
@@ -36,6 +37,17 @@ export interface CombinedSources {
 }
 
 const NOTHING: Answer = { results: [], progress: SETTLED };
+
+/** A resolved result, with the source that placed it. */
+interface Resolved extends PlacedResult {
+    readonly source: number;
+}
+
+// The empty state's cards stand in the order of their sources, as a search's do
+// (docs/architecture.md section 5.10); apps and commands keep the recent order.
+function cardOrder({ at, source }: Resolved): number {
+    return at.kind === 'card' ? source : 0;
+}
 
 /**
  * The query engine (docs/architecture.md section 6.4): it opens and closes a list of sources
@@ -64,7 +76,7 @@ export class CombinedSource implements Engine {
     #update: ((results: SearchResults) => void) | null = null;
     #answers: Answer[] = [];
     // The empty state's results while it shows, else null.
-    #fixed: ResultItem[] | null = null;
+    #fixed: Resolved[] | null = null;
     // Each result is wrapped once per search, so the popup finds an unchanged row by identity.
     #wrapped = new Map<ResultItem, ResultItem>();
 
@@ -115,7 +127,7 @@ export class CombinedSource implements Engine {
     }
 
     resolve(id: string): ResultItem | null {
-        return this.#resolveId(id);
+        return this.#resolveId(id)?.item ?? null;
     }
 
     close(): void {
@@ -187,7 +199,8 @@ export class CombinedSource implements Engine {
         this.#answers[index] = this.#ask(index);
         // NOTE: docs/architecture.md section 6.4: while the empty state shows, the ids it
         // lists resolve again, so a recent command shows its new state.
-        if (this.#fixed !== null) this.#fixed = this.#resolve(this.#fixed.map(({ id }) => id));
+        if (this.#fixed !== null)
+            this.#fixed = this.#resolve(this.#fixed.map(({ item }) => item.id));
         const update = this.#update;
         if (update === null) return;
         const results = this.#compose(query);
@@ -201,7 +214,7 @@ export class CombinedSource implements Engine {
         );
     }
 
-    #resolveEmptyState(): ResultItem[] {
+    #resolveEmptyState(): Resolved[] {
         const { ids, limit } = contained(
             'empty state',
             () => this.#emptyState(),
@@ -211,30 +224,44 @@ export class CombinedSource implements Engine {
         return this.#resolve(ids, limit);
     }
 
-    #resolve(ids: readonly string[], limit = Infinity): ResultItem[] {
-        return resolveIds(ids, (id) => this.#resolveId(id), limit);
+    #resolve(ids: readonly string[], limit = Infinity): Resolved[] {
+        const found = resolveIds(ids, (id) => this.#resolveId(id), limit);
+        // Array.prototype.sort is stable (ECMAScript 2019), so equal cards keep their order.
+        return found.sort((a, b) => cardOrder(a) - cardOrder(b));
     }
 
-    #resolveId(id: string): ResultItem | null {
+    #resolveId(id: string): Resolved | null {
         for (const [index, source] of this.#sources.entries()) {
-            const item = this.#call(index, 'resolve', () => source.resolve(id), null);
-            if (item !== undefined && item !== null) return item;
+            const placed = this.#call(index, 'resolve', () => source.resolve(id), null);
+            if (placed !== undefined && placed !== null) return { ...placed, source: index };
         }
         return null;
     }
 
     // The result that `query` is the alias of, badged with that alias, or null.
-    #aliased(query: string): ResultItem | null {
+    #aliased(query: string): PlacedResult | null {
         const match = matchAlias(query, this.#aliases);
         if (match === null) return null;
-        const item = this.#resolveId(match.id);
+        const found = this.#resolveId(match.id);
+        if (found === null) return null;
+        const { item, at } = found;
         // A result with a badge of its own keeps it.
-        if (item?.badge !== null) return item;
+        if (item.badge !== null) return { item, at };
         const known = this.#badged.get(item);
-        if (known !== undefined) return known;
+        if (known !== undefined) return { item: known, at };
         const badged: ResultItem = { ...item, badge: { text: match.alias, active: false } };
         this.#badged.set(item, badged);
-        return badged;
+        return { item: badged, at };
+    }
+
+    // The answers to merge. In the empty state its picks stand in for every app and command.
+    #placed(aliased: PlacedResult | null): (readonly PlacedResult[])[] {
+        const answers = this.#answers.map(({ results }) =>
+            results.filter(({ item }) => item.id !== aliased?.item.id),
+        );
+        if (this.#fixed === null) return answers;
+        const others = answers.map((results) => results.filter(({ at }) => at.kind !== 'row'));
+        return [this.#fixed, ...others];
     }
 
     #compose(query: string): SearchResults {
@@ -243,24 +270,22 @@ export class CombinedSource implements Engine {
         // NOTE: docs/architecture.md section 10.10: the aliased result goes above every other
         // one, an answer included, and leaves its normal place before the list is cut.
         const aliased = this.#aliased(query);
-        const arranged = arrange(
-            this.#answers.map(({ results }) =>
-                results.filter(({ item }) => item.id !== aliased?.id),
-            ),
-        );
+        const arranged = arrange(this.#placed(aliased));
         // NOTE: docs/architecture.md section 8.4: a pick from the empty state is recorded under
         // the empty prefix, which moves it up the recent picks and applies to no typed query.
         const recorded = this.#fixed === null ? query : '';
-        const listed = list(arranged, {
+        const parts = list(arranged, {
             limit: this.#limit,
             score: (item) => history.score(query, item.id, now),
-            ...(this.#fixed === null ? {} : { fixed: this.#fixed }),
-        });
-        const items = (aliased === null ? listed : [aliased, ...listed]).map((item) =>
-            this.#recording(recorded, item),
-        );
+            ranked: this.#fixed === null,
+            aliased,
+        }).map((part) => ({
+            ...part,
+            items: part.items.map((item) => this.#recording(recorded, item)),
+        }));
+        const items = parts.flatMap((part) => part.items);
         const matched = items.length - arranged.last.length;
-        return { items, matched, progress: this.#progress() };
+        return { items, parts, matched, progress: this.#progress() };
     }
 
     #progress(): SearchResults['progress'] {

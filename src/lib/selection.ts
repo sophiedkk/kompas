@@ -68,31 +68,3 @@ export class QueryChoice {
         };
     }
 }
-
-/** How many leading entries `next` shares with `previous`, compared by identity. */
-export function unchangedPrefix<T>(previous: readonly T[], next: readonly T[]): number {
-    let count = 0;
-    while (count < previous.length && count < next.length && previous[count] === next[count]) {
-        count += 1;
-    }
-    return count;
-}
-
-/** The search provider a result came from; apps and windows have none. */
-export interface ResultGroup {
-    /** The provider's desktop id, which tells two providers of the same name apart. */
-    readonly id: string;
-    /** The provider's app name, shown as the group's header. */
-    readonly name: string;
-}
-
-/**
- * The header above each row: the group's name on the first row of a run of rows from the same
- * group, else null. A row without a group gets none (docs/architecture.md section 5.2).
- */
-export function groupHeaders(groups: readonly (ResultGroup | null)[]): (string | null)[] {
-    return groups.map((group, index) => {
-        if (group === null) return null;
-        return groups[index - 1]?.id === group.id ? null : group.name;
-    });
-}

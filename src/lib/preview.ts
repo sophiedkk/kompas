@@ -32,6 +32,17 @@ export function detailsText(facts: FileFacts): string {
         .join('\n');
 }
 
+// NOTE: docs/architecture.md section 5.10: below this width a heading shows its icon alone.
+const NARROW_LIST_EM = 35;
+
+/**
+ * Whether the list is too narrow for the headings' names: the box's content width in pixels,
+ * in em of `emPx` each, less the pane when it is open.
+ */
+export function isNarrow(contentPx: number, emPx: number, paneOpen: boolean): boolean {
+    return contentPx / emPx - (paneOpen ? PANE_EM : 0) < NARROW_LIST_EM;
+}
+
 /** The box's width in em: the popup-width setting, and the pane when it is open. */
 export function boxWidthEm(widthEm: number, paneOpen: boolean): number {
     return paneOpen ? widthEm + PANE_EM : widthEm;

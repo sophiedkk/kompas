@@ -7,6 +7,7 @@ import { actionsFor, FILES_DESKTOP_ID, type ProviderAction } from '../lib/action
 import { loggableId } from '../lib/contain.js';
 import { error, warn } from '../lib/log.js';
 import { matchRanges } from '../lib/match.js';
+import { CARD_ROWS } from '../lib/merge.js';
 import {
     isSubsearch,
     orderMetas,
@@ -34,8 +35,7 @@ import {
 import { type IconMeta, readIds, readMetas } from './provider-metas.js';
 
 // NOTE: MAX_LIST_SEARCH_RESULTS_ROWS in js/ui/search.js (tag 51.2): the overview shows
-// 5 rows per list provider, and Kompas gives each provider group as many.
-const GROUP_ROWS = 5;
+// 5 rows per list provider, and Kompas gives each of its cards as many.
 // NOTE: docs/architecture.md section 6.3: js/ui/search.js (tag 51.2) waits 150 ms before
 // it calls providers; Kompas restarts the wait on each keystroke. Our own design.
 const DELAY_MS = 150;
@@ -138,7 +138,7 @@ export class ProviderSource implements Source {
             results: providers.flatMap((provider) =>
                 (this.#groups.get(provider) ?? []).map((item) => ({
                     item,
-                    at: { kind: 'group', id: provider.group.id },
+                    at: { kind: 'card', card: provider.card },
                 })),
             ),
             progress: { starting: this.#delay !== 0, outcomes: [...this.#outcomes.values()] },
@@ -215,7 +215,7 @@ export class ProviderSource implements Source {
         cancellable: Gio.Cancellable,
     ): Promise<ProviderOutcome> {
         if (!this.#indexFailed) {
-            const hits = await this.#index.search(terms, GROUP_ROWS, cancellable);
+            const hits = await this.#index.search(terms, CARD_ROWS, cancellable);
             if (cancellable.is_cancelled()) return 'failed';
             if (hits !== null) {
                 const items = hits.map((hit) => this.#toItem(provider, fileMeta(hit), terms));
@@ -255,7 +255,7 @@ export class ProviderSource implements Source {
             if (cancellable.is_cancelled()) return 'failed';
             const ids = readIds(reply);
             this.#answers.set(provider, { terms, ids });
-            const shown = shownIds(ids, GROUP_ROWS);
+            const shown = shownIds(ids, CARD_ROWS);
             if (shown.length === 0) return 'answered';
             const metas = await callProvider(
                 provider,
@@ -303,7 +303,6 @@ export class ProviderSource implements Source {
             id,
             kind: 'provider',
             name: meta.name,
-            group: provider.group,
             // NOTE: docs/architecture.md section 5.2: a provider matches names its own way, so
             // the row bolds the terms as one query. No specification governs this: our own design.
             highlights: matchRanges(meta.name, terms.join(' ')),

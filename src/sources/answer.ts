@@ -170,7 +170,6 @@ export class AnswerSource implements Source {
             badge: null,
             // No specification governs this: our own design. The app's icon says who computed it.
             gicon: provider.icon,
-            group: null,
             actions: actionsFor({ kind: 'answer', canOpen: open !== null }),
             ...(open === null ? {} : { calculatorLabel: open.name }),
             activate(action: AnswerAction, context: ActionContext): void {

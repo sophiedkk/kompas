@@ -1,0 +1,98 @@
+import type Clutter from 'gi://Clutter';
+import type St from 'gi://St';
+
+import { planChildren } from './lib/children.js';
+import { makePartView, type PartView } from './cards.js';
+import type { ResultItem, ResultPart } from './result.js';
+
+// Puts the wanted actors in `box` in order, leaving those that keep their place untouched.
+function placeChildren(box: St.BoxLayout, wanted: readonly Clutter.Actor[]): void {
+    const { removed, placed } = planChildren(box.get_children(), wanted);
+    for (const child of removed) box.remove_child(child);
+    for (const { child, index, added } of placed) {
+        if (added) box.insert_child_at_index(child, index);
+        else box.set_child_at_index(child, index);
+    }
+}
+
+/**
+ * The parts and result rows of the list. A later list of the same query keeps the actor of
+ * every result that is the same object, so a click under way on it is not lost when late
+ * results arrive (docs/architecture.md section 6.4).
+ */
+export class CardList {
+    readonly #list: St.BoxLayout;
+    #parts = new Map<string, PartView>();
+    #rows = new Map<ResultItem, St.Button>();
+    #narrow = false;
+
+    constructor(list: St.BoxLayout) {
+        this.#list = list;
+    }
+
+    /** Drops the references to the actors, which the caller destroys or already did. */
+    forget(): void {
+        this.#parts = new Map();
+        this.#rows = new Map();
+    }
+
+    /** Headings show their icon alone while the list is narrow (section 5.10). */
+    setNarrow(narrow: boolean): void {
+        this.#narrow = narrow;
+        for (const part of this.#parts.values()) part.heading?.setNarrow(narrow);
+    }
+
+    /** Shows `parts` and returns their rows in the order of the list. */
+    render(parts: readonly ResultPart[], makeRow: (item: ResultItem) => St.Button): St.Button[] {
+        const views = new Map(
+            parts.map((part) => [part.key, this.#parts.get(part.key) ?? this.#newPart(part)]),
+        );
+        const rows = new Map(
+            parts
+                .flatMap((part) => part.items)
+                .map((item) => [item, this.#rows.get(item) ?? makeRow(item)]),
+        );
+        const rowsOf = (part: ResultPart): St.Button[] =>
+            part.items.flatMap((item) => rows.get(item) ?? []);
+        this.#dropGone(views, rows);
+        for (const part of parts) this.#detachMoving(views.get(part.key), rowsOf(part));
+        for (const part of parts) {
+            const view = views.get(part.key);
+            if (view !== undefined) placeChildren(view.rows, rowsOf(part));
+        }
+        placeChildren(
+            this.#list,
+            [...views.values()].map((view) => view.actor),
+        );
+        this.#parts = views;
+        this.#rows = rows;
+        return parts.flatMap(rowsOf);
+    }
+
+    #newPart(part: ResultPart): PartView {
+        const view = makePartView(part);
+        view.heading?.setNarrow(this.#narrow);
+        return view;
+    }
+
+    // A row that changed parts leaves its old box before it can join the new one.
+    #detachMoving(view: PartView | undefined, rows: readonly St.Button[]): void {
+        for (const row of rows) {
+            const parent = row.get_parent();
+            if (parent !== null && parent !== view?.rows) parent.remove_child(row);
+        }
+    }
+
+    // The rows go first, so none is destroyed with a part it is moving out of.
+    #dropGone(
+        views: ReadonlyMap<string, PartView>,
+        rows: ReadonlyMap<ResultItem, St.Button>,
+    ): void {
+        for (const [item, row] of this.#rows) if (!rows.has(item)) row.destroy();
+        for (const [key, view] of this.#parts) {
+            if (views.has(key)) continue;
+            view.rows.remove_all_children();
+            view.actor.destroy();
+        }
+    }
+}

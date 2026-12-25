@@ -197,7 +197,8 @@ async function clipboardViewOpens() {
             assert(text.accessible_name === HINT, `the entry is named ${text.accessible_name}`);
             assert(target.resultIds.join() === items().map((item) => item.id).join(), listed(target));
             assert(names().join('|') === `${MARK} newest|Image, 400 × 200|${MARK} first line`, names().join('|'));
-            assert(findActors('kompas-group-name').map((label) => label.text).join() === 'Clipboard', 'no heading');
+            assert(findActors('kompas-row').length === 3 && findActors('kompas-group-header').length === 0, 'the view has a heading');
+            assert(findActors('kompas-card').length === 1, `${findActors('kompas-card').length} cards`);
             const id = items()[1].id;
             const row = rowFor(target, id);
             const parts = accessibleParts(row);
@@ -628,11 +629,22 @@ async function clipboardViewCleared() {
     }
 }
 
+// The rows of which any part shows in the list.
+function rowsOnScreen() {
+    const [view, rows] = [findActor('kompas-results'), findActors('kompas-row')];
+    const span = (actor) => {
+        const extents = actor.get_transformed_extents();
+        return [extents.get_y(), extents.get_y() + extents.get_height()];
+    };
+    const [top, bottom] = span(view);
+    return rows.map(span).filter(([y1, y2]) => y1 < bottom && y2 > top).length;
+}
+
 // Section 10.12: thumbnails decode one at a time and only for the rows on screen, and a decode
 // under way when the view closes, or the history is cleared, shows nothing.
 async function clipboardViewDecodes() {
     await withHistory(async () => {
-        for (let number = 0; number < 12; number++) await copyImage(40 + number, 20);
+        for (let number = 0; number < 16; number++) await copyImage(40 + number, 20);
         await withSetting(settings(), 'list-rows', new GLib.Variant('u', 4), async () => {
             await withHeldDecodes(async ({ held, release, started }) => {
                 await withView(async (target) => {
@@ -644,14 +656,16 @@ async function clipboardViewDecodes() {
                         await waitForImage(target, items()[count - 1].id);
                     }
                     await waitOut(200);
-                    assert(started() <= 5, `${started()} decodes for 4 rows`);
+                    const onScreen = rowsOnScreen();
+                    assert(onScreen > 3 && onScreen < 16, `${onScreen} rows are on screen`);
+                    assert(started() <= onScreen, `${started()} decodes for ${onScreen} rows on screen`);
                     // Scrolling to the last row decodes what comes on screen.
                     release();
                     const scroll = findActor('kompas-results').vadjustment;
                     scroll.value = scroll.upper - scroll.page_size;
                     await waitFor('a decode of the last rows', () => {
                         release();
-                        return rowImage(target, items()[11].id) !== null;
+                        return rowImage(target, items()[15].id) !== null;
                     });
                     assert(rowImage(target, items()[6].id) === null, `${started()} decodes, a row off screen among them`);
                 });

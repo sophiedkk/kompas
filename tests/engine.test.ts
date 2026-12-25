@@ -2,14 +2,28 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 
 import { History } from '../src/lib/history.js';
 import { Tier } from '../src/lib/match.js';
-import type { Placed, Position } from '../src/lib/merge.js';
 import { SETTLED } from '../src/lib/search-status.js';
-import type { ActionContext, Answer, ResultItem, SearchResults, Source } from '../src/result.js';
+import type {
+    ActionContext,
+    Answer,
+    PlacedResult,
+    ResultItem,
+    ResultPosition,
+    SearchResults,
+    Source,
+} from '../src/result.js';
 import { CombinedSource } from '../src/sources/combined.js';
 
 type Call = 'open' | 'search' | 'answer' | 'resolve' | 'close';
 
 const CONTEXT: ActionContext = { pasteBack: () => undefined };
+
+function inCard(id: string): ResultPosition {
+    return { kind: 'card', card: { id, heading: null } };
+}
+
+const IN_CARD = inCard('g');
+const IN_ROW: ResultPosition = { kind: 'row', tier: Tier.NamePrefix };
 
 function item(id: string): ResultItem {
     return {
@@ -20,24 +34,25 @@ function item(id: string): ResultItem {
         description: null,
         badge: null,
         gicon: null,
-        group: null,
         actions: [],
         activate: () => undefined,
     };
 }
 
-function at(position: Position, id: string, made = item(id)): Placed<ResultItem> {
+function at(position: ResultPosition, id: string, made = item(id)): PlacedResult {
     return { item: made, at: position };
 }
 
-function byMatch(id: string, tier: Tier = Tier.NamePrefix): Placed<ResultItem> {
-    return at({ kind: 'match', tier }, id);
+function byMatch(id: string, tier: Tier = Tier.NamePrefix): PlacedResult {
+    return at({ kind: 'row', tier }, id);
 }
 
 /** A source that records its calls and answers what a test sets. */
 class Fake implements Source {
-    results: Placed<ResultItem>[] = [];
+    results: PlacedResult[] = [];
     resolvable = new Map<string, ResultItem>();
+    // Where the results this fake resolves stand.
+    home: ResultPosition = IN_ROW;
     // A fake throws in each call named here.
     throws = new Set<Call>();
     // A fake runs this inside the call named by the key, as a source that calls `changed` in it.
@@ -74,9 +89,10 @@ class Fake implements Source {
         return { results: this.results, progress: SETTLED };
     }
 
-    resolve(id: string): ResultItem | null {
+    resolve(id: string): PlacedResult | null {
         this.#enter('resolve');
-        return this.resolvable.get(id) ?? null;
+        const found = this.resolvable.get(id);
+        return found === undefined ? null : { item: found, at: this.home };
     }
 
     close(): void {
@@ -300,7 +316,7 @@ describe('engine changed', () => {
         const a = new Fake('a');
         const b = new Fake('b');
         a.results = [byMatch('a1')];
-        b.results = [at({ kind: 'group', id: 'g' }, 'b1')];
+        b.results = [at(IN_CARD, 'b1')];
         const wiring = wire([a, b]);
         wiring.engine.open();
         wiring.engine.search('q', wiring.update);
@@ -321,7 +337,7 @@ describe('engine changed', () => {
 
     it('passes on the full list with the last answer of every other source', () => {
         const { b, wiring } = opened();
-        b.results = [at({ kind: 'group', id: 'g' }, 'b1'), at({ kind: 'group', id: 'g' }, 'b2')];
+        b.results = [at(IN_CARD, 'b1'), at(IN_CARD, 'b2')];
         b.changed();
         expect(wiring.updates.map(ids)).toEqual([['a1', 'b1', 'b2']]);
     });
@@ -502,11 +518,11 @@ describe('engine identity', () => {
         const a = new Fake('a');
         const b = new Fake('b');
         a.results = [byMatch('a1')];
-        b.results = [at({ kind: 'group', id: 'g' }, 'b1')];
+        b.results = [at(IN_CARD, 'b1')];
         const { engine, update, updates } = wire([a, b]);
         engine.open();
         const first = engine.search('q', update);
-        b.results = [at({ kind: 'group', id: 'g' }, 'b1'), at({ kind: 'group', id: 'g' }, 'b2')];
+        b.results = [at(IN_CARD, 'b1'), at(IN_CARD, 'b2')];
         b.changed();
         expect(updates[0]?.items[0]).toBe(first.items[0]);
     });
@@ -665,7 +681,7 @@ describe('engine matched count', () => {
         const { engine, updates, update } = wire([late, web]);
         engine.open();
         engine.search('q', update);
-        late.results = [at({ kind: 'group', id: 'g' }, 'late')];
+        late.results = [at(IN_CARD, 'late')];
         late.changed();
         expect([updates.map(ids), updates.map((found) => found.matched)]).toEqual([
             [['late', 'web']],
@@ -714,12 +730,7 @@ describe('engine matched count', () => {
 describe('engine places', () => {
     it('lists a last result after the groups, outside the cut', () => {
         const a = new Fake('a');
-        a.results = [
-            byMatch('a1'),
-            byMatch('a2'),
-            at({ kind: 'last' }, 'web'),
-            at({ kind: 'group', id: 'g' }, 'p1'),
-        ];
+        a.results = [byMatch('a1'), byMatch('a2'), at({ kind: 'last' }, 'web'), at(IN_CARD, 'p1')];
         const { engine, update } = wire([a], 1);
         engine.open();
         expect(ids(engine.search('q', update))).toEqual(['a1', 'p1', 'web']);
@@ -741,7 +752,7 @@ describe('engine places', () => {
         const { engine, update, updates } = wire([a, b]);
         engine.open();
         engine.search('q', update);
-        b.results = [at({ kind: 'group', id: 'g' }, 'p1')];
+        b.results = [at(IN_CARD, 'p1')];
         b.changed();
         expect(updates.map(ids)).toEqual([['p1', 'web']]);
     });
@@ -810,5 +821,86 @@ describe('a first result', () => {
         const found = engine.search('2+2', () => undefined);
         expect(found.items.map((result) => result.id)).toEqual(['answer', 'app', 'web']);
         expect(found.matched).toBe(2);
+    });
+});
+
+function partsOf(results: SearchResults): string[] {
+    return results.parts.map((part) => `${part.key}=${part.items.map(({ id }) => id).join()}`);
+}
+
+// Section 5.10: the parts of the list, from top to bottom.
+describe('engine parts', () => {
+    function searched(...sources: Fake[]): SearchResults {
+        const { engine, update } = wire(sources);
+        engine.open();
+        return engine.search('q', update);
+    }
+
+    it('lists the first results, the apps, the cards and the last results in that order', () => {
+        const a = new Fake('a');
+        a.results = [
+            at({ kind: 'last' }, 'web'),
+            at(inCard('links'), 'link'),
+            byMatch('app'),
+            at({ kind: 'first' }, 'answer'),
+        ];
+        expect(partsOf(searched(a))).toEqual([
+            'first=answer',
+            'row=app',
+            'card:links=link',
+            'last=web',
+        ]);
+    });
+
+    it('orders the cards by the order of the sources', () => {
+        const a = new Fake('a');
+        const b = new Fake('b');
+        a.results = [at(inCard('windows'), 'window')];
+        b.results = [at(inCard('notes'), 'note')];
+        expect(partsOf(searched(a, b))).toEqual(['card:windows=window', 'card:notes=note']);
+    });
+
+    it('lists every result in the order of the parts', () => {
+        const a = new Fake('a');
+        a.results = [at(inCard('g'), 'p1'), byMatch('app'), at({ kind: 'last' }, 'web')];
+        expect(ids(searched(a))).toEqual(['app', 'p1', 'web']);
+    });
+
+    it('leaves an empty part out', () => {
+        const a = new Fake('a');
+        a.results = [byMatch('app')];
+        expect(partsOf(searched(a))).toEqual(['row=app']);
+    });
+
+    it('keeps the items of a card that a late result does not change', () => {
+        const a = new Fake('a');
+        const b = new Fake('b');
+        a.results = [byMatch('app')];
+        const { engine, update, updates } = wire([a, b]);
+        engine.open();
+        const before = engine.search('q', update);
+        b.results = [at(inCard('g'), 'late')];
+        b.changed();
+        expect(updates[0]?.items[0]).toBe(before.items[0]);
+    });
+
+    it('stands the cards of the empty state in the order of their sources', () => {
+        const apps = new Fake('apps');
+        const links = new Fake('links');
+        const windows = new Fake('windows');
+        links.home = inCard('links');
+        windows.home = inCard('windows');
+        apps.resolvable.set('app', item('app'));
+        apps.resolvable.set('other', item('other'));
+        links.resolvable.set('link', item('link'));
+        windows.resolvable.set('window', item('window'));
+        const wiring = wire([apps, links, windows]);
+        wiring.setEmptyIds(['window', 'other', 'link', 'app']);
+        wiring.engine.open();
+        expect(partsOf(wiring.engine.search('', wiring.update))).toEqual([
+            'row=other,app',
+            'card:links=link',
+            'card:windows=window',
+        ]);
     });
 });

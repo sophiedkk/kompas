@@ -1,9 +1,10 @@
 import type Clutter from 'gi://Clutter';
 import type St from 'gi://St';
 
-import { groupHeaders } from './lib/selection.js';
-import type { ResultItem } from './result.js';
-import { makeHeader, showActionsButton } from './rows.js';
+import { CardList } from './card-list.js';
+import type { ResultItem, ResultPart } from './result.js';
+import { boxInList } from './row-position.js';
+import { showActionsButton } from './rows.js';
 
 // NOTE: docs/architecture.md section 5.6: a hover selects once the pointer is more than this
 // far from where it was at the last keyboard or list change. Our own design.
@@ -17,8 +18,7 @@ export class RowList {
     #anchor: [number, number] = [Number.NaN, Number.NaN];
     // The selectable rows the list shows: one per result, or one per action of the action list.
     #rows: St.Button[] = [];
-    // The group header right above each result row, or null; headers are never in #rows.
-    #headers: (St.BoxLayout | null)[] = [];
+    readonly #cards: CardList;
     #selected = -1;
     readonly #selectionChanged: () => void;
 
@@ -26,6 +26,7 @@ export class RowList {
     constructor(list: St.BoxLayout, scroll: St.ScrollView, selectionChanged: () => void) {
         this.#list = list;
         this.#scroll = scroll;
+        this.#cards = new CardList(list);
         this.#selectionChanged = selectionChanged;
     }
 
@@ -51,45 +52,26 @@ export class RowList {
 
     clear(): void {
         this.#list.destroy_all_children();
-        this.#rows = [];
-        this.#headers = [];
+        // The action list's rows touch; only the parts of a results list stand apart.
+        this.#list.remove_style_class_name('kompas-cards');
+        this.forget();
     }
 
     /** Drops the references to rows the destroyed popup no longer owns. */
     forget(): void {
         this.#rows = [];
-        this.#headers = [];
+        this.#cards.forget();
     }
 
-    // Rows before `keep` show the same items at the same place, so they stay: a click that is
-    // under way on one of them is not lost when late results arrive (section 8.1). A header
-    // depends on its row and the row before it, so the headers before `keep` stay too.
-    renderFrom(
-        items: readonly ResultItem[],
-        keep: number,
-        makeRow: (item: ResultItem, index: number) => St.Button,
-    ): void {
+    setNarrow(narrow: boolean): void {
+        this.#cards.setNarrow(narrow);
+    }
+
+    /** Shows the results in their parts, with no selection; the caller then selects. */
+    render(parts: readonly ResultPart[], makeRow: (item: ResultItem) => St.Button): void {
         this.#rows[this.#selected]?.remove_style_pseudo_class('selected');
-        for (const row of this.#rows.slice(keep)) row.destroy();
-        for (const header of this.#headers.slice(keep)) header?.destroy();
-        const names = groupHeaders(items.map((item) => item.group));
-        const added = items.slice(keep).map((item, offset) => makeRow(item, keep + offset));
-        const headers = items.slice(keep).map((item, offset) => {
-            return (names[keep + offset] ?? null) === null || item.group === null
-                ? null
-                : makeHeader(item.group);
-        });
-        added.forEach((row, offset) => {
-            const at = keep + offset;
-            const followsGroup =
-                items[at]?.group === null && (items[at - 1]?.group ?? null) !== null;
-            if (followsGroup) row.add_style_class_name('kompas-after-group');
-            const header = headers[offset] ?? null;
-            if (header) this.#list.add_child(header);
-            this.#list.add_child(row);
-        });
-        this.#rows = [...this.#rows.slice(0, keep), ...added];
-        this.#headers = [...this.#headers.slice(0, keep), ...headers];
+        this.#list.add_style_class_name('kompas-cards');
+        this.#rows = this.#cards.render(parts, makeRow);
         this.#scroll.visible = this.#rows.length > 0;
         this.#selected = -1;
     }
@@ -113,7 +95,7 @@ export class RowList {
         }
         this.#rows[this.#selected]?.remove_style_pseudo_class('selected');
         this.#selected = index;
-        // Rows kept by renderFrom() may still show their button, so every row is set.
+        // Rows kept by render() may still show their button, so every row is set.
         this.#rows.forEach((row, at) => {
             showActionsButton(row, at === index);
         });
@@ -123,7 +105,7 @@ export class RowList {
         this.#selectionChanged();
     }
 
-    /** Puts `row` in the place of row `index` and keeps the selection. */
+    /** Puts `row` in the place of row `index` of the action list and keeps the selection. */
     replace(index: number, row: St.Button): void {
         const old = this.#rows[index];
         if (old === undefined) return;
@@ -150,12 +132,18 @@ export class RowList {
         return true;
     }
 
+    // NOTE: docs/architecture.md section 5.10: the first row of a card shows with the card's
+    // top edge; any other row scrolls just enough.
     #scrollTo(row: St.Button): void {
         const adjustment = this.#scroll.vadjustment;
-        const box = row.get_allocation_box();
+        const { y1, y2 } = boxInList(row, this.#list);
+        const rows = row.get_parent();
+        const card = rows === this.#list ? null : (rows?.get_parent() ?? null);
+        const first = card !== null && rows?.get_first_child() === row;
+        const start = first ? boxInList(card, this.#list).y1 : y1;
         const top = adjustment.value;
         const page = adjustment.page_size;
-        if (box.y1 < top) adjustment.value = box.y1;
-        else if (box.y2 > top + page) adjustment.value = box.y2 - page;
+        if (start < top) adjustment.value = start;
+        else if (y2 > top + page) adjustment.value = y2 - page;
     }
 }

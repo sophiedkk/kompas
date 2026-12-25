@@ -53,7 +53,7 @@ async function highContrast() {
 }
 
 function backArrow() {
-    return childNamed(findActor('kompas-action-header'), 'kompas-row-kind').icon_name;
+    return childNamed(findActor('kompas-action-header'), 'kompas-back-icon').icon_name;
 }
 
 function actionRowPadding() {

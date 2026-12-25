@@ -234,8 +234,6 @@ function startX(row, name) {
 export function rowParts(target, id) {
     const row = rowFor(target, id);
     return {
-        kind: childNamed(row, 'kompas-row-kind')?.icon_name ?? null,
-        kindWidth: childNamed(row, 'kompas-row-kind')?.get_transformed_size()[0] ?? null,
         description: childNamed(row, 'kompas-row-description')?.text ?? null,
         iconX: startX(row, 'kompas-row-icon'),
         textX: startX(row, 'kompas-row-text'),

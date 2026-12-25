@@ -617,7 +617,7 @@ msgstr "Tekstfragment verwijderen"
 msgid "Snippet removed"
 msgstr "Tekstfragment verwijderd"
 
-#: src/prefs-snippets.ts
+#: src/prefs-snippets.ts src/sources/snippets.ts
 msgid "Snippets"
 msgstr "Tekstfragmenten"
 
@@ -686,8 +686,8 @@ msgid "Maximum results"
 msgstr "Maximaal aantal resultaten"
 
 #: src/prefs.ts
-msgid "Apps and windows listed for a search"
-msgstr "Apps en vensters die een zoekopdracht toont"
+msgid "Apps and commands listed for a search"
+msgstr "Apps en opdrachten die een zoekopdracht toont"
 
 #: src/prefs.ts
 msgid "Popup width"
@@ -698,12 +698,12 @@ msgid "In units of the text size"
 msgstr "In eenheden van de tekstgrootte"
 
 #: src/prefs.ts
-msgid "List height"
+msgid "Height of the list"
 msgstr "Hoogte van de lijst"
 
 #: src/prefs.ts
-msgid "Results shown before the list scrolls"
-msgstr "Resultaten die je ziet voordat de lijst scrolt"
+msgid "The list scrolls when it is taller"
+msgstr "Een hogere lijst kun je scrollen"
 
 #: src/preview-content.ts
 msgid "More than 1,000 items"
@@ -826,10 +826,6 @@ msgctxt "clipboard search word"
 msgid "image"
 msgstr "afbeelding"
 
-#: src/sources/clipboard.ts
-msgid "Clipboard"
-msgstr "Klembord"
-
 #: src/sources/commands.ts
 msgid "Turn on"
 msgstr "Inschakelen"
@@ -851,19 +847,19 @@ msgid "Blocked"
 msgstr "Geblokkeerd"
 
 #: src/sources/quick-links.ts
-msgid "Quick link"
-msgstr "Snelkoppeling"
+msgid "Quick Links"
+msgstr "Snelkoppelingen"
 
 #: src/sources/quick-links.ts
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
 msgstr "Op %1$s zoeken naar “%2$s”"
 
-#: src/sources/snippets.ts
-msgid "Snippet"
-msgstr "Tekstfragment"
-
 #: src/sources/web-search.ts
 #, javascript-format
 msgid "Search the web for “%s”"
 msgstr "Op het web zoeken naar “%s”"
+
+#: src/sources/windows.ts
+msgid "Windows"
+msgstr "Vensters"

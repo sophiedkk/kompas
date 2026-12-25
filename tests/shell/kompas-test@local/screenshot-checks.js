@@ -14,6 +14,7 @@ import * as OsdWindow from 'resource:///org/gnome/shell/ui/osdWindow.js';
 import { ANSWER_ID } from './answer-checks.js';
 import { CAFFEINE_ID, runCaffeine, withSessionManager } from './caffeine-checks.js';
 import { COMMANDS as POWER_COMMANDS, withPower } from './power-checks.js';
+import { withMixedResults } from './card-checks.js';
 import { linkId } from './quick-link-checks.js';
 import { AIRPLANE, BLUETOOTH, run, withRadios } from './radio-helpers.js';
 import { snippetId, withSnippets } from './snippet-checks.js';
@@ -58,6 +59,8 @@ import {
     PREVIEW,
     SHELF_TERM,
     SLOW_PROVIDER,
+    TALL_IDS,
+    TALL_TERM,
     TEXT_TERM,
     providerResultId,
     testProviders,
@@ -424,12 +427,12 @@ async function webScreenshots() {
 async function scrollScreenshots() {
     await setAnimations(false);
     try {
-        await withSetting(settings(), 'list-rows', new GLib.Variant('u', 5), () =>
-            withProviderQuery('kompasprobe', async (target) => {
-                await searchFor(target, 'kompasprobe', providerResultId(FAST_PROVIDER, 'probe-two'));
+        await withSetting(settings(), 'list-rows', new GLib.Variant('u', 4), () =>
+            withProviderQuery(TALL_TERM, async (target) => {
+                await searchFor(target, TALL_TERM, providerResultId(FAST_PROVIDER, TALL_IDS.at(-1)));
                 await waitFor('the slow provider to hold the query', () => testProviders.slow.pending.length > 0);
                 testProviders.slow.release();
-                await searchFor(target, 'kompasprobe', providerResultId(SLOW_PROVIDER, 'slow-one'));
+                await searchFor(target, TALL_TERM, providerResultId(SLOW_PROVIDER, 'slow-one'));
                 const box = findActor('kompas-box');
                 await waitFor('the list to scroll', () => findActor('kompas-results').vscrollbar_visible && box.has_allocation());
                 await saveScreenshot(box, 'scroll-dark');
@@ -667,9 +670,69 @@ async function previewContentScreenshots() {
 }
 
 // Only a run with --screenshots takes them.
+// Section 5.10: the cards of a mixed list in each style, right to left, narrow and with the pane
+// open, and the Windows card and the lists behind `!` and `;`.
+async function cardScreenshots() {
+    const shoot = async (name) => {
+        const box = findActor('kompas-box');
+        await waitFor('the popup to be laid out', () => box.has_allocation() && findActors('kompas-row').every((row) => row.has_allocation()));
+        await saveScreenshot(box, name);
+    };
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            for (const [scheme, contrast, name] of [
+                ['default', false, 'cards-dark'],
+                ['prefer-light', false, 'cards-light'],
+                ['default', true, 'cards-high-contrast'],
+            ]) {
+                await setColorScheme(scheme);
+                await setHighContrast(contrast);
+                await withMixedResults(() => shoot(name));
+            }
+            await setHighContrast(false);
+            await setColorScheme('default');
+            await withMixedResults(async () => {
+                const root = findActor('kompas-popup');
+                const old = root.get_text_direction();
+                try {
+                    root.set_text_direction(Clutter.TextDirection.RTL);
+                    await shoot('cards-rtl');
+                } finally {
+                    root.set_text_direction(old);
+                }
+                await withKeyboard(async (keyboard) => {
+                    tapKey(keyboard, Clutter.KEY_F9);
+                    await waitFor('the pane', () => findActors('kompas-preview').length === 1 && findActor('kompas-preview').visible);
+                });
+                await shoot('cards-preview');
+                await withKeyboard(async (keyboard) => tapKey(keyboard, Clutter.KEY_F9));
+            });
+            await withSetting(settings(), 'popup-width', new GLib.Variant('u', 30), () => withMixedResults(() => shoot('cards-narrow')));
+            await withMixedResults(async (target, windows) => {
+                await searchFor(target, 'Kompas Window', windows[0]);
+                await shoot('cards-windows');
+                for (const [query, prefix, name] of [
+                    ['!', 'link:', 'cards-links'],
+                    [';', 'snippet:', 'cards-snippets'],
+                ]) {
+                    target.setQuery(query);
+                    await waitFor(`${query} results`, () => target.resultIds.some((id) => id.startsWith(prefix)));
+                    await shoot(name);
+                }
+            });
+        });
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
           ['screenshots', screenshots],
+          ['card-screenshots', cardScreenshots],
           ['group-screenshots', groupScreenshots],
           ['scroll-screenshots', scrollScreenshots],
           ['command-screenshots', commandScreenshots],

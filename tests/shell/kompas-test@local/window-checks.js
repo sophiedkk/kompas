@@ -22,6 +22,8 @@ import {
     requireTestWindows,
     rowFor,
     rowParts,
+    childNamed,
+    findActors,
     searchFor,
     selectedRow,
     tapKey,
@@ -51,29 +53,27 @@ async function windowByAppName() {
     });
 }
 
-// Section 5.2 and section 6.2: only the window row carries a kind icon, the app row's icon and text
-// start where the window row's do, and each row has the right line 2.
+// Section 5.10: no row has a column for its kind, a window row and an app row put their text the
+// same distance after the icon, and each has the right description.
 async function rowLayout() {
     const { alpha } = await requireTestWindows();
     await withOpenPopup(async (target) => {
         await searchFor(target, 'Kompas Window', windowResultId(alpha));
         await searchFor(target, 'Kompas Window', WINDOW_APP_ID);
         await waitForLayout(target, [windowResultId(alpha), WINDOW_APP_ID]);
+        assert(findActors('kompas-row-kind').length === 0, 'a row has a kind column');
         const window = rowParts(target, windowResultId(alpha));
         const app = rowParts(target, WINDOW_APP_ID);
-        assert(window.kind === 'focus-windows-symbolic', `window row kind icon: ${window.kind}`);
-        assert(app.kind === null, `app row kind icon: ${app.kind}`);
-        assert(window.kindWidth > 0 && window.kindWidth === app.kindWidth, `kind column width: window ${window.kindWidth}, app ${app.kindWidth}`);
-        assert(window.iconX !== null && window.iconX === app.iconX, `icon x: window ${window.iconX}, app ${app.iconX}`);
-        assert(window.textX !== null && window.textX === app.textX, `text x: window ${window.textX}, app ${app.textX}`);
-        assert(window.description === 'Kompas Window App', `window row line 2: ${window.description}`);
-        // The window app's desktop file has no Comment, so its row has one line.
-        assert(app.description === null, `app row without a comment has line 2: ${app.description}`);
+        const [windowStep, appStep] = [window, app].map((parts) => parts.textX - parts.iconX);
+        assert(windowStep > 0 && Math.abs(windowStep - appStep) <= 0.5, `text starts ${windowStep} px after the icon of a window, ${appStep} px of an app`);
+        assert(window.description === 'Kompas Window App', `window row description: ${window.description}`);
+        // The window app's desktop file has no Comment, so its row has a name alone.
+        assert(app.description === null, `app row without a comment has a description: ${app.description}`);
 
         await searchFor(target, 'Kompas Test App', APP_ID);
         const described = rowParts(target, APP_ID);
         const comment = 'Invented application for the headless shell test';
-        assert(described.description === comment, `app row line 2: ${described.description}`);
+        assert(described.description === comment, `app row description: ${described.description}`);
     });
 }
 
@@ -101,16 +101,18 @@ async function rowAccessibleNames() {
     });
 }
 
-// Section 6.2: a matching window ranks right above the app that owns it.
-async function windowAboveApp() {
+// Section 5.10: the matching windows of an app stand in the Windows card, below the apps.
+async function windowsCardBelowApps() {
     const { alpha, beta } = await requireTestWindows();
     await withOpenPopup(async (target) => {
         await searchFor(target, 'Kompas Window', WINDOW_APP_ID);
         const ids = [...target.resultIds];
-        const app = ids.indexOf(WINDOW_APP_ID);
-        const above = ids.slice(Math.max(0, app - 2), app).sort();
-        const expected = [windowResultId(alpha), windowResultId(beta)].sort();
-        assert(above.join() === expected.join(), `the rows right above ${WINDOW_APP_ID} are not its windows: [${ids.join(', ')}]`);
+        const windows = [windowResultId(alpha), windowResultId(beta)];
+        assert(windows.every((id) => ids.indexOf(id) > ids.indexOf(WINDOW_APP_ID)), `a window is above ${WINDOW_APP_ID}: [${ids.join(', ')}]`);
+        const card = rowFor(target, windows[0]).get_parent().get_parent();
+        assert(windows.every((id) => card.contains(rowFor(target, id))), 'the windows are not in one card');
+        assert(!card.contains(rowFor(target, WINDOW_APP_ID)), 'the app row is in the card of the windows');
+        assert(childNamed(card, 'kompas-group-name').text === 'Windows', `the heading reads ${childNamed(card, 'kompas-group-name').text}`);
     });
 }
 
@@ -259,7 +261,7 @@ export const windowChecks = [
     ['window-by-app-name', windowByAppName],
     ['row-layout', rowLayout],
     ['row-accessible-names', rowAccessibleNames],
-    ['window-above-app', windowAboveApp],
+    ['windows-card-below-apps', windowsCardBelowApps],
     ['window-enter', windowEnter],
     ['ctrl-enter-window', ctrlEnterWindow],
     ['ctrl-enter-new-window', ctrlEnterNewWindow],

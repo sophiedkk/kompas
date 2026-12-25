@@ -6,7 +6,7 @@ import { setClipboard } from '../clipboard.js';
 import { actionsFor, type SnippetAction } from '../lib/actions.js';
 import { warn } from '../lib/log.js';
 import { matchRanges, type TextRange } from '../lib/match.js';
-import type { Placed, Position } from '../lib/merge.js';
+import { CARD_ROWS } from '../lib/merge.js';
 import { snippetResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
 import { SNIPPETS_KEY } from '../lib/settings.js';
@@ -20,7 +20,14 @@ import {
     type Snippet,
     snippetQuery,
 } from '../lib/snippets.js';
-import type { ActionContext, Answer, ResultItem, Source } from '../result.js';
+import type {
+    ActionContext,
+    Answer,
+    PlacedResult,
+    ResultCard,
+    ResultItem,
+    Source,
+} from '../result.js';
 
 const NOTHING: Answer = { results: [], progress: SETTLED };
 
@@ -43,10 +50,9 @@ function createItem(
         highlights,
         description: shown.line,
         previewText: shown.preview,
-        badge: { text: _('Snippet'), active: false },
+        badge: null,
         // No specification governs the icon: our own design.
         gicon: Gio.ThemedIcon.new('text-x-generic-symbolic'),
-        group: null,
         actions: actionsFor({ kind: 'snippet' }),
         activate(action: SnippetAction, context: ActionContext): void {
             switch (action) {
@@ -65,9 +71,15 @@ function createItem(
     };
 }
 
+// NOTE: docs/architecture.md section 5.10: the card of the snippets.
+function snippetsCard(): ResultCard {
+    const gicon = Gio.ThemedIcon.new('text-x-generic-symbolic');
+    return { id: 'snippets', heading: { name: _('Snippets'), gicon } };
+}
+
 /**
  * Snippet rows (docs/architecture.md section 10.9): behind `;` every snippet or those whose
- * name matches, listed first, and otherwise the snippets whose name matches.
+ * name matches, and otherwise at most five snippets whose name matches, in one card.
  */
 export class SnippetSource implements Source {
     readonly name = 'snippets';
@@ -99,14 +111,14 @@ export class SnippetSource implements Source {
         const behindPrefix = snippetQuery(query);
         const typed = behindPrefix ?? query;
         // `;` alone names none, so it lists them all.
-        const found: { readonly snippet: Snippet; readonly at: Position }[] =
+        const found =
             behindPrefix === ''
-                ? snippets.map((snippet) => ({ snippet, at: { kind: 'first' } }))
-                : rankSnippets(typed, snippets).map(({ snippet, tier }) => ({
-                      snippet,
-                      at: behindPrefix === null ? { kind: 'match', tier } : { kind: 'first' },
-                  }));
-        const results: Placed<ResultItem>[] = found.map(({ snippet, at }) => ({
+                ? snippets
+                : rankSnippets(typed, snippets)
+                      .map(({ snippet }) => snippet)
+                      .slice(0, behindPrefix === null ? CARD_ROWS : snippets.length);
+        const at = { kind: 'card' as const, card: snippetsCard() };
+        const results = found.map((snippet) => ({
             item: this.#item(snippet, matchRanges(snippet.name, typed)),
             at,
         }));
@@ -118,7 +130,12 @@ export class SnippetSource implements Source {
     }
 
     // NOTE: docs/architecture.md section 10.10: a result resolves with the popup closed too.
-    resolve(id: string): ResultItem | null {
+    resolve(id: string): PlacedResult | null {
+        const item = this.#resolveItem(id);
+        return item === null ? null : { item, at: { kind: 'card', card: snippetsCard() } };
+    }
+
+    #resolveItem(id: string): ResultItem | null {
         const snippets = this.#snippets ?? this.#read().snippets;
         const snippet = snippets.find((candidate) => snippetResultId(candidate.id) === id);
         if (snippet === undefined) return null;

@@ -3,10 +3,10 @@ import GioUnix from 'gi://GioUnix';
 import Shell from 'gi://Shell';
 
 import { type AppAction, actionsFor } from '../lib/actions.js';
-import { type AppCandidate, matchRanges, rankApps, type TextRange } from '../lib/match.js';
+import { type AppCandidate, matchRanges, rankApps, type TextRange, Tier } from '../lib/match.js';
 import { programName } from '../lib/program.js';
 import { SETTLED } from '../lib/search-status.js';
-import type { Answer, ResultItem, Source } from '../result.js';
+import type { Answer, PlacedResult, ResultItem, Source } from '../result.js';
 
 interface Entry {
     readonly candidate: AppCandidate;
@@ -98,7 +98,7 @@ export class AppSource implements Source {
         this.answered = {
             results: rankApps(query, candidates, Infinity).map(({ app, tier }) => ({
                 item: this.toItem(app, matchRanges(app.name, query)),
-                at: { kind: 'match', tier },
+                at: { kind: 'row', tier },
             })),
             progress: SETTLED,
         };
@@ -112,7 +112,12 @@ export class AppSource implements Source {
      * The result for the app with desktop id `id`, or null when the app system does not know
      * the id or `should_show()` hides the app (docs/architecture.md section 5.7).
      */
-    resolve(id: string): ResultItem | null {
+    resolve(id: string): PlacedResult | null {
+        const item = this.resolveItem(id);
+        return item === null ? null : { item, at: { kind: 'row', tier: Tier.NamePrefix } };
+    }
+
+    private resolveItem(id: string): ResultItem | null {
         if (lookupApp(this.system, id) === null) return null;
         const entry = this.entries.get(id);
         if (entry === undefined) return null;
@@ -159,7 +164,6 @@ export class AppSource implements Source {
             id,
             kind: 'app',
             name,
-            group: null,
             highlights,
             description: entry?.description ?? null,
             badge: null,

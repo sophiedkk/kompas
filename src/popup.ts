@@ -21,7 +21,7 @@ import { RowList } from './row-list.js';
 import { logLine } from './lib/log.js';
 import type { PopupSize } from './lib/size.js';
 import { searching } from './lib/search-status.js';
-import { moveSelection, QueryChoice, selectionIn, unchangedPrefix } from './lib/selection.js';
+import { moveSelection, QueryChoice, selectionIn } from './lib/selection.js';
 import type { PasteBack } from './paste-back.js';
 import { NOTHING_FOUND, type ResultItem, type SearchResults } from './result.js';
 import { SignalTracker } from './signal-tracker.js';
@@ -71,7 +71,9 @@ export class Popup {
             this.#followSelection();
         });
         this.#preview = new PreviewPane(frame.content, frame.scroll);
-        this.#layout = new PopupLayout(frame, this.#preview, size);
+        this.#layout = new PopupLayout(frame, this.#preview, size, (narrow) => {
+            this.#view.setNarrow(narrow);
+        });
         this.#views = new PopupView(source, frame);
         this.#rows = new PopupRows(
             {
@@ -271,8 +273,7 @@ export class Popup {
     // show the late ones when it closes.
     #update(found: SearchResults): void {
         if (this.#state !== 'open') return;
-        const previous = this.#found.items;
-        const selectedId = previous[this.#view.selected]?.id ?? null;
+        const selectedId = this.#found.items[this.#view.selected]?.id ?? null;
         this.#found = found;
         if (this.#mode === 'actions') {
             // NOTE: docs/architecture.md section 10.12: an item that is gone leaves its action
@@ -283,18 +284,19 @@ export class Popup {
             return;
         }
         const next = this.#choice.afterChange(selectedId, this.#view.scrollPosition, found);
-        this.#renderFrom(unchangedPrefix(previous, found.items));
+        this.#showFound();
         this.#view.scrollPosition = next.scroll;
         this.#view.select(next.selected);
     }
 
     #render(): void {
         this.#view.clear();
-        this.#renderFrom(0);
+        this.#showFound();
     }
 
-    #renderFrom(keep: number): void {
-        this.#view.renderFrom(this.#found.items, keep, (item) => this.#rows.result(item));
+    // Over rows that show already, a result that is the same object keeps its row (section 6.4).
+    #showFound(): void {
+        this.#view.render(this.#found.parts, (item) => this.#rows.result(item));
         this.#showStatus();
     }
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 19:04+0100\n"
+"POT-Creation-Date: 2026-12-25 20:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -604,7 +604,7 @@ msgstr ""
 msgid "Snippet removed"
 msgstr ""
 
-#: src/prefs-snippets.ts
+#: src/prefs-snippets.ts src/sources/snippets.ts
 msgid "Snippets"
 msgstr ""
 
@@ -671,7 +671,7 @@ msgid "Maximum results"
 msgstr ""
 
 #: src/prefs.ts
-msgid "Apps and windows listed for a search"
+msgid "Apps and commands listed for a search"
 msgstr ""
 
 #: src/prefs.ts
@@ -683,11 +683,11 @@ msgid "In units of the text size"
 msgstr ""
 
 #: src/prefs.ts
-msgid "List height"
+msgid "Height of the list"
 msgstr ""
 
 #: src/prefs.ts
-msgid "Results shown before the list scrolls"
+msgid "The list scrolls when it is taller"
 msgstr ""
 
 #: src/preview-content.ts
@@ -811,10 +811,6 @@ msgctxt "clipboard search word"
 msgid "image"
 msgstr ""
 
-#: src/sources/clipboard.ts
-msgid "Clipboard"
-msgstr ""
-
 #: src/sources/commands.ts
 msgid "Turn on"
 msgstr ""
@@ -836,7 +832,7 @@ msgid "Blocked"
 msgstr ""
 
 #: src/sources/quick-links.ts
-msgid "Quick link"
+msgid "Quick Links"
 msgstr ""
 
 #: src/sources/quick-links.ts
@@ -844,11 +840,11 @@ msgstr ""
 msgid "Search %1$s for “%2$s”"
 msgstr ""
 
-#: src/sources/snippets.ts
-msgid "Snippet"
-msgstr ""
-
 #: src/sources/web-search.ts
 #, javascript-format
 msgid "Search the web for “%s”"
+msgstr ""
+
+#: src/sources/windows.ts
+msgid "Windows"
 msgstr ""
