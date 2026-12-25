@@ -126,6 +126,10 @@ export const FILES_FAIL_URI = GLib.filename_to_uri(GLib.build_filenamev([GLib.ge
 // shows 5 rows (section 6.3), so the folder and the remote file have a term of their own.
 export const PICTURE_TERM = 'kompaspicture';
 export const FOLDER_TERM = 'kompasfolders';
+// The files of section 5.13: texts, pictures without a thumbnail and folders.
+export const TEXT_TERM = 'kompastexts';
+export const MAKE_TERM = 'kompasmakes';
+export const SHELF_TERM = 'kompasshelves';
 export const PREVIEW_DIR = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-preview']);
 function previewUri(name) {
     return GLib.filename_to_uri(GLib.build_filenamev([PREVIEW_DIR, name]), null);
@@ -138,6 +142,17 @@ export const PREVIEW = {
     missing: previewUri('gone.txt'),
     folder: previewUri('Invented folder'),
     remote: 'sftp://invented.example/notes.txt',
+    notes: previewUri('harbour.txt'),
+    markdown: previewUri('recipe.md'),
+    zeros: previewUri('zeros.txt'),
+    latin: previewUri('latin.txt'),
+    blank: previewUri('blank.txt'),
+    madeA: previewUri('made-a.png'),
+    madeB: previewUri('made-b.png'),
+    madeC: previewUri('made-c.png'),
+    madeD: previewUri('made-d.png'),
+    shelf: previewUri('Invented shelf'),
+    crowd: previewUri('Invented crowd'),
 };
 const PREVIEW_URIS = new Set(Object.values(PREVIEW));
 export function previewName(uri) {
@@ -189,6 +204,9 @@ export const testProviders = {
             [FILES_TERM, [FILES_URI, FILES_TRASH_URI, FILES_FAIL_URI]],
             [PICTURE_TERM, [PREVIEW.thumbed, PREVIEW.plain, PREVIEW.outdated, PREVIEW.broken, PREVIEW.missing]],
             [FOLDER_TERM, [PREVIEW.folder, PREVIEW.remote]],
+            [TEXT_TERM, [PREVIEW.notes, PREVIEW.markdown, PREVIEW.zeros, PREVIEW.latin, PREVIEW.blank]],
+            [MAKE_TERM, [PREVIEW.madeA, PREVIEW.madeB, PREVIEW.madeC, PREVIEW.madeD]],
+            [SHELF_TERM, [PREVIEW.shelf, PREVIEW.crowd]],
         ],
         false,
         // The preview files show their own name, as Files does, not the probe's.

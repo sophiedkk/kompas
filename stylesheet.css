@@ -175,6 +175,16 @@
     icon-size: 6em;
 }
 
+.kompas-preview-text {
+    font-family: monospace;
+    font-size: 0.68em;
+    text-align: left;
+}
+
+.kompas-preview-contents {
+    font-size: 0.85em;
+}
+
 /* At most three lines (st_theme_node_adjust_preferred_height in st-theme-node.c, tag 51.2):
    Pango then ellipsizes the last one that fits. */
 .kompas-preview-name {

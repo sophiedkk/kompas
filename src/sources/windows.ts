@@ -51,6 +51,17 @@ function listWindows(): Meta.Window[] {
         .filter((window, index, all) => !window.skip_taskbar && all.indexOf(window) === index);
 }
 
+/**
+ * The titles of the windows a search lists for the app `appId`, on every workspace, the most
+ * recently used first (docs/architecture.md section 5.13).
+ */
+export function appWindowTitles(appId: string): string[] {
+    return listWindows()
+        .filter((window) => ownerOf(appOf(window)).appId === appId)
+        .map((window) => titleOf(window) ?? '')
+        .filter((title) => title !== '');
+}
+
 function resultId(window: Meta.Window): string {
     return windowResultId(window.get_id());
 }
