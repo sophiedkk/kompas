@@ -79,7 +79,7 @@ function ownerOf(
         appId: app.get_id(),
         appName: info.get_name(),
         appKeywords: info.get_keywords() ?? [],
-        appGenericName: info.get_generic_name() ?? null,
+        appGenericName: info.get_generic_name(),
     };
 }
 
