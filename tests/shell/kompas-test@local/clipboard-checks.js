@@ -56,6 +56,7 @@ const READ_LIMIT_MS = 8000;
 const TOO_LARGE = 'clipboard: a copy was too large to keep';
 const NOT_UTF8 = 'clipboard: a text that is not UTF-8 was not kept';
 const BAD_PNG = 'clipboard: an image with an unusable PNG header was not kept';
+const HOLDS_NUL = 'clipboard: a text with a NUL byte was not kept';
 const TIMED_OUT = 'clipboard: reading a copy timed out';
 const FAILED = 'clipboard: reading a copy failed';
 
@@ -357,7 +358,7 @@ async function refused(line, what, run) {
     assert(items().length === 1, `${what} was kept: ${items().length} items`);
 }
 
-// Section 10.11: a text over 1 MiB, an image over 10 MiB, bytes that are not UTF-8, a PNG with
+// Section 10.11: a text over 1 MiB, an image over 10 MiB, bytes that are not UTF-8, a NUL, a PNG with
 // an unusable header and a blank text are dropped, and a read that fails is logged.
 async function clipboardRefused() {
     await withHistory(async () => {
@@ -366,6 +367,7 @@ async function clipboardRefused() {
         await refused(TOO_LARGE, 'a large text', () => setClipboard('y'.repeat(TEXT_LIMIT + 1)));
         await refused(TOO_LARGE, 'a large image', () => setContent('image/png', png(1, 1, IMAGE_LIMIT + 1)));
         await refused(NOT_UTF8, 'bad text', () => setContent(PLAIN, new Uint8Array([0x7a, 0xff, 0xfe])));
+        await refused(HOLDS_NUL, 'a text with a NUL', () => setContent(PLAIN, new TextEncoder().encode(`${MARK} cut\0off`)));
         await refused(BAD_PNG, 'a bad PNG', () => setContent('image/png', new TextEncoder().encode(`${MARK} is no PNG, only text padded to length`)));
         await refused(BAD_PNG, 'too many pixels', () => setContent('image/png', png(10000, 5001)));
         await withApp(async (app) => {
@@ -414,8 +416,11 @@ async function clipboardStalled() {
             });
             await givenUp(app, 'disable()', async () => {
                 stateObj.disable();
-                assert(!keeper().watching && !keeper().reading, 'disable() left the watcher or the read');
-                stateObj.enable();
+                try {
+                    assert(!keeper().watching && !keeper().reading, 'disable() left the watcher or the read');
+                } finally {
+                    stateObj.enable();
+                }
             });
             await givenUp(app, 'Clear', async () => {
                 keeper().clear();
@@ -445,10 +450,11 @@ async function clipboardSettingOff() {
             await copy(`${MARK} to be cleared`);
             keeper().history.paused = true;
             if (whileDisabled) stateObj.disable();
-            settings().set_boolean('clipboard-history', false);
-            if (whileDisabled) {
-                assert(items().length === 1, 'a disabled Kompas reacted to the setting');
-                stateObj.enable();
+            try {
+                settings().set_boolean('clipboard-history', false);
+                if (whileDisabled) assert(items().length === 1, 'a disabled Kompas reacted to the setting');
+            } finally {
+                if (whileDisabled) stateObj.enable();
             }
             assert(items().length === 0 && !keeper().history.paused, `left ${kept()}`);
             assert(!keeper().watching, 'Kompas still follows copies');

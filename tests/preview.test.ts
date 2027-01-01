@@ -6,6 +6,7 @@ import {
     isNarrow,
     fittedSize,
     limitedWidth,
+    mayStillBeWritten,
     previewFileUri,
     tilesThatFit,
 } from '../src/lib/preview.js';
@@ -108,5 +109,21 @@ describe('tilesThatFit', () => {
     // An em that is no whole number of pixels must not cost a tile.
     it('counts an exact multiple of a tile despite floating point', () => {
         expect(tilesThatFit(42 * 14.666666666666666, 14.666666666666666, false)).toBe(6);
+    });
+});
+
+describe('mayStillBeWritten', () => {
+    const now = 1_000_000;
+
+    it.each([0, 1, 2])('holds for a file changed %i seconds ago', (age) => {
+        expect(mayStillBeWritten(now - age, now)).toBe(true);
+    });
+
+    it.each([3, 60])('does not hold for a file changed %i seconds ago', (age) => {
+        expect(mayStillBeWritten(now - age, now)).toBe(false);
+    });
+
+    it('does not hold for a time in the future', () => {
+        expect(mayStillBeWritten(now + 1, now)).toBe(false);
     });
 });

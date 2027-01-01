@@ -13,6 +13,7 @@ import {
     type QuickLink,
     rankLinks,
     readLinks,
+    restoreLink,
     searchLinkFor,
     toEntry,
 } from '../src/lib/quick-links.js';
@@ -276,5 +277,42 @@ describe('linkSearchLabel', () => {
 
     it('shows line breaks as spaces', () => {
         expect(linkSearchLabel('%1$s: %2$s', 'Atlas', ' one\ntwo ')).toBe('Atlas: one two');
+    });
+});
+
+describe('restoreLink', () => {
+    const without = [BETA, GAMMA];
+
+    it('puts the link back where it was', () => {
+        expect(restoreLink([ALPHA, GAMMA], LINKS, BETA, parts)).toEqual({
+            kind: 'restore',
+            links: LINKS,
+            keywordDropped: false,
+        });
+    });
+
+    it('drops a keyword that another link has by now', () => {
+        const newer = link('Invented Newer', 'AT', 'https://newer.invalid/');
+        expect(restoreLink([...without, newer], LINKS, ALPHA, parts)).toEqual({
+            kind: 'restore',
+            links: [{ ...ALPHA, keyword: '' }, ...without, newer],
+            keywordDropped: true,
+        });
+    });
+
+    it('leaves out a link whose address another link has by now', () => {
+        const newer = link('Invented Newer', 'ne', ALPHA.address);
+        expect(restoreLink([...without, newer], LINKS, ALPHA, parts)).toEqual({
+            kind: 'address-taken',
+        });
+    });
+
+    it('puts a link that was not in use back at the end', () => {
+        const skipped = link('Invented Twin', 'at', 'https://twin.invalid/');
+        expect(restoreLink(LINKS, [skipped, ...LINKS].reverse(), skipped, parts)).toEqual({
+            kind: 'restore',
+            links: [...LINKS, skipped],
+            keywordDropped: false,
+        });
     });
 });

@@ -153,16 +153,24 @@ export class PasteBack {
         session?.device?.run_dispose();
     }
 
-    /** Puts `content` on the clipboard and sends the paste keys once the window has the focus. */
+    /**
+     * Puts `content` on the clipboard and sends the paste keys once the window has the focus.
+     * From a popup over the overview it waits as `pasteWhenReleased` does.
+     */
     paste(session: PasteSession | null, content: ClipboardContent, options?: WriteOptions): void {
+        // The popup is closed, and the overview still holds the grab that would take the keys.
+        if (Main.overview.visible) {
+            this.pasteWhenReleased(session, content, options);
+            return;
+        }
         setClipboard(content, options);
         const target = this.#target(session, content);
         if (target !== null) this.#send(target, null);
     }
 
     /**
-     * A paste from a hotkey (docs/architecture.md section 10.10): as `paste`, once no modifier
-     * is down and the overview is closed.
+     * A paste from a hotkey (docs/architecture.md section 10.10) or over the overview (section
+     * 7.2): as `paste`, once no modifier is down and the overview is closed.
      */
     pasteWhenReleased(
         session: PasteSession | null,

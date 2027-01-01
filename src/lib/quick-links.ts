@@ -1,4 +1,4 @@
-import { changeList } from './list-change.js';
+import { changeList, insertAt } from './list-change.js';
 import { fold, rankNamed, type Tier } from './match.js';
 import type { AddressParts } from './web-search.js';
 
@@ -24,6 +24,17 @@ export interface ReadLinks {
     readonly links: readonly QuickLink[];
     readonly skipped: number;
 }
+
+/** How Undo of a removed link goes. */
+export type LinkUndo =
+    /** `keywordDropped` is true when another link has the keyword by now. */
+    | {
+          readonly kind: 'restore';
+          readonly links: readonly QuickLink[];
+          readonly keywordDropped: boolean;
+      }
+    /** Another link has the address by now, and stays. */
+    | { readonly kind: 'address-taken' };
 
 /** A query behind the `!` prefix: the keyword typed and the text after it, trimmed. */
 export interface Prefixed {
@@ -131,6 +142,34 @@ export function changeLinks(
     next: QuickLink | null,
 ): QuickLink[] {
     return changeList(links, original, next, sameLink);
+}
+
+/**
+ * How `removed` comes back in `entries`, which held `before` when it was removed. It never takes
+ * the keyword or the address of a link in use. One that was not in use comes back all the same.
+ */
+export function restoreLink(
+    entries: readonly QuickLink[],
+    before: readonly QuickLink[],
+    removed: QuickLink,
+    parts: AddressParts,
+): LinkUndo {
+    const used = readLinks(entries, parts).links;
+    const addressTaken = used.some((link) => link.address === removed.address);
+    const folded = fold(removed.keyword);
+    const keywordTaken = folded !== '' && used.some((link) => fold(link.keyword) === folded);
+    const index = before.findIndex((link) => sameLink(link, removed));
+    const back = (links: readonly QuickLink[], keywordDropped = false): LinkUndo => ({
+        kind: 'restore',
+        links,
+        keywordDropped,
+    });
+    if (!addressTaken && !keywordTaken) return back(insertAt(entries, index, removed));
+    // At the end an entry that was not in use stays out of use.
+    if (!readLinks(before, parts).links.some((link) => sameLink(link, removed)))
+        return back([...entries, removed]);
+    if (addressTaken) return { kind: 'address-taken' };
+    return back(insertAt(entries, index, { ...removed, keyword: '' }), true);
 }
 
 /** Reads a query that starts with `!`, or null for any other. */
