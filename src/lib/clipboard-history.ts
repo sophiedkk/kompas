@@ -62,6 +62,13 @@ export function isBlank(text: string): boolean {
     return text.trim() === '';
 }
 
+// NOTE: st_clipboard_set_text (src/st/st-clipboard.c, GNOME Shell 51.2) measures the text with
+// strlen, so a paste of it would end at its first NUL.
+/** True for a text with a NUL byte, which is not kept. */
+export function holdsNul(text: string): boolean {
+    return text.includes('\0');
+}
+
 export interface PngSize {
     readonly width: number;
     readonly height: number;

@@ -1,5 +1,5 @@
 import { foldQuery } from './history.js';
-import { changeList } from './list-change.js';
+import { changeList, insertAt } from './list-change.js';
 import { fold } from './match.js';
 
 /** Your own short name for one result, with the name of that result. */
@@ -8,6 +8,14 @@ export interface Alias {
     readonly id: string;
     readonly name: string;
 }
+
+/** How Undo of a removed alias goes. */
+export type AliasUndo =
+    | { readonly kind: 'restore'; readonly aliases: readonly Alias[] }
+    /** The result has a new alias meanwhile, which stays. */
+    | { readonly kind: 'replaced' }
+    /** The alias is the one of `holder`'s result by now, which keeps it. */
+    | { readonly kind: 'taken'; readonly holder: Alias };
 
 /** An alias as the setting stores it, `(alias, result id, name)`. */
 export type AliasEntry = [alias: string, id: string, name: string];
@@ -105,4 +113,26 @@ export function changeAliases(
     const changed = changeList(entries, original, next, sameAlias);
     if (next === null) return changed;
     return changed.filter((entry) => entry === next || entry.id !== next.id);
+}
+
+/**
+ * How `removed` comes back in `entries`, which held `before` when it was removed. It never takes
+ * the place of an alias in use. One that was not in use comes back all the same.
+ */
+export function restoreAlias(
+    entries: readonly Alias[],
+    before: readonly Alias[],
+    removed: Alias,
+): AliasUndo {
+    const used = readAliases(entries).aliases;
+    const replaced = used.some((entry) => entry.id === removed.id);
+    const holder = used.find((entry) => fold(entry.alias) === fold(removed.alias));
+    if (!replaced && holder === undefined) {
+        const index = before.findIndex((entry) => sameAlias(entry, removed));
+        return { kind: 'restore', aliases: insertAt(entries, index, removed) };
+    }
+    // At the end an entry that was not in use stays out of use.
+    if (!readAliases(before).aliases.some((entry) => sameAlias(entry, removed)))
+        return { kind: 'restore', aliases: [...entries, removed] };
+    return replaced || holder === undefined ? { kind: 'replaced' } : { kind: 'taken', holder };
 }

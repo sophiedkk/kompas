@@ -7,6 +7,8 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { CLIP_ID, CLIP_TERM, CLIP_TEXT, FAST_PROVIDER, providerResultId, resetTestProviders, testProviders } from './fake-providers.js';
 import {
@@ -134,6 +136,19 @@ export function clearPasteEntryFile() {
 
 const CLIP_RESULT = providerResultId(FAST_PROVIDER, CLIP_ID);
 
+// NOTE: AnimationsSettings in js/ui/main.js (GNOME Shell 51.2) turns animations off under
+// software rendering, as in this harness, unless global.force_animations is set.
+async function withAnimations(body) {
+    const forced = global.force_animations;
+    global.force_animations = true;
+    try {
+        await waitFor('animations to be on', () => St.Settings.get().enable_animations);
+        await body();
+    } finally {
+        global.force_animations = forced;
+    }
+}
+
 // Opens the popup over `window`, lists the invented result with clipboardText first and hands
 // the popup to `body`.
 async function overWindowWithClip(window, body) {
@@ -164,6 +179,30 @@ export async function enterPastes(window, arrived, open) {
         });
         await arrived();
         await waitFor('Kompas to dispose its keyboard after the paste', () => seatKeyboards() === keyboards);
+    });
+}
+
+// Section 7.2: a popup over the overview closes before the overview does, and the overview
+// keeps its grab until its closing animation ends, so the keys wait for that.
+async function pasteFromOverview() {
+    clearPasteEntryFile();
+    await withPasteTarget(PASTE_ENTRY_APP, async (window) => {
+        await withAnimations(async () => {
+            resetTestProviders();
+            try {
+                await withoutOsd(() =>
+                    enterPastes(window, () => arrives(PASTE_ENTRY_FILE, '', CLIP_TEXT), async (body) => {
+                        await focusWindow(window);
+                        Main.overview.show();
+                        await waitFor('the overview to show', () => Main.overview.visible && !Main.overview.animationInProgress);
+                        await overWindowWithClip(window, body);
+                    }),
+                );
+            } finally {
+                Main.overview.hide();
+                await waitFor('the overview to hide', () => !Main.overview.visible);
+            }
+        });
     });
 }
 
@@ -282,6 +321,7 @@ async function settleNeedsFreeModifier() {
 
 export const pasteChecks = [
     ['paste-gtk-entry', pasteGtkEntry],
+    ['paste-from-overview', pasteFromOverview],
     ['paste-terminal', pasteTerminal],
     ['paste-no-seat-keyboard', pasteNoSeatKeyboard],
     ['paste-fallback', pasteFallback],

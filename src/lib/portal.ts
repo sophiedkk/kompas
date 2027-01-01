@@ -38,7 +38,7 @@ export function portalBindings(appId: string, shortcuts: unknown): Binding[] {
         if (typeof shortcutId !== 'string' || !isRecord(properties)) continue;
         // NOTE: cc_keyboard_item_store_to_global_shortcuts_variant in cc-keyboard-item.c
         // (gnome-control-center 51.2.1) writes the accelerators under `shortcuts` as `as`.
-        const accelerators: unknown = properties['shortcuts'];
+        const accelerators = properties['shortcuts'];
         if (!isArray(accelerators)) continue;
         found.push({
             source: portalSource(appId, shortcutId),
