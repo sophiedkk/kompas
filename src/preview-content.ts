@@ -59,18 +59,17 @@ async function showCached(read: ContentRead, path: string): Promise<void> {
 async function showNew(read: ContentRead, file: FileRead): Promise<boolean> {
     const { uri, contentType: type, mtime } = file;
     if (type === null || mtime === null) return false;
-    const source = { uri, type, mtime };
-    let pixbuf;
+    let made;
     try {
-        pixbuf = await read.thumbnailer.generate(source, read.cancellable);
-        if (pixbuf === null) return false;
-        read.view.showImage(scaledThumbnail(pixbuf, read.view.pictureBox));
+        made = await read.thumbnailer.generate({ uri, type, mtime }, read.cancellable);
+        if (made === null) return false;
+        read.view.showImage(scaledThumbnail(made.pixbuf, read.view.pictureBox));
     } catch (thrown: unknown) {
         failed(read, 'the thumbnail', thrown);
         return false;
     }
     try {
-        await read.thumbnailer.save(pixbuf, source, read.cancellable);
+        await made.save(read.cancellable);
     } catch (thrown: unknown) {
         failed(read, 'saving the thumbnail', thrown);
     }

@@ -223,7 +223,7 @@ export async function withHeldReads(body, hold = true) {
             original.call(this, attributes, flags, priority, cancellable, callback);
             return;
         }
-        const read = { uri: this.get_uri(), release: null };
+        const read = { uri: this.get_uri(), cancellable, release: null };
         reads.push(read);
         original.call(this, attributes, flags, priority, cancellable, (source, result) => {
             if (hold) read.release = () => callback(source, result);

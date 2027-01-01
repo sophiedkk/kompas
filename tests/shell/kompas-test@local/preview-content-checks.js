@@ -6,6 +6,8 @@ import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GnomeDesktop from 'gi://GnomeDesktop?version=4.0';
+import St from 'gi://St';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -49,6 +51,7 @@ import {
     waitForRows,
     waitOut,
     withFactory,
+    withHeldReads,
 } from './preview-checks.js';
 
 const MADE = [PREVIEW.madeA, PREVIEW.madeB, PREVIEW.madeC, PREVIEW.madeD];
@@ -91,11 +94,24 @@ export function writeContent() {
     for (let at = 0; at <= 1000; at++) Gio.File.new_for_path(`${crowd}/${at}`).create(Gio.FileCreateFlags.NONE, null).close(null);
 }
 
+const now = () => Math.floor(GLib.get_real_time() / 1_000_000);
+
+function setModified(uri, seconds) {
+    Gio.File.new_for_uri(uri).set_attribute_uint64('time::modified', seconds, Gio.FileQueryInfoFlags.NONE, null);
+}
+
+function extraLargePath(uri) {
+    return thumbnailPath(uri).replace('/thumbnails/large/', '/thumbnails/x-large/');
+}
+
 export function writePictures() {
     GLib.mkdir_with_parents(PREVIEW_DIR, 0o700);
     for (const uri of MADE) {
         picture(0x26a269ff, 40, 20).savev(pathOf(uri), 'png', [], []);
+        // A file changed just now is neither saved nor recorded as failed (section 5.13).
+        setModified(uri, now() - 60);
         GLib.unlink(thumbnailPath(uri));
+        GLib.unlink(extraLargePath(uri));
         GLib.unlink(failedPath(uri));
     }
 }
@@ -127,7 +143,7 @@ async function withThumbnailers({ hold = false, fails = false }, body) {
         },
         generate_thumbnail_async(uri, type, cancellable, callback) {
             stand.most = Math.max(stand.most, ++running);
-            const run = { uri, type, cancellable, done: false };
+            const run = { uri, type, cancellable, factory: this, done: false };
             run.settle = () => {
                 if (run.done) return;
                 run.done = true;
@@ -214,12 +230,15 @@ async function previewThumbnailFailure() {
     });
 }
 
+// The cancellable of the pane's last read of `uri`.
+const readOf = (reads, uri) => reads.filter((read) => read.uri === uri).at(-1).cancellable;
+
 // Section 5.13: at most two thumbnailers run, a waiting one whose selection moved on never
 // starts, and an ended selection gets no picture and saves nothing.
 async function previewThumbnailQueue() {
     await withThumbnailers({ hold: true }, async (stand) => {
         const { runs } = stand;
-        await withQuery(MAKE_TERM, MADE, async (target, keyboard) => {
+        const body = (reads) => withQuery(MAKE_TERM, MADE, async (target, keyboard) => {
             await selectAndOpen(keyboard, target, PREVIEW.madeA);
             await waitFor('the first run', () => runs.length === 1);
             await select(keyboard, target, PREVIEW.madeB, 'the second');
@@ -230,7 +249,7 @@ async function previewThumbnailQueue() {
                 await waitOut(200);
                 assert(runs.length === 2, `${runs.length} thumbnailers run at once`);
             }
-            assert(runs[0].cancellable.is_cancelled() && runs[1].cancellable.is_cancelled(), 'the earlier reads run on');
+            assert(readOf(reads, PREVIEW.madeA).is_cancelled() && readOf(reads, PREVIEW.madeB).is_cancelled(), 'the earlier reads run on');
             runs[0].settle();
             await waitFor('a waiting run to start', () => runs.length === 3);
             assert(runs[2].uri === PREVIEW.madeD, `${previewName(runs[2].uri)} started, and it is not selected`);
@@ -242,6 +261,7 @@ async function previewThumbnailQueue() {
             await waitFor('the picture of the selected file', () => image() !== null);
             assert(runs.length === 3 && stand.most === 2, `${runs.length} runs, ${stand.most} at once`);
         });
+        await withHeldReads(body, false);
     });
 }
 
@@ -249,21 +269,22 @@ async function previewThumbnailQueue() {
 // and a waiting one never starts.
 async function previewThumbnailDropped() {
     await withThumbnailers({ hold: true }, async ({ runs }) => {
-        await withQuery(MAKE_TERM, MADE, async (target, keyboard) => {
+        const body = (reads) => withQuery(MAKE_TERM, MADE, async (target, keyboard) => {
             await selectAndOpen(keyboard, target, PREVIEW.madeA);
             await waitFor('the first run', () => runs.length === 1);
             tapKey(keyboard, Clutter.KEY_F9);
             await waitFor('the pane to close', () => !pane().visible);
-            assert(runs[0].cancellable.is_cancelled(), 'closing the pane kept the read');
+            assert(readOf(reads, PREVIEW.madeA).is_cancelled(), 'closing the pane kept the read');
             runs[0].settle();
             await selectAndOpen(keyboard, target, PREVIEW.madeB);
             await waitFor('the second run', () => runs.length === 2);
             target.close();
-            assert(runs[1].cancellable.is_cancelled(), 'closing the popup kept the read');
+            assert(readOf(reads, PREVIEW.madeB).is_cancelled(), 'closing the popup kept the read');
             runs[1].settle();
             await waitOut(200);
             assert(MADE.every((uri) => !exists(thumbnailPath(uri))), 'a dropped run was saved');
         });
+        await withHeldReads(body, false);
         await withQuery(MAKE_TERM, MADE, async (target, keyboard) => {
             await selectAndOpen(keyboard, target, PREVIEW.madeA);
             await waitFor('a run', () => runs.length === 3);
@@ -275,6 +296,7 @@ async function previewThumbnailDropped() {
             assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused');
             try {
                 await waitForState('inactive', ExtensionState.INACTIVE);
+                assert(runs[2].cancellable.is_cancelled() && runs[3].cancellable.is_cancelled(), 'disable() kept a run wanted');
                 runs[2].settle();
                 runs[3].settle();
                 await waitOut(200);
@@ -397,6 +419,149 @@ async function previewAppWindows() {
     }
 }
 
+// Selects `uri` and waits until the pane has asked for its thumbnail: the details show first,
+// in the same turn.
+async function selectAsked(keyboard, target, uri) {
+    await select(keyboard, target, uri, previewName(uri));
+    await waitFor('its details', () => details().includes('kompas-preview'));
+}
+
+async function startTwo(keyboard, target, runs) {
+    await selectAndOpen(keyboard, target, PREVIEW.madeA);
+    await waitFor('the first run', () => runs.length === 1);
+    await select(keyboard, target, PREVIEW.madeB, 'the second');
+    await waitFor('the second run', () => runs.length === 2);
+}
+
+// Section 5.13: a file that is asked for again while its thumbnail is made joins that run,
+// which takes no second place and serves the later asker.
+async function previewThumbnailJoin() {
+    await withThumbnailers({ hold: true }, async ({ runs }) => {
+        await withQuery(MAKE_TERM, MADE, async (target, keyboard) => {
+            await startTwo(keyboard, target, runs);
+            await selectAsked(keyboard, target, PREVIEW.madeA);
+            runs[1].settle();
+            await waitOut(200);
+            assert(runs.length === 2, `the file got a second run: ${runs.length} runs`);
+            await selectAsked(keyboard, target, PREVIEW.madeC);
+            await waitFor('the free place to be taken', () => runs.length === 3);
+            assert(runs[2].uri === PREVIEW.madeC, `${previewName(runs[2].uri)} took the free place`);
+            runs[2].settle();
+            await selectAsked(keyboard, target, PREVIEW.madeA);
+            assert(image() === null, 'a picture shows before the run ended');
+            runs[0].settle();
+            await waitFor('the picture of the joined run', () => image() !== null);
+            await waitFor('the thumbnail to be saved', () => exists(thumbnailPath(PREVIEW.madeA)));
+            assert(runs.length === 3, `${runs.length} runs`);
+        });
+    });
+}
+
+// Section 5.13: a file that still waits for its place is joined too.
+async function previewThumbnailJoinWaiting() {
+    await withThumbnailers({ hold: true }, async ({ runs }) => {
+        await withQuery(MAKE_TERM, MADE, async (target, keyboard) => {
+            await startTwo(keyboard, target, runs);
+            await selectAsked(keyboard, target, PREVIEW.madeC);
+            tapKey(keyboard, Clutter.KEY_F9);
+            await waitFor('the pane to close', () => !pane().visible);
+            await openPane(keyboard);
+            await waitFor('its details', () => details().includes('kompas-preview'));
+            runs[0].settle();
+            await waitFor('the waiting run to start', () => runs.length === 3);
+            runs[1].settle();
+            await waitOut(200);
+            assert(runs.length === 3 && runs[2].uri === PREVIEW.madeC, `${runs.length} runs`);
+            runs[2].settle();
+            await waitFor('the picture', () => image() !== null);
+        });
+    });
+}
+
+// Section 5.13: a joined run that fails is recorded and logged for the asker that still wants it.
+async function previewThumbnailJoinFailure() {
+    const logged = () => kompasLogLines('the thumbnail failed: g-io-error-quark 0');
+    const before = logged();
+    await withThumbnailers({ hold: true, fails: true }, async ({ runs }) => {
+        await withQuery(MAKE_TERM, MADE, async (target, keyboard) => {
+            await startTwo(keyboard, target, runs);
+            await selectAsked(keyboard, target, PREVIEW.madeA);
+            runs[0].settle();
+            await waitFor('the failure to be logged', () => logged() === before + 1);
+            assert(exists(failedPath(PREVIEW.madeA)), 'the failure is not recorded');
+            assert(image() === null && paneIcon().visible, 'the icon is gone');
+            assert(runs.length === 2, `${runs.length} runs`);
+        });
+    });
+}
+
+// Records the size of each thumbnail factory made while `body` runs.
+async function withMadeSizes(body) {
+    const factory = GnomeDesktop.DesktopThumbnailFactory;
+    const original = factory.new;
+    const sizes = [];
+    factory.new = (size) => {
+        sizes.push(size);
+        return original.call(factory, size);
+    };
+    const theme = St.ThemeContext.get_for_stage(global.stage);
+    const scale = theme.scale_factor;
+    try {
+        await body(sizes, theme);
+    } finally {
+        theme.scale_factor = scale;
+        factory.new = original;
+    }
+}
+
+// Section 5.13: the size is XLARGE above scale factor 1. A new factory is made when the wanted
+// size changes, and a run keeps the one it started with.
+async function previewThumbnailSize() {
+    const { LARGE, XLARGE } = GnomeDesktop.DesktopThumbnailSize;
+    await withThumbnailers({ hold: true }, async ({ runs }) => {
+        await withMadeSizes((sizes, theme) =>
+            withQuery(MAKE_TERM, MADE, async (target, keyboard) => {
+                await startTwo(keyboard, target, runs);
+                assert(runs[0].factory === runs[1].factory, 'the same size made another factory');
+                theme.scale_factor = 2;
+                await selectAsked(keyboard, target, PREVIEW.madeA);
+                runs[0].settle();
+                await waitFor('the first size to be saved', () => exists(thumbnailPath(PREVIEW.madeA)));
+                assert(!exists(extraLargePath(PREVIEW.madeA)), 'the run changed its factory');
+                await selectAsked(keyboard, target, PREVIEW.madeC);
+                await waitFor('a run at scale 2', () => runs.length === 3);
+                assert(sizes.at(-1) === XLARGE, `the sizes made are ${sizes.join()}`);
+                runs[2].settle();
+                await waitFor('the larger size to be saved', () => exists(extraLargePath(PREVIEW.madeC)));
+                theme.scale_factor = 1;
+                await selectAsked(keyboard, target, PREVIEW.madeD);
+                await waitFor('a run at scale 1', () => runs.length === 4);
+                assert(sizes.at(-1) === LARGE, `the sizes made are ${sizes.join()}`);
+            }),
+        );
+    });
+}
+
+// Section 5.13: a file changed less than 3 seconds ago gets a picture, which is not saved, and
+// a failure of it is not recorded.
+async function previewThumbnailYoungFile() {
+    const logged = () => kompasLogLines('the thumbnail failed: g-io-error-quark 0');
+    for (const fails of [false, true]) {
+        const before = logged();
+        await withThumbnailers({ fails }, async ({ runs }) => {
+            await withQuery(MAKE_TERM, MADE, async (target, keyboard) => {
+                setModified(PREVIEW.madeA, now());
+                await selectAndOpen(keyboard, target, PREVIEW.madeA);
+                await waitFor('the run to end', () => (fails ? logged() === before + 1 : image() !== null));
+                await waitOut(300);
+                assert(runs.length === 1, `${runs.length} runs`);
+                assert(!exists(thumbnailPath(PREVIEW.madeA)), 'a young file was saved');
+                assert(!exists(failedPath(PREVIEW.madeA)), 'a young file was recorded as failed');
+            });
+        });
+    }
+}
+
 // Replaces one `_finish` of local files with one that fails for a preview file.
 async function withFailingFinish(name, body) {
     const proto = Object.getPrototypeOf(Gio.File.new_for_path('/'));
@@ -437,6 +602,66 @@ async function previewContentFailures() {
                 assert(paneIcon().visible && !textLabel().visible && !contentsLabel().visible, `${what} shows content`);
                 assert(paneName() === previewName(uris[0]) && details().includes('kompas-preview'), `the pane lost ${JSON.stringify(details())}`);
                 assert(!details().includes('items'), `a failed folder has a count: ${JSON.stringify(details())}`);
+            }),
+        );
+    }
+    assert(named() === names, 'a log line has a message or a name');
+}
+
+// Fails `name` on the stream of a preview file, or on the enumerator of a preview folder, and
+// gives `body` the objects it failed on.
+async function withFailingRead(name, body) {
+    const files = Object.getPrototypeOf(Gio.File.new_for_path('/'));
+    const ownOpen = Object.hasOwn(files, 'read_finish');
+    const open = files.read_finish;
+    const streams = new Set();
+    files.read_finish = function (result) {
+        const stream = open.call(this, result);
+        if ((this.get_uri() ?? '').includes('kompas-preview')) streams.add(stream);
+        return stream;
+    };
+    const enumerates = name === 'next_files_finish';
+    const proto = enumerates ? Gio.FileEnumerator.prototype : Gio.InputStream.prototype;
+    const own = Object.hasOwn(proto, name);
+    const original = proto[name];
+    const failed = [];
+    proto[name] = function (result) {
+        const value = original.call(this, result);
+        const ours = enumerates ? (this.get_container().get_uri() ?? '').includes('kompas-preview') : streams.has(this);
+        if (!ours) return value;
+        failed.push(this);
+        throw new GLib.Error(Gio.IOErrorEnum, Gio.IOErrorEnum.PERMISSION_DENIED, 'Invented refusal of a read');
+    };
+    try {
+        await body(failed);
+    } finally {
+        if (own) proto[name] = original;
+        else delete proto[name];
+        if (ownOpen) files.read_finish = open;
+        else delete files.read_finish;
+    }
+}
+
+// Section 5.13: a read that fails after the file or folder was opened is logged by its code,
+// and what was opened is closed.
+async function previewReadFailures() {
+    writeContent();
+    const logged = (what) => kompasLogLines(`${what} failed: g-io-error-quark 14`);
+    const cases = [
+        ['read_bytes_finish', TEXT_TERM, [PREVIEW.notes, PREVIEW.blank], 'reading the text'],
+        ['next_files_finish', SHELF_TERM, [PREVIEW.shelf, PREVIEW.crowd], 'reading the folder'],
+    ];
+    const named = () => ['Invented refusal', 'notes.txt', 'Invented shelf'].map((word) => logLines(word)).join();
+    const names = named();
+    for (const [method, term, uris, what] of cases) {
+        const before = logged(what);
+        await withFailingRead(method, (failed) =>
+            withQuery(term, uris, async (target, keyboard) => {
+                await selectAndOpen(keyboard, target, uris[0]);
+                await waitFor(`${what} to fail`, () => logged(what) === before + 1);
+                assert(failed.length === 1, `${failed.length} reads failed`);
+                await waitFor(`${method} to close what it read`, () => failed[0].is_closed());
+                assert(paneIcon().visible && !textLabel().visible && !contentsLabel().visible, `${what} shows content`);
             }),
         );
     }
@@ -500,10 +725,16 @@ export const previewContentChecks = [
     ['preview-thumbnail-failure', previewThumbnailFailure],
     ['preview-thumbnail-queue', previewThumbnailQueue],
     ['preview-thumbnail-dropped', previewThumbnailDropped],
+    ['preview-thumbnail-join', previewThumbnailJoin],
+    ['preview-thumbnail-join-waiting', previewThumbnailJoinWaiting],
+    ['preview-thumbnail-join-failure', previewThumbnailJoinFailure],
+    ['preview-thumbnail-size', previewThumbnailSize],
+    ['preview-thumbnail-young-file', previewThumbnailYoungFile],
     ['preview-text', previewText],
     ['preview-folder-contents', previewFolderContents],
     ['preview-app-windows', previewAppWindows],
     ['preview-content-failures', previewContentFailures],
+    ['preview-read-failures', previewReadFailures],
     ['preview-thumbnail-write-failures', previewThumbnailWriteFailures],
     ['preview-window-list-failure', previewWindowListFailure],
 ];
