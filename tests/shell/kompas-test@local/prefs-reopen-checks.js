@@ -71,15 +71,39 @@ async function prefsReopenFails() {
     });
 }
 
-// Section 10.2 and section 4.1: disable() ends the wait, so the second call never goes out, also
-// not once the name is free, which is what the wait was for.
+// Records the watches the shell process puts on the preferences' name, and those it removes.
+function recordWatches() {
+    const { bus_watch_name: watchName, bus_unwatch_name: unwatchName } = Gio;
+    const open = new Set();
+    Gio.bus_watch_name = (type, name, ...rest) => {
+        const id = watchName(type, name, ...rest);
+        if (name === PREFS_APP) open.add(id);
+        return id;
+    };
+    Gio.bus_unwatch_name = (id) => {
+        open.delete(id);
+        unwatchName(id);
+    };
+    const restore = () => {
+        Gio.bus_watch_name = watchName;
+        Gio.bus_unwatch_name = unwatchName;
+    };
+    return { open, restore };
+}
+
+// Section 10.2 and section 4.1: disable() ends the wait at once, and the second call never goes
+// out, also not once the name is free, which is what the wait was for.
 async function prefsReopenDisable() {
     await withEmptyService(async (calls, release) => {
         const before = kompasLogLines('preferences:');
-        await runPreferences();
-        await waitFor('the first call', () => calls() === 1);
-        assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
+        const watches = recordWatches();
         try {
+            await runPreferences();
+            await waitFor('the wait for the service to quit', () => watches.open.size === 1);
+            assert(calls() === 1, `${calls()} calls before the wait`);
+            assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
+            await waitForState('inactive', ExtensionState.INACTIVE);
+            assert(watches.open.size === 0, 'the wait goes on after disable()');
             let seen = false;
             const watch = Gio.DBus.session.watch_name(PREFS_APP, Gio.BusNameWatcherFlags.NONE, null, () => (seen = true));
             await release();
@@ -89,6 +113,7 @@ async function prefsReopenDisable() {
             assert(calls() === 1, `${calls()} calls after disable()`);
             assert(kompasLogLines('preferences:') === before, 'disable() logged a failure');
         } finally {
+            watches.restore();
             Main.extensionManager.enableExtension(KOMPAS_UUID);
             await waitForState('active again', ExtensionState.ACTIVE);
         }

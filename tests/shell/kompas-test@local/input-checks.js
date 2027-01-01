@@ -25,7 +25,6 @@ import {
     kompasLogLines,
     listed,
     modifiers,
-    moveToCentre,
     movePointer,
     rowFor,
     searchFor,
@@ -272,8 +271,7 @@ async function waitForProviders(target) {
 // Clutter compresses queued motion events (_clutter_stage_process_queued_events, Mutter 51.2),
 // so two moves in a row can arrive as one; each hover waits for its own row to be selected.
 async function hoverRow(pointer, target, index) {
-    await moveToCentre(pointer, rowFor(target, target.resultIds[index]));
-    await waitFor(`the hovered row ${index} to be selected`, () => selectedRow() === index);
+    await hoverUntil(pointer, rowFor(target, target.resultIds[index]), `the hovered row ${index} to be selected`, () => selectedRow() === index);
 }
 
 function rowUnderPointer(target, x, y) {

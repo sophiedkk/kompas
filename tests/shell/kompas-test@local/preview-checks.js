@@ -23,6 +23,7 @@ import {
     kompasActors,
     kompasLogLines,
     logLines,
+    hoverUntil,
     moveToCentre,
     popup,
     rowFor,
@@ -277,8 +278,7 @@ async function previewFollows() {
         await select(keyboard, target, PREVIEW.plain, 'the plain file');
         await select(keyboard, target, PREVIEW.thumbed, 'the thumbnail file');
         await withPointer(async (pointer) => {
-            await moveToCentre(pointer, rowFor(target, resultId(PREVIEW.outdated)));
-            await waitFor('the hover to move the pane', () => paneName() === previewName(PREVIEW.outdated));
+            await hoverUntil(pointer, rowFor(target, resultId(PREVIEW.outdated)), 'the hover to move the pane', () => paneName() === previewName(PREVIEW.outdated));
         });
     });
 }

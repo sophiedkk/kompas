@@ -299,7 +299,8 @@ if set -q _flag_screenshots
 end
 set -g direction_env
 if set -q _flag_rtl
-    set direction_env CLUTTER_TEXT_DIRECTION=rtl
+    # The second one picks the checks, so they fail when the first one has no effect.
+    set direction_env CLUTTER_TEXT_DIRECTION=rtl KOMPAS_TEST_RTL=1
 end
 set -g only_env
 if set -q KOMPAS_TEST_ONLY

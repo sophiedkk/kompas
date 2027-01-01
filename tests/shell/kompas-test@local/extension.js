@@ -4,7 +4,6 @@
 // `KOMPAS-TEST FAIL <name>: <reason>`, then `KOMPAS-TEST DONE`.
 // Each topic file exports its checks as [name, function] pairs; no check relies on another.
 
-import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
@@ -96,8 +95,7 @@ const CHECKS = [
 
 // KOMPAS_TEST_ONLY=<name> runs that one check; a name no check has fails the run.
 function selectedChecks() {
-    const rtl = Clutter.get_default_text_direction() === Clutter.TextDirection.RTL;
-    const checks = rtl ? rtlChecks : CHECKS;
+    const checks = GLib.getenv('KOMPAS_TEST_RTL') ? rtlChecks : CHECKS;
     const only = GLib.getenv('KOMPAS_TEST_ONLY');
     if (!only) return checks;
     const selected = checks.filter(([name]) => name === only);

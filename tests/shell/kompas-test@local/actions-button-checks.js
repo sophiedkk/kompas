@@ -23,6 +23,7 @@ import {
     idle,
     modifiers,
     movePointer,
+    hoverUntil,
     moveToCentre,
     rowFor,
     searchFor,
@@ -281,8 +282,7 @@ async function buttonHover() {
             let changes = 0;
             const handler = button.connect('notify::visible', () => changes++);
             try {
-                await moveToCentre(pointer, button);
-                await waitFor('the button to show the hover', () => button.has_style_pseudo_class('hover'));
+                await hoverUntil(pointer, button, 'the button to show the hover', () => button.has_style_pseudo_class('hover'));
                 const hovered = surface(button);
                 assert(hovered.fill !== resting.fill, `the hovered button keeps the fill ${resting.fill}`);
                 assert(hovered.ring !== 'none' && hovered.ring !== resting.ring, `the hovered button's ring is ${hovered.ring}, resting ${resting.ring}`);

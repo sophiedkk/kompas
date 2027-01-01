@@ -36,7 +36,6 @@ import {
     hoverUntil,
     kompas,
     movePointer,
-    moveToCentre,
     requireTestWindows,
     rowFor,
     searchFor,
@@ -259,8 +258,7 @@ async function actionsButtonScreenshots() {
                 return;
             }
             await withPointer(async (pointer) => {
-                await moveToCentre(pointer, button);
-                await waitFor('the button to show hover', () => button.has_style_pseudo_class('hover'));
+                await hoverUntil(pointer, button, 'the button to show hover', () => button.has_style_pseudo_class('hover'));
                 await saveScreenshot(box, name);
             });
         });
@@ -712,11 +710,9 @@ async function tileScreenshots() {
                     });
                     await withPointer(async (pointer) => {
                         const tile = rowFor(target, target.resultIds[2]);
-                        await moveToCentre(pointer, tile);
                         const button = childNamed(tile, 'kompas-row-actions');
-                        await waitFor('the button to be laid out', () => button.visible && button.has_allocation());
-                        await moveToCentre(pointer, button);
-                        await waitFor('the button to show hover', () => button.has_style_pseudo_class('hover'));
+                        await hoverUntil(pointer, tile, 'the button to be laid out', () => button.visible && button.has_allocation());
+                        await hoverUntil(pointer, button, 'the button to show hover', () => button.has_style_pseudo_class('hover'));
                         await shoot(`tiles-hover-${style}`);
                     });
                 });

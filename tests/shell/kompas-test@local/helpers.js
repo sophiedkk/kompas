@@ -384,17 +384,31 @@ export async function moveToCentre(pointer, actor) {
 }
 
 // The headless shell can keep a virtual pointer's motion queued until another event arrives,
-// so this moves the pointer 4 px to and fro over `actor` until `condition` holds.
+// so this moves the pointer 4 px to and fro over `actor` until `condition` holds. A failure says
+// where the pointer is, what lies under it and how `actor` is laid out.
 export async function hoverUntil(pointer, actor, description, condition) {
     await moveToCentre(pointer, actor);
     const [x, y] = global.get_pointer();
     let step = 0;
-    await waitFor(description, () => {
-        if (condition()) return true;
-        step = step === 0 ? 4 : 0;
-        pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + step, y);
-        return false;
-    });
+    try {
+        await waitFor(description, () => {
+            if (condition()) return true;
+            step = step === 0 ? 4 : 0;
+            pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + step, y);
+            return false;
+        });
+    } catch (error) {
+        throw new Error(`${error.message}; ${hoverState(actor)}`);
+    }
+}
+
+function hoverState(actor) {
+    const [x, y] = global.get_pointer();
+    const under = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
+    const on = actor.get_stage() !== null;
+    const extents = on ? actor.get_transformed_extents() : null;
+    const place = extents === null ? 'off the stage' : `at ${extents.get_x()},${extents.get_y()}, ${extents.get_width()} by ${extents.get_height()} px`;
+    return `pointer at ${x},${y} over ${under?.name ?? under}, ${actor.name} ${actor.mapped ? 'mapped' : 'not mapped'} ${place}`;
 }
 
 export function sendButton(pointer, state, button = Clutter.BUTTON_PRIMARY) {
