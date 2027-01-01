@@ -19,6 +19,17 @@ export interface ListStore<T> {
     read(): T[];
     write(items: readonly T[]): void;
     same(a: T, b: T): boolean;
+    /**
+     * What Undo of the removal of `item` from `before` writes, for a list whose entries can
+     * take each other's place. Without it, the item goes back where it was.
+     */
+    restore?(before: readonly T[], item: T): Restored<T>;
+}
+
+/** What Undo writes, or null to leave the list, and what a toast then says, or null. */
+export interface Restored<T> {
+    readonly items: readonly T[] | null;
+    readonly notice: string | null;
 }
 
 /** Removes `item` and shows a toast that puts it back where it was. */
@@ -30,7 +41,13 @@ export function removeWithUndo<T>(window: Host, store: ListStore<T>, item: T, ti
     // (https://developer.gnome.org/hig/patterns/feedback/toasts.html).
     const toast = new Adw.Toast({ title, button_label: _('Undo') });
     toast.connect('button-clicked', () => {
-        store.write(insertAt(store.read(), index, item));
+        const { items, notice } = store.restore?.(before, item) ?? {
+            items: insertAt(store.read(), index, item),
+            notice: null,
+        };
+        if (items !== null) store.write(items);
+        // The notice can hold the user's text, and `&` in it is not markup.
+        if (notice !== null) window.add_toast(new Adw.Toast({ title: notice, use_markup: false }));
     });
     window.add_toast(toast);
 }

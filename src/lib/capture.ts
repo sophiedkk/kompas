@@ -25,12 +25,20 @@ export type Capture =
     | { readonly kind: 'refuse'; readonly reason: 'invalid' | 'needs-modifier' }
     | { readonly kind: 'set'; readonly accelerator: string };
 
-// NOTE: is_valid_binding in panels/keyboard/keyboard-shortcuts.c (gnome-control-center tag
-// 51.2.1) refuses a letter or digit with no modifier or Shift alone, and a bare space.
-function typesText(press: KeyPress): boolean {
+// NOTE: forbidden_keyvals in panels/keyboard/keyboard-shortcuts.c (gnome-control-center tag
+// 51.2.1), by GDK name: GDK calls the keyval of Mode_switch `Arabic_switch` too.
+const NAVIGATION_KEYS: ReadonlySet<string> = new Set(
+    'Home Left Up Right Down Page_Up Page_Down End Tab KP_Enter Return Mode_switch Arabic_switch'.split(
+        ' ',
+    ),
+);
+
+// NOTE: is_valid_binding in the same file refuses a letter, a digit or a key above with no
+// modifier or Shift alone, and a bare space.
+function needsModifier(press: KeyPress): boolean {
     if (press.modifiers === 'other') return false;
     if (press.keyName === 'space') return press.modifiers === 'none';
-    return /^[\p{L}\p{N}]$/u.test(press.character);
+    return NAVIGATION_KEYS.has(press.keyName) || /^[\p{L}\p{N}]$/u.test(press.character);
 }
 
 // NOTE: on_key_pressed_cb in panels/keyboard/cc-keyboard-shortcut-editor.c
@@ -43,7 +51,7 @@ export function decideCapture(press: KeyPress): Capture {
     if (press.modifiers === 'none' && press.keyName === 'BackSpace') return { kind: 'clear' };
     if (!press.valid || normalizeAccelerator(press.accelerator) === null)
         return { kind: 'refuse', reason: 'invalid' };
-    if (typesText(press)) return { kind: 'refuse', reason: 'needs-modifier' };
+    if (needsModifier(press)) return { kind: 'refuse', reason: 'needs-modifier' };
     return { kind: 'set', accelerator: press.accelerator };
 }
 

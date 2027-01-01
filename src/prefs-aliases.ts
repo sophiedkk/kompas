@@ -9,10 +9,12 @@ import {
     type Alias,
     aliasOf,
     type AliasProblems,
+    type AliasUndo,
     changeAliases,
     checkAlias,
     parseAliasEntries,
     readAliases,
+    restoreAlias,
     toAliasEntry,
 } from './lib/aliases.js';
 import type { PrefsRequest } from './lib/prefs-request.js';
@@ -26,6 +28,7 @@ import {
     problemLabel,
     removeGroup,
     removeWithUndo,
+    type Restored,
     showSentences,
 } from './prefs-list.js';
 
@@ -34,12 +37,28 @@ interface Context {
     readonly store: ListStore<Alias>;
 }
 
+function restored(undo: AliasUndo): Restored<Alias> {
+    switch (undo.kind) {
+        case 'restore':
+            return { items: undo.aliases, notice: null };
+        case 'replaced':
+            return { items: null, notice: _('This result has a new alias, which stays') };
+        case 'taken': {
+            const name = undo.holder.name || undo.holder.id;
+            const notice = _('This is already the alias of %s.').replace('%s', () => name);
+            return { items: null, notice };
+        }
+    }
+}
+
 function aliasStore(settings: Gio.Settings): ListStore<Alias> {
+    const read = (): Alias[] => {
+        const value: unknown = settings.get_value(ALIASES_KEY).deepUnpack();
+        return parseAliasEntries(value);
+    };
     return {
-        read: () => {
-            const value: unknown = settings.get_value(ALIASES_KEY).deepUnpack();
-            return parseAliasEntries(value);
-        },
+        read,
+        restore: (before, removed) => restored(restoreAlias(read(), before, removed)),
         write: (aliases) => {
             const variant = new GLib.Variant('a(sss)', aliases.map(toAliasEntry));
             settings.set_value(ALIASES_KEY, variant);
