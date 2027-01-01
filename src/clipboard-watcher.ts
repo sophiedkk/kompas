@@ -8,6 +8,7 @@ import { errorCode } from './error-code.js';
 import {
     chooseType,
     type ClipboardHistory,
+    holdsNul,
     IMAGE_LIMIT_BYTES,
     IMAGE_TYPE,
     isBlank,
@@ -180,6 +181,7 @@ export class ClipboardWatcher {
     #keepText(bytes: GLib.Bytes): void {
         const text = decodeUtf8(bytes.toArray());
         if (text === null) warn('clipboard: a text that is not UTF-8 was not kept');
+        else if (holdsNul(text)) warn('clipboard: a text with a NUL byte was not kept');
         else if (!isBlank(text)) this.#history.add({ kind: 'text', text }, bytes.get_size());
     }
 }

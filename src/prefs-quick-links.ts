@@ -11,8 +11,10 @@ import {
     checkLink,
     hasProblems,
     type LinkProblems,
+    type LinkUndo,
     parseEntries,
     type QuickLink,
+    restoreLink,
     toEntry,
 } from './lib/quick-links.js';
 import { QUICK_LINKS_KEY } from './lib/settings.js';
@@ -26,6 +28,7 @@ import {
     problemLabel,
     removeGroup,
     removeWithUndo,
+    type Restored,
     showSentences,
 } from './prefs-list.js';
 
@@ -35,12 +38,27 @@ interface Context {
     readonly store: ListStore<QuickLink>;
 }
 
+function restored(undo: LinkUndo): Restored<QuickLink> {
+    switch (undo.kind) {
+        case 'restore': {
+            const notice = undo.keywordDropped
+                ? _('The keyword is in use now, so the quick link has none')
+                : null;
+            return { items: undo.links, notice };
+        }
+        case 'address-taken':
+            return { items: null, notice: _('Another quick link has this address.') };
+    }
+}
+
 function linkStore(settings: Gio.Settings): ListStore<QuickLink> {
+    const read = (): QuickLink[] => {
+        const value: unknown = settings.get_value(QUICK_LINKS_KEY).deepUnpack();
+        return parseEntries(value);
+    };
     return {
-        read: () => {
-            const value: unknown = settings.get_value(QUICK_LINKS_KEY).deepUnpack();
-            return parseEntries(value);
-        },
+        read,
+        restore: (before, removed) => restored(restoreLink(read(), before, removed, addressParts)),
         write: (links) => {
             const variant = new GLib.Variant('a(sss)', links.map(toEntry));
             settings.set_value(QUICK_LINKS_KEY, variant);

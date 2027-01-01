@@ -281,6 +281,10 @@ msgid "Clipboard history is empty"
 msgstr "De klembordgeschiedenis is leeg"
 
 #: src/prefs-aliases.ts
+msgid "This result has a new alias, which stays"
+msgstr "Dit resultaat heeft een nieuwe alias, die blijft"
+
+#: src/prefs-aliases.ts
 msgid "Enter an alias."
 msgstr "Voer een alias in."
 
@@ -499,6 +503,10 @@ msgstr ""
 "Korte namen en sneltoetsen voor je resultaten. Voeg er een toe door in "
 "Kompas de acties van een resultaat te openen en Alias instellen… of "
 "Sneltoets instellen… te kiezen."
+
+#: src/prefs-quick-links.ts
+msgid "The keyword is in use now, so the quick link has none"
+msgstr "Het trefwoord is nu in gebruik, dus de snelkoppeling heeft er geen"
 
 #: src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Enter a name."
