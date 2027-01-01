@@ -107,7 +107,8 @@ interface ProviderFacts {
     readonly scheme: string | null;
     /** True when `Gio.File.new_for_uri(id).get_path()` gives a path. */
     readonly hasPath: boolean;
-    readonly hasClipboardText: boolean;
+    /** The text the provider gives for the clipboard; null when there is none. */
+    readonly clipboardText: string | null;
 }
 
 interface CommandFacts {
@@ -141,6 +142,10 @@ export type ResultFacts =
 // (src/nautilus-shell-search-provider.c), and Files results are this provider's.
 export const FILES_DESKTOP_ID = 'org.gnome.Nautilus.desktop';
 
+// NOTE: docs/architecture.md section 7.3: a line break or control character in a provider's text
+// can run a command in a terminal, and the row does not show the text. Our own design.
+const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;
+
 function appActions(facts: AppFacts): readonly AppAction[] {
     return facts.running
         ? ['open', 'new-window', 'quit', 'set-alias', 'set-hotkey']
@@ -160,7 +165,8 @@ function filesActions(facts: ProviderFacts): readonly ProviderAction[] {
 
 function providerActions(facts: ProviderFacts): readonly ProviderAction[] {
     if (facts.desktopId === FILES_DESKTOP_ID && facts.scheme !== null) return filesActions(facts);
-    return facts.hasClipboardText ? ['paste', 'copy'] : ['open'];
+    if (facts.clipboardText === null) return ['open'];
+    return CONTROL.test(facts.clipboardText) ? ['copy'] : ['paste', 'copy'];
 }
 
 function ownActions(facts: CommandFacts): readonly CommandAction[] {

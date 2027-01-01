@@ -1,3 +1,4 @@
+import { FILES_DESKTOP_ID } from './actions.js';
 import { parseKeyFile, readBoolean, readString } from './keyfile.js';
 
 /** A search provider as its `.ini` file declares it (docs/architecture.md section 6.3). */
@@ -16,6 +17,7 @@ export type SkipReason =
     | 'missing DesktopId'
     | 'missing BusName'
     | 'missing ObjectPath'
+    | 'not the BusName of Files'
     | 'version 1';
 
 export type ProviderFileResult =
@@ -23,6 +25,9 @@ export type ProviderFileResult =
     | { readonly kind: 'skipped'; readonly reason: SkipReason };
 
 const GROUP = 'Shell Search Provider';
+// NOTE: docs/architecture.md section 6.3: the BusName in
+// data/org.gnome.Nautilus.search-provider.ini.in (Nautilus 51.2).
+const FILES_BUS_NAME = 'org.gnome.Nautilus';
 
 function skipped(reason: SkipReason): ProviderFileResult {
     return { kind: 'skipped', reason };
@@ -40,6 +45,8 @@ export function parseProviderFile(text: string): ProviderFileResult {
     if (desktopId === null || desktopId === '') return skipped('missing DesktopId');
     const busName = readString(file, GROUP, 'BusName');
     if (busName === null || busName === '') return skipped('missing BusName');
+    if (desktopId === FILES_DESKTOP_ID && busName !== FILES_BUS_NAME)
+        return skipped('not the BusName of Files');
     const objectPath = readString(file, GROUP, 'ObjectPath');
     if (objectPath === null || objectPath === '') return skipped('missing ObjectPath');
     const version = Number(readString(file, GROUP, 'Version') ?? '1');
