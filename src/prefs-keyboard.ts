@@ -66,8 +66,16 @@ export function keyboardDialog(_: Translate): Adw.ShortcutsDialog {
  * (docs/architecture.md section 9.3).
  */
 export function keyboardGroup(window: Gtk.Window, _: Translate): Adw.PreferencesGroup {
+    // NOTE: adw-dialog.c (libadwaita 1.10.0) limits events to the dialog once it has them, but
+    // two presses can both reach the window first, so the open dialog is remembered.
+    let shown: Adw.ShortcutsDialog | null = null;
     const show = (): void => {
-        keyboardDialog(_).present(window);
+        if (shown !== null) return;
+        shown = keyboardDialog(_);
+        shown.connect('closed', () => {
+            shown = null;
+        });
+        shown.present(window);
     };
     const row = new Adw.ActionRow({
         name: 'kompas-keys-row',

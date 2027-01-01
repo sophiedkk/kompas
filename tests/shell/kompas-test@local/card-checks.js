@@ -4,6 +4,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { FAST_PROVIDER, SLOW_PROVIDER, TALL_IDS, TALL_TERM, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
 import {
@@ -50,7 +51,7 @@ const NOTE_ID = snippetId('card-1');
 const PROBE_ID = providerResultId(FAST_PROVIDER, 'probe-one');
 const PROBE_TWO_ID = providerResultId(FAST_PROVIDER, 'probe-two');
 const SLOW_ID = providerResultId(SLOW_PROVIDER, 'slow-one');
-const CARD_HEADINGS = 'Quick Links, Snippets, Windows';
+const CARD_HEADINGS = 'Quick Links, Snippets, Windows, Web';
 
 const links = (entries) => new GLib.Variant('a(sss)', entries);
 
@@ -373,7 +374,7 @@ async function cardsLargeText() {
 }
 
 // Section 5.10: an alias of a quick link puts it in a first card without a heading, above the apps, and the
-// web search row stands last, outside any card.
+// web search row stands last, in its own card.
 async function cardsAliasFirst() {
     await withSetting(settings(), 'quick-links', links([['Kompas invented link', 'zz1', LINK]]), () =>
         withSetting(settings(), 'aliases', links([['kompas', LINK_ID, 'Kompas invented link']]), () =>
@@ -385,7 +386,7 @@ async function cardsAliasFirst() {
                 assert(headingOf(first) === null, 'the aliased link has a heading');
                 assert(second === cardOf(rowFor(target, APP_ID)), 'the apps are not in the second card');
                 const last = list().get_last_child();
-                assert(last.contains(rowFor(target, WEB_ID)) && !last.has_style_class_name('kompas-card'), 'the web row is in a card');
+                assert(last.contains(rowFor(target, WEB_ID)) && childNamed(last, 'kompas-group-name').text === 'Web', 'the web row is not in the Web card');
             }),
         ),
     );
@@ -429,6 +430,50 @@ async function actionsBackScrolls() {
                 }
             });
         }),
+    );
+}
+
+// Section 5.9: F9 and a smaller monitor narrow the list, which moves the headings above their
+// rows, and the selected row stays in view, also when they widen it again. At 37em, a list of
+// 33em holds as many icons, so the results themselves stay as they are.
+async function cardsResizeKeepsSelected() {
+    const narrowed = () => !childNamed(findActors('kompas-group-header')[0], 'kompas-group-icon').visible;
+    const real = Main.layoutManager.primaryMonitor;
+    const resize = (width) => {
+        Main.layoutManager.primaryMonitor = width === null ? real : { x: real.x, y: real.y, width, height: real.height, index: real.index };
+        Main.layoutManager.emit('monitors-changed');
+    };
+    await withSetting(settings(), 'popup-width', new GLib.Variant('u', 37), () =>
+        withSetting(settings(), 'list-rows', new GLib.Variant('u', 4), () =>
+            withMixedResults(async (target, windows) => {
+                // The last window stands below every card heading, so a narrow list moves it furthest.
+                const id = target.resultIds.filter((each) => windows.includes(each)).at(-1);
+                const em = extents(rowFor(target, WEB_ID)).height / 2.6;
+                const inset = extents(findActor('kompas-box')).width - 37 * em;
+                // The monitor whose 90% gives the box this width.
+                const monitorFor = (boxEm) => Math.round((boxEm * em + inset) / 0.9);
+                const keeps = async (narrow, change) => {
+                    change();
+                    await waitFor(`the list to ${narrow ? 'narrow' : 'widen'}`, () => narrowed() === narrow);
+                    await waitInView(target, id);
+                };
+                await withKeyboard(async (keyboard) => {
+                    try {
+                        await selectResult(keyboard, target, id);
+                        await waitInView(target, id);
+                        assert(!narrowed(), 'the list starts narrow');
+                        await keeps(true, () => resize(monitorFor(33)));
+                        await keeps(false, () => resize(null));
+                        // Room for the list alone, and for a list of 33em beside the 21em of the pane.
+                        resize(monitorFor(54));
+                        await keeps(true, () => tapKey(keyboard, Clutter.KEY_F9));
+                        await keeps(false, () => tapKey(keyboard, Clutter.KEY_F9));
+                    } finally {
+                        resize(null);
+                    }
+                });
+            }),
+        ),
     );
 }
 
@@ -489,6 +534,7 @@ async function cardsLateShowsSelected() {
 
 export const cardChecks = [
     ['actions-back-scrolls', actionsBackScrolls],
+    ['cards-resize-keeps-selected', cardsResizeKeepsSelected],
     ['cards-late-keeps-scroll', cardsLateKeepsScroll],
     ['cards-late-shows-selected', cardsLateShowsSelected],
     ['cards-with-headings', cardsWithHeadings],

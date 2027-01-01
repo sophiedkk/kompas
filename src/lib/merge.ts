@@ -24,7 +24,7 @@ export type Position<C extends CardRef = CardRef> =
     /** In this card. The cards follow the order of their first result's source. */
     | { readonly kind: 'card'; readonly card: C }
     /**
-     * After everything, outside any card, never promoted, and offered beside the results:
+     * After everything, in the card headed Web, never promoted, and offered beside the results:
      * Kompas does not select it or count it as a result (section 10.3).
      */
     | { readonly kind: 'last' };

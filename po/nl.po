@@ -25,6 +25,10 @@ msgid_plural "%d more"
 msgstr[0] "nog %d"
 msgstr[1] "nog %d"
 
+#: src/cards.ts
+msgid "Web"
+msgstr "Web"
+
 #: src/commands/airplane-mode.ts
 msgid "Airplane Mode"
 msgstr "Vliegtuigstand"

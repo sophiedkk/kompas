@@ -67,8 +67,7 @@ export class PopupRows {
     }
 
     header(item: ResultItem): St.Button {
-        const rtl = this.#parts.list.get_text_direction() === Clutter.TextDirection.RTL;
-        const header = makeActionHeader(item, rtl);
+        const header = makeActionHeader(item, this.#parts.list.get_text_direction());
         this.#parts.thumbnails.watch(header, item);
         this.#parts.signals.connectToOwned(header, 'clicked', () => {
             this.#clicks.showResults();

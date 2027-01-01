@@ -85,7 +85,7 @@ async function openFromRow(query) {
     return lines[0];
 }
 
-// Section 10.3: the row is last, below the provider groups and outside any group.
+// Section 10.3: the row is last, in a card of its own below the provider groups.
 async function webRowLast() {
     await withProviderQuery('kompasprobe', async (target) => {
         await waitFor('the slow provider to hold the query', () => testProviders.slow.pending.length > 0);
@@ -96,7 +96,7 @@ async function webRowLast() {
         const row = rowFor(target, WEB_ID);
         const last = findActor('kompas-results-list').get_last_child();
         assert(last.contains(row) && findActors('kompas-row', last).length === 1, 'the web row is not alone at the end of the list');
-        assert(childNamed(last, 'kompas-group-header') === null && !last.has_style_class_name('kompas-card'), 'the web row is in a card');
+        assert(childNamed(last, 'kompas-group-name')?.text === 'Web' && last.has_style_class_name('kompas-card'), 'the web row is not in the Web card');
         const above = rowFor(target, target.resultIds.at(-2));
         const top = (actor) => actor.get_transformed_position()[1];
         const gap = () => top(row) - top(above) - above.height;

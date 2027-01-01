@@ -254,6 +254,15 @@ export function chosenAction(actions: readonly ActionId[], ctrl: boolean): Actio
     return actions[0] ?? null;
 }
 
+/**
+ * The row of the action list that Enter runs: the selected one, and with Ctrl held New Window
+ * where the result offers it (docs/architecture.md section 7.1).
+ */
+export function chosenRow(actions: readonly ActionId[], selected: number, ctrl: boolean): number {
+    const newWindow = ctrl ? actions.indexOf('new-window') : -1;
+    return newWindow === -1 ? selected : newWindow;
+}
+
 /** True when a result offers more than the action Enter runs, so its row shows the actions button. */
 export function hasOtherActions(actions: readonly ActionId[]): boolean {
     return actions.length > 1;

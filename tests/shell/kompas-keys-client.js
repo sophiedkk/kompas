@@ -1,6 +1,7 @@
 // Invented client for the headless shell harness (docs/architecture.md section 13.2). It builds
 // the Keyboard group of the installed extension (its folder is the argument) in a window of its
-// own, activates the row and prints what the group and the dialog hold as one line of JSON.
+// own, activates the row as Ctrl+? does, twice and once more after closing, and prints what the
+// group and the dialog hold and how many dialogs showed as one line of JSON.
 
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
@@ -45,11 +46,23 @@ app.connect('activate', () => {
     window.present();
     const row = walk(group).find((widget) => widget instanceof Adw.ActionRow);
     row.emit('activated');
+    row.emit('activated');
+    const open = window.get_dialogs().get_n_items();
     // Once the dialog is mapped, it has built its rows.
     const dialog = window.visible_dialog;
     const report = () => {
-        print(JSON.stringify({ group: group.title, row: row.title, keys: keysOf(dialog) }));
-        app.quit();
+        const keys = keysOf(dialog);
+        dialog.connect('closed', () =>
+            GLib.idle_add(GLib.PRIORITY_LOW, () => {
+                const left = window.get_dialogs().get_n_items();
+                row.emit('activated');
+                const reopened = window.get_dialogs().get_n_items() - left;
+                print(JSON.stringify({ group: group.title, row: row.title, keys, open, reopened }));
+                app.quit();
+                return GLib.SOURCE_REMOVE;
+            }),
+        );
+        dialog.force_close();
     };
     if (dialog.get_mapped()) report();
     else dialog.connect('map', () => GLib.idle_add(GLib.PRIORITY_LOW, () => (report(), GLib.SOURCE_REMOVE)));

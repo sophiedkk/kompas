@@ -10,7 +10,7 @@ import {
     type ListMode,
     onListKey,
 } from './lib/action-list.js';
-import { type ActionId, chosenAction } from './lib/actions.js';
+import { type ActionId, chosenAction, chosenRow } from './lib/actions.js';
 import { Deferred } from './deferred.js';
 import type { PopupEntry } from './entry.js';
 import { ctrlHeld, keyRepeated, listKey } from './keys.js';
@@ -173,6 +173,7 @@ export class Popup {
             root: this.#root,
             entry: this.#entry,
             layout: this.#layout,
+            view: this.#view,
             close: () => {
                 this.close();
             },
@@ -405,6 +406,11 @@ export class Popup {
             });
     }
 
+    // A click runs the row it lands on, so only a key press reads Ctrl here.
+    #runKeyedRow(selected: number): void {
+        this.#runAction(chosenRow(this.#actionItem?.actions ?? [], selected, ctrlHeld()));
+    }
+
     #togglePreview(): void {
         this.#preview.toggle();
         this.#layout.resize();
@@ -413,7 +419,7 @@ export class Popup {
         const index = item?.actions.indexOf('toggle-preview') ?? -1;
         if (item !== null && index !== -1)
             this.#view.replace(index, this.#rows.action(item, 'toggle-preview', index));
-        this.#followSelection();
+        this.#view.keepSelectionInView();
     }
 
     #followSelection(): void {
@@ -470,7 +476,7 @@ export class Popup {
                 this.#view.select(outcome.selected);
                 break;
             case 'run':
-                if (this.#mode === 'actions') this.#runAction(outcome.selected);
+                if (this.#mode === 'actions') this.#runKeyedRow(outcome.selected);
                 else this.#activate(outcome.selected, ctrlHeld());
                 break;
             case 'show-actions':

@@ -249,6 +249,17 @@ export async function dialogDrawn() {
     }
 }
 
+// The window's own background, as dialogDrawn reads it, before a dialog dims it or after one left.
+export async function windowUndimmed() {
+    const deadline = GLib.get_monotonic_time() + PREFS_LIMIT_MS * 1000;
+    const [window] = prefsWindows();
+    const { x, y } = window.get_frame_rect();
+    while ((await pickColor(x + 20, y + 60)).red <= 235) {
+        assert(GLib.get_monotonic_time() < deadline, 'the preferences window is not drawn undimmed');
+        await idle();
+    }
+}
+
 // Types `text` over the field of the alias dialog and presses Enter, until it is saved. The
 // shell cannot see when the window's process takes keys: a new dialog can lose the first
 // ones though Mutter already gives its window the focus.

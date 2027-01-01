@@ -117,6 +117,12 @@ export class RowList {
         this.#selectionChanged();
     }
 
+    // NOTE: docs/architecture.md section 5.10: a new width can move the headings above their
+    // rows, so the list scrolls just enough; select() also has the pane follow.
+    keepSelectionInView(): void {
+        this.select(this.#selected, 'row');
+    }
+
     /** Puts `row` in the place of row `index` of the action list and keeps the selection. */
     replace(index: number, row: St.Button): void {
         const old = this.#rows[index];

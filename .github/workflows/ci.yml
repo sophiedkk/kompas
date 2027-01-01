@@ -56,6 +56,7 @@ jobs:
           fish scripts/checks/pot.fish;
           rm -rf /run/systemd/seats;
           fish scripts/test-shell.fish --no-build;
+          fish scripts/test-shell.fish --no-build --rtl;
           fish scripts/test-shell.fish --no-build --self-test-cleanup'
 
   # NOTE: the one required check on main; add every new job to `needs`.
