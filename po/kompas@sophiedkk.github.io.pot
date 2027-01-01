@@ -294,6 +294,15 @@ msgid "Clipboard history is empty"
 msgstr ""
 
 #: src/prefs-aliases.ts
+msgid "This result has a new alias, which stays"
+msgstr ""
+
+#: src/prefs-aliases.ts
+#, javascript-format
+msgid "This is already the alias of %s."
+msgstr ""
+
+#: src/prefs-aliases.ts
 msgid "Enter an alias."
 msgstr ""
 
@@ -307,11 +316,6 @@ msgstr ""
 
 #: src/prefs-aliases.ts
 msgid "An alias starts with a letter."
-msgstr ""
-
-#: src/prefs-aliases.ts
-#, javascript-format
-msgid "This is already the alias of %s."
 msgstr ""
 
 #: src/prefs-aliases.ts
@@ -561,6 +565,14 @@ msgid ""
 "result’s actions in Kompas and choose Set Alias… or Set Hotkey…"
 msgstr ""
 
+#: src/prefs-quick-links.ts
+msgid "The keyword is in use now, so the quick link has none"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+msgid "Another quick link has this address."
+msgstr ""
+
 #: src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Enter a name."
 msgstr ""
@@ -585,10 +597,6 @@ msgstr ""
 
 #: src/prefs-quick-links.ts
 msgid "Enter a complete address. A web address starts with https."
-msgstr ""
-
-#: src/prefs-quick-links.ts
-msgid "Another quick link has this address."
 msgstr ""
 
 #: src/prefs-quick-links.ts src/prefs-snippets.ts

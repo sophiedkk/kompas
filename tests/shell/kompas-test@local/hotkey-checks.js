@@ -176,20 +176,38 @@ async function hotkeyRunsApp() {
     );
 }
 
+// Runs `body` with the calls that start or raise an app recorded and not made. The array it gets
+// holds the name of each call.
+async function withRecordedLaunches(body) {
+    const proto = Shell.App.prototype;
+    const originals = { activate: proto.activate, open_new_window: proto.open_new_window };
+    const calls = [];
+    try {
+        for (const name of Object.keys(originals)) proto[name] = () => calls.push(name);
+        await body(calls);
+    } finally {
+        Object.assign(proto, originals);
+    }
+}
+
 // Section 10.10: a hotkey does nothing while the popup is open.
 async function hotkeyPopupOpen() {
     forgetLaunch();
     await withHotkeys([launchHotkey()], () =>
         withOpenPopup(async (target) => {
-            await withKeyboard(async (keyboard) => {
-                pressHotkey(keyboard, J);
-                // A key sent after the hotkey reaches the entry, so the hotkey was delivered.
-                tapKey(keyboard, Clutter.KEY_q);
-                const entry = findActor('kompas-entry');
-                await waitFor('the entry to read q', () => entry.text === 'q');
+            // The app writes its marker from its own process, so the shell's calls decide.
+            await withRecordedLaunches(async (calls) => {
+                await withKeyboard(async (keyboard) => {
+                    pressHotkey(keyboard, J);
+                    // A key sent after the hotkey reaches the entry, so the hotkey was delivered.
+                    tapKey(keyboard, Clutter.KEY_q);
+                    const entry = findActor('kompas-entry');
+                    await waitFor('the entry to read q', () => entry.text === 'q');
+                });
+                assert(calls.length === 0, `a hotkey ran while the popup was open: ${calls.join(', ')}`);
             });
             assert(target.isOpen, 'the hotkey closed the popup');
-            assert(!launched(), 'a hotkey ran while the popup was open');
+            assert(!launched(), 'the app launched while the popup was open');
         }),
     );
 }
@@ -368,10 +386,15 @@ async function hotkeyPasteWaits() {
 // Section 10.10: a paste from the overview waits for the overview to close.
 async function hotkeyPasteFromOverview() {
     await withSnippetHotkeys(async (keyboard) => {
-        Main.overview.show();
-        await waitFor('the overview to show', () => Main.overview.visible && !Main.overview.animationInProgress);
-        pressHotkey(keyboard, J);
-        await arrives(PASTE_ENTRY_FILE, '', 'Invented first text');
+        try {
+            Main.overview.show();
+            await waitFor('the overview to show', () => Main.overview.visible && !Main.overview.animationInProgress);
+            pressHotkey(keyboard, J);
+            await arrives(PASTE_ENTRY_FILE, '', 'Invented first text');
+        } finally {
+            Main.overview.hide();
+            await waitFor('the overview to hide', () => !Main.overview.visible);
+        }
     });
 }
 
@@ -393,8 +416,10 @@ async function hotkeyPasteLimit() {
 }
 
 // Holds Super after the hotkey of the first snippet, runs `cancel` while it waits, releases
-// Super and asserts that nothing arrives and no message shows.
+// Super and asserts that nothing arrives, no message shows and the paste back logs nothing. The
+// log line stays, where a message hides again.
 async function assertCancelled(keyboard, cancel) {
+    const before = kompasLogLines('paste back');
     await withoutOsd(async () => {
         pressKeepingSuper(keyboard, J);
         await waitOut(SEEN_WAITING_MS);
@@ -402,6 +427,8 @@ async function assertCancelled(keyboard, cancel) {
             releaseSuper(keyboard);
             await waitOut(PAST_LIMIT_MS);
         });
+        const lines = kompasLogLines('paste back') - before;
+        assert(lines === 0, `the cancelled paste logged ${lines} lines`);
     });
     assert(entryText() === '', `"${entryText()}" arrived after the wait was cancelled`);
 }

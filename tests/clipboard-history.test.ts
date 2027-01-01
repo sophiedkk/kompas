@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { actionsFor, recordsPick } from '../src/lib/actions.js';
 import {
     chooseType,
+    holdsNul,
     ClipboardHistory,
     isBlank,
     isSecret,
@@ -255,5 +256,15 @@ describe('Clear Clipboard History', () => {
 
     it('is never recorded', () => {
         expect(recordsPick('clear-clips')).toBe(false);
+    });
+});
+
+describe('holdsNul', () => {
+    it.each(['\0', 'invented\0text', 'invented\0'])('finds the NUL in %j', (text) => {
+        expect(holdsNul(text)).toBe(true);
+    });
+
+    it.each(['', 'invented text', '0 \\0'])('finds none in %j', (text) => {
+        expect(holdsNul(text)).toBe(false);
     });
 });

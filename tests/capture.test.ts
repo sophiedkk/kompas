@@ -131,6 +131,38 @@ describe('decideCapture', () => {
         ).toEqual({ kind: 'set', accelerator: '<Shift>space' });
     });
 
+    const GNOME_REFUSES = [
+        'Home',
+        'Left',
+        'Up',
+        'Right',
+        'Down',
+        'Page_Up',
+        'Page_Down',
+        'End',
+        'Tab',
+        'KP_Enter',
+        'Return',
+        'Mode_switch',
+        'Arabic_switch',
+    ];
+
+    it.each(GNOME_REFUSES)('refuses %s without a modifier and with Shift alone', (keyName) => {
+        for (const modifiers of ['none', 'shift'] as const) {
+            expect(
+                decideCapture(press({ keyName, character: '', modifiers, accelerator: keyName })),
+            ).toEqual({ kind: 'refuse', reason: 'needs-modifier' });
+        }
+    });
+
+    it.each(GNOME_REFUSES)('saves %s with another modifier', (keyName) => {
+        const accelerator = `<Super>${keyName}`;
+        expect(decideCapture(press({ keyName, character: '', accelerator }))).toEqual({
+            kind: 'set',
+            accelerator,
+        });
+    });
+
     it('saves a function key without a modifier', () => {
         expect(
             decideCapture(
