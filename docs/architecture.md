@@ -1015,8 +1015,8 @@ Ground: the `needs` context and its `result` values in <https://docs.github.com/
 | v0.7.0 | Snippets, aliases, hotkeys for single results, clipboard history as an option that is off by default (sections 10.9 to 10.12) |
 | v0.8.0 | Layout: apps and commands as a row of icons, other results in cards, headings that open the app with the same search (sections 5.10 to 5.12) |
 | v0.9.0 | Scripts: your own commands, run as separate programs outside the shell process |
-| v0.10.0 | Ask an assistant: hand a question to an assistant in your browser, or read its answer in the popup |
-| v1.0.0 | Measured speed, accessibility, a full manual test round |
+| v1.0.0 | Measured speed, accessibility, a comparison with other launchers, a full manual test round, two weeks of daily use |
+| v1.1.0 | Ask an assistant: hand a question to an assistant in your browser, or read its answer in the popup |
 
 Language mode (section 11) follows v0.4.0 and has no release number yet.
 
