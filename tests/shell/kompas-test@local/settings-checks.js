@@ -35,6 +35,7 @@ import {
     withPortalShortcuts,
     withSetting,
 } from './helpers.js';
+import { describePrefsProcess, endPrefsProcess, prefsProcessId } from './prefs-process.js';
 
 const KOMPAS_NAME = 'Kompas';
 const LOCAL_QUERY = 'Kompas';
@@ -184,6 +185,25 @@ export async function withPrefsWindow(body) {
     }
 }
 
+// Section 13.2: a stopped process stands in for one that hangs. The report says so, ending it
+// takes its window along, and the next window opens in a new process.
+async function prefsStuckProcess() {
+    await withPrefsWindow(async () => {
+        const pid = await prefsProcessId();
+        assert(pid !== null, 'no preferences process');
+        Gio.Subprocess.new(['kill', '-STOP', String(pid)], Gio.SubprocessFlags.NONE).wait_check(null);
+        try {
+            const report = await describePrefsProcess(1000);
+            assert(report.startsWith(`pid ${pid}, State: T`) && report.includes('its main loop does not answer'), report);
+        } finally {
+            await endPrefsProcess();
+        }
+        const after = await describePrefsProcess();
+        assert(after === `no process owns ${PREFS_APP}`, after);
+    });
+    await prefsWindow();
+}
+
 const CUSTOM_PATH = `/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/kompas-prefs/`;
 const CUSTOM_NAME = 'Invented prefs shortcut';
 const PORTAL_APP = 'local.kompas.PrefsApp';
@@ -232,4 +252,5 @@ export const settingsChecks = [
     ['scrollbar-beside-rows', scrollbarBesideRows],
     ['prefs-clash', prefsClash],
     ['prefs-window', prefsWindow],
+    ['prefs-stuck-process', prefsStuckProcess],
 ];

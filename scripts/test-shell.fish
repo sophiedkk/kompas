@@ -336,8 +336,12 @@ for name in org.freedesktop.LocalSearch3 org.freedesktop.Tracker3.Miner.Files
 end
 touch $log
 
+# NOTE: _maybeShutdown in js/dbusServices/dbusService.js (GNOME Shell tag 51.2) quits an idle
+# service about 2 s after its last window closes, and a call that arrives while it quits is
+# lost. This variable keeps the preferences service running between checks.
 env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
     XDG_CACHE_HOME=$tree/cache XDG_RUNTIME_DIR=$tree/runtime \
+    SHELL_DBUS_PERSIST=1 \
     XDG_DATA_DIRS=$tree/system:/usr/local/share:/usr/share \
     PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env $direction_env $only_env \
     dbus-run-session -- fish (status filename) --inner $tree >$log 2>&1 &
