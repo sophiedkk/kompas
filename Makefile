@@ -4,7 +4,13 @@ UUID := kompas@sophiedkk.github.io
 IMAGE := localhost/kompas-build
 VOLUME ?= kompas-node-modules
 POT ?= po/$(UUID).pot
-RUN := podman run --rm --userns=keep-id -v $(CURDIR):/src:z -v $(VOLUME):/src/node_modules -w /src $(IMAGE)
+# NOTE: docs/architecture.md section 12.4: a package may be hostile, so each run sees no more
+# of the checkout than it needs, and only the install has a network. Our own design.
+# A user the image does not know has /src as home, which these runs can't write to.
+PODMAN := podman run --rm --userns=keep-id -e HOME=/tmp -w /src -v $(VOLUME):/src/node_modules
+INSTALL := $(PODMAN) -v $(CURDIR)/package.json:/src/package.json:ro,z -v $(CURDIR)/package-lock.json:/src/package-lock.json:ro,z
+READ := $(PODMAN) --network=none -v $(CURDIR):/src:ro,z
+WRITE := $(PODMAN) --network=none -v $(CURDIR):/src:z -v $(CURDIR)/.git:/src/.git:ro
 
 .PHONY: image deps build check format test pot pack zip install run clean
 
@@ -29,19 +35,22 @@ DEPS_SCRIPT := want="$$(sha256sum package-lock.json | cut -d" " -f1) $$(node --v
 	echo "$$want" > $(DEPS_STAMP)
 
 deps: image
-	$(RUN) sh -c '$(DEPS_SCRIPT)'
+	mkdir -p node_modules dist
+	$(INSTALL) $(IMAGE) sh -c '$(DEPS_SCRIPT)'
 
+# The plain files are copied before a package runs, so it can't place a link for cp to follow.
 build: deps
 	rm -rf dist
-	$(RUN) npm run --silent build
+	mkdir -p dist/schemas
 	cp metadata.json stylesheet.css dist/
-	mkdir -p dist/schemas && cp schemas/*.gschema.xml dist/schemas/
+	cp schemas/*.gschema.xml dist/schemas/
+	$(READ) -v $(CURDIR)/dist:/src/dist:z $(IMAGE) npm run --silent build
 
 check: deps
-	$(RUN) npm run --silent check
+	$(READ) $(IMAGE) npm run --silent check
 
 format: deps
-	$(RUN) npm run --silent format
+	$(WRITE) $(IMAGE) npm run --silent format
 
 test:
 	fish scripts/test-shell.fish
