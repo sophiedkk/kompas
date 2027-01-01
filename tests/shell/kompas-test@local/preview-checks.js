@@ -514,28 +514,39 @@ async function previewSameId() {
     }, false);
 }
 
+function assertReadsCancelled(reads, by) {
+    const live = reads.filter((read) => !read.cancellable.is_cancelled()).length;
+    assert(reads.length > 0 && live === 0, `${by} left ${live} of ${reads.length} reads running`);
+}
+
 // Section 4.2 and section 5.9: closing the pane or the popup, and disable(), drop the wait and reads.
 async function previewClose() {
     await withHeldReads(async (reads) => {
         await withPictureQuery(async (target, keyboard) => {
+            await held(reads, 1);
             tapKey(keyboard, Clutter.KEY_F9);
             await waitFor('the pane to close', () => !pane().visible);
+            assertReadsCancelled(reads, 'closing the pane');
             const before = reads.length;
             await waitOut(300);
             assert(reads.length === before, 'closing the pane left the wait running');
             await openPane(keyboard);
             await held(reads, before + 1);
+            assert(!reads[before].cancellable.is_cancelled(), 'the read was cancelled while the pane showed');
             target.close();
             assert(!pane().visible, 'the closed popup keeps the pane open');
+            assertReadsCancelled(reads, 'closing the popup');
             reads[before].release();
         });
     });
     await withHeldReads(async (reads) => {
         await withPictureQuery(async (target, keyboard) => {
             await held(reads, 1);
+            assert(!reads[0].cancellable.is_cancelled(), 'the read was cancelled while the pane showed');
             assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused');
             try {
                 await waitForState('inactive', ExtensionState.INACTIVE);
+                assertReadsCancelled(reads, 'disable()');
                 assert(kompasActors().length === 0, `left: ${kompasActors().join('; ')}`);
                 reads[0].release();
                 reads[0].release = () => {};

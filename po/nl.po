@@ -140,11 +140,11 @@ msgstr "Klembordgeschiedenis hervat"
 
 #: src/commands/clipboard.ts
 msgid "Could not pause Clipboard History"
-msgstr "Kon de klembordgeschiedenis niet pauzeren"
+msgstr "De klembordgeschiedenis pauzeren is niet gelukt"
 
 #: src/commands/clipboard.ts
 msgid "Could not resume Clipboard History"
-msgstr "Kon de klembordgeschiedenis niet hervatten"
+msgstr "De klembordgeschiedenis hervatten is niet gelukt"
 
 #: src/commands/clipboard.ts
 msgid "Clipboard History"
@@ -282,7 +282,7 @@ msgstr "De klembordgeschiedenis is leeg"
 
 #: src/prefs-aliases.ts
 msgid "This result has a new alias, which stays"
-msgstr "Dit resultaat heeft een nieuwe alias, die blijft"
+msgstr "Dit resultaat heeft al een nieuwe alias. Die blijft staan."
 
 #: src/prefs-aliases.ts
 msgid "Enter an alias."
@@ -376,7 +376,7 @@ msgstr "Geen apps gevonden"
 
 #: src/prefs-clipboard.ts
 msgid "Add App to Skip"
-msgstr "App om over te slaan toevoegen"
+msgstr "Een app overslaan"
 
 #: src/prefs-clipboard.ts
 msgid "Not installed"
@@ -456,7 +456,7 @@ msgstr "Ook gebruikt door:"
 
 #: src/prefs-hotkeys.ts
 msgid "This result has a new hotkey, which stays"
-msgstr "Dit resultaat heeft een nieuwe sneltoets, die blijft"
+msgstr "Dit resultaat heeft al een nieuwe sneltoets. Die blijft staan."
 
 #: src/prefs-hotkeys.ts
 msgid "All ten hotkeys are in use"
@@ -823,11 +823,11 @@ msgstr "Afbeelding, %d × %d"
 
 #: src/sources/clipboard.ts
 msgid "Could not save the snippet"
-msgstr "Kon het tekstfragment niet opslaan"
+msgstr "Het tekstfragment opslaan is niet gelukt"
 
 #: src/sources/clipboard.ts
 msgid "Saved as snippet, in plain text"
-msgstr "Opgeslagen als tekstfragment, als gewone tekst"
+msgstr "Opgeslagen als tekstfragment, zonder opmaak"
 
 #: src/sources/clipboard.ts
 msgctxt "clipboard search word"

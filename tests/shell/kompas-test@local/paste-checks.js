@@ -189,14 +189,19 @@ async function pasteFromOverview() {
     await withPasteTarget(PASTE_ENTRY_APP, async (window) => {
         await withAnimations(async () => {
             resetTestProviders();
-            await withoutOsd(() =>
-                enterPastes(window, () => arrives(PASTE_ENTRY_FILE, '', CLIP_TEXT), async (body) => {
-                    await focusWindow(window);
-                    Main.overview.show();
-                    await waitFor('the overview to show', () => Main.overview.visible && !Main.overview.animationInProgress);
-                    await overWindowWithClip(window, body);
-                }),
-            );
+            try {
+                await withoutOsd(() =>
+                    enterPastes(window, () => arrives(PASTE_ENTRY_FILE, '', CLIP_TEXT), async (body) => {
+                        await focusWindow(window);
+                        Main.overview.show();
+                        await waitFor('the overview to show', () => Main.overview.visible && !Main.overview.animationInProgress);
+                        await overWindowWithClip(window, body);
+                    }),
+                );
+            } finally {
+                Main.overview.hide();
+                await waitFor('the overview to hide', () => !Main.overview.visible);
+            }
         });
     });
 }
