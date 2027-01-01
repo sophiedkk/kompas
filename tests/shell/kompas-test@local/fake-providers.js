@@ -29,7 +29,8 @@ export function providerResultId(desktopId, id) {
 // an empty one, until a check releases it. `answers` maps a term to the ids it finds;
 // `extraMeta` adds meta keys for an id.
 function makeProvider(answers, slow, extraMeta = () => ({})) {
-    const state = { calls: [], activated: [], pending: [] };
+    // `launchMode` answers LaunchSearch at once, fails it or holds it until the next reset.
+    const state = { calls: [], activated: [], pending: [], launched: [], held: [], launchMode: 'answer' };
     const answer = (terms) => answers.find(([term]) => terms.join(' ').includes(term))?.[1];
     const reply = (invocation, terms) => {
         const found = answer(terms);
@@ -61,13 +62,22 @@ function makeProvider(answers, slow, extraMeta = () => ({})) {
             state.activated.push({ id, terms });
             invocation.return_value(null);
         },
-        LaunchSearchAsync(_params, invocation) {
-            invocation.return_value(null);
+        LaunchSearchAsync([terms, timestamp], invocation) {
+            state.launched.push({ terms, timestamp });
+            // The message holds the terms, so a log line that carries it fails the check.
+            if (state.launchMode === 'fail') invocation.return_dbus_error(LAUNCH_ERROR, `secret detail ${terms.join(' ')}`);
+            else if (state.launchMode === 'hold') state.held.push(invocation);
+            else invocation.return_value(null);
         },
     };
     state.exported = Gio.DBusExportedObject.wrapJSObject(PROVIDER_XML, impl);
     return state;
 }
+
+export const LAUNCH_ERROR = 'local.kompas.Error.Launch';
+// More results than a card lists, so the heading counts the rest (section 5.11).
+export const MANY_TERM = 'kompasmany';
+export const MANY_IDS = Array.from({ length: 17 }, (_, index) => `many-${index + 1}`);
 
 // Section 8.1: nothing matches the quiet term, and the slow provider holds its empty answer;
 // the late term matches only the slow provider's held result.
@@ -180,6 +190,7 @@ export const testProviders = {
             [MARKUP_TERM, [MARKUP_ID]],
             [GLYPH_TERM, [GLYPH_ID, GLYPH_BAD_ID]],
             [TALL_TERM, TALL_IDS],
+            [MANY_TERM, MANY_IDS],
         ],
         false,
         (id) => {
@@ -266,6 +277,9 @@ export function resetTestProviders() {
         provider.release();
         provider.calls.length = 0;
         provider.activated.length = 0;
+        provider.launched.length = 0;
+        for (const invocation of provider.held.splice(0)) invocation.return_value(null);
+        provider.launchMode = 'answer';
     }
     fileManager.shown.length = 0;
 }

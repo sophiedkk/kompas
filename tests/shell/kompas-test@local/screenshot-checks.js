@@ -33,6 +33,7 @@ import {
     childNamed,
     findActor,
     findActors,
+    hoverUntil,
     kompas,
     moveToCentre,
     requireTestWindows,
@@ -57,6 +58,8 @@ import {
 import {
     FAST_PROVIDER,
     MAKE_TERM,
+    MANY_IDS,
+    MANY_TERM,
     PICTURE_TERM,
     PREVIEW,
     SHELF_TERM,
@@ -807,6 +810,40 @@ async function cardScreenshots() {
     }
 }
 
+// Section 5.11: a heading with its count, and with the pointer on it, in the dark, light and
+// high-contrast style.
+async function headingScreenshots() {
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            for (const [scheme, contrast, style] of [
+                ['default', false, 'dark'],
+                ['prefer-light', false, 'light'],
+                ['default', true, 'high-contrast'],
+            ]) {
+                await setColorScheme(scheme);
+                await setHighContrast(contrast);
+                await withProviderQuery(MANY_TERM, async (target) => {
+                    await searchFor(target, MANY_TERM, providerResultId(FAST_PROVIDER, MANY_IDS[0]));
+                    await waitFor('the providers to answer', () => !target.searching);
+                    const box = findActor('kompas-box');
+                    const heading = findActor('kompas-group-header');
+                    await waitFor('the popup to be laid out', () => box.has_allocation() && heading.has_allocation());
+                    await saveScreenshot(box, `heading-count-${style}`);
+                    await withPointer(async (pointer) => {
+                        await hoverUntil(pointer, heading, 'the heading to show hover', () => heading.has_style_pseudo_class('hover'));
+                        await saveScreenshot(box, `heading-hover-${style}`);
+                    });
+                });
+            }
+        });
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
           ['screenshots', screenshots],
@@ -827,5 +864,6 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['preview-screenshots', previewScreenshots],
           ['snippet-screenshots', snippetScreenshots],
           ['preview-content-screenshots', previewContentScreenshots],
+          ['heading-screenshots', headingScreenshots],
       ]
     : [];

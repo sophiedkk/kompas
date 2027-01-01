@@ -286,7 +286,7 @@ async function providerCopy() {
         const id = providerResultId(FAST_PROVIDER, CLIP_ID);
         await withActionList(target, CLIP_TERM, id, `Probe ${CLIP_ID}`, async (keyboard) => {
             const labels = actionLabels().join(', ');
-            assert(labels === 'Paste, Copy', `the action list shows [${labels}]`);
+            assert(labels === 'Paste, Copy, Search in Kompas Test App', `the action list shows [${labels}]`);
             await runAction(keyboard, 'Copy');
             await waitFor('Copy to close the popup', () => !target.isOpen);
         });
@@ -311,7 +311,7 @@ async function runFilesAction(uri, expectedLabels, label, after) {
 
 // Section 7.1: Show in Files calls ShowItems with the URI and an empty startup id.
 async function filesShowInFiles() {
-    await runFilesAction(FILES_URI, 'Open, Show in Files, Copy Path, Show Preview', 'Show in Files', async () => {
+    await runFilesAction(FILES_URI, 'Open, Show in Files, Copy Path, Show Preview, Search in Kompas Files', 'Show in Files', async () => {
         await waitFor('ShowItems on the file manager', () => fileManager.shown.length > 0);
         const [{ uris, startupId }] = fileManager.shown;
         assert(uris.join(' ') === FILES_URI && startupId === '', `ShowItems got [${uris.join(', ')}] and ${JSON.stringify(startupId)}`);
@@ -323,7 +323,7 @@ async function filesShowInFiles() {
 // without the path, and opens the result instead.
 async function filesShowFallback() {
     const before = kompasLogLines(FILE_MANAGER_ERROR);
-    await runFilesAction(FILES_FAIL_URI, 'Open, Show in Files, Copy Path, Show Preview', 'Show in Files', async () => {
+    await runFilesAction(FILES_FAIL_URI, 'Open, Show in Files, Copy Path, Show Preview, Search in Kompas Files', 'Show in Files', async () => {
         await waitFor('ActivateResult after the refused ShowItems', () => testProviders.files.activated.some((call) => call.id === FILES_FAIL_URI));
         await waitFor(`a Kompas log line that names ${FILE_MANAGER_ERROR}`, () => kompasLogLines(FILE_MANAGER_ERROR) > before);
         assert(kompasLogLines('kompas-fail') === 0, 'a Kompas log line carries the path');
@@ -333,12 +333,12 @@ async function filesShowFallback() {
 // Section 7.1: Copy Path puts the file's path on the clipboard.
 async function filesCopyPath() {
     setClipboard('kompas-test placeholder');
-    await runFilesAction(FILES_URI, 'Open, Show in Files, Copy Path, Show Preview', 'Copy Path', () => clipboardHolds(FILES_PATH));
+    await runFilesAction(FILES_URI, 'Open, Show in Files, Copy Path, Show Preview, Search in Kompas Files', 'Copy Path', () => clipboardHolds(FILES_PATH));
 }
 
 // Section 7.1: get_path() gives no path for a trash URI, so the result offers no Copy Path.
 async function filesNoPath() {
-    await runFilesAction(FILES_TRASH_URI, 'Open, Show in Files', 'Open', async () => {
+    await runFilesAction(FILES_TRASH_URI, 'Open, Show in Files, Search in Kompas Files', 'Open', async () => {
         await waitFor('ActivateResult on the trash result', () => testProviders.files.activated.some((call) => call.id === FILES_TRASH_URI));
     });
 }

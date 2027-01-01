@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 18:08+0100\n"
+"POT-Creation-Date: 2026-12-25 23:23+0100\n"
 "PO-Revision-Date: 2026-12-24 17:00+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
@@ -13,6 +13,17 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/cards.ts
+msgid "More"
+msgstr "Meer"
+
+#: src/cards.ts
+#, javascript-format
+msgid "%d more"
+msgid_plural "%d more"
+msgstr[0] "nog %d"
+msgstr[1] "nog %d"
 
 #: src/commands/airplane-mode.ts
 msgid "Airplane Mode"
@@ -780,6 +791,11 @@ msgid "Set Hotkey…"
 msgstr "Sneltoets instellen…"
 
 #: src/rows.ts
+#, javascript-format
+msgid "Search in %s"
+msgstr "Zoeken in %s"
+
+#: src/rows.ts
 msgid "Hide Preview"
 msgstr "Voorbeeld verbergen"
 
@@ -837,6 +853,11 @@ msgstr "Uit"
 #: src/sources/commands.ts
 msgid "Blocked"
 msgstr "Geblokkeerd"
+
+#: src/sources/providers.ts
+#, javascript-format
+msgid "Could not open %s"
+msgstr "Kan %s niet openen"
 
 #: src/sources/quick-links.ts
 msgid "Quick Links"

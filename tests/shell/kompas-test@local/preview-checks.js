@@ -435,7 +435,7 @@ async function previewAction() {
     await withPictureQueryClosed(async (target, keyboard) => {
         await selectResult(keyboard, target, resultId(PREVIEW.thumbed));
         await actionList(keyboard);
-        assert(actionLabels().join(', ') === 'Open, Show in Files, Copy Path, Show Preview', actionLabels().join(', '));
+        assert(actionLabels().join(', ') === 'Open, Show in Files, Copy Path, Show Preview, Search in Kompas Files', actionLabels().join(', '));
         await runLabel(keyboard, 'Show Preview');
         await waitFor('the results again', () => actionLabels().length === 0);
         assert(target.isOpen && pane().visible, 'the action closed the popup or opened no pane');
@@ -444,15 +444,15 @@ async function previewAction() {
 
         await actionList(keyboard);
         assert(paneName() === previewName(PREVIEW.thumbed), `the action list shows ${paneName()}`);
-        assert(actionLabels().at(-1) === 'Hide Preview', actionLabels().join(', '));
+        assert(actionLabels().at(-2) === 'Hide Preview', actionLabels().join(', '));
         tapKey(keyboard, Clutter.KEY_F9);
-        await waitFor('F9 to relabel the row', () => actionLabels().at(-1) === 'Show Preview' && !pane().visible);
+        await waitFor('F9 to relabel the row', () => actionLabels().at(-2) === 'Show Preview' && !pane().visible);
         tapKey(keyboard, Clutter.KEY_F9);
-        await waitFor('F9 to relabel it again', () => actionLabels().at(-1) === 'Hide Preview' && pane().visible);
+        await waitFor('F9 to relabel it again', () => actionLabels().at(-2) === 'Hide Preview' && pane().visible);
         tapKey(keyboard, Clutter.KEY_Down);
         assert(paneName() === previewName(PREVIEW.thumbed), 'an action row moved the pane');
         await withPointer(async (pointer) => {
-            await moveToCentre(pointer, findActors('kompas-action-row').at(-1));
+            await moveToCentre(pointer, findActors('kompas-action-row').at(-2));
             click(pointer);
             await waitFor('a click on Hide Preview', () => actionLabels().length === 0 && !pane().visible);
         });

@@ -15,6 +15,7 @@ import type {
 import type GLib from 'gi://GLib';
 import type { TextRange } from './lib/match.js';
 import type { Part, Placed, Position } from './lib/merge.js';
+import type { MoreResults } from './lib/providers.js';
 import { type ProviderProgress, SETTLED } from './lib/search-status.js';
 import type { ClipboardContent, WriteOptions } from './clipboard.js';
 
@@ -66,6 +67,8 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     readonly actions: readonly ActionsByKind[K][];
     /** The label of `show-block`, for a command that a hardware switch can block (section 10.1). */
     readonly blockLabel?: string;
+    /** The app `launch-search` opens, which its label names (section 5.11). */
+    readonly appName?: string;
     /** The label of `open-calculator`, as Calculator words it (section 10.6). */
     readonly calculatorLabel?: string;
     activate(action: ActionsByKind[K], context: ActionContext): void;
@@ -88,6 +91,17 @@ export interface RowBadge {
 export interface CardHeading {
     readonly name: string;
     readonly gicon: Gio.Icon | null;
+    /** True when an app stands behind the card, so a click on the heading opens it (section 5.11). */
+    readonly opensApp?: boolean;
+}
+
+/** What a card's heading opens, and what its app has beyond the card (section 5.11). */
+export interface CardSearch {
+    /** The terms the card's results answer. */
+    readonly terms: readonly string[];
+    readonly more: MoreResults;
+    /** Opens the card's app with the search `terms`. */
+    launch(terms: readonly string[]): void;
 }
 
 /** A card of the list: a provider's, Kompas's own, or the clipboard view's. */
@@ -111,6 +125,8 @@ export interface SearchResults {
     /** How many leading items are results of the query; the rest are only offered (section 10.3). */
     readonly matched: number;
     readonly progress: ProviderProgress;
+    /** By card id, for the cards whose heading opens an app (section 5.11). */
+    readonly searches: ReadonlyMap<string, CardSearch>;
 }
 
 /** The results before any search. */
@@ -119,6 +135,7 @@ export const NOTHING_FOUND: SearchResults = {
     parts: [],
     matched: 0,
     progress: SETTLED,
+    searches: new Map(),
 };
 
 /** What a source knows now for its last query, and how far it is (section 6.4). */
@@ -126,6 +143,8 @@ export interface Answer {
     readonly results: readonly PlacedResult[];
     /** Only a source that waits for others, such as the search providers, reports more than settled. */
     readonly progress: ProviderProgress;
+    /** By card id, from a source whose cards open an app (section 5.11). */
+    readonly searches?: ReadonlyMap<string, CardSearch>;
 }
 
 /**

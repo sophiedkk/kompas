@@ -1,8 +1,7 @@
 import type Clutter from 'gi://Clutter';
 import type St from 'gi://St';
 
-import { CardList, type MakeRow } from './card-list.js';
-import type { ResultPart } from './result.js';
+import { CardList, type Listed, type ListMakers } from './card-list.js';
 import { boxInList } from './row-position.js';
 import { showActionsButton } from './rows.js';
 
@@ -75,10 +74,10 @@ export class RowList {
     }
 
     /** Shows the results in their parts, with no selection; the caller then selects. */
-    render(parts: readonly ResultPart[], makeRow: MakeRow): void {
+    render(listed: Listed, make: ListMakers): void {
         this.#rows[this.#selected]?.remove_style_pseudo_class('selected');
         this.#list.add_style_class_name('kompas-cards');
-        this.#rows = this.#cards.render(parts, makeRow);
+        this.#rows = this.#cards.render(listed, make);
         this.#scroll.visible = this.#rows.length > 0;
         this.#selected = -1;
     }

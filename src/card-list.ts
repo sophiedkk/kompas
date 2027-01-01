@@ -2,8 +2,8 @@ import type Clutter from 'gi://Clutter';
 import type St from 'gi://St';
 
 import { planChildren } from './lib/children.js';
-import { makePartView, type PartView } from './cards.js';
-import type { ResultItem, ResultPart } from './result.js';
+import { type HeadingView, makePartView, type PartView } from './cards.js';
+import type { CardSearch, ResultItem, ResultPart } from './result.js';
 
 // Puts the wanted actors in `box` in order, leaving those that keep their place untouched.
 function placeChildren(box: Clutter.Actor, wanted: readonly Clutter.Actor[]): void {
@@ -15,8 +15,19 @@ function placeChildren(box: Clutter.Actor, wanted: readonly Clutter.Actor[]): vo
     }
 }
 
-/** Makes the actor of a result that stands in a part of `kind`. */
-export type MakeRow = (item: ResultItem, kind: ResultPart['kind']) => St.Button;
+/** What the list asks of the popup for the actors it makes. */
+export interface ListMakers {
+    /** The actor of a result that stands in a part of `kind`. */
+    row(item: ResultItem, kind: ResultPart['kind']): St.Button;
+    /** Connects the click of a new heading that opens an app (section 5.11). */
+    heading(view: HeadingView, button: St.Button): void;
+}
+
+/** What the list shows (docs/architecture.md section 5.10). */
+export interface Listed {
+    readonly parts: readonly ResultPart[];
+    readonly searches: ReadonlyMap<string, CardSearch>;
+}
 
 /**
  * The parts and result rows of the list. A later list of the same query keeps the actor of
@@ -52,14 +63,14 @@ export class CardList {
         for (const part of this.#parts.values()) part.setColumns(columns);
     }
 
-    /** Shows `parts` and returns their rows in the order of the list. */
-    render(parts: readonly ResultPart[], makeRow: MakeRow): St.Button[] {
+    /** Shows the parts and returns their rows in the order of the list. */
+    render({ parts, searches }: Listed, make: ListMakers): St.Button[] {
         const views = new Map(
-            parts.map((part) => [part.key, this.#parts.get(part.key) ?? this.#newPart(part)]),
+            parts.map((part) => [part.key, this.#parts.get(part.key) ?? this.#newPart(part, make)]),
         );
         const rows = new Map(
             parts.flatMap((part) =>
-                part.items.map((item) => [item, this.#rows.get(item) ?? makeRow(item, part.kind)]),
+                part.items.map((item) => [item, this.#rows.get(item) ?? make.row(item, part.kind)]),
             ),
         );
         const rowsOf = (part: ResultPart): St.Button[] =>
@@ -74,13 +85,18 @@ export class CardList {
             this.#list,
             [...views.values()].map((view) => view.actor),
         );
+        // A heading updates apart from its rows, which can all stay (section 5.11).
+        for (const part of parts)
+            views.get(part.key)?.heading?.update(searches.get(part.card?.id ?? '') ?? null);
         this.#parts = views;
         this.#rows = rows;
         return parts.flatMap(rowsOf);
     }
 
-    #newPart(part: ResultPart): PartView {
+    #newPart(part: ResultPart, make: ListMakers): PartView {
         const view = makePartView(part);
+        const button = view.heading?.button ?? null;
+        if (view.heading !== null && button !== null) make.heading(view.heading, button);
         view.heading?.setNarrow(this.#narrow);
         view.setColumns(this.#columns);
         return view;

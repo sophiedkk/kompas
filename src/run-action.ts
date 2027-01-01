@@ -4,7 +4,7 @@ import type { ActionId } from './lib/actions.js';
 import { contained, loggableId } from './lib/contain.js';
 import { error } from './lib/log.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
-import type { ResultItem } from './result.js';
+import type { CardSearch, ResultItem } from './result.js';
 
 /** What an action needs beside the result: the paste back and the popup to close first. */
 export interface Activation {
@@ -40,5 +40,21 @@ export function runAction(item: ResultItem, action: ActionId, activation: Activa
     paster.end(unused);
     // NOTE: docs/architecture.md section 7.1: activateWindow in js/ui/main.js (tag 51.2)
     // hides the overview too; hide() returns at once when it is not shown.
+    Main.overview.hide();
+}
+
+// NOTE: docs/architecture.md section 5.11: the popup closes, the call is made and the overview
+// hides, as for an action (section 7.1). No result was picked, so nothing is recorded.
+/** Closes the popup and opens the app behind a card's heading with its search. */
+export function openSearch(search: CardSearch, close: () => void): void {
+    close();
+    contained(
+        'opening a search',
+        () => {
+            search.launch(search.terms);
+        },
+        undefined,
+        error,
+    );
     Main.overview.hide();
 }

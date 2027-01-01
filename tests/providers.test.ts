@@ -11,6 +11,8 @@ import {
     searchTerms,
     shownIds,
     uniqueByObjectPath,
+    countBeyond,
+    cutHits,
 } from '../src/lib/providers.js';
 
 const VALID = [
@@ -260,5 +262,25 @@ describe('iconDataFits', () => {
 
     it('refuses other than 8 bits a sample', () => {
         expect(iconDataFits({ ...fits, bitsPerSample: 16 })).toBe(false);
+    });
+});
+
+describe('countBeyond', () => {
+    it('counts the results whose metas were not asked for', () => {
+        expect(countBeyond(['a', 'b', 'c', 'd'], ['a', 'b'])).toBe(2);
+    });
+
+    it('is zero when every result was asked for', () => {
+        expect(countBeyond(['a', 'b'], ['a', 'b'])).toBe(0);
+    });
+});
+
+describe('cutHits', () => {
+    it('says there is more when the extra row exists', () => {
+        expect(cutHits([1, 2, 3], 2)).toEqual({ shown: [1, 2], more: 'some' });
+    });
+
+    it('says there is no more when the hits fill the card', () => {
+        expect(cutHits([1, 2], 2)).toEqual({ shown: [1, 2], more: 0 });
     });
 });

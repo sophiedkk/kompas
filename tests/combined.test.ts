@@ -18,6 +18,7 @@ import type { ProviderProgress } from '../src/lib/search-status.js';
 import type {
     ActionContext,
     Answer,
+    CardSearch,
     PlacedResult,
     ResultCard,
     ResultItem,
@@ -955,5 +956,32 @@ describe('CombinedSource aliases', () => {
         wiring.source.close();
         expect(wiring.source.resolve('two')).toBe(wiring.items.get('two'));
         expect(wiring.source.resolve('gone')).toBeNull();
+    });
+});
+
+describe('CombinedSource card searches', () => {
+    it('hands on what the headings of the cards open', () => {
+        const found: CardSearch = { terms: ['invented'], more: 3, launch: () => undefined };
+        const plain: Source = {
+            name: 'plain',
+            open: () => undefined,
+            search: () => undefined,
+            answer: () => answerOf([]),
+            resolve: () => null,
+            close: () => undefined,
+        };
+        const searching: Source = {
+            ...plain,
+            name: 'searching',
+            answer: () => ({ ...answerOf([]), searches: new Map([['invented-card', found]]) }),
+        };
+        const source = new CombinedSource({
+            sources: [plain, searching],
+            picks: { history: new History(), record: () => undefined },
+            emptyState: () => ({ ids: [], limit: 0 }),
+        });
+        source.open();
+        const results = source.search('invented', () => undefined);
+        expect([...results.searches]).toEqual([['invented-card', found]]);
     });
 });

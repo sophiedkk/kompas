@@ -233,7 +233,30 @@
     width: 8.5em;
     min-height: 2.8em;
     padding: 0 0.75em;
+    border-radius: 0.8em;
+}
+
+/* Room for the count below a name on two lines (section 5.11). */
+.kompas-group-header.kompas-has-more {
+    min-height: 4.1em;
+}
+
+.kompas-group-content {
     spacing: 0.75em;
+}
+
+/* A heading that opens its app (section 5.11). The grey is Kompas's own and lies over the
+   card's, as the shell's own hover colours are the overview's. */
+StButton.kompas-group-header:hover {
+    background-color: rgba(128, 128, 128, 0.22);
+}
+
+.kompas-high-contrast StButton.kompas-group-header:hover {
+    box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.9);
+}
+
+.kompas-group-more {
+    font-size: 0.85em;
 }
 
 .kompas-group-header.kompas-narrow {

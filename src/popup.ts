@@ -24,6 +24,7 @@ import { watchOpenPopup } from './popup-watch.js';
 import { connectPopup } from './popup-wiring.js';
 import { PreviewPane } from './preview-pane.js';
 import { RowList } from './row-list.js';
+import { openSearch } from './run-action.js';
 import { logLine } from './lib/log.js';
 import type { PopupSize } from './lib/size.js';
 import { searching } from './lib/search-status.js';
@@ -316,9 +317,12 @@ export class Popup {
 
     // Over rows that show already, a result that is the same object keeps its row (section 6.4).
     #showFound(): void {
-        this.#view.render(this.#found.parts, (item, kind) =>
-            this.#rows.result(item, kind === 'row'),
-        );
+        this.#view.render(this.#found, {
+            row: (item, kind) => this.#rows.result(item, kind === 'row'),
+            heading: (view, button) => {
+                this.#rows.heading(view, button);
+            },
+        });
         this.#showStatus();
     }
 
@@ -371,6 +375,11 @@ export class Popup {
             actionItem: () => this.#actionItem,
             runAction: (index) => {
                 this.#runAction(index);
+            },
+            openSearch: (search) => {
+                openSearch(search, () => {
+                    this.close();
+                });
             },
         };
     }

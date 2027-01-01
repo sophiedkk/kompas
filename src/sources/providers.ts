@@ -1,6 +1,8 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
+
 import { setClipboard } from '../clipboard.js';
 import { dbusCall, dbusErrorName } from '../dbus.js';
 import { actionsFor, FILES_DESKTOP_ID, type ProviderAction } from '../lib/actions.js';
@@ -9,7 +11,10 @@ import { error, warn } from '../lib/log.js';
 import { matchRanges } from '../lib/match.js';
 import { CARD_ROWS } from '../lib/merge.js';
 import {
+    countBeyond,
+    cutHits,
     isSubsearch,
+    type MoreResults,
     orderMetas,
     type ResultMeta,
     sameTerms,
@@ -19,7 +24,8 @@ import {
 import { providerResultId } from '../lib/result-id.js';
 import type { ProviderOutcome } from '../lib/search-status.js';
 import { snippetQuery } from '../lib/snippets.js';
-import type { ActionContext, Answer, ResultItem, Source } from '../result.js';
+import { showOsd } from '../osd.js';
+import type { ActionContext, Answer, CardSearch, ResultItem, Source } from '../result.js';
 import { asksCalculator, CALCULATOR_BUS_NAME } from './calculator.js';
 import { FileIndex } from './file-index.js';
 import { fileMeta, localPath } from './file-rows.js';
@@ -29,6 +35,7 @@ import {
     discoverProviders,
     isCancelled,
     isNotRunning,
+    launchSearch,
     type Provider,
     SETTINGS_SCHEMA,
 } from './provider-client.js';
@@ -91,6 +98,8 @@ export class ProviderSource implements Source {
     #providers: Provider[] | null = null;
     #terms: readonly string[] = [];
     #groups = new Map<Provider, ResultItem[]>();
+    // What each group's heading opens, by card id (section 5.11).
+    #searches = new Map<string, CardSearch>();
     #outcomes = new Map<Provider, ProviderOutcome>();
     #answers = new Map<Provider, ResultSet>();
     #changed: (() => void) | null = null;
@@ -115,6 +124,7 @@ export class ProviderSource implements Source {
         this.#cancel();
         this.#terms = terms;
         this.#groups.clear();
+        this.#searches.clear();
         this.#outcomes.clear();
         if (terms.length > 0)
             this.#delay = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DELAY_MS, () => {
@@ -142,6 +152,7 @@ export class ProviderSource implements Source {
                 })),
             ),
             progress: { starting: this.#delay !== 0, outcomes: [...this.#outcomes.values()] },
+            searches: new Map(this.#searches),
         };
     }
 
@@ -157,6 +168,7 @@ export class ProviderSource implements Source {
         this.#changed = null;
         this.#terms = [];
         this.#groups.clear();
+        this.#searches.clear();
         this.#outcomes.clear();
         this.#answers.clear();
         this.#providers = null;
@@ -215,13 +227,16 @@ export class ProviderSource implements Source {
         cancellable: Gio.Cancellable,
     ): Promise<ProviderOutcome> {
         if (!this.#indexFailed) {
-            const hits = await this.#index.search(terms, CARD_ROWS, cancellable);
+            // One more than the card lists, so the heading can say there is more (section 5.11).
+            const hits = await this.#index.search(terms, CARD_ROWS + 1, cancellable);
             if (cancellable.is_cancelled()) return 'failed';
             if (hits !== null) {
-                const items = hits.map((hit) => this.#toItem(provider, fileMeta(hit), terms));
-                this.#groups.set(
+                const { shown, more } = cutHits(hits, CARD_ROWS);
+                const items = shown.map((hit) => this.#toItem(provider, fileMeta(hit), terms));
+                this.#setGroup(
                     provider,
                     items.map((item) => ({ ...item, shortensInMiddle: true })),
+                    { terms, more },
                 );
                 return 'answered';
             }
@@ -270,7 +285,7 @@ export class ProviderSource implements Source {
             const items = orderMetas(shown, readMetas(metas)).map((meta) =>
                 this.#toItem(provider, meta, terms),
             );
-            this.#groups.set(provider, items);
+            this.#setGroup(provider, items, { terms, more: countBeyond(ids, shown) });
             return 'answered';
         } catch (thrown: unknown) {
             if (cancellable.is_cancelled() || isCancelled(thrown) || isNotRunning(provider, thrown))
@@ -280,6 +295,31 @@ export class ProviderSource implements Source {
             );
             return 'failed';
         }
+    }
+
+    #setGroup(
+        provider: Provider,
+        items: ResultItem[],
+        found: { readonly terms: readonly string[]; readonly more: MoreResults },
+    ): void {
+        this.#groups.set(provider, items);
+        this.#searches.set(provider.card.id, {
+            ...found,
+            launch: (terms) => {
+                this.#launchSearch(provider, terms);
+            },
+        });
+    }
+
+    // NOTE: docs/architecture.md section 5.11: the lifetime's cancellable, because the query's
+    // ends as the popup closes. No specification governs the OSD: our own design.
+    #launchSearch(provider: Provider, terms: readonly string[]): void {
+        launchSearch(provider, terms, this.#lifetime, () => {
+            showOsd(
+                provider.icon ?? new Gio.ThemedIcon({ name: 'application-x-executable' }),
+                _('Could not open %s').replace('%s', () => provider.name),
+            );
+        });
     }
 
     #toItem(
@@ -310,16 +350,29 @@ export class ProviderSource implements Source {
             badge: null,
             gicon: meta.icon ?? provider.icon,
             actions: chooseActions(provider, meta, clipboardText),
-            activate: this.#actionRunner(id, meta, clipboardText, activate),
+            appName: provider.name,
+            activate: this.#actionRunner(
+                { id, meta, clipboardText },
+                {
+                    activateResult: activate,
+                    launchSearch: () => {
+                        this.#launchSearch(provider, terms);
+                    },
+                },
+            ),
         };
     }
 
     #actionRunner(
-        id: string,
-        meta: ResultMeta,
-        clipboardText: string | null,
-        activateResult: () => void,
+        result: {
+            readonly id: string;
+            readonly meta: ResultMeta;
+            readonly clipboardText: string | null;
+        },
+        calls: { readonly activateResult: () => void; readonly launchSearch: () => void },
     ): (action: ProviderAction, context: ActionContext) => void {
+        const { id, meta, clipboardText } = result;
+        const { activateResult, launchSearch } = calls;
         const lifetime = this.#lifetime;
         return (action, context): void => {
             switch (action) {
@@ -340,6 +393,9 @@ export class ProviderSource implements Source {
                         );
                         activateResult();
                     });
+                    return;
+                case 'launch-search':
+                    launchSearch();
                     return;
                 case 'toggle-preview':
                     // The popup runs this one and never calls activate (section 5.9).

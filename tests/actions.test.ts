@@ -61,29 +61,37 @@ describe('actionsFor', () => {
 
     it('offers a local Files result all its actions', () => {
         const facts = provider({ desktopId: FILES, scheme: 'file', hasPath: true });
-        expect(actionsFor(facts)).toEqual(['open', 'show-in-files', 'copy-path', 'toggle-preview']);
+        expect(actionsFor(facts)).toEqual([
+            'open',
+            'show-in-files',
+            'copy-path',
+            'toggle-preview',
+            'launch-search',
+        ]);
     });
 
     it('leaves out Copy path for a Files result without a local path', () => {
         const facts = provider({ desktopId: FILES, scheme: 'trash', hasPath: false });
-        expect(actionsFor(facts)).toEqual(['open', 'show-in-files']);
+        expect(actionsFor(facts)).toEqual(['open', 'show-in-files', 'launch-search']);
     });
 
     it('offers only Open for a Files result whose id has no scheme', () => {
-        expect(actionsFor(provider({ desktopId: FILES, scheme: null }))).toEqual(['open']);
+        const facts = provider({ desktopId: FILES, scheme: null });
+        expect(actionsFor(facts)).toEqual(['open', 'launch-search']);
     });
 
     it('gives the Files actions only to the Files provider', () => {
         const facts = provider({ scheme: 'file', hasPath: true });
-        expect(actionsFor(facts)).toEqual(['open']);
+        expect(actionsFor(facts)).toEqual(['open', 'launch-search']);
     });
 
     it('makes Paste back the default of a result with clipboard text', () => {
-        expect(actionsFor(provider({ hasClipboardText: true }))).toEqual(['paste', 'copy']);
+        const facts = provider({ hasClipboardText: true });
+        expect(actionsFor(facts)).toEqual(['paste', 'copy', 'launch-search']);
     });
 
-    it('offers only Open for any other provider result', () => {
-        expect(actionsFor(provider({}))).toEqual(['open']);
+    it('offers Open and Search in for any other provider result', () => {
+        expect(actionsFor(provider({}))).toEqual(['open', 'launch-search']);
     });
 });
 
@@ -134,6 +142,10 @@ describe('recordsPick', () => {
 
     it('does not record a Close', () => {
         expect(recordsPick('close')).toBe(false);
+    });
+
+    it('does not record Search in', () => {
+        expect(recordsPick('launch-search')).toBe(false);
     });
 
     it('does not record a web search', () => {
@@ -242,12 +254,17 @@ describe('the preview action', () => {
 
     it('is offered for a file URI without a local path', () => {
         const facts = provider({ desktopId: FILES_ID, scheme: 'file', hasPath: false });
-        expect(actionsFor(facts)).toEqual(['open', 'show-in-files', 'toggle-preview']);
+        expect(actionsFor(facts)).toEqual([
+            'open',
+            'show-in-files',
+            'toggle-preview',
+            'launch-search',
+        ]);
     });
 
     it('is not offered for another scheme', () => {
         const facts = provider({ desktopId: FILES_ID, scheme: 'sftp', hasPath: true });
-        expect(actionsFor(facts)).toEqual(['open', 'show-in-files', 'copy-path']);
+        expect(actionsFor(facts)).toEqual(['open', 'show-in-files', 'copy-path', 'launch-search']);
     });
 
     it('records no pick', () => {

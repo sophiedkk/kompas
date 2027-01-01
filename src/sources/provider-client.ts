@@ -28,6 +28,8 @@ interface ProviderRequest {
     readonly method: string;
     readonly parameters: GLib.Variant;
     readonly replyType: string;
+    /** In place of the 5 seconds of `dbusCall`; -1 is D-Bus's default. */
+    readonly timeoutMs?: number;
 }
 
 // TODO(#26): @girs types DesktopAppInfo.new as non-null, but it returns NULL for an
@@ -97,7 +99,10 @@ export function discoverProviders(settings: Gio.Settings): Provider[] {
             // with appInfo.get_name(); Kompas shows the same name as the card's heading.
             const name = app.get_name();
             const icon = app.get_icon();
-            const card = { id: file.desktopId, heading: { name, gicon: icon } };
+            const card = {
+                id: file.desktopId,
+                heading: { name, gicon: icon, opensApp: true },
+            };
             found.push({ ...file, name, icon, card });
         }
     }
@@ -164,5 +169,34 @@ export function activateResult(
         warn(
             `search provider ${provider.desktopId}: ActivateResult failed: ${dbusErrorName(thrown)}`,
         );
+    });
+}
+
+// NOTE: g_dbus_connection_call (https://docs.gtk.org/gio/method.DBusConnection.call.html) ends
+// a call that got no reply within its timeout with G_IO_ERROR_TIMED_OUT.
+function timedOut(error: unknown): boolean {
+    return error instanceof GLib.Error && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.TIMED_OUT);
+}
+
+// NOTE: docs/architecture.md section 5.11: LaunchSearch(terms, timestamp) keeps D-Bus's default
+// timeout, as the app may still have to start (launchSearch in js/ui/remoteSearch.js, tag 51.2).
+/**
+ * Opens the provider's app with the search `terms`. A failure is logged by its D-Bus error name
+ * and reaches `failed`, unless the call timed out, as the window can still appear.
+ */
+export function launchSearch(
+    provider: Provider,
+    terms: readonly string[],
+    cancellable: Gio.Cancellable,
+    failed: () => void,
+): void {
+    const parameters = new GLib.Variant('(asu)', [[...terms], global.get_current_time()]);
+    const request = { method: 'LaunchSearch', parameters, replyType: '()', timeoutMs: -1 };
+    callProvider(provider, request, cancellable).catch((thrown: unknown) => {
+        if (isCancelled(thrown)) return;
+        warn(
+            `search provider ${provider.desktopId}: LaunchSearch failed: ${dbusErrorName(thrown)}`,
+        );
+        if (!timedOut(thrown)) failed();
     });
 }

@@ -17,6 +17,8 @@ export type ProviderAction =
     | 'copy-path'
     | 'paste'
     | 'copy'
+    /** Search in the provider's app, which ends the actions (docs/architecture.md section 5.11). */
+    | 'launch-search'
     /** Show or Hide Preview, which the popup runs itself (docs/architecture.md section 5.9). */
     | 'toggle-preview';
 
@@ -159,6 +161,10 @@ function filesActions(facts: ProviderFacts): readonly ProviderAction[] {
 }
 
 function providerActions(facts: ProviderFacts): readonly ProviderAction[] {
+    return [...ownProviderActions(facts), 'launch-search'];
+}
+
+function ownProviderActions(facts: ProviderFacts): readonly ProviderAction[] {
     if (facts.desktopId === FILES_DESKTOP_ID && facts.scheme !== null) return filesActions(facts);
     return facts.hasClipboardText ? ['paste', 'copy'] : ['open'];
 }
@@ -246,6 +252,7 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
  * search through a quick link and an answer are never recorded, and nor are a power command and
  * Clear Clipboard History, which the recent list would then run on Enter (sections 10.8 and
  * 10.12). Nothing of the clipboard view is recorded, and nor is opening it (section 10.12).
+ * Search in opens an app on the terms and picks no result (section 5.11).
  */
 // eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
@@ -266,6 +273,7 @@ export function recordsPick(action: ActionId): boolean {
         case 'save-snippet':
         case 'remove-clip':
         case 'toggle-preview':
+        case 'launch-search':
         case 'set-alias':
         case 'set-hotkey':
             return false;

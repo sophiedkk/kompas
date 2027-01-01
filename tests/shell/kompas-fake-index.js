@@ -24,6 +24,11 @@ const FILES = [
     ['kompasindex folder', uri('kompasindex folder'), '1970-01-01T00:00:00Z', true],
     ['kompasstar*literal.txt', uri('kompasstar*literal.txt'), '2020-01-02T03:04:05Z', false],
     ['kompasstarXliteral.txt', uri('kompasstarXliteral.txt'), '2020-01-02T03:04:05Z', false],
+    // More than a card lists; the newest is 7, so the five listed are 7 to 3.
+    ...Array.from({ length: 7 }, (_, index) => {
+        const name = `kompascrowd ${index + 1}.txt`;
+        return [name, uri(name), `2020-01-0${index + 1}T00:00:00Z`, false];
+    }),
 ];
 
 const connection = Tsparql.SparqlConnection.new(Tsparql.SparqlConnectionFlags.NONE, null, Tsparql.sparql_get_ontology_nepomuk(), null);

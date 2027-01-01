@@ -391,7 +391,7 @@ function centre(actor) {
 }
 
 // Clicks `button` where the pointer is and waits until the popup saw the release.
-async function clickAndWait(pointer, button) {
+export async function clickAndWait(pointer, button) {
     const root = findActor('kompas-popup');
     let released = false;
     const id = root.connect('captured-event', (_actor, event) => {
@@ -408,7 +408,8 @@ async function clickAndWait(pointer, button) {
     await idle();
 }
 
-// Section 5.6: a primary or secondary click on a header does nothing.
+// Section 5.11: a secondary click on a heading does nothing; launch-checks.js covers the
+// primary click.
 async function providerHeaderClick() {
     await withProviderQuery('kompasprobe', async (target) => {
         await showBothGroups(target);
@@ -422,15 +423,13 @@ async function providerHeaderClick() {
             const [x, y] = centre(header);
             await movePointer(pointer, x, y);
             await waitFor('the header to be under the pointer', () => global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y)?.contains(header) ?? false);
-            for (const button of [Clutter.BUTTON_PRIMARY, Clutter.BUTTON_SECONDARY]) {
-                await clickAndWait(pointer, button);
-                assert(target.isOpen, `button ${button} on a header closed the popup`);
-                assert(findActors('kompas-action-header').length === 0, `button ${button} on a header showed an action list`);
-                assert(selectedRow() === selected, `button ${button} on a header moved the selection to row ${selectedRow()}`);
-            }
+            await clickAndWait(pointer, Clutter.BUTTON_SECONDARY);
+            assert(target.isOpen, 'a secondary click on a header closed the popup');
+            assert(findActors('kompas-action-header').length === 0, 'a secondary click on a header showed an action list');
+            assert(selectedRow() === selected, `a secondary click on a header moved the selection to row ${selectedRow()}`);
         });
-        const activated = testProviders.fast.activated.length + testProviders.slow.activated.length;
-        assert(activated === 0, `a click on a header activated ${activated} results`);
+        const calls = [testProviders.fast, testProviders.slow].flatMap((provider) => [...provider.activated, ...provider.launched]);
+        assert(calls.length === 0, `a secondary click on a header made ${calls.length} calls`);
     });
 }
 

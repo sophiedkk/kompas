@@ -179,7 +179,7 @@ The popup follows the shell theme, with no blur.
 
 Apps and commands are tiles in the row of icons (section 5.12). Any other result is a row of one line: its own icon, its name and its description, which is dimmed and has the size of the name (section 5.10). The description is the owning app's name for a window, the desktop file's `Comment` for an app (`get_description()`, GLib tag 2.90.2), and what Enter does for a command (section 10.1); a tile does not show it. No row shows an icon for its kind: its card says what it is. The dimming is the label's opacity (70%), because St's CSS has no opacity property (`src/st/st-theme-node.c`). The list scrolls when it is taller than `list-rows` units (section 9.1). The scroll bar sits beside the rows with 0.5em of padding between them (`src/st/st-scroll-view.c`), because the overview's overlaid bar (`SearchResultsView`, `js/ui/search.js`) would cover the full-width selected row.
 
-**Card headings.** A card's heading (section 5.10) is `kompas-group-header`: a 1.65em `St.Icon` and a bold 1.1em `St.Label`, between a result's name (1em) and the entry text (1.15em) in size (owner decision 2026-12-20, #170). A provider's heading shows the app's `get_icon()` and name, as in the overview (`ProviderInfo`, `js/ui/search.js`), and hides the icon of an app without one. Up and Down pass a heading by and it has no actions (section 5.6).
+**Card headings.** A card's heading (section 5.10) is `kompas-group-header`: a 1.65em `St.Icon` and a bold 1.1em `St.Label`, between a result's name (1em) and the entry text (1.15em) in size (owner decision 2026-12-20, #170). A provider's heading shows the app's `get_icon()` and name, as in the overview (`ProviderInfo`, `js/ui/search.js`), and hides the icon of an app without one. Up and Down pass a heading by (section 5.6), and a click on a provider's opens its app (section 5.11).
 
 A heading's role is `Atk.Role.HEADING`, "a heading for content which follows it" (`atk/atkobject.h`, at-spi2-core 2.62.2), set as `accessible-role` (Mutter 51.2); its `accessible-name` is the group's name, which stays when the heading shows its icon alone. The card's rows get no relation to it, because ATK has none from an item to its heading (`atk/atkrelationtype.h`). The shell's menu section header uses `Atk.Role.SEPARATOR` (`js/ui/popupMenu.js`, tag 51.2), which only divides and names nothing.
 
@@ -290,7 +290,7 @@ Ground: `get_thumbnail_attributes` in `gio/glocalfileinfo.c`, `g_file_real_query
 
 ### 5.10 Cards
 
-Results follow the layout of the overview's search (owner decision 2026-12-24, issue #274): a card per group with its heading on the side. One part of that layout is not built: headings are plain boxes, without the click and the count of section 5.11 (issue #276).
+Results follow the layout of the overview's search (owner decision 2026-12-24, issue #274): a card per group with its heading on the side.
 
 **The order.** The list holds these parts, from top to bottom, and leaves out an empty one:
 
@@ -514,14 +514,14 @@ Enter runs the default action of the selected result. Tab, the Menu key or Shift
 | --- | --- | --- |
 | App | Open | New Window, Quit (only while the app runs), section 10.10 |
 | Window | Switch | Close (only when the window can close) |
-| Files result | Open | Show in Files, Copy Path, Show or Hide Preview (`file:` only, section 5.9) |
+| Files result | Open | Show in Files, Copy Path, Search in (section 5.11), Show or Hide Preview (`file:` only, section 5.9) |
 | Command | Turn On or Turn Off, section 10.1 while blocked; else Open, or sections 10.8 and 10.12 | section 10.10 |
 | Web search | Open | none |
 | Quick link | Open | section 10.10 |
 | Snippet | Paste back | Copy, section 10.10 |
 | Answer (section 10.6) | Paste back | Copy, Open in Calculator |
-| Provider result with `clipboardText` (Characters, Calculator) | Paste back | Copy |
-| Any other provider result | Open | none |
+| Provider result with `clipboardText` (Characters, Calculator) | Paste back | Copy, Search in |
+| Any other provider result | Open | Search in (section 5.11) |
 
 The labels use header capitalization, as the HIG asks for menu items (<https://developer.gnome.org/hig/guidelines/writing-style.html>) and the app menu uses (`js/ui/appMenu.js`).
 

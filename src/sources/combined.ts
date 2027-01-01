@@ -289,7 +289,8 @@ export class CombinedSource implements Engine {
         }));
         const items = parts.flatMap((part) => part.items);
         const matched = items.length - arranged.last.length;
-        return { items, parts, matched, progress: this.#progress() };
+        const searches = new Map(this.#answers.flatMap((answer) => [...(answer.searches ?? [])]));
+        return { items, parts, matched, progress: this.#progress(), searches };
     }
 
     #progress(): SearchResults['progress'] {

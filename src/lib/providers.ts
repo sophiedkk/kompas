@@ -134,6 +134,28 @@ export function shownIds(ids: readonly string[], limit: number): string[] {
     return [...regular, ...special];
 }
 
+/**
+ * What an app has beyond the results its card lists: how many, or `some` when only their
+ * existence is known, as the file index returns no total.
+ */
+export type MoreResults = number | 'some';
+
+// NOTE: updateSearch in js/ui/search.js (tag 51.2) counts the result set minus the ids it
+// shows as `moreCount`.
+export function countBeyond(found: readonly string[], asked: readonly string[]): number {
+    return Math.max(found.length - asked.length, 0);
+}
+
+// NOTE: docs/architecture.md section 5.11: the file index is asked for one row more than the
+// card lists, and that row says there is more. No specification governs this: our own design.
+/** The hits a card lists, and whether the extra one exists. */
+export function cutHits<T>(
+    hits: readonly T[],
+    limit: number,
+): { readonly shown: readonly T[]; readonly more: MoreResults } {
+    return { shown: hits.slice(0, limit), more: hits.length > limit ? 'some' : 0 };
+}
+
 /** The meta keys Kompas reads from one `GetResultMetas` entry, each null when absent. */
 export interface RawMeta {
     readonly id: string | null;

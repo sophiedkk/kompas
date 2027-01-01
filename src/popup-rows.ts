@@ -1,12 +1,13 @@
 import Clutter from 'gi://Clutter';
 import type St from 'gi://St';
 
+import type { HeadingView } from './cards.js';
 import type { ClipThumbnails } from './clip-thumbnails.js';
 import type { Deferred } from './deferred.js';
 import { type ActionId, chosenAction } from './lib/actions.js';
 import { ctrlHeld } from './keys.js';
 import type { PreviewPane } from './preview-pane.js';
-import type { ResultItem } from './result.js';
+import type { CardSearch, ResultItem } from './result.js';
 import { makeActionHeader, makeActionRow, makeResultRow } from './rows.js';
 import { makeResultTile } from './tiles.js';
 import type { SignalTracker } from './signal-tracker.js';
@@ -20,6 +21,8 @@ export interface RowClicks {
     /** The result whose action list is shown. */
     actionItem(): ResultItem | null;
     runAction(index: number): void;
+    /** A click on the heading of a card that opens an app (section 5.11). */
+    openSearch(search: CardSearch): void;
 }
 
 /** What the rows are made with. */
@@ -54,6 +57,13 @@ export class PopupRows {
             else this.#activate(item);
         });
         return row;
+    }
+
+    /** Connects the click of a card's heading, which reads what it holds then. */
+    heading(view: HeadingView, button: St.Button): void {
+        this.#parts.signals.connectToOwned(button, 'clicked', () => {
+            if (view.search !== null) this.#clicks.openSearch(view.search);
+        });
     }
 
     header(item: ResultItem): St.Button {

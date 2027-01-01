@@ -21,9 +21,11 @@ import {
     KOMPAS_UUID,
     assert,
     childNamed,
+    click,
     clipboardHolds,
     findActor,
     findActors,
+    hoverUntil,
     kompas,
     kompasLogLines,
     listed,
@@ -35,6 +37,7 @@ import {
     tapKey,
     waitFor,
     withKeyboard,
+    withPointer,
     withSetting,
     withoutOsd,
 } from './helpers.js';
@@ -200,6 +203,32 @@ async function indexStar() {
     );
 }
 
+// Section 5.11: the index is asked for one row more than the card lists, so the Files heading
+// shows "More", and a click on it opens the Files provider with the terms.
+async function indexMore() {
+    await withIndex(async () => {
+        await searchIndex('kompascrowd', fileUri('kompascrowd 7.txt'), async (target) => {
+            assert(fileIds(target).length === 5, `files listed: ${fileIds(target).join(', ')}`);
+            const heading = findActors('kompas-group-header').find((actor) => childNamed(actor, 'kompas-group-name').text === 'Kompas Files');
+            const more = childNamed(heading, 'kompas-group-more');
+            assert(more.visible && more.text === 'More', `the heading reads ${more.text}`);
+            await withPointer(async (pointer) => {
+                await hoverUntil(pointer, heading, 'the heading to show hover', () => heading.has_style_pseudo_class('hover'));
+                click(pointer);
+                await waitFor('the click to close the popup', () => !target.isOpen);
+            });
+            await waitFor('LaunchSearch on the Files provider', () => testProviders.files.launched.length === 1);
+            const [{ terms }] = testProviders.files.launched;
+            assert(terms.join() === 'kompascrowd', `LaunchSearch got [${terms.join(', ')}]`);
+        });
+        // Four files fill no more than the card, so nothing stands under the name.
+        await searchIndex('kompasindex', NOTES_URI, async () => {
+            const shown = findActors('kompas-group-more').filter((label) => label.visible);
+            assert(shown.length === 0, `a heading reads ${shown.map((label) => label.text).join(', ')}`);
+        });
+    });
+}
+
 async function actionsOf(target, keyboard, resultId) {
     await selectResult(keyboard, target, resultId);
     tapKey(keyboard, Clutter.KEY_Tab);
@@ -217,7 +246,7 @@ async function indexNonUtf8() {
             assert(name === 'kompasindex%FF.txt', `line 1 is ${name}`);
             await withKeyboard(async (keyboard) => {
                 const labels = await actionsOf(target, keyboard, id(BYTES_URI));
-                assert(labels.join(', ') === 'Open, Show in Files, Show Preview', `actions: ${labels.join(', ')}`);
+                assert(labels.join(', ') === 'Open, Show in Files, Show Preview, Search in Kompas Files', `actions: ${labels.join(', ')}`);
             });
         }),
     );
@@ -231,7 +260,7 @@ async function indexActions() {
         await searchIndex('resume kompasindex', NOTES_URI, async (target) => {
             await withKeyboard(async (keyboard) => {
                 const labels = await actionsOf(target, keyboard, id(NOTES_URI));
-                assert(labels.join(', ') === 'Open, Show in Files, Copy Path, Show Preview', `actions: ${labels.join(', ')}`);
+                assert(labels.join(', ') === 'Open, Show in Files, Copy Path, Show Preview, Search in Kompas Files', `actions: ${labels.join(', ')}`);
                 tapKey(keyboard, Clutter.KEY_Down);
                 tapKey(keyboard, Clutter.KEY_Down);
                 await waitFor('Copy Path to be selected', () =>
@@ -495,6 +524,7 @@ export const fileIndexChecks = [
     ['index-star', indexStar],
     ['index-non-utf8', indexNonUtf8],
     ['index-actions', indexActions],
+    ['index-more', indexMore],
     ['index-provider-off', indexProviderOff],
     ['index-nothing-indexed', indexNothingIndexed],
     ['index-no-schema', indexNoSchema],
