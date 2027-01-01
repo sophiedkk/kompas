@@ -206,6 +206,8 @@ async function launchPlainHeading() {
                 assert(findActors('kompas-action-header').length === 0, 'the click showed an action list');
                 assert(selectedRow() === selected, `the click moved the selection to row ${selectedRow()}`);
                 assert(heading.get_theme_node().get_background_color().alpha === 0, 'a plain heading has a hover colour');
+                // The provider's heading of the next search stands where this one does.
+                await movePointer(pointer, 1, 1);
             });
         }),
     );
@@ -219,12 +221,12 @@ async function launchPlainHeading() {
     });
 }
 
-// Section 5.10: a narrow heading shows its icon alone and still opens its app.
+// Section 5.10: a narrow heading stands above its rows and still opens its app.
 async function launchNarrow() {
     await withSetting(settings(), 'popup-width', new GLib.Variant('u', 30), () =>
         withMany(MANY_TERM, async (target) => {
             const heading = headingNamed(FAST_NAME);
-            assert(!childNamed(heading, 'kompas-group-text').visible, 'the heading is not narrow');
+            assert(!childNamed(heading, 'kompas-group-icon').visible, 'the heading is not narrow');
             await clickHeading(target, heading);
             await waitFor('LaunchSearch', () => launched().length > 0);
         }),

@@ -42,7 +42,12 @@ export function watchOpenPopup(tracker: SignalTracker, popup: OpenPopup): void {
     // open popup follows a change too; extension stylesheets have no high-contrast variant
     // (_loadExtensionStylesheet in js/ui/extensionSystem.js), so the class marks it.
     tracker.connect(St.Settings.get(), 'notify::high-contrast', () => {
-        popup.layout.applyContrast();
+        popup.layout.applyStyle();
+    });
+    // NOTE: getStyleVariant in js/ui/main.js (tag 51.2) follows this setting, and an extension
+    // has one stylesheet at a time, so a class marks the light style.
+    tracker.connect(St.Settings.get(), 'notify::color-scheme', () => {
+        popup.layout.applyStyle();
     });
 }
 

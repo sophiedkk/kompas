@@ -74,6 +74,12 @@ export class PreviewView {
         this.#icon.show();
     }
 
+    /** Gives the visual the height of a picture or a text, or of an icon alone. */
+    setTall(tall: boolean): void {
+        if (tall) this.#visual.remove_style_class_name('kompas-preview-short');
+        else this.#visual.add_style_class_name('kompas-preview-short');
+    }
+
     set name(text: string) {
         this.#name.text = text;
     }

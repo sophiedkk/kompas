@@ -96,10 +96,10 @@ describe('tilesThatFit', () => {
     it.each([
         ['six on the default width', 48 * 16, false, 6],
         ['no more than six on a wide popup', 80 * 16, false, 6],
-        ['six on exactly six tiles', 42 * 16, false, 6],
-        ['five just below six tiles', 41.9 * 16, false, 5],
-        ['four on the narrowest width', 30 * 16, false, 4],
-        ['the list beside the pane', 49 * 16, true, 4],
+        ['six on exactly six tiles', 46.5 * 16, false, 6],
+        ['five just below six tiles', 46.4 * 16, false, 5],
+        ['three on the narrowest width', 30 * 16, false, 3],
+        ['the list beside the pane', 52 * 16, true, 4],
         ['one when not even one fits', 5 * 16, false, 1],
     ])('gives %s', (_name, contentPx, paneOpen, tiles) => {
         expect(tilesThatFit(contentPx, 16, paneOpen)).toBe(tiles);
@@ -107,6 +107,6 @@ describe('tilesThatFit', () => {
 
     // An em that is no whole number of pixels must not cost a tile.
     it('counts an exact multiple of a tile despite floating point', () => {
-        expect(tilesThatFit(42 * 14.666666666666666, 14.666666666666666, false)).toBe(6);
+        expect(tilesThatFit(46.5 * 14.666666666666666, 14.666666666666666, false)).toBe(6);
     });
 });

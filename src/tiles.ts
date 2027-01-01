@@ -98,7 +98,7 @@ export function makeTileGrid(): { actor: St.Widget; setColumns: (columns: number
     };
 }
 
-// The icon, the name on up to two lines and any badge, from the top of the tile down.
+// The icon, the name on up to three lines and any badge, from the top of the tile down.
 function tileColumn(item: ResultItem): { column: St.BoxLayout; name: St.Label; badge: St.Label[] } {
     const column = new St.BoxLayout({
         name: 'kompas-tile-column',
@@ -119,7 +119,7 @@ function tileColumn(item: ResultItem): { column: St.BoxLayout; name: St.Label; b
     );
     const name = nameLabel(item);
     name.add_style_class_name('kompas-tile-name');
-    // The stylesheet's max-height ends the second line with an ellipsis.
+    // The stylesheet's max-height ends the third line with an ellipsis.
     name.clutter_text.set({
         line_wrap: true,
         line_wrap_mode: Pango.WrapMode.WORD_CHAR,

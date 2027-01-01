@@ -6,12 +6,14 @@ import { boxWidthEm, isNarrow, tilesThatFit } from './lib/preview.js';
 import type { PopupSize } from './lib/size.js';
 import { type PopupFrame, setBoxWidth } from './popup-frame.js';
 import type { PreviewPane } from './preview-pane.js';
-import { descriptionLabels, descriptionOpacity } from './rows.js';
+import { descriptionLabels, descriptionOpacity, markRowMatches } from './rows.js';
 
-// stylesheet.css bolds the result names under this class.
+// stylesheet.css bolds the names of rows under this class.
 const HIGH_CONTRAST_CLASS = 'kompas-high-contrast';
+// stylesheet.css lightens the cards under this class.
+const LIGHT_CLASS = 'kompas-light';
 
-/** Where the popup sits, how wide it is and how high contrast changes it. */
+/** Where the popup sits, how wide it is and how the shell's style changes it. */
 export class PopupLayout {
     readonly #frame: PopupFrame;
     readonly #preview: PreviewPane;
@@ -67,10 +69,14 @@ export class PopupLayout {
         box.set_position(0, Math.floor(monitor.height / 6));
     }
 
-    applyContrast(): void {
+    /** Follows high contrast and the light or dark style. */
+    applyStyle(): void {
         const { box, list, noResults } = this.#frame;
         if (St.Settings.get().high_contrast) box.add_style_class_name(HIGH_CONTRAST_CLASS);
         else box.remove_style_class_name(HIGH_CONTRAST_CLASS);
+        if (Main.getStyleVariant() === 'light') box.add_style_class_name(LIGHT_CLASS);
+        else box.remove_style_class_name(LIGHT_CLASS);
+        markRowMatches(list);
         const opacity = descriptionOpacity();
         for (const label of descriptionLabels(list)) label.opacity = opacity;
         noResults.opacity = opacity;

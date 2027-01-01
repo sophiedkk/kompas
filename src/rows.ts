@@ -30,13 +30,31 @@ export function descriptionLabels(actor: Clutter.Actor): Clutter.Actor[] {
 
 // NOTE: Highlighter.highlight in js/misc/util.js (tag 51.2) escapes each piece with
 // GLib.markup_escape_text and wraps a match in <b>, so a name with < or & shows as written.
-function nameMarkup(name: string, highlights: readonly TextRange[]): string {
+function nameMarkup(name: string, highlights: readonly TextRange[], underline: boolean): string {
     return splitRanges(name, highlights)
         .map((piece) => {
             const escaped = GLib.markup_escape_text(piece.text, -1);
-            return piece.matched ? `<b>${escaped}</b>` : escaped;
+            if (!piece.matched) return escaped;
+            return underline ? `<b><u>${escaped}</u></b>` : `<b>${escaped}</b>`;
         })
         .join('');
+}
+
+// The matched names of rows, which high contrast marks anew while they show.
+const rowMatches = new WeakMap<Clutter.Actor, ResultItem>();
+
+// NOTE: docs/architecture.md section 5.2: high contrast bolds a row's whole name, as
+// .list-search-result-title in _search-results.scss (tag 51.2), so a match is underlined too.
+function underlineMatch(label: St.Label, item: ResultItem): void {
+    const underline = St.Settings.get().high_contrast;
+    label.clutter_text.set_markup(nameMarkup(item.name, item.highlights, underline));
+}
+
+/** Marks the matches in the names of the rows under `actor` for the current contrast. */
+export function markRowMatches(actor: Clutter.Actor): void {
+    const item = rowMatches.get(actor);
+    if (item !== undefined && actor instanceof St.Label) underlineMatch(actor, item);
+    for (const child of actor.get_children()) markRowMatches(child);
 }
 
 // NOTE: clutter_text_set_markup (clutter-text.c, Mutter 51.2) stores the parsed text, so the
@@ -50,7 +68,7 @@ export function nameLabel(item: ResultItem): St.Label {
             item.kind === 'answer' ? 'kompas-row-name kompas-row-answer' : 'kompas-row-name',
     });
     if (item.highlights.length > 0)
-        label.clutter_text.set_markup(nameMarkup(item.name, item.highlights));
+        label.clutter_text.set_markup(nameMarkup(item.name, item.highlights, false));
     return label;
 }
 
@@ -243,6 +261,10 @@ function rowContent(item: ResultItem, twoLines: boolean): RowContent {
     });
     content.add_child(rowIcon(item));
     const name = nameLabel(item);
+    if (item.highlights.length > 0) {
+        rowMatches.set(name, item);
+        underlineMatch(name, item);
+    }
     const description = descriptionLabel(item.description);
     // NOTE: docs/architecture.md section 6.5: a file's folder loses its middle, so the date stays.
     if (description !== null && item.shortensInMiddle === true)

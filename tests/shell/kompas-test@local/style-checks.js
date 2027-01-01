@@ -14,12 +14,26 @@ const FULL = 255;
 
 const NOTE_ID = snippetId('style-1');
 
-// The description of a card's row, and the name of the app's tile, which shows no description.
+// The underline attributes of the label's Pango layout (pango_attr_list_to_string).
+function underlines(label) {
+    const serialized = label.clutter_text.get_layout().get_attributes()?.to_string() ?? '';
+    return serialized.split('\n').filter((line) => line.includes(' underline '));
+}
+
+// The description and name of a card's row, and the name of the app's tile.
 function appRowStyle(target) {
-    const name = childNamed(rowFor(target, APP_ID), 'kompas-row-name');
-    const description = childNamed(rowFor(target, NOTE_ID), 'kompas-row-description');
-    assert(name && description, `the ${APP_ID} tile lacks a name or the ${NOTE_ID} row a description`);
-    return { opacity: description.opacity, weight: name.get_theme_node().get_font().get_weight() };
+    const row = rowFor(target, NOTE_ID);
+    const [name, description] = ['kompas-row-name', 'kompas-row-description'].map((part) => childNamed(row, part));
+    const tile = childNamed(rowFor(target, APP_ID), 'kompas-row-name');
+    assert(name && description && tile, `the ${APP_ID} tile lacks a name or the ${NOTE_ID} row a description`);
+    const weight = (label) => label.get_theme_node().get_font().get_weight();
+    return {
+        opacity: description.opacity,
+        weight: weight(name),
+        tile: weight(tile),
+        underlined: underlines(name).length,
+        tileUnderlined: underlines(tile).length,
+    };
 }
 
 async function searchBoth(target) {
@@ -27,8 +41,8 @@ async function searchBoth(target) {
     await searchFor(target, 'Kompas', NOTE_ID);
 }
 
-// Section 5.2: high contrast drops the dimming of line 2 and bolds the name, both on a live
-// change while the popup is open and on the next open.
+// Section 5.2: high contrast drops the dimming of line 2, bolds the names of rows alone and
+// underlines a row's match, both on a live change while the popup is open and on the next open.
 async function highContrast() {
     const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
     const old = settings.get_boolean('high-contrast');
@@ -40,21 +54,26 @@ async function highContrast() {
             const normal = appRowStyle(target);
             assert(normal.opacity === DIMMED, `line 2 has opacity ${normal.opacity} without high contrast`);
             assert(normal.weight < Pango.Weight.BOLD, `the name has weight ${normal.weight} without high contrast`);
+            assert(normal.underlined === 0, 'a match is underlined without high contrast');
             await setHighContrast(true);
             await waitFor('line 2 to lose its dimming', () => appRowStyle(target).opacity === FULL);
             await waitFor('the name to turn bold', () => appRowStyle(target).weight === Pango.Weight.BOLD);
+            await waitFor('the match to be underlined', () => appRowStyle(target).underlined === 1);
         });
         await withOpenPopup(async (target) => {
             await searchBoth(target);
-            const { opacity, weight } = appRowStyle(target);
+            const { opacity, weight, tile, underlined, tileUnderlined } = appRowStyle(target);
             assert(opacity === FULL, `line 2 has opacity ${opacity} on the next open in high contrast`);
             assert(weight === Pango.Weight.BOLD, `the name has weight ${weight} on the next open in high contrast`);
+            assert(underlined === 1, 'the match of a row is not underlined on the next open');
+            assert(tile < Pango.Weight.BOLD && tileUnderlined === 0, `a tile's name has weight ${tile} and ${tileUnderlined} underlines`);
         });
         await setHighContrast(false);
         await withOpenPopup(async (target) => {
             await searchBoth(target);
-            const { opacity } = appRowStyle(target);
+            const { opacity, underlined } = appRowStyle(target);
             assert(opacity === DIMMED, `line 2 has opacity ${opacity} after high contrast is off`);
+            assert(underlined === 0, 'a match stays underlined after high contrast is off');
         });
         });
     } finally {

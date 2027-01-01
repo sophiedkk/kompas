@@ -388,20 +388,21 @@ async function previewOtherResults() {
     }, false);
 }
 
-// Section 5.9: with no row selected the pane shows nothing and keeps its width.
+// Section 5.9: with nothing listed the pane takes no room, and F9 still opens it.
 async function previewNoSelection() {
     await withEmptyState('nothing', () =>
         withOpenPopup(async (target) => {
             await withKeyboard(async (keyboard) => {
-                await openPane(keyboard);
+                const box = findActor('kompas-box');
+                await waitFor('the box to be laid out', () => box.has_allocation());
+                const height = box.get_height();
+                tapKey(keyboard, Clutter.KEY_F9);
+                await waitFor('the popup to widen', () => box.get_width() > 60 * (box.get_theme_node().get_font().get_size() / 1024));
                 assert(target.resultIds.length === 0, `the empty state lists ${target.resultIds.join()}`);
-                await waitFor('the pane to be laid out', () => pane().has_allocation());
-                const em = pane().get_theme_node().get_length('width') / 20;
-                assert(Math.abs(pane().get_width() - 20 * em) <= 1.5, `the pane is ${pane().get_width()} px wide`);
-                assert(paneName() === '' && details() === '' && !paneIcon().visible, 'the pane shows something without a row');
-                const box = findActor('kompas-box').get_transformed_extents();
-                const own = pane().get_transformed_extents();
-                assert(own.get_x() + own.get_width() / 2 > box.get_x() + box.get_width() / 2, 'the pane moved to the start side');
+                assert(!pane().visible, 'the pane takes room without a result');
+                assert(box.get_height() === height, `the popup grew from ${height} to ${box.get_height()} px`);
+                target.setQuery('Kompas Test');
+                await waitFor('the pane with the first result', () => pane().visible && paneName() !== '');
             });
         }),
     );

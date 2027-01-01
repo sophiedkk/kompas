@@ -25,13 +25,15 @@
 }
 
 /* The row of icons above the cards, without a card behind it, as in the overview's search
-   (docs/architecture.md section 5.12). A tile is 7em wide (TILE_EM in src/lib/preview.ts). */
+   (docs/architecture.md section 5.12). A tile is 7.75em wide (TILE_EM in src/lib/preview.ts):
+   six fit 48em beside the scroll bar. */
 .kompas-icon-grid {
-    -kompas-tile-width: 7em;
+    -kompas-tile-width: 7.75em;
 }
 
+/* The column pads itself, so the actions button can stand in the tile's very corner. */
 .kompas-tile {
-    padding: 0.5em 0.4em;
+    padding: 0;
     margin: 0;
     border-radius: 1.2em;
 }
@@ -46,6 +48,7 @@
 }
 
 .kompas-tile-column {
+    padding: 0.5em 0.4em;
     spacing: 0.35em;
 }
 
@@ -55,15 +58,21 @@
 
 .kompas-tile-name {
     text-align: center;
-    max-height: 2.8em;
+    max-height: 4.2em;
 }
 
 /* A card: its heading beside its rows. The grey is Kompas's own and translucent, so it shows on
    the popup in every style, and it sets no text colour. */
 .kompas-card {
     padding: 0.4em;
+    spacing: 0.35em;
     border-radius: 1.2em;
     background-color: rgba(128, 128, 128, 0.12);
+}
+
+/* Lighter, so a selected row stands out more from its card. */
+.kompas-light .kompas-card {
+    background-color: rgba(128, 128, 128, 0.06);
 }
 
 .kompas-high-contrast .kompas-card {
@@ -77,6 +86,16 @@
 
 .kompas-high-contrast .kompas-part-last {
     border: 1px solid transparent;
+}
+
+/* In a wide popup the web search row starts where the results of the cards do: the card's
+   padding, the heading and the card's spacing. */
+.kompas-part-last.kompas-beside-headings:ltr {
+    padding-left: 11.25em;
+}
+
+.kompas-part-last.kompas-beside-headings:rtl {
+    padding-right: 11.25em;
 }
 
 /* One line. Rows carry no vertical padding or margin. */
@@ -159,11 +178,17 @@
     icon-size: 1.1em;
 }
 
-/* On a tile the button stands in the top corner at the end side, over the icon's corner. */
+/* On a tile the button is smaller and stands in the top corner at the end side, which the
+   icon leaves free: (7.75em - 4.5em) / 2 on each side. */
 .kompas-tile .kompas-tile-content .kompas-row-actions-slot,
 .kompas-tile .kompas-tile-content .kompas-row-actions {
-    width: 2em;
-    height: 2em;
+    width: 1.6em;
+    height: 1.6em;
+}
+
+/* Down a little, so the round button keeps within the tile's round corner. */
+.kompas-tile .kompas-tile-content .kompas-row-actions-slot {
+    margin-top: 0.15em;
 }
 
 .kompas-tile .kompas-tile-content .kompas-row-actions {
@@ -181,9 +206,9 @@
 }
 
 /* High contrast (docs/architecture.md section 5.2): Kompas sets this class on the box, as
-   extension stylesheets have no high-contrast variant. Bold names as .list-search-result-title
-   in _search-results.scss (GNOME Shell 51.2). */
-.kompas-high-contrast .kompas-row-name {
+   extension stylesheets have no high-contrast variant. Bold names in rows alone, as
+   .list-search-result-title in _search-results.scss (GNOME Shell 51.2). */
+.kompas-high-contrast .kompas-row .kompas-row-name {
     font-weight: bold;
 }
 
@@ -226,22 +251,35 @@
     padding-right: 5.9em;
 }
 
-/* A card's heading (docs/architecture.md section 5.10): 10em wide with its padding, its app's
-   icon at a row icon's size and its name in bold at 1.1em on up to two lines. Its least height
-   holds those two lines, because the box asks a heading for its height without its width. */
+/* A card's heading (docs/architecture.md section 5.10): its app's icon at a row icon's size,
+   its name in bold at 1.1em on up to two lines and, when a click opens the app, an arrow. */
 .kompas-group-header {
-    width: 8.5em;
-    min-height: 2.8em;
-    padding: 0 0.75em;
+    padding: 0 0.3em;
     border-radius: 0.8em;
 }
 
+/* Beside the rows it is 10.5em wide with its padding. Its least height holds two lines of the
+   name, because the box asks a heading for its height without its width. */
+.kompas-group-header.kompas-wide {
+    width: 9.9em;
+    min-height: 2.8em;
+}
+
 /* Room for the count below a name on two lines (section 5.11). */
-.kompas-group-header.kompas-has-more {
+.kompas-group-header.kompas-wide.kompas-has-more {
     min-height: 4.1em;
 }
 
+/* In a narrow list it is one small line above the rows, from where their icons start. */
+.kompas-group-header.kompas-narrow {
+    padding: 0.2em 0.75em;
+}
+
 .kompas-group-content {
+    spacing: 0.35em;
+}
+
+.kompas-narrow .kompas-group-text {
     spacing: 0.75em;
 }
 
@@ -259,18 +297,22 @@ StButton.kompas-group-header:hover {
     font-size: 0.85em;
 }
 
-.kompas-group-header.kompas-narrow {
-    width: 1.65em;
-}
-
 .kompas-group-icon {
     icon-size: 1.65em;
+}
+
+.kompas-group-arrow {
+    icon-size: 0.8em;
 }
 
 .kompas-group-name {
     font-weight: 700;
     font-size: 1.1em;
     max-height: 2.8em;
+}
+
+.kompas-narrow .kompas-group-name {
+    font-size: 0.9em;
 }
 
 /* The preview pane beside the list (docs/architecture.md section 5.9): 20em wide with 1em to
@@ -285,12 +327,17 @@ StButton.kompas-group-header:hover {
     text-align: center;
 }
 
-/* A fixed height, so the text below does not move as the selection does. The custom
-   properties are the box a thumbnail is decoded to fit. */
+/* A fixed height for each kind of result, so the text below does not move as the selection
+   goes from one to the next of its kind. The custom properties are the box a thumbnail is decoded to fit. */
 .kompas-preview-visual {
     height: 13em;
     -kompas-thumbnail-width: 18em;
     -kompas-thumbnail-height: 13em;
+}
+
+/* An icon alone needs less room than a picture or a text. */
+.kompas-preview-visual.kompas-preview-short {
+    height: 7em;
 }
 
 .kompas-preview-icon {

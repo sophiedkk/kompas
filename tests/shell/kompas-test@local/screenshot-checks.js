@@ -35,6 +35,7 @@ import {
     findActors,
     hoverUntil,
     kompas,
+    movePointer,
     moveToCentre,
     requireTestWindows,
     rowFor,
@@ -750,6 +751,92 @@ async function tileScreenshots() {
     }
 }
 
+// Section 5.10, with sections 5.9 and 5.11: narrow headings in each style and right to left, a narrow heading under
+// the pointer, Large Text, and the pane with an app, with no result and with none selected.
+async function layoutScreenshots() {
+    const shoot = async (name) => {
+        const box = findActor('kompas-box');
+        await waitFor('the popup to be laid out', () => box.has_allocation() && findActors('kompas-row').every((row) => row.has_allocation()));
+        // St loads an icon on a later frame, and an arrow shows first in one of these shots.
+        await waitFor('the arrows to load', () => findActors('kompas-group-arrow').every((arrow) => arrow.get_n_children() > 0));
+        await saveScreenshot(box, name);
+    };
+    const provider = (body) =>
+        withProviderQuery(MANY_TERM, async (target) => {
+            await searchFor(target, MANY_TERM, providerResultId(FAST_PROVIDER, MANY_IDS[0]));
+            await waitFor('the providers to answer', () => !target.searching);
+            await body(target);
+        });
+    const narrow = (body) => withSetting(settings(), 'popup-width', new GLib.Variant('u', 30), body);
+    const direction = async (rtl, body) => {
+        const root = findActor('kompas-popup');
+        const old = root.get_text_direction();
+        root.set_text_direction(rtl ? Clutter.TextDirection.RTL : old);
+        try {
+            await body();
+        } finally {
+            root.set_text_direction(old);
+        }
+    };
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            for (const [scheme, contrast, style] of [
+                ['default', false, 'dark'],
+                ['prefer-light', false, 'light'],
+                ['default', true, 'high-contrast'],
+            ]) {
+                await setColorScheme(scheme);
+                await setHighContrast(contrast);
+                await narrow(() =>
+                    provider(async () => {
+                        const heading = findActor('kompas-group-header');
+                        await withPointer(async (pointer) => {
+                            await hoverUntil(pointer, heading, 'the heading to show hover', () => heading.has_style_pseudo_class('hover'));
+                            await shoot(`narrow-heading-${style}`);
+                            // Else a queued motion selects the web row of the next popup.
+                            await movePointer(pointer, 1, 1);
+                        });
+                    }),
+                );
+            }
+            await setHighContrast(false);
+            await setColorScheme('default');
+            await direction(true, async () => {
+                await provider(() => shoot('heading-rtl'));
+                await narrow(() => provider(() => shoot('narrow-heading-rtl')));
+                await withMixedResults(() => shoot('mixed-rtl'));
+            });
+            const iface = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+            await withSetting(iface, 'text-scaling-factor', new GLib.Variant('d', 1.5), async () => {
+                await provider(() => shoot('heading-large-text'));
+                await withMixedResults(() => shoot('mixed-large-text'));
+            });
+            for (const [scheme, style] of [['default', 'dark'], ['prefer-light', 'light']]) {
+                await setColorScheme(scheme);
+                await withOpenPopup(async (target) => {
+                    await searchFor(target, 'Kompas Test', APP_ID);
+                    await withKeyboard(async (keyboard) => {
+                        tapKey(keyboard, Clutter.KEY_F9);
+                        await waitFor('the pane', () => findActor('kompas-preview').visible && findActor('kompas-preview').has_allocation());
+                        await shoot(`pane-app-${style}`);
+                        target.setQuery('how long does an invented quokka sleep');
+                        await waitFor('the pane to leave', () => !findActor('kompas-preview').visible && !target.searching);
+                        await shoot(`pane-no-results-${style}`);
+                        tapKey(keyboard, Clutter.KEY_Down);
+                        await waitFor('the pane with the web row', () => findActor('kompas-preview').visible && findActor('kompas-preview').has_allocation());
+                        await shoot(`pane-web-row-${style}`);
+                    });
+                });
+            }
+        });
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 // Only a run with --screenshots takes them.
 // Section 5.10: the cards of a mixed list in each style, right to left, narrow and with the pane
 // open, and the Windows card and the lists behind `!` and `;`.
@@ -865,5 +952,6 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['snippet-screenshots', snippetScreenshots],
           ['preview-content-screenshots', previewContentScreenshots],
           ['heading-screenshots', headingScreenshots],
+          ['layout-screenshots', layoutScreenshots],
       ]
     : [];

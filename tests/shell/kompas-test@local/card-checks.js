@@ -315,22 +315,30 @@ async function cardsLateDuringClick() {
     forgetOpened();
 }
 
-// Each heading shows its icon alone, and keeps its name for a screen reader.
+// A narrow heading is its name above its rows, a wide one its icon and name beside them; both
+// keep the name for a screen reader.
 function assertNarrow(narrow) {
     for (const heading of findActors('kompas-group-header')) {
         const name = childNamed(heading, 'kompas-group-name').text;
-        assert(childNamed(heading, 'kompas-group-text').visible !== narrow, `the ${name} heading ${narrow ? 'shows' : 'hides'} its name`);
-        if (narrow) assert(childNamed(heading, 'kompas-group-icon').visible, `the ${name} heading has no icon`);
+        assert(childNamed(heading, 'kompas-group-text').visible, `the ${name} heading hides its name`);
+        assert(childNamed(heading, 'kompas-group-icon').visible !== narrow, `the ${name} heading ${narrow ? 'shows' : 'hides'} its icon`);
         assert(heading.get_accessible().get_name() === name, `the heading is named ${heading.get_accessible().get_name()}, not ${name}`);
     }
 }
 
-// Section 5.10: below 35em of list width, a heading shows its icon alone.
+function assertHeadingAbove(card) {
+    const heading = extents(headingOf(card));
+    const rows = findActors('kompas-row', card).map(extents);
+    const name = childNamed(card, 'kompas-group-name').text;
+    assert(rows.every((row) => heading.bottom <= row.y + 0.5), `the ${name} heading is not above its rows`);
+}
+
+// Section 5.10: below 35em of list width, a heading stands above its rows.
 async function cardsNarrow() {
     await withSetting(settings(), 'popup-width', new GLib.Variant('u', 30), () =>
         withMixedResults(async (target, windows) => {
             assertNarrow(true);
-            for (const id of [LINK_ID, NOTE_ID, windows[0]]) assertHeadingBeside(cardOf(rowFor(target, id)), false);
+            for (const id of [LINK_ID, NOTE_ID, windows[0]]) assertHeadingAbove(cardOf(rowFor(target, id)));
         }),
     );
 }
@@ -350,7 +358,7 @@ async function cardsLargeText() {
                 assertNarrow(false);
                 for (const id of [LINK_ID, NOTE_ID, windows[0]]) assertHeadingBeside(cardOf(rowFor(large, id)), false);
                 for (const row of findActors('kompas-row')) assert(extents(row).right <= extents(list()).right + 0.5, 'a row leaves the list');
-                const narrowed = () => !childNamed(findActors('kompas-group-header')[0], 'kompas-group-text').visible;
+                const narrowed = () => !childNamed(findActors('kompas-group-header')[0], 'kompas-group-icon').visible;
                 await withKeyboard(async (keyboard) => {
                     tapKey(keyboard, Clutter.KEY_F9);
                     await waitFor('the pane to narrow the headings', narrowed);

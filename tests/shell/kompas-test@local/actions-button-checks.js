@@ -337,22 +337,31 @@ async function buttonAccessible() {
     });
 }
 
-// Section 5.2: the button is round, at least 2em wide and high, and its icon is one the shell
-// finds. The web search row is 2.6em high, which gives the size of an em.
+// Section 5.2: the button is round, 2em on a row and 1.6em on a tile, and its icon is one the
+// shell finds. The web search row is 2.6em high, which gives the size of an em.
 async function buttonSize() {
     assert(new St.IconTheme().has_icon('view-more-symbolic'), 'the icon theme has no view-more-symbolic');
-    await withOpenPopup(async (target) => {
-        await searchAndSettle(target, 'Kompas Test', APP_ID);
-        const row = rowFor(target, APP_ID);
-        const button = buttonOf(row);
-        await waitFor('the button to be laid out', () => button.visible && button.has_allocation());
-        const em = extents(rowFor(target, WEB_ID)).height / 2.6;
-        const { width, height } = extents(button);
-        assert(width >= 2 * em - 0.5 && height >= 2 * em - 0.5, `the button is ${width} by ${height} px with an em of ${em} px`);
-        assert(width === height, `the button is ${width} by ${height} px, not round`);
-        assert(height <= extents(row).height, 'the button is higher than its row');
-        assert(button.get_child().icon_name === 'view-more-symbolic', `the icon is ${button.get_child().icon_name}`);
-    });
+    const id = snippetId('button-size');
+    await withSnippets([['button-size', 'Kompas Test note', 'Invented']], () =>
+        withOpenPopup(async (target) => {
+            await searchAndSettle(target, 'Kompas Test', id);
+            await withKeyboard(async (keyboard) => {
+                for (const [found, ems] of [[APP_ID, 1.6], [id, 2]]) {
+                    await selectResult(keyboard, target, found);
+                    const row = rowFor(target, found);
+                    const button = buttonOf(row);
+                    await waitFor('the button to be laid out', () => button.visible && button.has_allocation());
+                    const em = extents(rowFor(target, WEB_ID)).height / 2.6;
+                    const { width, height } = extents(button);
+                    // St rounds a length to whole pixels.
+                    assert(Math.abs(width - ems * em) <= 1, `the ${found} button is ${width} by ${height} px, wanted ${ems} em of ${em} px`);
+                    assert(width === height, `the button is ${width} by ${height} px, not round`);
+                    assert(height <= extents(row).height, 'the button is higher than its row');
+                    assert(button.get_child().icon_name === 'view-more-symbolic', `the icon is ${button.get_child().icon_name}`);
+                }
+            });
+        }),
+    );
 }
 
 // The row's end holds text, badge and button in that order along the text direction, all beside

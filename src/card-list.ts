@@ -51,10 +51,10 @@ export class CardList {
         this.#rows = new Map();
     }
 
-    /** Headings show their icon alone while the list is narrow (section 5.10). */
+    /** Headings stand above their rows while the list is narrow (section 5.10). */
     setNarrow(narrow: boolean): void {
         this.#narrow = narrow;
-        for (const part of this.#parts.values()) part.heading?.setNarrow(narrow);
+        this.#fit();
     }
 
     /** The row of icons holds `columns` of them on a line (section 5.12). */
@@ -90,16 +90,20 @@ export class CardList {
             views.get(part.key)?.heading?.update(searches.get(part.card?.id ?? '') ?? null);
         this.#parts = views;
         this.#rows = rows;
+        this.#fit();
         return parts.flatMap(rowsOf);
     }
 
     #newPart(part: ResultPart, make: ListMakers): PartView {
-        const view = makePartView(part);
+        const view = makePartView(part, this.#list.get_text_direction());
         const button = view.heading?.button ?? null;
         if (view.heading !== null && button !== null) make.heading(view.heading, button);
-        view.heading?.setNarrow(this.#narrow);
         view.setColumns(this.#columns);
         return view;
+    }
+
+    #fit(): void {
+        for (const part of this.#parts.values()) part.fit(this.#narrow);
     }
 
     // A row that changed parts leaves its old box before it can join the new one.

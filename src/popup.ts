@@ -147,7 +147,7 @@ export class Popup {
         // NOTE: docs/architecture.md section 7.2, step 1: the focus window is stored and the
         // virtual keyboard created before the grab, so the seat has a keyboard while you type.
         this.#session.begin();
-        this.#layout.applyContrast();
+        this.#layout.applyStyle();
         // addTopChrome put the root on top when Kompas started; chrome added since sits above it.
         Main.layoutManager.uiGroup.set_child_above_sibling(this.#root, null);
         this.#root.show();
@@ -418,7 +418,7 @@ export class Popup {
 
     #followSelection(): void {
         const item = this.#actionItem ?? this.#found.items[this.#view.selected] ?? null;
-        this.#preview.follow(item, this.#view.selectedRow);
+        this.#preview.follow(item, this.#view.selectedRow, this.searching);
     }
 
     #run(item: ResultItem, action: ActionId): void {

@@ -114,7 +114,7 @@ async function tilesRow() {
     });
 }
 
-// Section 5.12: a long name wraps to at most two lines, centred, so apps whose names start alike
+// Section 5.12: a long name wraps to at most three lines, centred, so apps whose names start alike
 // can be told apart.
 async function tilesLongName() {
     await withOpenPopup(async (target) => {
@@ -130,12 +130,15 @@ async function tilesLongName() {
         name.text = 'Quokkaoffice Writer';
         await waitFor('a longer name on two lines', () => name.has_allocation() && lines() === 2);
         assert(!name.clutter_text.get_layout().is_ellipsized(), 'a name of two lines is cut off');
+        name.text = 'Quokkaoffice Harbour Writer';
+        await waitFor('a name of three lines', () => name.has_allocation() && lines() === 3);
+        assert(!name.clutter_text.get_layout().is_ellipsized(), 'a name of three lines is cut off');
         name.text = 'Invented harbour committee of the quokka lanterns '.repeat(2);
         await waitFor('a very long name to be cut off', () => name.has_allocation() && name.clutter_text.get_layout().is_ellipsized());
-        assert(lines() === 2, `the name takes ${lines()} lines`);
+        assert(lines() === 3, `the name takes ${lines()} lines`);
         const [box, layout] = [extents(tiles()[0]), name.clutter_text.get_layout().get_pixel_size()];
         assert(box.height > tile, 'the tile does not grow for a second line');
-        assert(layout[1] <= name.get_height() + 1, `two lines of ${layout[1]} px in ${name.get_height()} px`);
+        assert(layout[1] <= name.get_height() + 1, `three lines of ${layout[1]} px in ${name.get_height()} px`);
         assert(extents(name).bottom <= box.bottom, 'the name leaves its tile');
     });
 }
@@ -366,7 +369,7 @@ async function tilesNarrow() {
     await withSetting(settings(), 'popup-width', new GLib.Variant('u', 30), () =>
         withOpenPopup(async (target) => {
             await searchApps(target);
-            assertOneLine(4);
+            assertOneLine(3);
         }),
     );
 }

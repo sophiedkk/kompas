@@ -325,8 +325,8 @@ async function providerGroupSpace() {
     });
 }
 
-// Section 5.2: a header shows its provider's app icon before the name, and hides the icon of an
-// app without one, as the fast test app has an Icon key and the launch app has none.
+// Section 5.2: a header shows its provider's app icon before the name, and the stand-in icon for
+// an app without one, as the fast test app has an Icon key and the launch app has none.
 async function providerGroupIcon() {
     await withProviderQuery('kompasprobe', async (target) => {
         await showBothGroups(target);
@@ -336,7 +336,9 @@ async function providerGroupIcon() {
         assert(icon?.visible && icon.gicon?.equal(expected), `the ${FAST_NAME} header shows ${icon?.gicon}, not ${expected}`);
         assert(icon.get_next_sibling() === childNamed(groupHeader(FAST_NAME), 'kompas-group-text'), 'the icon is not before the name');
         const none = childNamed(groupHeader(SLOW_NAME), 'kompas-group-icon');
-        assert(none && !none.visible, `the ${SLOW_NAME} header shows an icon its app does not have`);
+        assert(none?.visible && none.gicon === null && none.fallback_icon_name === 'application-x-executable', `the ${SLOW_NAME} header shows no stand-in icon`);
+        const start = (name) => childNamed(groupHeader(name), 'kompas-group-name').get_transformed_position()[0];
+        await waitFor('both names to start at the same x', () => Math.abs(start(FAST_NAME) - start(SLOW_NAME)) <= 0.5);
     });
 }
 

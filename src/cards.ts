@@ -31,28 +31,58 @@ function moreText(more: MoreResults): string | null {
     return ngettext('%d more', '%d more', more).replace('%d', String(more));
 }
 
-/** A card's heading, beside its rows: its icon and name (docs/architecture.md section 5.10). */
+// NOTE: st_texture_cache_load_gicon (st-texture-cache.c, tag 51.2) picks an icon's right to
+// left form for Clutter's default direction alone, so an actor set apart from it picks the
+// opposite arrow. It points from the start side to the end side either way.
+function arrowName(direction: Clutter.TextDirection): string {
+    const mirrored = direction !== Clutter.get_default_text_direction();
+    return mirrored ? 'go-previous-symbolic' : 'go-next-symbolic';
+}
+
+function headingText(name: string): { text: St.BoxLayout; label: St.Label; more: St.Label } {
+    const text = new St.BoxLayout({
+        name: 'kompas-group-text',
+        style_class: 'kompas-group-text',
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    const label = headingName(name);
+    const more = new St.Label({
+        name: 'kompas-group-more',
+        style_class: 'kompas-group-more',
+        y_align: Clutter.ActorAlign.CENTER,
+        visible: false,
+    });
+    text.add_child(label);
+    text.add_child(more);
+    return { text, label, more };
+}
+
+/**
+ * A card's heading: its icon and name beside the rows, or its name above them in a narrow
+ * list (docs/architecture.md section 5.10).
+ */
 export class HeadingView {
     readonly actor: St.Bin;
     /** The heading as a button, when an app stands behind the card (section 5.11). */
     readonly button: St.Button | null;
+    readonly #content: St.BoxLayout;
     readonly #icon: St.Icon;
     readonly #text: St.BoxLayout;
+    readonly #name: St.Label;
     readonly #more: St.Label;
-    readonly #hasIcon: boolean;
     #search: CardSearch | null = null;
 
     // NOTE: docs/architecture.md section 5.2: ATK_ROLE_HEADING is "a heading for content which
     // follows it" (atk/atkobject.h, at-spi2-core 2.62.2), for a button too, whose own role it
-    // replaces. The accessible name stays when the label is hidden.
-    constructor({ name, gicon, opensApp }: CardHeading) {
-        this.#hasIcon = gicon !== null;
+    // replaces.
+    constructor({ name, gicon, opensApp }: CardHeading, direction: Clutter.TextDirection) {
         const params = {
             name: 'kompas-group-header',
             style_class: 'kompas-group-header',
             accessible_role: Atk.Role.HEADING,
             accessible_name: name,
-            y_align: Clutter.ActorAlign.START,
+            // The name's x_expand would otherwise spread to the heading and widen it.
+            x_expand: false,
         };
         // NOTE: docs/architecture.md section 5.11: without key focus the arrows keep to the
         // results. St.Button's default button_mask takes the primary button only (st-button.c).
@@ -68,23 +98,15 @@ export class HeadingView {
             fallback_icon_name: 'application-x-executable',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this.#text = new St.BoxLayout({
-            name: 'kompas-group-text',
-            orientation: Clutter.Orientation.VERTICAL,
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this.#more = new St.Label({
-            name: 'kompas-group-more',
-            style_class: 'kompas-group-more',
-            visible: false,
-        });
-        this.#text.add_child(headingName(name));
-        this.#text.add_child(this.#more);
-        const content = new St.BoxLayout({ style_class: 'kompas-group-content' });
-        content.add_child(this.#icon);
-        content.add_child(this.#text);
-        this.actor.set_child(content);
+        const { text, label, more } = headingText(name);
+        this.#text = text;
+        this.#name = label;
+        this.#more = more;
+        this.#content = new St.BoxLayout({ style_class: 'kompas-group-content' });
+        this.#content.add_child(this.#icon);
+        this.#content.add_child(text);
+        if (this.button !== null) this.#content.add_child(openArrow(direction));
+        this.actor.set_child(this.#content);
         this.setNarrow(false);
     }
 
@@ -103,13 +125,31 @@ export class HeadingView {
         else this.actor.add_style_class_name('kompas-has-more');
     }
 
-    /** A narrow heading shows its icon alone, so an app without one gets a stand-in. */
+    /** A narrow heading is one line above its rows: the name and the count, without the icon. */
     setNarrow(narrow: boolean): void {
-        if (narrow) this.actor.add_style_class_name('kompas-narrow');
-        else this.actor.remove_style_class_name('kompas-narrow');
-        this.#text.visible = !narrow;
-        this.#icon.visible = narrow || this.#hasIcon;
+        this.actor.add_style_class_name(narrow ? 'kompas-narrow' : 'kompas-wide');
+        this.actor.remove_style_class_name(narrow ? 'kompas-wide' : 'kompas-narrow');
+        // A narrow one is as wide as its line, so a button's hover fill hugs it.
+        this.actor.x_align = narrow ? Clutter.ActorAlign.START : Clutter.ActorAlign.FILL;
+        this.actor.y_align = Clutter.ActorAlign.START;
+        this.#icon.visible = !narrow;
+        this.#text.x_expand = !narrow;
+        this.#text.orientation = narrow
+            ? Clutter.Orientation.HORIZONTAL
+            : Clutter.Orientation.VERTICAL;
+        const name = this.#name.clutter_text;
+        name.line_wrap = !narrow;
     }
+}
+
+// The mark of a heading that opens its app (section 5.11), which a plain one lacks.
+function openArrow(direction: Clutter.TextDirection): St.Icon {
+    return new St.Icon({
+        name: 'kompas-group-arrow',
+        style_class: 'kompas-group-arrow',
+        icon_name: arrowName(direction),
+        y_align: Clutter.ActorAlign.CENTER,
+    });
 }
 
 /** The actors of one part of the list. */
@@ -120,6 +160,8 @@ export interface PartView {
     readonly heading: HeadingView | null;
     /** How many icons the row part holds on a line; other parts ignore it. */
     setColumns(columns: number): void;
+    /** Lays the part out for a narrow or wide list. */
+    fit(narrow: boolean): void;
 }
 
 function rowBox(): St.BoxLayout {
@@ -133,15 +175,34 @@ function rowBox(): St.BoxLayout {
 // NOTE: docs/architecture.md sections 5.10 and 5.12: every part but the row of icons and the
 // web search row is a card. The class `kompas-part-<kind>` names the part for the stylesheet
 // and the shell checks.
+// The web search row stands where the results of the cards do, with or without a card, so it
+// does not move sideways while you type (section 5.10).
+function fitPart(
+    actor: St.BoxLayout,
+    heading: HeadingView | null,
+    kind: ResultPart['kind'],
+    narrow: boolean,
+): void {
+    heading?.setNarrow(narrow);
+    if (heading !== null)
+        actor.orientation = narrow ? Clutter.Orientation.VERTICAL : Clutter.Orientation.HORIZONTAL;
+    if (kind !== 'last') return;
+    if (!narrow) actor.add_style_class_name('kompas-beside-headings');
+    else actor.remove_style_class_name('kompas-beside-headings');
+}
+
 /** An empty part: its heading, when its card has one, beside the box of its rows. */
-export function makePartView({ kind, card }: ResultPart): PartView {
+export function makePartView(
+    { kind, card }: ResultPart,
+    direction: Clutter.TextDirection,
+): PartView {
     const framed = kind === 'first' || kind === 'card';
     const actor = new St.BoxLayout({
         name: framed ? 'kompas-card' : 'kompas-bare',
         style_class: framed ? `kompas-card kompas-part-${kind}` : `kompas-part-${kind}`,
         x_expand: true,
     });
-    const heading = card?.heading ? new HeadingView(card.heading) : null;
+    const heading = card?.heading ? new HeadingView(card.heading, direction) : null;
     const grid = kind === 'row' ? makeTileGrid() : null;
     const rows = grid?.actor ?? rowBox();
     if (heading !== null) actor.add_child(heading.actor);
@@ -151,5 +212,8 @@ export function makePartView({ kind, card }: ResultPart): PartView {
         rows,
         heading,
         setColumns: (columns) => grid?.setColumns(columns),
+        fit: (narrow) => {
+            fitPart(actor, heading, kind, narrow);
+        },
     };
 }

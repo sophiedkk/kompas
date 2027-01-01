@@ -32,7 +32,7 @@ export function detailsText(facts: FileFacts): string {
         .join('\n');
 }
 
-// NOTE: docs/architecture.md section 5.10: below this width a heading shows its icon alone.
+// NOTE: docs/architecture.md section 5.10: below this width a heading stands above its rows.
 const NARROW_LIST_EM = 35;
 
 /**
@@ -44,7 +44,7 @@ export function isNarrow(contentPx: number, emPx: number, paneOpen: boolean): bo
 }
 
 /** A tile's width in em, which stylesheet.css gives the icon row too. */
-export const TILE_EM = 7;
+export const TILE_EM = 7.75;
 /** The most icons on one line, as `maxResults` of the overview's app search. */
 export const MAX_TILES = 6;
 

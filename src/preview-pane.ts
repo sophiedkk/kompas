@@ -37,6 +37,11 @@ function appWindows(item: ResultItem): { lines: string[]; titles: string[] } {
     return { lines, titles: shownTitles(titles) };
 }
 
+// A file or a copied image can show a picture or a text.
+function showsMoreThanAnIcon(item: ResultItem, uri: string | null): boolean {
+    return uri !== null || item.picture !== undefined;
+}
+
 /** The pane beside the result list: its wait and its reads. */
 export class PreviewPane {
     readonly #content: St.BoxLayout;
@@ -44,6 +49,8 @@ export class PreviewPane {
     readonly #view = new PreviewView();
     readonly #thumbnailer = new Thumbnailer();
     readonly #signals = new SignalTracker();
+    // Opened with F9. The actor also hides while there is nothing to show.
+    #open = false;
     // The result shown, so a result with the same id is not read again.
     #shownId: string | null = null;
     #wait = 0;
@@ -58,20 +65,21 @@ export class PreviewPane {
     }
 
     get isOpen(): boolean {
-        return this.#view.actor.visible;
+        return this.#open;
     }
 
     /** Opens or closes the pane; the caller then calls `follow`. */
     toggle(): void {
         if (this.isOpen) this.close();
         else {
-            this.#view.actor.show();
+            this.#open = true;
             this.applyContrast();
         }
     }
 
     /** Hides the pane, empties it and drops its wait and its reads. */
     close(): void {
+        this.#open = false;
         this.#view.actor.hide();
         this.#clear();
         this.#describe(null);
@@ -89,14 +97,19 @@ export class PreviewPane {
 
     /**
      * Shows `item`, the result of the selected row `row`, or nothing without one, and lays
-     * out the list's side of the popup around the pane.
+     * out the list's side of the popup around the pane. While `searching`, a pane that shows
+     * keeps its room without a result.
      */
-    follow(item: ResultItem | null, row: St.Widget | null): void {
+    follow(item: ResultItem | null, row: St.Widget | null, searching: boolean): void {
         const listed = this.#scroll.visible;
-        this.#content.visible = listed || this.isOpen;
+        // NOTE: docs/architecture.md section 5.9: with nothing to show, the pane takes no room
+        // once the search settled. It keeps it until then, so typing does not flicker.
+        if (this.#open && item !== null) this.#view.actor.show();
+        else if (!searching) this.#view.actor.hide();
+        this.#content.visible = listed || this.#view.actor.visible;
         // Without a list the pane keeps its place at the end.
         this.#view.actor.x_expand = !listed;
-        if (!this.isOpen) return;
+        if (!this.#open) return;
         this.#describe(row);
         if (item === null) this.#clear();
         else this.#show(item);
@@ -119,6 +132,7 @@ export class PreviewPane {
         const same = item.id === this.#shownId;
         if (same && (uri !== null || item.kind === 'app')) return;
         if (!same) this.#drop();
+        this.#view.setTall(showsMoreThanAnIcon(item, uri));
         const decoded = same && item.picture !== undefined;
         if (!decoded || !this.#view.hasImage) this.#view.showIcon(item.gicon);
         this.#shownId = item.id;
