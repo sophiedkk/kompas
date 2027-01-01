@@ -6,6 +6,7 @@ import St from 'gi://St';
 
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import { arrowIcon } from './arrow-icon.js';
 import { type ActionKey, actionKey } from './lib/action-list.js';
 import { type ActionId, hasOtherActions } from './lib/actions.js';
 import { splitRanges, type TextRange } from './lib/match.js';
@@ -355,10 +356,9 @@ export function makeResultRow(item: ResultItem): St.Button {
 }
 
 // NOTE: docs/architecture.md section 7.1: the header is the back button, its arrow before
-// the icon. libadwaita 1.10 draws back as go-previous-symbolic, a left arrow in
-// adwaita-icon-theme 51.0; right to left, back points right (go-next).
+// the icon. libadwaita 1.10 draws back as go-previous-symbolic.
 /** The action list's header and back button; the caller connects its `clicked` signal. */
-export function makeActionHeader(item: ResultItem, rtl: boolean): St.Button {
+export function makeActionHeader(item: ResultItem, direction: Clutter.TextDirection): St.Button {
     const { content, name, described } = rowContent(item, true);
     const header = new St.Button({
         name: 'kompas-action-header',
@@ -372,7 +372,7 @@ export function makeActionHeader(item: ResultItem, rtl: boolean): St.Button {
     const arrow = new St.Icon({
         name: 'kompas-back-icon',
         style_class: 'kompas-back-icon',
-        icon_name: rtl ? 'go-next-symbolic' : 'go-previous-symbolic',
+        icon_name: arrowIcon('back', direction),
         y_align: Clutter.ActorAlign.CENTER,
     });
     content.insert_child_at_index(arrow, 0);

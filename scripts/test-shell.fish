@@ -1,9 +1,10 @@
 #!/usr/bin/env fish
 # Runs Kompas inside a headless GNOME Shell with a throwaway home folder
 # (docs/architecture.md section 13.2).
-# Usage: scripts/test-shell.fish [--keep] [--no-build] [--screenshots <dir>] [--self-test-cleanup]
+# Usage: scripts/test-shell.fish [--keep] [--no-build] [--screenshots <dir>] [--rtl] [--self-test-cleanup]
 # --no-build packs an existing dist/ instead of building it, for CI's Fedora container.
 # --screenshots saves popup-dark.png and popup-light.png in <dir> after the checks.
+# --rtl starts the session right to left and runs only the checks for that.
 # KOMPAS_TEST_ONLY=<name> runs only the check of that name.
 #
 # The script calls itself twice: the outer run builds the tree and watches the
@@ -285,7 +286,7 @@ if test "$argv[1]" = --inner
     exit
 end
 
-argparse keep no-build screenshots= self-test-cleanup -- $argv; or exit 2
+argparse keep no-build rtl screenshots= self-test-cleanup -- $argv; or exit 2
 set -g keep_tree (set -q _flag_keep; and echo 1)
 set -g self_test_cleanup (set -q _flag_self_test_cleanup; and echo 1)
 set -g no_build (set -q _flag_no_build; and echo 1)
@@ -295,6 +296,10 @@ if set -q _flag_screenshots
     set -l dir (path resolve -- $_flag_screenshots)
     mkdir -p $dir; or exit 2
     set screenshot_env KOMPAS_TEST_SCREENSHOTS=$dir
+end
+set -g direction_env
+if set -q _flag_rtl
+    set direction_env CLUTTER_TEXT_DIRECTION=rtl
 end
 set -g only_env
 if set -q KOMPAS_TEST_ONLY
@@ -334,7 +339,7 @@ touch $log
 env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
     XDG_CACHE_HOME=$tree/cache XDG_RUNTIME_DIR=$tree/runtime \
     XDG_DATA_DIRS=$tree/system:/usr/local/share:/usr/share \
-    PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env $only_env \
+    PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env $direction_env $only_env \
     dbus-run-session -- fish (status filename) --inner $tree >$log 2>&1 &
 set runner_pid $last_pid
 

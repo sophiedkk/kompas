@@ -6,6 +6,7 @@ import St from 'gi://St';
 
 import { gettext as _, ngettext } from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import { arrowIcon } from './arrow-icon.js';
 import type { MoreResults } from './lib/providers.js';
 import type { CardHeading, CardSearch, ResultPart } from './result.js';
 import { makeTileGrid } from './tiles.js';
@@ -30,14 +31,6 @@ function moreText(more: MoreResults): string | null {
     if (more === 'some') return _('More');
     if (more === 0) return null;
     return ngettext('%d more', '%d more', more).replace('%d', String(more));
-}
-
-// NOTE: st_texture_cache_load_gicon (st-texture-cache.c, tag 51.2) picks an icon's right to
-// left form for Clutter's default direction alone, so an actor set apart from it picks the
-// opposite arrow. It points from the start side to the end side either way.
-function arrowName(direction: Clutter.TextDirection): string {
-    const mirrored = direction !== Clutter.get_default_text_direction();
-    return mirrored ? 'go-previous-symbolic' : 'go-next-symbolic';
 }
 
 function headingText(name: string): { text: St.BoxLayout; label: St.Label; more: St.Label } {
@@ -148,7 +141,7 @@ function openArrow(direction: Clutter.TextDirection): St.Icon {
     return new St.Icon({
         name: 'kompas-group-arrow',
         style_class: 'kompas-group-arrow',
-        icon_name: arrowName(direction),
+        icon_name: arrowIcon('forward', direction),
         y_align: Clutter.ActorAlign.CENTER,
     });
 }

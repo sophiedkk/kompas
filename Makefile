@@ -45,6 +45,7 @@ format: deps
 
 test:
 	fish scripts/test-shell.fish
+	fish scripts/test-shell.fish --no-build --rtl
 
 # pot extracts the template; xgettext 0.24 or later reads TypeScript.
 pot:
