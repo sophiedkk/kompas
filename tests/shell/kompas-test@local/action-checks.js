@@ -94,8 +94,8 @@ async function withActionList(target, query, id, name, body) {
     });
 }
 
-// Section 7.1: the test app is not running, so it offers Open, New Window, Set Alias and Set Hotkey,
-// and no Quit.
+// Section 7.1: the test app is not running, so it offers Open, New Window, Set Alias, Set Hotkey and
+// Show Preview, and no Quit.
 async function actionListTab() {
     await withOpenPopup(async (target) => {
         await withKeyboard(async (keyboard) => {
@@ -104,7 +104,7 @@ async function actionListTab() {
             const results = target.resultIds.length;
             await showActions(keyboard, 'Kompas Test App');
             const labels = actionLabels().join(', ');
-            assert(labels === 'Open, New Window, Set Alias…, Set Hotkey…', `the action list shows [${labels}]`);
+            assert(labels === 'Open, New Window, Set Alias…, Set Hotkey…, Show Preview', `the action list shows [${labels}]`);
             assert(selectedAction() === 0, `action ${selectedAction()} is selected, expected the default`);
             assert(findActors('kompas-row').length === 0, 'result rows show beside the action list');
             tapKey(keyboard, Clutter.KEY_Down);
@@ -123,7 +123,8 @@ async function actionListTab() {
 }
 
 // Section 5.2 and section 7.1: the action header is a push button named "Back", described by its
-// result's name and comment, and each action row is labelled by its action.
+// result's name and comment, and each action row is labelled by its action. Section 7.4: a row
+// with a key is described by it.
 async function actionListAccessibleNames() {
     await withOpenPopup(async (target) => {
         await withActionList(target, 'Kompas', APP_ID, 'Kompas Test App', () => {
@@ -136,8 +137,9 @@ async function actionListAccessibleNames() {
             assert(header.describedBy === `Kompas Test App, ${comment}`, `action header described by [${header.describedBy}]`);
             const rows = findActors('kompas-action-row').map((row) => accessibleParts(row));
             const labels = rows.map((row) => row.labelledBy).join('; ');
-            assert(labels === 'Open; New Window; Set Alias…; Set Hotkey…', `action rows labelled by [${labels}]`);
-            assert(rows.every((row) => row.describedBy === ''), 'an action row has a description');
+            assert(labels === 'Open; New Window; Set Alias…; Set Hotkey…; Show Preview', `action rows labelled by [${labels}]`);
+            const keys = rows.map((row) => row.describedBy).join('; ');
+            assert(keys === '; Ctrl+Enter; ; ; F9', `action rows described by [${keys}]`);
         });
     });
 }
@@ -241,7 +243,7 @@ async function actionAppNewWindow() {
         await withOpenPopup((target) =>
             withActionList(target, 'Kompas Window App', WINDOW_APP_ID, 'Kompas Window App', async (keyboard) => {
                 const labels = actionLabels().join(', ');
-                assert(labels === 'Open, New Window, Quit, Set Alias…, Set Hotkey…', `the running app's action list shows [${labels}]`);
+                assert(labels === 'Open, New Window, Quit, Set Alias…, Set Hotkey…, Show Preview', `the running app's action list shows [${labels}]`);
                 await runAction(keyboard, 'New Window');
                 await waitFor('New Window to close the popup', () => !target.isOpen);
                 await waitFor('the app to open another window', () => windowAppWindows().length > before, CLIENT_LIMIT_MS);

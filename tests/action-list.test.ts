@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { droppedSecondaryClick, onListKey } from '../src/lib/action-list.js';
+import { droppedSecondaryClick, onListKey, actionKey } from '../src/lib/action-list.js';
 
 describe('onListKey in the results', () => {
     it('moves the selection down', () => {
@@ -88,4 +88,21 @@ describe('onListKey with F9', () => {
     it.each(['results', 'actions'] as const)('opens or closes the preview in the %s', (mode) => {
         expect(onListKey(mode, 'preview', -1, 0)).toEqual({ kind: 'toggle-preview' });
     });
+});
+
+describe('actionKey', () => {
+    it('shows F9 for Show or Hide Preview', () => {
+        expect(actionKey('toggle-preview')).toBe('f9');
+    });
+
+    it('shows Ctrl+Enter for New Window', () => {
+        expect(actionKey('new-window')).toBe('ctrl-enter');
+    });
+
+    it.each(['open', 'quit', 'copy', 'launch-search', 'set-alias'] as const)(
+        'shows no key for %s',
+        (action) => {
+            expect(actionKey(action)).toBeNull();
+        },
+    );
 });

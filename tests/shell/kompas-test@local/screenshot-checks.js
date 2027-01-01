@@ -55,6 +55,8 @@ import {
     withOsd,
     withPointer,
     withSetting,
+    PREFS_LIMIT_MS,
+    idle,
 } from './helpers.js';
 import {
     FAST_PROVIDER,
@@ -73,6 +75,9 @@ import {
     withProviderQuery,
 } from './fake-providers.js';
 import { resultId, writeFixtures } from './preview-checks.js';
+import { closeAfterDialog, withStandInKeyboard } from './alias-checks.js';
+import { openKeysByShortcut } from './key-checks.js';
+import { withPrefsWindow } from './settings-checks.js';
 import { writeContent, writePictures } from './preview-content-checks.js';
 
 // scripts/test-shell.fish --screenshots sets this to an absolute folder.
@@ -824,7 +829,7 @@ async function layoutScreenshots() {
                         await waitFor('the pane to leave', () => !findActor('kompas-preview').visible && !target.searching);
                         await shoot(`pane-no-results-${style}`);
                         tapKey(keyboard, Clutter.KEY_Down);
-                        await waitFor('the pane with the web row', () => findActor('kompas-preview').visible && findActor('kompas-preview').has_allocation());
+                        await waitFor('the web row', () => findActors('kompas-row').some((row) => row.has_style_pseudo_class('selected')) && !findActor('kompas-preview').visible);
                         await shoot(`pane-web-row-${style}`);
                     });
                 });
@@ -931,6 +936,91 @@ async function headingScreenshots() {
     }
 }
 
+// Section 7.4: the action list with its keys, in the dark, light and high-contrast
+// style and right to left.
+async function actionKeyScreenshots() {
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(async () => {
+            for (const [scheme, contrast, rtl, name] of [
+                ['default', false, false, 'keys-actions-dark'],
+                ['prefer-light', false, false, 'keys-actions-light'],
+                ['default', true, false, 'keys-actions-high-contrast'],
+                ['default', false, true, 'keys-actions-rtl'],
+            ]) {
+                await setColorScheme(scheme);
+                await setHighContrast(contrast);
+                const root = findActor('kompas-popup');
+                const old = root.get_text_direction();
+                try {
+                    if (rtl) root.set_text_direction(Clutter.TextDirection.RTL);
+                    await withOpenPopup(async (target) => {
+                        await searchFor(target, 'Kompas Test', APP_ID);
+                        await withKeyboard(async (keyboard) => {
+                            await selectResult(keyboard, target, APP_ID);
+                            tapKey(keyboard, Clutter.KEY_Tab);
+                            await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
+                        });
+                        const box = findActor('kompas-box');
+                        await waitFor('the rows to be laid out', () => box.has_allocation() && findActors('kompas-action-row').every((row) => row.has_allocation()));
+                        await saveScreenshot(box, name);
+                    });
+                } finally {
+                    root.set_text_direction(old);
+                }
+            }
+        });
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
+// The window's pixels, once two shots in a row agree and differ from `before`.
+async function settledShot(window, name, before) {
+    const path = GLib.build_filenamev([SCREENSHOT_DIR, `${name}.png`]);
+    let last = '';
+    const deadline = GLib.get_monotonic_time() + PREFS_LIMIT_MS * 1000;
+    // A window has no size until its client drew it, and a screenshot of nothing crashes the shell.
+    await waitFor('the window to have a size', () => window.get_compositor_private().mapped && Math.min(...window.get_compositor_private().get_transformed_size()) > 1, PREFS_LIMIT_MS);
+    while (GLib.get_monotonic_time() < deadline) {
+        await idle();
+        await saveScreenshot(window.get_compositor_private(), name);
+        const bytes = GLib.compute_checksum_for_data(GLib.ChecksumType.SHA256, GLib.file_get_contents(path)[1]);
+        if (bytes === last && bytes !== before) return bytes;
+        last = bytes;
+    }
+    throw new Error(`the window did not change for ${name}`);
+}
+
+// Section 9.3: the dialog of the popup's keys over the preferences window, opened by Ctrl+?.
+async function keyDialogScreenshots() {
+    await setAnimations(false);
+    try {
+        for (const [scheme, contrast, name] of [
+            ['prefer-light', false, 'keys-dialog-light'],
+            ['prefer-dark', false, 'keys-dialog-dark'],
+            ['prefer-dark', true, 'keys-dialog-high-contrast'],
+        ]) {
+            await setColorScheme(scheme);
+            await setHighContrast(contrast);
+            await withStandInKeyboard((keyboard) =>
+                withPrefsWindow(async (window) => {
+                    const before = await settledShot(window, name, '');
+                    await openKeysByShortcut(keyboard, scheme === 'prefer-light');
+                    await settledShot(window, name, before);
+                    await closeAfterDialog();
+                }),
+            );
+        }
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
           ['screenshots', screenshots],
@@ -953,5 +1043,7 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['preview-content-screenshots', previewContentScreenshots],
           ['heading-screenshots', headingScreenshots],
           ['layout-screenshots', layoutScreenshots],
+          ['action-key-screenshots', actionKeyScreenshots],
+          ['key-dialog-screenshots', keyDialogScreenshots],
       ]
     : [];

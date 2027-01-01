@@ -379,8 +379,7 @@ async function previewOtherResults() {
                 await select(keyboard, target, PREVIEW.remote, 'the remote file');
                 assert(details() === 'Invented provider result', `an sftp result shows ${JSON.stringify(details())}`);
                 await selectResult(keyboard, target, WEB_ID);
-                await waitFor('the web search', () => paneName().includes(FOLDER_TERM));
-                assert(details() === '' || !details().includes('\n'), `the web row shows ${JSON.stringify(details())}`);
+                await waitFor('the pane to leave the web search', () => !pane().visible);
                 await waitOut(300);
                 assert(reads.length === before, `${reads.length - before} files were read for results without a preview`);
             });

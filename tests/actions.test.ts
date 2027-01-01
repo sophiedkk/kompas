@@ -29,11 +29,12 @@ describe('actionsFor', () => {
             'copy',
             'set-alias',
             'set-hotkey',
+            'toggle-preview',
         ]);
     });
 
     it('offers a stopped app Open, New window and Set Alias', () => {
-        expect(actionsFor({ kind: 'app', running: false })).toEqual([
+        expect(actionsFor({ kind: 'app', running: false, described: false })).toEqual([
             'open',
             'new-window',
             'set-alias',
@@ -42,12 +43,13 @@ describe('actionsFor', () => {
     });
 
     it('adds Quit before Set Alias for a running app', () => {
-        expect(actionsFor({ kind: 'app', running: true })).toEqual([
+        expect(actionsFor({ kind: 'app', running: true, described: false })).toEqual([
             'open',
             'new-window',
             'quit',
             'set-alias',
             'set-hotkey',
+            'toggle-preview',
         ]);
     });
 
@@ -168,6 +170,7 @@ describe('actionsFor a command', () => {
             'turn-off',
             'set-alias',
             'set-hotkey',
+            'toggle-preview',
         ]);
     });
 
@@ -176,6 +179,7 @@ describe('actionsFor a command', () => {
             'turn-on',
             'set-alias',
             'set-hotkey',
+            'toggle-preview',
         ]);
     });
 
@@ -184,7 +188,9 @@ describe('actionsFor a command', () => {
             ...actionsFor({ kind: 'command', state: 'on' }),
             ...actionsFor({ kind: 'command', state: 'off' }),
         ];
-        const switches = offered.filter((action) => !action.startsWith('set-'));
+        const switches = offered.filter(
+            (action) => !action.startsWith('set-') && action !== 'toggle-preview',
+        );
         expect(switches.every((action) => action.startsWith('turn-'))).toBe(true);
     });
 
@@ -193,6 +199,7 @@ describe('actionsFor a command', () => {
             'open',
             'set-alias',
             'set-hotkey',
+            'toggle-preview',
         ]);
     });
 
@@ -207,6 +214,7 @@ describe('a blocked command', () => {
             'show-block',
             'set-alias',
             'set-hotkey',
+            'toggle-preview',
         ]);
     });
 
@@ -272,6 +280,49 @@ describe('the preview action', () => {
     });
 });
 
+describe('Show Preview beside the preview pane', () => {
+    it('is the last action of a stopped app with a description', () => {
+        expect(actionsFor({ kind: 'app', running: false, described: true }).at(-1)).toBe(
+            'toggle-preview',
+        );
+    });
+
+    it('is not offered for a stopped app without a description', () => {
+        expect(actionsFor({ kind: 'app', running: false, described: false })).not.toContain(
+            'toggle-preview',
+        );
+    });
+
+    it('is the last action of a running app without a description', () => {
+        expect(actionsFor({ kind: 'app', running: true, described: false }).at(-1)).toBe(
+            'toggle-preview',
+        );
+    });
+
+    it.each(['on', 'off', 'blocked', 'none'] as const)(
+        'is the last action of a command in state %s',
+        (state) => {
+            expect(actionsFor({ kind: 'command', state }).at(-1)).toBe('toggle-preview');
+        },
+    );
+
+    it('is the last action of a snippet', () => {
+        expect(actionsFor({ kind: 'snippet' }).at(-1)).toBe('toggle-preview');
+    });
+
+    it.each([true, false])('is the last action of a clipboard item, savable %s', (savable) => {
+        expect(actionsFor({ kind: 'clip', savable }).at(-1)).toBe('toggle-preview');
+    });
+
+    it('is not offered for a window, whose pane repeats the row', () => {
+        expect(actionsFor({ kind: 'window', closable: true })).not.toContain('toggle-preview');
+    });
+
+    it('is not offered for an answer, whose pane repeats the row', () => {
+        expect(actionsFor({ kind: 'answer', canOpen: true })).not.toContain('toggle-preview');
+    });
+});
+
 describe('the actions of a clipboard item', () => {
     it('offers Save as Snippet for a text a snippet can hold', () => {
         expect(actionsFor({ kind: 'clip', savable: true })).toEqual([
@@ -279,6 +330,7 @@ describe('the actions of a clipboard item', () => {
             'copy-clip',
             'save-snippet',
             'remove-clip',
+            'toggle-preview',
         ]);
     });
 
@@ -287,6 +339,7 @@ describe('the actions of a clipboard item', () => {
             'paste-clip',
             'copy-clip',
             'remove-clip',
+            'toggle-preview',
         ]);
     });
 

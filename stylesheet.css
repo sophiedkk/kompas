@@ -254,14 +254,22 @@
 /* A card's heading (docs/architecture.md section 5.10): its app's icon at a row icon's size,
    its name in bold at 1.1em on up to two lines and, when a click opens the app, an arrow. */
 .kompas-group-header {
-    padding: 0 0.3em;
     border-radius: 0.8em;
+}
+
+/* Beside the rows its icon starts where a row's icon does in a card without a heading. */
+.kompas-group-header:ltr {
+    padding: 0 0.3em 0 0.75em;
+}
+
+.kompas-group-header:rtl {
+    padding: 0 0.75em 0 0.3em;
 }
 
 /* Beside the rows it is 10.5em wide with its padding. Its least height holds two lines of the
    name, because the box asks a heading for its height without its width. */
 .kompas-group-header.kompas-wide {
-    width: 9.9em;
+    width: 9.45em;
     min-height: 2.8em;
 }
 
@@ -313,6 +321,15 @@ StButton.kompas-group-header:hover {
 
 .kompas-narrow .kompas-group-name {
     font-size: 0.9em;
+}
+
+/* The key of an action, at the end of its row (docs/architecture.md section 7.4). */
+.kompas-action-key:ltr {
+    padding-left: 1em;
+}
+
+.kompas-action-key:rtl {
+    padding-right: 1em;
 }
 
 /* The preview pane beside the list (docs/architecture.md section 5.9): 20em wide with 1em to

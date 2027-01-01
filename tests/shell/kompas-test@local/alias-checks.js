@@ -214,7 +214,7 @@ async function aliasActionsOfLinks() {
 // NOTE: lookup_device_capabilities in src/wayland/meta-wayland-seat.c (Mutter 51.2) gives the
 // seat a keyboard only while a keyboard device exists, so one stands in before the window
 // opens; without it a fresh device's first keys never reach the window.
-async function withStandInKeyboard(body) {
+export async function withStandInKeyboard(body) {
     await withKeyboard(async (keyboard) => {
         await waitFor('a keyboard on the seat', hasSeatKeyboard);
         await body(keyboard);
@@ -222,7 +222,7 @@ async function withStandInKeyboard(body) {
 }
 
 // The window that has the keys, once the preferences have one.
-async function focusedPrefsWindow() {
+export async function focusedPrefsWindow() {
     await waitFor('the preferences window to take the focus', () => prefsWindows().some((window) => global.display.focus_window === window), PREFS_LIMIT_MS);
     await idle();
 }
@@ -239,7 +239,7 @@ function pickColor(x, y) {
 // An open dialog dims its window, so the window's own background beside the header is darker
 // than the light style's. A frame that shows it has its field focused, which the request
 // key that the window emptied a moment earlier does not say.
-async function dialogDrawn() {
+export async function dialogDrawn() {
     const deadline = GLib.get_monotonic_time() + PREFS_LIMIT_MS * 1000;
     const [window] = prefsWindows();
     const { x, y } = window.get_frame_rect();
@@ -276,7 +276,7 @@ async function typeAlias(keyboard, text) {
 
 // A close that arrives while the saved dialog still animates away closes that dialog only, so
 // the window gets one until it is gone.
-async function closeAfterDialog() {
+export async function closeAfterDialog() {
     let next = 0;
     await waitFor(
         'the preferences window to close',
@@ -316,7 +316,7 @@ async function aliasSetFromPopup() {
                 await withKeyboard(async (keyboard) => {
                     await showActions(keyboard, target, APP_ID);
                     const at = actionLabels().indexOf(SET_ALIAS);
-                    assert(at === actionLabels().length - 2, `the action list shows [${actionLabels().join(', ')}]`);
+                    assert(at === actionLabels().length - 3, `the action list shows [${actionLabels().join(', ')}]`);
                     for (let step = 0; step < at; step++) tapKey(keyboard, Clutter.KEY_Down);
                     await waitFor(`${SET_ALIAS} to be selected`, () => findActors('kompas-action-row')[at].has_style_pseudo_class('selected'));
                     tapKey(keyboard, Clutter.KEY_Return);

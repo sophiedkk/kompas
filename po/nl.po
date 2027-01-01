@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 23:23+0100\n"
+"POT-Creation-Date: 2027-01-01 20:52+0100\n"
 "PO-Revision-Date: 2026-12-24 17:00+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
@@ -486,6 +486,66 @@ msgstr "Ongedaan maken"
 msgid "Hotkey: %s"
 msgstr "Sneltoets: %s"
 
+#: src/prefs-keyboard.ts src/prefs.ts
+msgid "Results"
+msgstr "Resultaten"
+
+#: src/prefs-keyboard.ts
+msgid "Select the previous or next result"
+msgstr "Vorig of volgend resultaat kiezen"
+
+#: src/prefs-keyboard.ts
+msgid "Move along the icons"
+msgstr "Langs de pictogrammen gaan"
+
+#: src/prefs-keyboard.ts
+msgid "While the text cursor is at the end"
+msgstr "Als de tekstcursor aan het einde staat"
+
+#: src/prefs-keyboard.ts
+msgid "Run the selected result or action"
+msgstr "Het gekozen resultaat of de gekozen actie uitvoeren"
+
+#: src/prefs-keyboard.ts
+msgid "Open a new window of an app"
+msgstr "Een nieuw venster van een app openen"
+
+#: src/prefs-keyboard.ts
+msgid "Popup"
+msgstr "Pop-up"
+
+#: src/prefs-keyboard.ts
+msgid "Show or hide the actions"
+msgstr "Acties tonen of verbergen"
+
+#: src/prefs-keyboard.ts
+msgid "Show or hide the preview"
+msgstr "Voorbeeld tonen of verbergen"
+
+#: src/prefs-keyboard.ts
+msgid "Go back or close Kompas"
+msgstr "Teruggaan of Kompas sluiten"
+
+#: src/prefs-keyboard.ts
+msgid "Leave the clipboard history"
+msgstr "De klembordgeschiedenis verlaten"
+
+#: src/prefs-keyboard.ts
+msgid "While the search is empty"
+msgstr "Als de zoekbalk leeg is"
+
+#: src/prefs-keyboard.ts
+msgid "Keyboard Shortcuts"
+msgstr "Sneltoetsen"
+
+#: src/prefs-keyboard.ts
+msgid "The keys of the popup"
+msgstr "De toetsen van de pop-up"
+
+#: src/prefs-keyboard.ts
+msgid "Keyboard"
+msgstr "Toetsenbord"
+
 #: src/prefs-list.ts
 msgid "Cancel"
 msgstr "Annuleren"
@@ -681,10 +741,6 @@ msgid "Open Kompas"
 msgstr "Kompas openen"
 
 #: src/prefs.ts
-msgid "Results"
-msgstr "Resultaten"
-
-#: src/prefs.ts
 msgid "Before you type"
 msgstr "Voordat je typt"
 
@@ -810,6 +866,10 @@ msgstr "Acties"
 #: src/rows.ts
 msgid "Back"
 msgstr "Terug"
+
+#: src/rows.ts
+msgid "Ctrl+Enter"
+msgstr "Ctrl+Enter"
 
 #: src/sources/calculator.ts
 msgctxt "percentage of a number"

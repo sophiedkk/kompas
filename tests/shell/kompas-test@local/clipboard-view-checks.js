@@ -389,9 +389,9 @@ async function clipboardViewActions() {
         const [short, image, long] = items().map((item) => item.id);
         await withView(async (target, keyboard) => {
             for (const [id, wanted] of [
-                [short, 'Paste,Copy,Save as Snippet,Remove'],
-                [image, 'Paste,Copy,Remove'],
-                [long, 'Paste,Copy,Remove'],
+                [short, 'Paste,Copy,Save as Snippet,Remove,Show Preview'],
+                [image, 'Paste,Copy,Remove,Show Preview'],
+                [long, 'Paste,Copy,Remove,Show Preview'],
             ]) {
                 await showActions(keyboard, target, id);
                 assert(actionLabels().join() === wanted, `${id}: ${actionLabels().join()}`);

@@ -1,11 +1,14 @@
 /**
- * Set Alias and Set Hotkey, which end the actions of a result whose id stays the same. The
- * engine runs them itself (docs/architecture.md section 10.10).
+ * Set Alias and Set Hotkey, for a result whose id stays the same. The engine runs them itself
+ * (docs/architecture.md section 10.10).
  */
 export type EngineAction = 'set-alias' | 'set-hotkey';
 
+/** Show or Hide Preview, which the popup runs itself (docs/architecture.md section 7.4). */
+export type PreviewAction = 'toggle-preview';
+
 /** The actions of an app result (docs/architecture.md section 7.1). */
-export type AppAction = 'open' | 'new-window' | 'quit' | EngineAction;
+export type AppAction = 'open' | 'new-window' | 'quit' | EngineAction | PreviewAction;
 
 /** The actions of a window result. */
 export type WindowAction = 'switch' | 'close';
@@ -19,8 +22,7 @@ export type ProviderAction =
     | 'copy'
     /** Search in the provider's app, which ends the actions (docs/architecture.md section 5.11). */
     | 'launch-search'
-    /** Show or Hide Preview, which the popup runs itself (docs/architecture.md section 5.9). */
-    | 'toggle-preview';
+    | PreviewAction;
 
 /** The actions of a command that switches: explicit, never a toggle (docs/architecture.md section 10.1). */
 export type SwitchAction = 'turn-on' | 'turn-off';
@@ -47,13 +49,15 @@ export type HistoryAction = 'show-history';
 export type OwnAction = PowerAction | ClearClipsAction | HistoryAction;
 
 /** The actions of a clipboard history item (docs/architecture.md section 10.12). */
-export type ClipAction = 'paste-clip' | 'copy-clip' | 'save-snippet' | 'remove-clip';
+export type ClipAction =
+    'paste-clip' | 'copy-clip' | 'save-snippet' | 'remove-clip' | PreviewAction;
 
 /**
  * The actions of a command result; a command without a state only offers `open` or an action of
  * its own, and one that a hardware switch blocks only `show-block`, which says which switch.
  */
-export type CommandAction = 'open' | 'show-block' | OwnAction | SwitchAction | EngineAction;
+export type CommandAction =
+    'open' | 'show-block' | OwnAction | SwitchAction | EngineAction | PreviewAction;
 
 /** The one action of the web search row, which its own name keeps out of the history. */
 export type WebAction = 'search-web';
@@ -65,7 +69,7 @@ export type WebAction = 'search-web';
 export type LinkAction = 'open' | 'search-link' | EngineAction;
 
 /** The actions of a snippet (docs/architecture.md section 10.9). */
-export type SnippetAction = 'paste' | 'copy' | EngineAction;
+export type SnippetAction = 'paste' | 'copy' | EngineAction | PreviewAction;
 
 /**
  * The actions of the answer row, which their own names keep out of the history
@@ -95,6 +99,8 @@ export type CommandState = 'on' | 'off' | 'blocked' | 'none';
 interface AppFacts {
     readonly kind: 'app';
     readonly running: boolean;
+    /** True for an app with a description, which its tile does not show (section 5.12). */
+    readonly described: boolean;
 }
 
 interface WindowFacts {
@@ -143,10 +149,15 @@ export type ResultFacts =
 // (src/nautilus-shell-search-provider.c), and Files results are this provider's.
 export const FILES_DESKTOP_ID = 'org.gnome.Nautilus.desktop';
 
+// NOTE: docs/architecture.md section 7.4: Show Preview is offered where the pane shows more
+// than the row or tile does. Our own design.
 function appActions(facts: AppFacts): readonly AppAction[] {
-    return facts.running
-        ? ['open', 'new-window', 'quit', 'set-alias', 'set-hotkey']
-        : ['open', 'new-window', 'set-alias', 'set-hotkey'];
+    const actions: AppAction[] = ['open', 'new-window'];
+    if (facts.running) actions.push('quit');
+    actions.push('set-alias', 'set-hotkey');
+    // A running app has windows to list.
+    if (facts.running || facts.described) actions.push('toggle-preview');
+    return actions;
 }
 
 function windowActions(facts: WindowFacts): readonly WindowAction[] {
@@ -183,7 +194,8 @@ function ownActions(facts: CommandFacts): readonly CommandAction[] {
 }
 
 function commandActions(facts: CommandFacts): readonly CommandAction[] {
-    return [...ownActions(facts), 'set-alias', 'set-hotkey'];
+    // Every command has a description, which its tile does not show.
+    return [...ownActions(facts), 'set-alias', 'set-hotkey', 'toggle-preview'];
 }
 
 function answerActions(facts: AnswerFacts): readonly AnswerAction[] {
@@ -193,9 +205,11 @@ function answerActions(facts: AnswerFacts): readonly AnswerAction[] {
 }
 
 function clipActions(facts: ClipFacts): readonly ClipAction[] {
-    return facts.savable
-        ? ['paste-clip', 'copy-clip', 'save-snippet', 'remove-clip']
-        : ['paste-clip', 'copy-clip', 'remove-clip'];
+    const actions: ClipAction[] = ['paste-clip', 'copy-clip'];
+    if (facts.savable) actions.push('save-snippet');
+    // The pane shows a whole text and a larger picture.
+    actions.push('remove-clip', 'toggle-preview');
+    return actions;
 }
 
 /**
@@ -223,7 +237,7 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
         case 'command':
             return commandActions(facts);
         case 'snippet':
-            return ['paste', 'copy', 'set-alias', 'set-hotkey'];
+            return ['paste', 'copy', 'set-alias', 'set-hotkey', 'toggle-preview'];
         case 'answer':
             return answerActions(facts);
         case 'clip':

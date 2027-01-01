@@ -130,8 +130,8 @@ async function powerCalls() {
     });
 }
 
-// Section 10.8: the action list offers the action named after the command, then Set Alias and Set Hotkey, and
-// Enter runs the command.
+// Section 10.8: the action list offers the action named after the command, then Set Alias, Set Hotkey and Show
+// Preview, and Enter runs the command.
 async function powerActionList() {
     await withPower({}, async (fake) => {
         await withOpenPopup(async (target) => {
@@ -141,7 +141,7 @@ async function powerActionList() {
                 tapKey(keyboard, Clutter.KEY_Tab);
                 const labels = () => findActors('kompas-action-label').map((label) => label.text);
                 await waitFor('the action list', () => labels().length > 0);
-                assert(labels().join() === `${SUSPEND.name},Set Alias…,Set Hotkey…`, `the action list shows [${labels().join(', ')}]`);
+                assert(labels().join() === `${SUSPEND.name},Set Alias…,Set Hotkey…,Show Preview`, `the action list shows [${labels().join(', ')}]`);
                 fake.verify();
                 tapKey(keyboard, Clutter.KEY_Return);
             });

@@ -9,6 +9,12 @@ import { showActionsButton } from './rows.js';
 // far from where it was at the last keyboard or list change. Our own design.
 const HOVER_SLOP_PX = 2;
 
+/**
+ * How far `select` scrolls: to its row and the heading above it, for a selection you make; just
+ * to the row, for a late result; or not at all, for a hover.
+ */
+export type Reveal = 'heading' | 'row' | 'none';
+
 /** The rows the popup's list shows, which of them is selected, and how the pointer moves it. */
 export class RowList {
     readonly #list: St.BoxLayout;
@@ -93,9 +99,9 @@ export class RowList {
         this.#selected = -1;
     }
 
-    /** Selects row `index`; `scroll` is false for a hover, which moves neither list nor anchor. */
-    select(index: number, scroll = true): void {
-        if (scroll) {
+    /** Selects row `index`; a hover (`none`) moves neither list nor anchor. */
+    select(index: number, reveal: Reveal = 'heading'): void {
+        if (reveal !== 'none') {
             const [x, y] = global.get_pointer();
             this.#anchor = [x, y];
         }
@@ -107,7 +113,7 @@ export class RowList {
         });
         const row = this.#rows[index];
         row?.add_style_pseudo_class('selected');
-        if (scroll && row !== undefined) this.#scrollTo(row);
+        if (reveal !== 'none' && row !== undefined) this.#scrollTo(row, reveal === 'heading');
         this.#selectionChanged();
     }
 
@@ -118,7 +124,7 @@ export class RowList {
         this.#list.insert_child_above(row, old);
         old.destroy();
         this.#rows[index] = row;
-        this.select(this.#selected, false);
+        this.select(this.#selected, 'none');
     }
 
     // NOTE: docs/architecture.md section 5.6: the row under the pointer becomes the selected one,
@@ -134,16 +140,16 @@ export class RowList {
         if (actor === null) return false;
         const index = this.#rows.findIndex((row) => row.contains(actor));
         if (index === -1) return false;
-        if (index !== this.#selected) this.select(index, false);
+        if (index !== this.#selected) this.select(index, 'none');
         return true;
     }
 
-    // NOTE: docs/architecture.md section 5.10: the first row of a card shows with the card's
-    // top edge, an icon of the first line with the top of the list; else just enough.
-    #scrollTo(row: St.Button): void {
+    // NOTE: docs/architecture.md section 5.10: a selection you make shows a card's first row with
+    // its top edge, an icon of the first line with the top of the list; else just enough.
+    #scrollTo(row: St.Button, withHeading: boolean): void {
         const adjustment = this.#scroll.vadjustment;
         const { y1, y2 } = boxInList(row, this.#list);
-        const start = this.#startOf(row) ?? y1;
+        const start = (withHeading ? this.#startOf(row) : null) ?? y1;
         const top = adjustment.value;
         const page = adjustment.page_size;
         if (start < top) adjustment.value = start;

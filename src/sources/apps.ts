@@ -57,7 +57,8 @@ function runAppAction(app: Shell.App, action: AppAction): void {
             return;
         case 'set-alias':
         case 'set-hotkey':
-            // The engine runs them (docs/architecture.md section 10.10).
+        case 'toggle-preview':
+            // The engine runs the first two (section 10.10), the popup the third (section 5.9).
             return;
     }
 }
@@ -168,7 +169,11 @@ export class AppSource implements Source {
             description: entry?.description ?? null,
             badge: null,
             gicon: entry?.icon ?? null,
-            actions: actionsFor({ kind: 'app', running }),
+            actions: actionsFor({
+                kind: 'app',
+                running,
+                described: (entry?.description ?? null) !== null,
+            }),
             activate(action: AppAction): void {
                 const app = lookupApp(system, id);
                 if (app !== null) runAppAction(app, action);

@@ -648,7 +648,7 @@ function slotKeys(number) {
 
 const APP = [APP_ID, APP_NAME];
 
-// Runs `label`, one of the last two actions, on the test app's row in the popup.
+// Runs `label`, Set Alias or Set Hotkey before Show Preview, on the test app's row in the popup.
 async function runSetAction(label) {
     await withOpenPopup(async (target) => {
         await searchFor(target, 'kompas test app', APP_ID);
@@ -658,7 +658,7 @@ async function runSetAction(label) {
             const labels = () => findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label').text);
             await waitFor('the action list', () => labels().length > 0);
             const at = labels().indexOf(label);
-            assert(at >= labels().length - 2 && at !== -1, `the action list shows [${labels().join(', ')}]`);
+            assert(at !== -1 && at >= labels().length - 3 && at < labels().length - 1, `the action list shows [${labels().join(', ')}]`);
             for (let step = 0; step < at; step++) tapKey(keyboard, Clutter.KEY_Down);
             await waitFor(`${label} to be selected`, () => findActors('kompas-action-row')[at].has_style_pseudo_class('selected'));
             tapKey(keyboard, Clutter.KEY_Return);

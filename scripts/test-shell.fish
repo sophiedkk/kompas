@@ -41,6 +41,8 @@ function install_into_tree --argument-names tree
         "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-test-window.js"
     # The paste checks paste into a Gtk 4 text field and a terminal; each writes what it got to
     # a file in the throwaway home. `stty raw` hands every byte to cat as it arrives.
+    # The keys check builds the preferences' Keyboard group in a Gtk client of its own.
+    cp $root/tests/shell/kompas-keys-client.js $tree/data/; or return 1
     cp $root/tests/shell/kompas-paste-entry.js $tree/data/; or return 1
     write_desktop $tree/data/applications/local.kompas.PasteEntry.desktop 'Kompas Paste Entry' \
         "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-paste-entry.js $tree/home/kompas-paste-entry"

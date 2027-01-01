@@ -6,6 +6,7 @@ import St from 'gi://St';
 
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import { type ActionKey, actionKey } from './lib/action-list.js';
 import { type ActionId, hasOtherActions } from './lib/actions.js';
 import { splitRanges, type TextRange } from './lib/match.js';
 import type { ResultItem, RowBadge } from './result.js';
@@ -15,6 +16,7 @@ import { TextLineLayout } from './text-line.js';
 const DESCRIPTION_OPACITY = 178;
 const FULL_OPACITY = 255;
 const DESCRIPTION_NAME = 'kompas-row-description';
+const KEY_NAME = 'kompas-action-key';
 
 // NOTE: StSettings:high-contrast follows org.gnome.desktop.a11y.interface high-contrast
 // (st-settings.c, tag 51.2). In high contrast the shell shows descriptions in the full
@@ -24,7 +26,7 @@ export function descriptionOpacity(): number {
 }
 
 export function descriptionLabels(actor: Clutter.Actor): Clutter.Actor[] {
-    const own = actor.name === DESCRIPTION_NAME ? [actor] : [];
+    const own = actor.name === DESCRIPTION_NAME || actor.name === KEY_NAME ? [actor] : [];
     return [...own, ...actor.get_children().flatMap(descriptionLabels)];
 }
 
@@ -378,6 +380,29 @@ export function makeActionHeader(item: ResultItem, rtl: boolean): St.Button {
     return header;
 }
 
+function keyText(key: ActionKey): string {
+    switch (key) {
+        case 'f9':
+            return 'F9';
+        case 'ctrl-enter':
+            return _('Ctrl+Enter');
+    }
+}
+
+// NOTE: libadwaita 1.10 puts a menu item's shortcut at its end, dimmed (`accelerator` in
+// src/stylesheet/widgets/_menus.scss); the shell's own menus show none.
+function keyLabel(action: ActionId): St.Label | null {
+    const key = actionKey(action);
+    if (key === null) return null;
+    return new St.Label({
+        text: keyText(key),
+        name: KEY_NAME,
+        style_class: KEY_NAME,
+        y_align: Clutter.ActorAlign.CENTER,
+        opacity: descriptionOpacity(),
+    });
+}
+
 /** An action row; the caller connects its `clicked` signal. */
 export function makeActionRow(
     action: ActionId,
@@ -391,14 +416,19 @@ export function makeActionRow(
         x_expand: true,
         y_align: Clutter.ActorAlign.CENTER,
     });
+    const key = keyLabel(action);
+    const content = new St.BoxLayout({ x_expand: true });
+    content.add_child(label);
+    if (key !== null) content.add_child(key);
     const row = new St.Button({
         name: 'kompas-action-row',
         style_class: 'popup-menu-item kompas-row kompas-action-row',
         can_focus: false,
         track_hover: false,
         x_expand: true,
-        child: label,
+        child: content,
     });
-    labelRow(row, label, []);
+    // A screen reader reads the key as the row's description, as it reads a result's badge.
+    labelRow(row, label, key === null ? [] : [key]);
     return row;
 }

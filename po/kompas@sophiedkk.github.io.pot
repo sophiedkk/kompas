@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 23:23+0100\n"
+"POT-Creation-Date: 2027-01-01 20:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -479,6 +479,66 @@ msgstr ""
 msgid "Hotkey: %s"
 msgstr ""
 
+#: src/prefs-keyboard.ts src/prefs.ts
+msgid "Results"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Select the previous or next result"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Move along the icons"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "While the text cursor is at the end"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Run the selected result or action"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Open a new window of an app"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Popup"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Show or hide the actions"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Show or hide the preview"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Go back or close Kompas"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Leave the clipboard history"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "While the search is empty"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Keyboard Shortcuts"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "The keys of the popup"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Keyboard"
+msgstr ""
+
 #: src/prefs-list.ts
 msgid "Cancel"
 msgstr ""
@@ -666,10 +726,6 @@ msgid "Open Kompas"
 msgstr ""
 
 #: src/prefs.ts
-msgid "Results"
-msgstr ""
-
-#: src/prefs.ts
 msgid "Before you type"
 msgstr ""
 
@@ -794,6 +850,10 @@ msgstr ""
 
 #: src/rows.ts
 msgid "Back"
+msgstr ""
+
+#: src/rows.ts
+msgid "Ctrl+Enter"
 msgstr ""
 
 #: src/sources/calculator.ts

@@ -250,7 +250,7 @@ describe('isTurnedOff', () => {
 describe('Clear Clipboard History', () => {
     it('offers its own action first', () => {
         const actions = actionsFor({ kind: 'command', state: 'none', ownAction: 'clear-clips' });
-        expect(actions).toEqual(['clear-clips', 'set-alias', 'set-hotkey']);
+        expect(actions).toEqual(['clear-clips', 'set-alias', 'set-hotkey', 'toggle-preview']);
     });
 
     it('is never recorded', () => {

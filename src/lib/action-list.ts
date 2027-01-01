@@ -1,3 +1,4 @@
+import type { ActionId } from './actions.js';
 import { moveSelection } from './selection.js';
 
 /** What the list shows: the results, or the actions of one result (docs/architecture.md section 7.1). */
@@ -59,6 +60,21 @@ export function onListKey(
         case 'escape':
             return mode === 'actions' ? { kind: 'show-results' } : { kind: 'close' };
     }
+}
+
+/** A key that runs an action on the selected result: F9, or Ctrl+Enter. */
+export type ActionKey = 'f9' | 'ctrl-enter';
+
+// NOTE: docs/architecture.md section 7.4: the keys of `listKey` and `chosenAction` that run one
+// action by name. Enter runs whichever action is selected, so no row shows it. Our own design.
+const ACTION_KEYS: Partial<Record<ActionId, ActionKey>> = {
+    'toggle-preview': 'f9',
+    'new-window': 'ctrl-enter',
+};
+
+/** The key the action list shows beside `action`, or null for an action without one. */
+export function actionKey(action: ActionId): ActionKey | null {
+    return ACTION_KEYS[action] ?? null;
 }
 
 /**

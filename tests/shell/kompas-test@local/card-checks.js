@@ -5,7 +5,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
-import { FAST_PROVIDER, SLOW_PROVIDER, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
+import { FAST_PROVIDER, SLOW_PROVIDER, TALL_IDS, TALL_TERM, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
 import {
     isTile,
     ALPHA_TITLE,
@@ -23,6 +23,7 @@ import {
     requireTestWindows,
     rowFor,
     searchFor,
+    selectResult,
     selectedRow,
     sendButton,
     setColorScheme,
@@ -390,7 +391,106 @@ async function cardsAliasFirst() {
     );
 }
 
+// Where the row stands against the part of the list in view, for a failed check's message.
+function inView(row) {
+    const view = extents(findActor('kompas-results'));
+    const { y, bottom } = extents(row);
+    return `row at ${y}-${bottom}, view ${view.y}-${view.bottom}, scrolled ${findActor('kompas-results').vadjustment.value}`;
+}
+
+async function waitInView(target, id) {
+    await waitForLayout(target, [id]);
+    await idle();
+    const row = rowFor(target, id);
+    try {
+        await waitFor('the selected row in view', () => insideScroll(row));
+    } catch {
+        throw new Error(`the selected row is out of view: ${inView(row)}`);
+    }
+}
+
+// Section 8.1 and section 7.1: going back from the action list, by Escape or Tab, shows the
+// selected row, also one below the first screenful.
+async function actionsBackScrolls() {
+    await withSetting(settings(), 'list-rows', new GLib.Variant('u', 4), () =>
+        withMixedResults(async (target, windows) => {
+            const id = target.resultIds.filter((each) => windows.includes(each)).at(-1);
+            await withKeyboard(async (keyboard) => {
+                await selectResult(keyboard, target, id);
+                await waitInView(target, id);
+                assert(findActor('kompas-results').vadjustment.value > 0, 'the row is in the first screenful');
+                for (const back of [Clutter.KEY_Escape, Clutter.KEY_Tab]) {
+                    tapKey(keyboard, Clutter.KEY_Tab);
+                    await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
+                    tapKey(keyboard, back);
+                    await waitFor('the results', () => findActors('kompas-action-row').length === 0);
+                    assert(target.resultIds[selectedRow()] === id, `${target.resultIds[selectedRow()]} is selected`);
+                    await waitInView(target, id);
+                }
+            });
+        }),
+    );
+}
+
+// A quick link's card above the fast provider's five rows, in a short list, while the slow
+// provider holds the card that arrives between them.
+async function withTallCardToCome(width, body) {
+    await withSetting(settings(), 'popup-width', new GLib.Variant('u', width), () =>
+        withSetting(settings(), 'list-rows', new GLib.Variant('u', 4), () =>
+            withSetting(settings(), 'quick-links', links([[`${TALL_TERM} invented link`, 'zz1', LINK]]), () =>
+                withProviderQuery(TALL_TERM, async (target) => {
+                    const ids = [LINK_ID, ...TALL_IDS.map((id) => providerResultId(FAST_PROVIDER, id))];
+                    for (const id of ids) await searchFor(target, TALL_TERM, id);
+                    await waitFor('the slow provider to hold the query', () => testProviders.slow.pending.length > 0);
+                    await waitForLayout(target, ids);
+                    await body(target, ids);
+                }),
+            ),
+        ),
+    );
+}
+
+// Section 8.1: a late card leaves the scroll position alone while the selected row stays in
+// view, also when the heading above that row has scrolled out.
+async function cardsLateKeepsScroll() {
+    await withTallCardToCome(30, async (target) => {
+        await withKeyboard(async (keyboard) => {
+            tapKey(keyboard, Clutter.KEY_Down);
+            await waitFor('Down to select row 1', () => selectedRow() === 1);
+            tapKey(keyboard, Clutter.KEY_Up);
+            await waitFor('Up to select the link', () => selectedRow() === 0);
+        });
+        const scroll = findActor('kompas-results');
+        const row = rowFor(target, LINK_ID);
+        scroll.vadjustment.value += extents(row).y - extents(scroll).y;
+        const kept = scroll.vadjustment.value;
+        await waitFor('the heading to scroll out', () => kept > 0 && Math.abs(extents(row).y - extents(scroll).y) <= 1);
+        await releaseSlow(target);
+        await waitInView(target, LINK_ID);
+        assert(scroll.vadjustment.value === kept, `the late card moved the list from ${kept} to ${scroll.vadjustment.value}`);
+    });
+}
+
+// Section 8.1: a late card above the selected row that pushes it out of view scrolls to it.
+async function cardsLateShowsSelected() {
+    await withTallCardToCome(48, async (target, ids) => {
+        const id = ids.at(-1);
+        await withKeyboard((keyboard) => selectResult(keyboard, target, id));
+        const scroll = findActor('kompas-results');
+        const row = rowFor(target, id);
+        await waitInView(target, id);
+        scroll.vadjustment.value += extents(row).bottom - extents(scroll).bottom;
+        await waitFor('the row at the bottom of the view', () => Math.abs(extents(row).bottom - extents(scroll).bottom) <= 1);
+        await releaseSlow(target);
+        assert(target.resultIds[selectedRow()] === id, `${target.resultIds[selectedRow()]} is selected`);
+        await waitInView(target, id);
+    });
+}
+
 export const cardChecks = [
+    ['actions-back-scrolls', actionsBackScrolls],
+    ['cards-late-keeps-scroll', cardsLateKeepsScroll],
+    ['cards-late-shows-selected', cardsLateShowsSelected],
     ['cards-with-headings', cardsWithHeadings],
     ['cards-right-to-left', cardsRightToLeft],
     ['row-description-cut', rowDescriptionCut],

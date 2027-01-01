@@ -36,6 +36,7 @@ function secondLineText(module: CommandModule, action: CommandAction | null): st
             return moduleLine(module, action);
         case 'set-alias':
         case 'set-hotkey':
+        case 'toggle-preview':
         case null:
             return null;
     }

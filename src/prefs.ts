@@ -21,6 +21,7 @@ import { prefsBindingSets } from './prefs-bindings.js';
 import { captureShortcut } from './prefs-capture.js';
 import { clipboardGroup } from './prefs-clipboard.js';
 import { hotkeyDialog } from './prefs-hotkeys.js';
+import { keyboardGroup } from './prefs-keyboard.js';
 import { namedResultsGroup } from './prefs-named-results.js';
 import { quickLinksGroup } from './prefs-quick-links.js';
 import { handleRequests } from './prefs-requests.js';
@@ -159,6 +160,7 @@ export default class KompasPreferences extends ExtensionPreferences {
         page.add(clipboardGroup(window, settings, handlers));
         const hotkeys = { window, settings, sets, cancellable };
         page.add(namedResultsGroup(hotkeys, handlers));
+        page.add(keyboardGroup(window, _));
 
         // eslint-disable-next-line @typescript-eslint/no-deprecated -- the host's window type
         window.add(page);

@@ -4,6 +4,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 
 import { withMixedResults } from './card-checks.js';
 import { FAST_PROVIDER, MANY_IDS, MANY_TERM, PICTURE_TERM, PREVIEW, QUIET_TERM, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
@@ -351,7 +352,29 @@ async function lightCardContrast() {
     }
 }
 
+// Section 5.10: beside its rows, a heading's icon starts where the row icon of a card without a
+// heading does, in line with the search icon above them.
+async function headingIconsLineUp() {
+    await withSetting(settings(), 'aliases', new GLib.Variant('a(sss)', [['kompas', LINK_ID, 'Kompas invented link']]), () =>
+        withMixedResults(async (target) => {
+            await settled(target, [LINK_ID]);
+            const box = findActor('kompas-box');
+            const start = (actor) => extents(actor).x - extents(box).x;
+            const heading = start(childNamed(headingNamed('Windows'), 'kompas-group-icon'));
+            const row = start(childNamed(rowFor(target, LINK_ID), 'kompas-row-icon'));
+            const entry = findActor('kompas-box').get_first_child();
+            // The find icon pads itself, so its glyph starts after that padding.
+            const icon = entry.get_primary_icon();
+            const search = start(icon) + icon.get_theme_node().get_padding(St.Side.LEFT);
+            say(`NOTE icons start at: heading ${heading}, row without a heading ${row}, search ${search}, em ${em(target)}`);
+            assert(Math.abs(heading - row) <= 1, `a heading icon starts at ${heading} px, a row icon at ${row}`);
+            assert(Math.abs(heading - search) <= 3, `a heading icon starts at ${heading} px, the search icon at ${search}`);
+        }),
+    );
+}
+
 export const layoutChecks = [
+    ['heading-icons-line-up', headingIconsLineUp],
     ['tiles-beside-scroll-bar', tilesBesideScrollBar],
     ['tiles-button-beside-icon', tilesButtonBesideIcon],
     ['heading-above-rows', headingAboveRows],

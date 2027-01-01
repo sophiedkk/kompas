@@ -217,6 +217,9 @@ export class ClipboardSource implements Source {
             case 'remove-clip':
                 this.#history.remove(id);
                 return;
+            case 'toggle-preview':
+                // The popup runs it (section 5.9).
+                return;
         }
     }
 

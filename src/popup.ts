@@ -296,7 +296,7 @@ export class Popup {
         const next = this.#choice.afterChange(selectedId, this.#view.scrollPosition, found);
         this.#showFound();
         this.#view.scrollPosition = next.scroll;
-        this.#view.select(next.selected);
+        this.#view.select(next.selected, 'row');
     }
 
     // Another pane or monitor changes how many icons fit, so the engine cuts the row anew.

@@ -64,7 +64,8 @@ function createItem(
                     return;
                 case 'set-alias':
                 case 'set-hotkey':
-                    // The engine runs them (docs/architecture.md section 10.10).
+                case 'toggle-preview':
+                    // The engine runs the first two (section 10.10), the popup the third (5.9).
                     return;
             }
         },
