@@ -32,6 +32,7 @@ import { inputChecks } from './input-checks.js';
 import { lifecycleChecks } from './lifecycle-checks.js';
 import { pasteChecks } from './paste-checks.js';
 import { powerChecks } from './power-checks.js';
+import { describePrefsProcess, endPrefsProcess } from './prefs-process.js';
 import { previewChecks } from './preview-checks.js';
 import { previewContentChecks } from './preview-content-checks.js';
 import { providerChecks } from './provider-checks.js';
@@ -101,6 +102,17 @@ async function systemBusIsSafe() {
     }
 }
 
+// A preferences process that stays after a failed check can fail every later one, so it is
+// described and then ended. The next check that needs one starts it again.
+async function resetPrefs(name) {
+    try {
+        say(`NOTE after ${name}: ${await describePrefsProcess()}`);
+        await endPrefsProcess();
+    } catch (error) {
+        say(`NOTE after ${name}: the preferences process stays: ${describe(error)}`);
+    }
+}
+
 async function runChecks() {
     const checks = selectedChecks();
     if (Main.layoutManager._startingUp) {
@@ -130,6 +142,7 @@ async function runChecks() {
             say(`PASS ${name}`);
         } catch (error) {
             say(`FAIL ${name}: ${describe(error)}`);
+            await resetPrefs(name);
         }
     }
     say('DONE');
