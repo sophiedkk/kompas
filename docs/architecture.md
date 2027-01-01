@@ -166,6 +166,16 @@ A log line names the error and its top stack frame by file name, and leaves out 
 
 Ground: no specification governs this: our own design. Result identifiers "may be chosen freely by the provider" (`GetInitialResultSet` in `data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml`, tag 51.2).
 
+### 4.8 The first run
+
+Nothing on the screen tells you how to open Kompas, so the first time it runs it says so once, in a notification (issue #312). The title is "Kompas is ready" and the text names the shortcut: "Press Super+/ to open it". When another shortcut has the same keys (section 5.4), the text says that instead. The button Settings opens the preferences, and a click on the notification opens the popup. It has normal urgency, so Do Not Disturb keeps it in the list without a banner.
+
+The key `welcome-shown` (section 9.1) records it. Kompas sets the key before it shows the notification, so a crash or a second `enable()` never shows it twice, and a screen lock or an update does not either. Someone who updates has no such key yet. So Kompas sets the key and shows nothing when the history file exists or when any key of its schema has a value of its own (`get_user_value`). Somebody who used an earlier release, never picked a result and never changed a setting gets the notification once.
+
+`disable()` destroys the notification's source, and with it the notification.
+
+Ground: `Source`, `Notification` and `MessageTray.add` in `js/ui/messageTray.js` (tag 51.2); `g_settings_get_user_value` in `gio/gsettings.c` (GLib 2.90.2). No specification governs the text or who counts as new: our own design.
+
 ## 5. Popup and keyboard
 
 ### 5.1 Own widgets, no overview actors
@@ -204,9 +214,11 @@ The description's place after the name follows the overview's list results (`Lis
 
 ### 5.3 Position
 
-The popup sits horizontally centred in the upper third of the primary monitor, read from `Main.layoutManager.primaryMonitor` (`js/ui/layout.js`, tag 51.2) each time it opens. That property is null when there is no monitor, and then the popup does not open. While it is open, the popup tracker listens to `monitors-changed` on the layout manager and moves the popup. The top edge of the box with the entry sits at one sixth of the monitor height, set as a fixed position because St resets margins from the theme. The entry keeps its position and the results grow downward.
+The popup sits horizontally centred in the upper third of the monitor you work on (issue #308). Kompas chooses it each time the popup opens, before the grab moves the key focus: the monitor of `global.display.focus_window`, and when no window has the focus or `get_monitor()` gives -1, the one with the pointer (`global.display.get_current_monitor()`). While the overview is open it is the primary monitor, where the overview has its own search. An index that `Main.layoutManager.monitors` does not hold gives the primary monitor, and without any monitor the popup does not open. While it is open, the popup tracker listens to `monitors-changed` on the layout manager. The numbers of the monitors can change then, so Kompas chooses again by the same rule and moves the popup.
 
-Ground: No specification governs this: our own design.
+Every size that depends on a monitor (sections 5.9 and 5.10) uses this one. The OSD of an action (sections 7.2 and 10.1) shows on the monitor the popup was on, and after a hotkey on the one the rule gives. The top edge of the box with the entry sits at one sixth of the monitor height, set as a fixed position because St resets margins from the theme. The entry keeps its position and the results grow downward.
+
+Ground: `_monitorsChanged` in `js/ui/layout.js` and `OsdWindowManager.showOne` in `js/ui/osdWindow.js` (tag 51.2); `meta_display_get_current_monitor` in `src/core/display.c` and `meta_window_get_monitor` in `src/core/window.c` (Mutter 51.2). The shell's own dialogs open on the pointer's monitor (`js/ui/modalDialog.js`). Following the focused window first is our own design, because you open Kompas from the keyboard.
 
 ### 5.4 Shortcut
 
@@ -245,6 +257,8 @@ Ground: `pushModal` and `popModal` in `js/ui/main.js` (tag 51.2); the full-monit
 Up and Down move the selection. Enter runs the default action of the selected result, and Tab, the Menu key or Shift+F10 shows its actions (section 7.1). With no row selected (section 10.3), Enter and Tab do nothing and Down or Up selects the first row. Section 5.12 has the keys along the row of icons, and the list scrolls. A click on a result runs its default action, a secondary click shows its actions, and the scroll wheel scrolls the list. Moving the pointer over a result row or an action row selects it, so one row is highlighted and Enter runs the row you see; a hover does not scroll the list. A selection key or a hover also makes the row your choice, which late results keep (section 8.1). Only pointer motion selects: rows that come to lie under a still pointer, from a new query, a late card or the action list, leave the selection where the keyboard and section 8.1 put it. The list is reactive and reads `motion-event`. A still pointer can still send one: the headless harness's seat sends a motion 1 px from the pointer's place right after a click. So whenever the keyboard, a new list or the action list selects a row, Kompas notes the pointer's position, and a motion selects only once the pointer is more than 2 px from it (`HOVER_SLOP_PX`). The actions button (section 5.2) takes no key focus and a screen reader names it "Actions"; hidden, it is neither picked nor read. A click of either button on it, with Ctrl or without, shows the actions as a secondary click on the row does, and never runs the default action. The actions button is a child of the row's `St.Button`, and each has a `ClutterClickGesture`: the inner one gets the event first, and a gesture that recognizes cancels the other (`clutter-sprite.c` and `clutter-gesture.c`, Mutter 51.2). That does not cover a press whose button the selection hides: Mutter moves the grab to the row (`clutter_sprite_maybe_break_implicit_grab`), and the release then clicks the row. So a press on the actions button cancels the row's gesture at once with `fake_release()` (`st_button_fake_release`, `src/st/st-button.c`). Up and Down go through the rows of every card in the order of the list and pass the headings by, and a heading takes no selection: section 5.11 says what a click on one does. Actions are keyboard-first, and F9 opens the preview pane (section 5.9). F10 without Shift passes through to the shell.
 
 Ground: the HIG's standard navigation keys map "Open context menu for focused location" to Menu and Shift+F10 (<https://developer.gnome.org/hig/guidelines/keyboard.html>), and the action list is Kompas's context menu for a result. Kompas reads Shift from `Clutter.get_current_event()`, as it reads Ctrl (section 7.1). The hover follows the shell's popup menus, where the item under the pointer becomes the active one (`PopupBaseMenuItem` in `js/ui/popupMenu.js`, tag 51.2; owner decision 2026-12-20, issue #172), and only reactive actors receive an event on its way (`clutter_actor_collect_event_actors` in `clutter/clutter/clutter-actor.c`, Mutter 51.2). No specification governs the other keys, the mouse or the 2 px slop: our own design.
+
+**Ctrl+N and Ctrl+P** do what Down and Up do, in the results, the action list and the clipboard view (issue #314). Kompas takes them with Ctrl alone held, whatever Caps Lock says. They follow the letter your layout gives, `KEY_n` or `KEY_N`. On a layout whose key gives no Latin letter, such as a Russian one, the key that has N or P on a US layout counts. Elsewhere Ctrl+N means New and Ctrl+P Print (<https://developer.gnome.org/hig/reference/keyboard.html>), and the popup has neither.
 
 ### 5.7 Empty state
 
@@ -415,7 +429,7 @@ Word by word: Kompas splits a query at white space, and a repeated word counts o
 
 The overview's app search, `g_desktop_app_info_search`, differs. It always matches word by word. It also splits at punctuation, and it matches a word of the field's ASCII transliteration. Each typed word must be a prefix or another part of a word in `Name`, `Exec`, `Keywords`, `GenericName` or `X-GNOME-FullName`, and it ranks an app by its weakest word: prefix before other part, then the key, then the position. Kompas puts a whole match first, splits at white space only, does not read `X-GNOME-FullName` and sorts a rank by name.
 
-Apps of the same rank sort by folded name, then by id, so the order is deterministic. The row of icons shows the first of them (section 5.12). The adapter activates an app with `Shell.App.activate()`, which launches a stopped app and raises the newest window of a running one, and it rebuilds its list on the `installed-changed` signal of `Shell.AppSystem`.
+Apps of the same rank sort by use (section 6.6), then by folded name and id, so the order is deterministic. The row of icons shows the first of them (section 5.12). The adapter activates an app with `Shell.App.activate()`, which launches a stopped app and raises the newest window of a running one, and it rebuilds its list on the `installed-changed` signal of `Shell.AppSystem`.
 
 Ground: `src/shell-app-system.c` (GNOME Shell 51.2) for `get_installed()`, `lookup_app` and `installed-changed`, and `src/shell-app.c` for `shell_app_activate`; `g_desktop_app_info_should_show`, `g_desktop_app_info_get_generic_name`, `desktop_key_match_category`, `desktop_file_dir_unindexed_search`, `merge_token_results` and `g_desktop_app_info_search` in `gio/gdesktopappinfo.c` (GLib tag 2.90.2), and <https://docs.gtk.org/glib/func.str_tokenize_and_fold.html>; the keys `Name`, `GenericName`, `Keywords`, `NoDisplay`, `Hidden`, `OnlyShowIn` and `NotShowIn` in the Desktop Entry Specification, section 6, and <https://docs.gtk.org/gio/type_func.AppInfo.get_all.html> for `Hidden`, and the field codes in section 7. `--command` in flatpak-run(1) (Flatpak 1.18.6); the options of env(1) (GNU coreutils 9.11); <https://docs.gtk.org/gio/method.AppInfo.get_executable.html> for `get_executable()`. No specification governs the wrapper rules, the matching rules, the ranking apart from the place of the generic name, or skipping parental controls: our own design.
 
@@ -520,6 +534,14 @@ After such a failure the Files provider answers until the popup closes, and the 
 
 Ground: `libtinysparql/bus/tracker-bus.c`, `bus/tracker-bus-cursor.c`, `LITERAL_CONTAINS` in `core/tracker-sparql.c` and `common/tracker-parser-libicu.c` (tinysparql 3.12.0); `src/indexer/tracker-indexer-methods.c`, `src/indexer/tracker-indexing-tree.c` and the `org.freedesktop.Tracker3.Miner.Files` schema (localsearch 3.12.0). The layout of the index has no stability promise. No specification governs the name matching, the order, the limits or the fallback: our own design.
 
+### 6.6 Apps by use
+
+Apps of the same rank (section 6.1) stand in the order of how much you use them, and by name when GNOME counts no use (issue #308). The row part thus sorts by the pick history, the rank, the use, the name and the id.
+
+GNOME Shell counts the time an app's windows have the focus and gives the apps in that order with `Shell.AppUsage.get_default().get_most_used()`. Kompas reads the list once per opening and keeps each app's place in it, so matching asks the shell nothing per app. Commands have no use and keep their order after the apps of their rank. When you turn off application usage in GNOME's privacy settings, the shell counts nothing new and still gives the order it has saved. Kompas follows that, as the overview does.
+
+Ground: `shell_app_usage_get_most_used` and `shell_app_usage_compare` in `src/shell-app-usage.c`, and `AppSearchProvider` in `js/ui/appDisplay.js` (tag 51.2). No specification governs the place of the use among the other rules: our own design.
+
 ## 7. Actions
 
 ### 7.1 Default and other actions
@@ -600,11 +622,21 @@ Ground: `SearchResult.activate()` in `js/ui/search.js` and `getResultMetas` in `
 
 **Keys in the list.** An action that a key runs from the results and from the list shows that key at the end of its row, dimmed as a description: F9 beside Show or Hide Preview, and Ctrl+Enter beside New Window. In the list, Ctrl+Enter runs New Window (section 7.1) whichever row is selected, and acts as Enter when the result offers none; a click with Ctrl held runs the row you click. No other action has a key of its own, and Enter runs the selected row, so no row shows it. A screen reader reads the key as the row's description (a `DESCRIBED_BY` relation). libadwaita 1.10 draws a menu item's shortcut at its end, dimmed (`accelerator` in `src/stylesheet/widgets/_menus.scss`); GNOME Shell 51.2's menus show none. No specification governs which actions show a key: our own design.
 
+### 7.5 An app's own actions
+
+A desktop file can name actions of the app, such as New Private Window (issue #309). The action list of an app shows, in this order: Open, New Window, the app's own actions, Quit, and then Kompas's other actions (section 10.10). At most 8 of the app's own are listed, in the order of its desktop file. The names come translated from `get_action_name()`. An action with the id `new-window` is left out, because Kompas's New Window runs the same one.
+
+Each runs as in the dash, with `Shell.App.launch_action(id, global.get_current_time(), -1)`. It counts as a pick of the app.
+
+**Finding one by typing.** A query of two or more words also finds an action, when every word is in the app's name or the action's name, at least one of them is in the action's name and not in the app's, and that word has two letters or more. The tile shows the app's icon and the action's name, and its description is the app's name. It ranks after every other match of an app or command, and each app gives at most 2. So "firefox private" finds New Private Window, and "private" alone finds nothing new. Its result id is `app-action:`, the app's id, `:` and the action's id, its only action is Open, and a pick is recorded like any other.
+
+Ground: `setApp` in `js/ui/appMenu.js` and `shell_app_launch_action` in `src/shell-app.c` (tag 51.2); `g_desktop_app_info_list_actions` and `g_desktop_app_info_launch_action` in `gio/gdesktopappinfo.c` (GLib 2.90.2); "Additional applications actions" in the Desktop Entry Specification, section 11. GLib's own search looks at no action names. No specification governs the order, the limits or the search: our own design.
+
 ## 8. Ranking and pick history
 
 ### 8.1 Ranking
 
-The list holds the parts of section 5.10. The row part has apps and commands: an app ranks by section 6.1 and a command by the name and keyword tiers of that section, and within a tier apps come before commands, which sort by folded name, then id (owner decision 2026-12-23). Each card keeps the order its source gave it: windows as section 6.2 says, quick links and snippets by the name tiers, and a provider in the order it returned its results. The cards Quick Links, Snippets and Windows list at most 5 results, a provider card at most 5 and the row part as many as fit one line (section 5.12), so the list scrolls when providers answer.
+The list holds the parts of section 5.10. The row part has apps and commands: an app ranks by sections 6.1 and 6.6 and a command by the name and keyword tiers of that section, and within a tier apps come before commands, which sort by folded name, then id (owner decision 2026-12-23). Each card keeps the order its source gave it: windows as section 6.2 says, quick links and snippets by the name tiers, and a provider in the order it returned its results. The cards Quick Links, Snippets and Windows list at most 5 results, a provider card at most 5 and the row part as many as fit one line (section 5.12), so the list scrolls when providers answer.
 
 Cards arrive as providers answer, and a card can arrive above the ones listed. The popup adds, changes or removes a card in place, and a row whose result did not change keeps its actor, so a click under way is not lost (section 6.4). Until you move the selection for the current query, the first result stays selected and the list shows the top. A selection key, a hover or opening a result's actions counts as moving it, even onto the row already selected. Your row then stays selected while listed (else the first result, section 10.3), and the list keeps its scroll position, scrolling only to show that row (`QueryChoice` in `src/lib/selection.ts`; owner decision 2026-12-23, issue #242). Enter runs the row selected when the key is handled, without delay, even if a late result just landed on top. A card for older terms never reaches the list.
 
@@ -642,6 +674,14 @@ A pick from the empty state is recorded under the empty prefix. That entry moves
 
 Ground: No specification governs this: our own design.
 
+### 8.5 Forgetting a pick
+
+A result that the history moved up for the query you typed has the action Forget Picks, last in its list (issue #313). It is there when an entry of the history for that result applies (section 8.1), and for no other result. In the empty state every pick applies, so there it takes a result out of the recent ones.
+
+The popup runs the action itself and stays open, as it does for the preview (section 5.9). It removes every entry with that result's id, under every text, and not the alias or hotkey you gave it. Then it returns to the results with the same query, in their new order, with the result still selected when it is listed. The file is written at once by the rules of section 8.2. A pick made before the file was read is dropped as well, and the file's entries for that id are left out when the read ends, so a forgotten pick does not come back. There is no Undo, because picking the result again teaches Kompas the same.
+
+Ground: No specification governs this: our own design.
+
 ## 9. Settings
 
 ### 9.1 Keys
@@ -663,6 +703,7 @@ The schema `org.gnome.shell.extensions.kompas` has the path `/org/gnome/shell/ex
 | `aliases` | `a(sss)` | empty | alias, result id and name (section 10.10) |
 | `hotkeys` | `a(sss)` | empty | slot key, result id and name (section 10.10) |
 | `kompas-hotkey-1` to `kompas-hotkey-10` | `as` | `[]` | one accelerator each (section 10.10) |
+| `welcome-shown` | `b` | `false` | the notification of the first run was shown (section 4.8) |
 | `prefs-request` | `(sssx)` | three empty texts and 0 | a request to the preferences window (section 10.10) |
 
 `popup-width` and `list-rows` carry a schema `<range>`, so GSettings refuses a value outside it. The popup reads `popup-width` and `list-rows` each time it opens and sets them as inline styles: the box's `width` in em, and the result list's `max-height` as `list-rows` units of 3.75em, of which a row takes 2.6em (`popupSize` in `src/lib/size.ts`). Both are in em, so they grow with Large Text as the rest of the popup does (section 5.2), and a change applies at the next open. The width moves in steps of 5em in the preferences window, while the schema takes any value in its range. The owner chose these two settings and their ranges (issue #157, owner decision 2026-12-20) and the default width of the cards (section 5.10). No setting cuts the results: the width decides the row of icons (section 5.12), and each card shows at most 5, as a provider does in the overview. No specification governs the units, the ranges or the steps: our own design. `empty-state` is a schema `<enum>` (`org.gnome.shell.extensions.kompas.EmptyState`), so GSettings rejects any other value; the code still narrows the string it reads and falls back to `recent` for a value it does not know. Mutter requires a keybinding key to be a string array, and a key missing from the schema aborts the shell, so the schema and the code use one constant for each name: `TOGGLE_KEY`, `POPUP_WIDTH_KEY`, `LIST_ROWS_KEY`, `WEB_SEARCH_URL_KEY`, `QUICK_LINKS_KEY`, `SNIPPETS_KEY`, `CLIPBOARD_HISTORY_KEY`, `CLIPBOARD_SKIP_APPS_KEY`, `ALIASES_KEY`, `HOTKEYS_KEY`, `HOTKEY_SLOTS`, `SCRIPTS_KEY` and `PREFS_REQUEST_KEY` in `src/lib/settings.ts` and `EMPTY_STATE_KEY` in `src/lib/empty-state.ts`, shared by the extension and the preferences window. The settings are read with `Extension.getSettings()`, which loads the schema from the extension's `schemas/` folder.
@@ -1021,6 +1062,40 @@ The service gets the environment of the user manager, and your home folder as it
 **`disable()`** cancels the one `Gio.Cancellable` that covers a run from the first read to the start. Kompas checks it after every `await` and right before it starts `systemd-run`, so nothing starts after it. It stops the units whose output Kompas waits for (`StopUnit`, sent without that cancellable), ends their `systemd-run` and destroys the notification source. A script that only runs goes on, also past a screen lock (owner decision 2027-01-01). It is a program of yours in a service of its own, and nothing of Kompas waits for it. A unit that systemd had not started yet when the stop came ends after 30 s at most. Kompas removes a copy itself when no unit was made for it. `enable()` removes copies more than a minute old that have no running unit.
 
 Ground: systemd-run(1), systemd.exec(5), systemd.service(5) and systemd.kill(5); `org.freedesktop.systemd1(5)` for the two D-Bus calls; `gio/gsubprocess.c` (GLib 2.90.2) for `communicate_async`; `js/ui/osdWindow.js` and `js/ui/messageTray.js` (tag 51.2). The shell's unit and these properties were tried on systemd 262, except `PartOf=` at logout, a real out-of-memory kill and `TasksMax=`. No specification governs the limits: our own design.
+
+### 10.16 Typed addresses and paths
+
+An address or a path that you type opens with Enter, in your browser or in the app for the file (issue #310). Kompas connects to nothing itself. `TypedSource` (`src/sources/typed.ts`) is a source of its own, and the rules for the text are in `src/lib/typed.ts`. The text is trimmed and may not hold white space, control characters or a backslash, except that a path may hold spaces.
+
+| You type | It opens | Place |
+| --- | --- | --- |
+| `http://` or `https://` and a host | That address | `first`, selected |
+| `localhost` or an IPv4 address, with a port or not | The same, with `http://` | The Web card |
+| A host such as `example.org`, with a path or not | The same, with `https://` | The Web card |
+| `/` or `~/` and a path that exists | The file or folder | `first`, selected |
+
+**A host** counts when `Soup.tld_get_base_domain` finds a domain in it, so its ending is a public one. An address with a user name or password (`name@host`) is refused, because such an address can look like another site. A host with letters outside ASCII shows in its ASCII form, so a letter that only looks like a Latin one is seen. No other scheme gives a row.
+
+**In the Web card** the row stands above the web search (section 10.3), so no app or file loses its place to it. It is selected for you when nothing stands above it. Endings that are also common for files (`md`, `sh`, `py`, `rs`, `zip` and `mov`) are the exception: `notes.md` is more often a file, so there you press Down first.
+
+**A path** is checked with `query_info_async`, never with a blocking call, because it can lie on a network folder that does not answer. Cancelling does not free the thread of such a call. So one check runs at a time, a newer text waits for it, and an answer for an older text is dropped. The row comes when the answer is there, and a path that does not exist gives none. Its name is the path as typed, its icon that of the file's type. Opening uses the default app for the type. Kompas never starts the file itself.
+
+**Actions.** An address has Open and Copy. A path has Open, Show in Files and Copy Path (section 7.1). Nothing is recorded in the pick history, none can get an alias or a hotkey, and the log gets an error's domain and code only.
+
+Ground: `launch_default_for_uri_async` as in section 10.3; `soup_tld_get_base_domain` in `libsoup/soup-tld.c` (libsoup 3.8.2), which reads the public suffix list of libpsl; `g_hostname_to_ascii` in `glib/ghostutils.c` and `g_file_query_info_async` in `gio/gfile.c` (GLib 2.90.2). The run dialog (`js/ui/runDialog.js`, tag 51.2) opens a path too, with blocking calls. No specification governs the forms, the places, the endings or the single check: our own design.
+
+### 10.17 Do Not Disturb and Night Light
+
+Two commands with a state (section 10.1), each the twin of a tile in the quick settings (issue #311).
+
+| Command | On is | Listed when | Icon |
+| --- | --- | --- | --- |
+| Do Not Disturb | `show-banners` of `org.gnome.desktop.notifications` is false | Always | `notifications-disabled-symbolic` |
+| Night Light | `night-light-enabled` of `org.gnome.settings-daemon.plugins.color` is true | `night-light-supported` of `global.backend.get_monitor_manager()` is true | `night-light-symbolic` |
+
+Kompas writes that one key, as the tiles do, and shows the OSD of section 10.1. Night Light can be on without a warmer screen: by day, or after you chose "Disable Until Tomorrow" in Settings. The badge then says On, as the tile does. A key that an administrator locked (`is_writable()` is false) leaves the command out.
+
+Ground: `js/ui/status/doNotDisturb.js` and `js/ui/status/nightLight.js` (tag 51.2); `src/backends/meta-monitor-manager.c` (Mutter 51.2). Leaving out a locked key is our own design.
 
 ## 11. Language mode
 
