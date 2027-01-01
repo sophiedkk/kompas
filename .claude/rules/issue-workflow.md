@@ -53,6 +53,11 @@ review checks `docs/architecture.md` against the sources for the parts that
 milestone builds, and each finding is fixed in the record first. No
 specification governs this gate: our own design.
 
+Every milestone also has an "Independent code review for vX.Y.Z" issue, and
+the release waits for it. Reviewers who did not write the code read it for
+faults, each finding is checked before it counts, and a second round reads
+the fixes. No specification governs this gate: our own design.
+
 ## Relationships
 
 Use GitHub's own sub-issues and "blocked by" links, never a prose "see
