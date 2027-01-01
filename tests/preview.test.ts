@@ -6,6 +6,7 @@ import {
     isNarrow,
     fittedSize,
     limitedWidth,
+    mayStillBeWritten,
     previewFileUri,
 } from '../src/lib/preview.js';
 
@@ -88,5 +89,21 @@ describe('isNarrow', () => {
         ['less than 35em of list beside the pane', 55 * 16, true, true],
     ])('judges %s', (_name, contentPx, paneOpen, narrow) => {
         expect(isNarrow(contentPx, 16, paneOpen)).toBe(narrow);
+    });
+});
+
+describe('mayStillBeWritten', () => {
+    const now = 1_000_000;
+
+    it.each([0, 1, 2])('holds for a file changed %i seconds ago', (age) => {
+        expect(mayStillBeWritten(now - age, now)).toBe(true);
+    });
+
+    it.each([3, 60])('does not hold for a file changed %i seconds ago', (age) => {
+        expect(mayStillBeWritten(now - age, now)).toBe(false);
+    });
+
+    it('does not hold for a time in the future', () => {
+        expect(mayStillBeWritten(now + 1, now)).toBe(false);
     });
 });
