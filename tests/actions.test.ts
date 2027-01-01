@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { actionsFor, chosenAction, hasOtherActions, recordsPick } from '../src/lib/actions.js';
+import {
+    actionsFor,
+    chosenAction,
+    chosenRow,
+    hasOtherActions,
+    recordsPick,
+} from '../src/lib/actions.js';
 
 const FILES = 'org.gnome.Nautilus.desktop';
 
@@ -126,6 +132,20 @@ describe('chosenAction', () => {
 
     it('runs nothing for a result without actions', () => {
         expect(chosenAction([], false)).toBeNull();
+    });
+});
+
+describe('chosenRow', () => {
+    it('runs the selected row without Ctrl', () => {
+        expect(chosenRow(['open', 'new-window', 'quit'], 2, false)).toBe(2);
+    });
+
+    it('runs New window with Ctrl whichever row is selected', () => {
+        expect(chosenRow(['open', 'new-window', 'quit'], 2, true)).toBe(1);
+    });
+
+    it('runs the selected row with Ctrl where New window is not offered', () => {
+        expect(chosenRow(['switch', 'close'], 1, true)).toBe(1);
     });
 });
 

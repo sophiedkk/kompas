@@ -287,7 +287,7 @@ async function providerGroupHeaders() {
     await withProviderQuery('kompasprobe', async (target) => {
         await showBothGroups(target);
         const texts = headerNames();
-        assert(texts === `${SLOW_NAME}, ${FAST_NAME}`, `group headers: [${texts}]`);
+        assert(texts === `${SLOW_NAME}, ${FAST_NAME}, Web`, `group headers: [${texts}]`);
         await waitForLayout(target, [SLOW_ID, FAST_ID]);
         for (const [name, id] of [[SLOW_NAME, SLOW_ID], [FAST_NAME, FAST_ID]]) {
             assertBeside(groupHeader(name), rowFor(target, id), name);
@@ -307,7 +307,8 @@ async function providerHeaderAfterApps() {
         const first = findActor('kompas-results-list').get_first_child();
         assert(first.contains(rowFor(target, APP_ID)), `the list starts with ${first?.name}, not the card of the app row`);
         assert(childNamed(first, 'kompas-group-header') === null, 'the card of the apps has a heading');
-        assert(findActors('kompas-group-header').length === 1, `${findActors('kompas-group-header').length} group headers`);
+        // The Web card has the only other heading (section 5.10).
+        assert(headerNames() === `${FAST_NAME}, Web`, `group headers: [${headerNames()}]`);
         assert(groupHeader(FAST_NAME).get_parent().contains(rowFor(target, lateId)), 'the provider heading is not in the card of its rows');
     });
 }

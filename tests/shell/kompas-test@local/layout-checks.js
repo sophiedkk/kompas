@@ -158,36 +158,55 @@ function assertHeadingWidths(target) {
     }
 }
 
-// Section 5.10: the web search row starts where the results of the cards do. In a narrow popup
-// that is the start of the card. Without a card it stands at the same place.
+// Section 5.10: the web search row stands in a card headed Web, which no app stands behind.
+function assertWebCard(target) {
+    const card = rowFor(target, WEB_ID).get_parent().get_parent();
+    assert(card.has_style_class_name('kompas-card') && card === findActor('kompas-results-list').get_last_child(), 'the web row is not in a last card');
+    const heading = childNamed(card, 'kompas-group-header');
+    const name = childNamed(heading, 'kompas-group-name').text;
+    assert(name === 'Web', `the web card is headed ${name}`);
+    const icon = childNamed(heading, 'kompas-group-icon').gicon.get_names()[0];
+    assert(icon === 'web-browser-symbolic', `the web card's icon is ${icon}`);
+    assert(!(heading instanceof St.Button), 'the web heading is a button');
+    assert(childNamed(heading, 'kompas-group-arrow') === null, 'the web heading has an arrow');
+    assert(!childNamed(heading, 'kompas-group-more').visible, 'the web heading has a count');
+}
+
+// Section 5.10: the web search row starts where the results of the other cards do, and stays
+// there without another card, so it does not move sideways while you type.
 async function webRowLinesUp() {
-    let beside = 0;
     const both = async (rtl) => {
+        let beside = 0;
         await withMixedResults(async (target) => {
             await settled(target, [LINK_ID, WEB_ID]);
+            assertWebCard(target);
             assertHeadingWidths(target);
             const [link, web] = [LINK_ID, WEB_ID].map((id) => iconStart(target, id, rtl));
-            if (!rtl && beside === 0) beside = web;
+            beside = web;
             // St rounds each length of the sum to whole pixels on its own.
             assert(Math.abs(link - web) <= 1, `the web icon starts at ${web} px, a result's at ${link}${rtl ? ', right to left' : ''}`);
         });
+        await withOpenPopup(async (target) => {
+            await searchFor(target, 'Kompas Test', APP_ID);
+            await settled(target, [APP_ID, WEB_ID]);
+            assertWebCard(target);
+            const alone = iconStart(target, WEB_ID, rtl);
+            assert(Math.abs(alone - beside) <= 1, `with no other card the web icon starts at ${alone} px, beside cards at ${beside}`);
+        });
     };
-    await both(false);
     const root = findActor('kompas-popup');
     const old = root.get_text_direction();
-    try {
-        root.set_text_direction(Clutter.TextDirection.RTL);
-        await both(true);
-    } finally {
-        root.set_text_direction(old);
-    }
-    await withSetting(settings(), 'popup-width', NARROW(), () => both(false));
-    await withOpenPopup(async (target) => {
-        await searchFor(target, 'Kompas Test', APP_ID);
-        await settled(target, [APP_ID, WEB_ID]);
-        const alone = iconStart(target, WEB_ID, false);
-        assert(Math.abs(alone - beside) <= 1, `with no card the web icon starts at ${alone} px, beside cards at ${beside}`);
-    });
+    const inBothDirections = async () => {
+        await both(false);
+        try {
+            root.set_text_direction(Clutter.TextDirection.RTL);
+            await both(true);
+        } finally {
+            root.set_text_direction(old);
+        }
+    };
+    await inBothDirections();
+    await withSetting(settings(), 'popup-width', NARROW(), inBothDirections);
 }
 
 function headingNamed(name) {

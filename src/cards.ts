@@ -1,5 +1,6 @@
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
@@ -172,37 +173,25 @@ function rowBox(): St.BoxLayout {
     });
 }
 
-// NOTE: docs/architecture.md sections 5.10 and 5.12: every part but the row of icons and the
-// web search row is a card. The class `kompas-part-<kind>` names the part for the stylesheet
-// and the shell checks.
-// The web search row stands where the results of the cards do, with or without a card, so it
-// does not move sideways while you type (section 5.10).
-function fitPart(
-    actor: St.BoxLayout,
-    heading: HeadingView | null,
-    kind: ResultPart['kind'],
-    narrow: boolean,
-): void {
-    heading?.setNarrow(narrow);
-    if (heading !== null)
-        actor.orientation = narrow ? Clutter.Orientation.VERTICAL : Clutter.Orientation.HORIZONTAL;
-    if (kind !== 'last') return;
-    if (!narrow) actor.add_style_class_name('kompas-beside-headings');
-    else actor.remove_style_class_name('kompas-beside-headings');
+// The web search row's card has no app behind it, so its heading is no button (section 5.10).
+function headingOf({ kind, card }: ResultPart): CardHeading | null {
+    if (kind !== 'last') return card?.heading ?? null;
+    return { name: _('Web'), gicon: Gio.ThemedIcon.new('web-browser-symbolic') };
 }
 
 /** An empty part: its heading, when its card has one, beside the box of its rows. */
-export function makePartView(
-    { kind, card }: ResultPart,
-    direction: Clutter.TextDirection,
-): PartView {
-    const framed = kind === 'first' || kind === 'card';
+export function makePartView(part: ResultPart, direction: Clutter.TextDirection): PartView {
+    // NOTE: docs/architecture.md sections 5.10 and 5.12: every part but the row of icons is a
+    // card. The class `kompas-part-<kind>` names the part for the stylesheet and shell checks.
+    const { kind } = part;
+    const framed = kind !== 'row';
     const actor = new St.BoxLayout({
         name: framed ? 'kompas-card' : 'kompas-bare',
         style_class: framed ? `kompas-card kompas-part-${kind}` : `kompas-part-${kind}`,
         x_expand: true,
     });
-    const heading = card?.heading ? new HeadingView(card.heading, direction) : null;
+    const shown = headingOf(part);
+    const heading = shown === null ? null : new HeadingView(shown, direction);
     const grid = kind === 'row' ? makeTileGrid() : null;
     const rows = grid?.actor ?? rowBox();
     if (heading !== null) actor.add_child(heading.actor);
@@ -213,7 +202,11 @@ export function makePartView(
         heading,
         setColumns: (columns) => grid?.setColumns(columns),
         fit: (narrow) => {
-            fitPart(actor, heading, kind, narrow);
+            if (heading === null) return;
+            heading.setNarrow(narrow);
+            actor.orientation = narrow
+                ? Clutter.Orientation.VERTICAL
+                : Clutter.Orientation.HORIZONTAL;
         },
     };
 }

@@ -79,25 +79,6 @@
     border: 1px solid rgba(128, 128, 128, 0.9);
 }
 
-/* The web search row stands outside any card, in line with what the cards hold. */
-.kompas-part-last {
-    padding: 0 0.4em;
-}
-
-.kompas-high-contrast .kompas-part-last {
-    border: 1px solid transparent;
-}
-
-/* In a wide popup the web search row starts where the results of the cards do: the card's
-   padding, the heading and the card's spacing. */
-.kompas-part-last.kompas-beside-headings:ltr {
-    padding-left: 11.25em;
-}
-
-.kompas-part-last.kompas-beside-headings:rtl {
-    padding-right: 11.25em;
-}
-
 /* One line. Rows carry no vertical padding or margin. */
 .kompas-row {
     height: 2.6em;

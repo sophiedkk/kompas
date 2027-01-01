@@ -6,6 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type { PopupEntry } from './entry.js';
 import type { PopupLayout } from './popup-layout.js';
+import type { RowList } from './row-list.js';
 import type { SignalTracker } from './signal-tracker.js';
 
 /** What the open popup follows outside itself (docs/architecture.md section 5.5). */
@@ -13,6 +14,7 @@ export interface OpenPopup {
     readonly root: St.Widget;
     readonly entry: PopupEntry;
     readonly layout: PopupLayout;
+    readonly view: RowList;
     readonly close: () => void;
 }
 
@@ -22,11 +24,12 @@ function onKeyFocusChanged({ root, entry, close }: OpenPopup): void {
     if (focus === null || !root.contains(focus)) close();
 }
 
-function onMonitorsChanged({ layout, close }: OpenPopup): void {
+function onMonitorsChanged({ layout, view, close }: OpenPopup): void {
     if (Main.layoutManager.primaryMonitor === null) close();
     else {
         layout.resize();
         layout.place();
+        view.keepSelectionInView();
     }
 }
 

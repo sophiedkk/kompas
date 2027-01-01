@@ -9,14 +9,21 @@ import GLib from 'gi://GLib';
 import {
     ALPHA_TITLE,
     APP_ID,
+    BETA_TITLE,
+    CLIENT_LIMIT_MS,
     LAUNCH_ID,
     WEB_ID,
+    WINDOW_APP_ID,
     accessibleParts,
     assert,
     childNamed,
+    click,
+    closeExtraWindows,
+    ctrlEnter,
     findActor,
     findActors,
     kompas,
+    moveToCentre,
     requireTestWindows,
     rowFor,
     searchFor,
@@ -25,23 +32,32 @@ import {
     tapKey,
     testWindow,
     waitFor,
+    windowAppWindows,
     windowCleanup,
     windowResultId,
     withKeyboard,
     withOpenPopup,
+    withPointer,
 } from './helpers.js';
-import { closeAfterDialog, dialogDrawn, focusedPrefsWindow, withStandInKeyboard } from './alias-checks.js';
+import { closeAfterDialog, dialogDrawn, focusedPrefsWindow, windowUndimmed, withStandInKeyboard } from './alias-checks.js';
 import { actionLabels, details, openPane, pane, paneName } from './preview-checks.js';
 import { withPrefsWindow } from './settings-checks.js';
 import { snippetId, withSnippets } from './snippet-checks.js';
 
 const DARK_ID = 'command:dark-style';
-const CLIENT_LIMIT_MS = 30000;
+const KEYS_CLIENT_LIMIT_MS = 30000;
 
 async function showActions(keyboard, target, id) {
     await selectResult(keyboard, target, id);
     tapKey(keyboard, Clutter.KEY_Tab);
     await waitFor('the action list', () => actionLabels().length > 0);
+}
+
+async function selectAction(keyboard, label) {
+    const index = actionLabels().indexOf(label);
+    assert(index !== -1, actionLabels().join(', '));
+    for (let step = 0; step < index; step++) tapKey(keyboard, Clutter.KEY_Down);
+    await waitFor(`${label} to be selected`, () => findActors('kompas-action-row')[index].has_style_pseudo_class('selected'));
 }
 
 async function backToResults(keyboard) {
@@ -116,10 +132,8 @@ async function actionKeys() {
 }
 
 async function runShowPreview(keyboard) {
-    const last = actionLabels().length - 1;
-    assert(actionLabels()[last] === 'Show Preview', actionLabels().join(', '));
-    for (let step = 0; step < last; step++) tapKey(keyboard, Clutter.KEY_Down);
-    await waitFor('Show Preview to be selected', () => findActors('kompas-action-row')[last].has_style_pseudo_class('selected'));
+    assert(actionLabels().at(-1) === 'Show Preview', actionLabels().join(', '));
+    await selectAction(keyboard, 'Show Preview');
     tapKey(keyboard, Clutter.KEY_Return);
     await waitFor('the pane to open', () => actionLabels().length === 0 && pane().visible);
 }
@@ -183,6 +197,47 @@ async function previewWebRow() {
     });
 }
 
+// Section 7.4: in the action list, Ctrl+Enter runs New Window whichever action is selected, and
+// without that action it acts as Enter does. A click with Ctrl held runs the row you click.
+async function ctrlEnterActions() {
+    const windows = await requireTestWindows();
+    try {
+        const before = windowAppWindows().length;
+        await withOpenPopup((target) =>
+            withKeyboard((keyboard) =>
+                withPointer(async (pointer) => {
+                    await searchFor(target, 'Kompas Window App', WINDOW_APP_ID);
+                    await showActions(keyboard, target, WINDOW_APP_ID);
+                    await moveToCentre(pointer, findActors('kompas-action-row').at(-1));
+                    sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
+                    click(pointer);
+                    await waitFor('the clicked Show Preview to open the pane', () => actionLabels().length === 0 && pane().visible);
+                    sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
+                    assert(windowAppWindows().length === before, 'Ctrl+click on Show Preview opened a window');
+                    await showActions(keyboard, target, WINDOW_APP_ID);
+                    await selectAction(keyboard, 'Hide Preview');
+                    ctrlEnter(keyboard);
+                    await waitFor('Ctrl+Enter to close the popup', () => !target.isOpen);
+                    await waitFor('the running app to open another window', () => windowAppWindows().length > before, CLIENT_LIMIT_MS);
+                }),
+            ),
+        );
+        await closeExtraWindows(windows);
+        const id = windowResultId(windows.beta);
+        await withOpenPopup(async (target) => {
+            await searchFor(target, BETA_TITLE, id);
+            await withKeyboard(async (keyboard) => {
+                await showActions(keyboard, target, id);
+                await selectAction(keyboard, 'Close');
+                ctrlEnter(keyboard);
+                await waitFor('Ctrl+Enter to run Close', () => !target.isOpen && testWindow(BETA_TITLE) === null);
+            });
+        });
+    } finally {
+        await windowCleanup();
+    }
+}
+
 // Runs tests/shell/kompas-keys-client.js and returns what it printed.
 function keysClient() {
     const launcher = new Gio.SubprocessLauncher({ flags: Gio.SubprocessFlags.STDOUT_PIPE });
@@ -192,7 +247,7 @@ function keysClient() {
     const script = GLib.build_filenamev([GLib.get_user_data_dir(), 'kompas-keys-client.js']);
     const client = launcher.spawnv(['gjs', '-m', script, kompas().dir.get_path()]);
     return new Promise((resolve, reject) => {
-        const limit = GLib.timeout_add(GLib.PRIORITY_DEFAULT, CLIENT_LIMIT_MS, () => {
+        const limit = GLib.timeout_add(GLib.PRIORITY_DEFAULT, KEYS_CLIENT_LIMIT_MS, () => {
             client.force_exit();
             reject(new Error('the keys client did not answer'));
             return GLib.SOURCE_REMOVE;
@@ -209,9 +264,11 @@ function keysClient() {
     });
 }
 
-// Section 9.3: the row of the Keyboard group opens a dialog that lists the popup's keys.
+// Section 9.3: the row of the Keyboard group opens a dialog that lists the popup's keys, one at
+// a time however often it is asked, and again after it closed.
 async function prefsKeys() {
-    const { group, row, keys } = await keysClient();
+    const { group, row, keys, open, reopened } = await keysClient();
+    assert(open === 1 && reopened === 1, `two activations show ${open} dialogs, one after closing shows ${reopened}`);
     assert(group === 'Keyboard' && row === 'Keyboard Shortcuts', `the group is ${group}, its row ${row}`);
     const expected = [
         ['Select the previous or next result', '', 'Up Down'],
@@ -228,12 +285,16 @@ async function prefsKeys() {
     assert(missing.length === 0 && listed.size === expected.length, `the dialog lists ${JSON.stringify(keys)}`);
 }
 
-// Ctrl+? is the HIG's shortcut for the dialog.
-export async function openKeysByShortcut(keyboard, light = true) {
-    await focusedPrefsWindow();
+function pressKeysShortcut(keyboard) {
     sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
     tapKey(keyboard, Clutter.KEY_question);
     sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
+}
+
+// Ctrl+? is the HIG's shortcut for the dialog.
+export async function openKeysByShortcut(keyboard, light = true) {
+    await focusedPrefsWindow();
+    pressKeysShortcut(keyboard);
     // dialogDrawn reads the light style's dimming.
     if (light) await dialogDrawn();
 }
@@ -242,6 +303,8 @@ export async function openKeysByShortcut(keyboard, light = true) {
 async function prefsKeysShortcut() {
     await withStandInKeyboard((keyboard) =>
         withPrefsWindow(async () => {
+            await focusedPrefsWindow();
+            await windowUndimmed();
             await openKeysByShortcut(keyboard);
             await closeAfterDialog();
         }),
@@ -251,6 +314,7 @@ async function prefsKeysShortcut() {
 export const keyChecks = [
     ['prefs-keys-shortcut', prefsKeysShortcut],
     ['action-keys', actionKeys],
+    ['ctrl-enter-actions', ctrlEnterActions],
     ['preview-offered', previewOffered],
     ['preview-web-row', previewWebRow],
     ['prefs-keys', prefsKeys],
