@@ -5,6 +5,7 @@ import {
     detailsText,
     fittedSize,
     limitedWidth,
+    mayStillBeWritten,
     previewFileUri,
 } from '../src/lib/preview.js';
 
@@ -74,5 +75,21 @@ describe('fittedSize', () => {
 
     it('keeps at least one pixel of a very thin picture', () => {
         expect(fittedSize({ width: 100_000, height: 1 }, BOX)).toEqual({ width: 36, height: 1 });
+    });
+});
+
+describe('mayStillBeWritten', () => {
+    const now = 1_000_000;
+
+    it.each([0, 1, 2])('holds for a file changed %i seconds ago', (age) => {
+        expect(mayStillBeWritten(now - age, now)).toBe(true);
+    });
+
+    it.each([3, 60])('does not hold for a file changed %i seconds ago', (age) => {
+        expect(mayStillBeWritten(now - age, now)).toBe(false);
+    });
+
+    it('does not hold for a time in the future', () => {
+        expect(mayStillBeWritten(now + 1, now)).toBe(false);
     });
 });

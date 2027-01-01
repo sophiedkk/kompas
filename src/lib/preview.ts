@@ -5,6 +5,15 @@ import { providerResultId } from './result-id.js';
 const PANE_EM = 20 + 1;
 // NOTE: docs/architecture.md section 5.9: the box never passes this part of the monitor.
 const MONITOR_SHARE = 0.9;
+// NOTE: THUMBNAIL_CREATION_DELAY_SECS in src/nautilus-thumbnails.c (Nautilus 51.2): a file
+// changed this recently waits, and a time in the future does not count as recent.
+const SETTLE_SECONDS = 3;
+
+/** Whether a file may still be being written; both times are whole seconds since 1970. */
+export function mayStillBeWritten(mtime: number, now: number): boolean {
+    const age = now - mtime;
+    return age >= 0 && age < SETTLE_SECONDS;
+}
 
 /** The URI of a `file:` result of the Files provider, or null for any other result. */
 export function previewFileUri(id: string): string | null {
