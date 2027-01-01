@@ -1,4 +1,12 @@
-import { findQuery, fold, type Place } from './match.js';
+import {
+    findQuery,
+    fold,
+    matchWords,
+    parseQuery,
+    type Place,
+    type Query,
+    type WordMatch,
+} from './match.js';
 
 export interface WindowCandidate {
     readonly id: string;
@@ -23,6 +31,9 @@ const enum Tier {
     AppName,
     AppKeyword,
     AppGenericName,
+    TitleWordStarts,
+    TitleWords,
+    FieldWords,
 }
 
 interface Ranked<W extends WindowCandidate> {
@@ -41,21 +52,38 @@ function titleTier(place: Place): Tier {
     }
 }
 
-function tierOf(query: string, title: string, window: WindowCandidate): Tier | null {
-    const found = findQuery(title, query);
+function wordTier(match: WordMatch): Tier {
+    switch (match) {
+        case 'word-starts':
+            return Tier.TitleWordStarts;
+        case 'name':
+            return Tier.TitleWords;
+        case 'fields':
+            return Tier.FieldWords;
+    }
+}
+
+function tierOf(query: Query, title: string, window: WindowCandidate): Tier | null {
+    const { whole, words } = query;
+    const found = findQuery(title, whole);
     if (found !== null) {
         return titleTier(found.place);
     }
-    if (window.appName !== null && fold(window.appName).includes(query)) {
+    const appName = window.appName === null ? null : fold(window.appName);
+    if (appName?.includes(whole) === true) {
         return Tier.AppName;
     }
-    if (window.appKeywords.some((keyword) => fold(keyword).includes(query))) {
+    const keywords = window.appKeywords.map(fold);
+    if (keywords.some((keyword) => keyword.includes(whole))) {
         return Tier.AppKeyword;
     }
-    if (window.appGenericName !== null && fold(window.appGenericName).includes(query)) {
+    const genericName = window.appGenericName === null ? null : fold(window.appGenericName);
+    if (genericName?.includes(whole) === true) {
         return Tier.AppGenericName;
     }
-    return null;
+    const fields = [appName, ...keywords, genericName].filter((field) => field !== null);
+    const match = matchWords(words, title, fields);
+    return match === null ? null : wordTier(match);
 }
 
 function compare<W extends WindowCandidate>(a: Ranked<W>, b: Ranked<W>): number {
@@ -80,13 +108,13 @@ export function matchWindows<W extends WindowCandidate>(
     windows: readonly W[],
     limit: number,
 ): W[] {
-    const folded = fold(query).trim();
-    if (folded === '') {
+    const parsed = parseQuery(query);
+    if (parsed.whole === '') {
         return [];
     }
     const ranked: Ranked<W>[] = [];
     for (const window of windows) {
-        const tier = tierOf(folded, fold(window.title), window);
+        const tier = tierOf(parsed, fold(window.title), window);
         if (tier !== null) {
             ranked.push({ window, tier });
         }

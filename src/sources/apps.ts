@@ -3,7 +3,14 @@ import GioUnix from 'gi://GioUnix';
 import Shell from 'gi://Shell';
 
 import { type AppAction, actionsFor } from '../lib/actions.js';
-import { type AppCandidate, matchRanges, rankApps, type TextRange, Tier } from '../lib/match.js';
+import {
+    type AppCandidate,
+    matchRanges,
+    parseQuery,
+    rankApps,
+    type TextRange,
+    Tier,
+} from '../lib/match.js';
 import { programName } from '../lib/program.js';
 import { SETTLED } from '../lib/search-status.js';
 import type { Answer, PlacedResult, ResultItem, Source } from '../result.js';
@@ -96,9 +103,10 @@ export class AppSource implements Source {
 
     search(query: string): void {
         const candidates = Array.from(this.entries.values(), (entry) => entry.candidate);
+        const parsed = parseQuery(query);
         this.answered = {
             results: rankApps(query, candidates, Infinity).map(({ app, tier }) => ({
-                item: this.toItem(app, matchRanges(app.name, query)),
+                item: this.toItem(app, matchRanges(app.name, parsed)),
                 at: { kind: 'row', tier },
             })),
             progress: SETTLED,

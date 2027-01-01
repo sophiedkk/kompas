@@ -175,3 +175,18 @@ describe('secondLineOf', () => {
         expect(secondLineOf('none')).toBe('open');
     });
 });
+
+describe('rankCommands word by word', () => {
+    it('matches the words of a name in any order', () => {
+        expect(rankCommands('style dark', [DARK], 8)[0]?.tier).toBe(Tier.NameWordStarts);
+    });
+
+    it('matches words spread over the name and the keywords', () => {
+        expect(rankCommands('theme dark', [DARK], 8)[0]?.tier).toBe(Tier.FieldWords);
+    });
+
+    it('matches the words of the English name', () => {
+        const dark = command('dark-style', 'Donkere stijl', { englishName: 'Dark Style' });
+        expect(rankCommands('style dark', [dark], 8)[0]?.tier).toBe(Tier.NameWordStarts);
+    });
+});

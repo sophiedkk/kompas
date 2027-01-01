@@ -5,7 +5,7 @@ import Shell from 'gi://Shell';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { actionsFor, type WindowAction } from '../lib/actions.js';
-import { matchRanges, type TextRange } from '../lib/match.js';
+import { matchRanges, parseQuery, type TextRange } from '../lib/match.js';
 import { CARD_ROWS } from '../lib/merge.js';
 import { isWindowResultId, windowResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
@@ -178,10 +178,11 @@ export class WindowSource implements Source {
         const entries = listEntries();
         const candidates = Array.from(entries.values(), (entry) => entry.candidate);
         const at = { kind: 'card' as const, card: windowsCard() };
+        const parsed = parseQuery(query);
         const results = matchWindows(query, candidates, CARD_ROWS).flatMap((candidate) => {
             const entry = entries.get(candidate.id);
             if (entry === undefined) return [];
-            return [{ item: toItem(entry, matchRanges(candidate.title, query)), at }];
+            return [{ item: toItem(entry, matchRanges(candidate.title, parsed)), at }];
         });
         this.#answered = { results, progress: SETTLED };
     }

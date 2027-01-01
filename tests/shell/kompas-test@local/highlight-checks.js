@@ -28,6 +28,16 @@ async function appNameBold() {
     });
 }
 
+// Section 6.1: two words of the name in the wrong order find the app and bold both.
+async function wordSearchBold() {
+    await withOpenPopup(async (target) => {
+        await searchFor(target, 'app test', APP_ID);
+        const tile = rowFor(target, APP_ID);
+        assert(childNamed(tile, 'kompas-row-icon'), `no icon on the tile of ${APP_ID}`);
+        assertBoldName(target, APP_ID, 'Kompas Test App', '7 11 weight bold, 12 15 weight bold');
+    });
+}
+
 // Section 5.2: a provider result's name holds < and &, which show as written around the bold match.
 async function providerNameEscaped() {
     await withProviderQuery(MARKUP_TERM, async (target) => {
@@ -39,5 +49,6 @@ async function providerNameEscaped() {
 
 export const highlightChecks = [
     ['app-name-bold', appNameBold],
+    ['word-search-bold', wordSearchBold],
     ['provider-name-escaped', providerNameEscaped],
 ];

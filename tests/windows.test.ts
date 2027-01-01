@@ -160,3 +160,36 @@ describe('window title ranges', () => {
         expect(matchRanges(window.title, 'notes')).toEqual([]);
     });
 });
+
+describe('matchWindows word by word', () => {
+    const editor = { appName: 'Invented Editor', appKeywords: ['prose'] };
+
+    it('ranks title word starts, then title words, then words over all fields', () => {
+        const windows = [
+            win('Plan', 0, { appName: 'Draft Notes' }),
+            win('Footnote redraft', 1),
+            win('Draft of notes', 2),
+        ];
+        expect(titles('note draft', windows)).toEqual([
+            'Draft of notes',
+            'Footnote redraft',
+            'Plan',
+        ]);
+    });
+
+    it('matches words spread over the title and the app', () => {
+        expect(titles('editor prose report', [win('Report', 0, editor)])).toEqual(['Report']);
+    });
+
+    it('ranks a whole match of the app name above a word match of the title', () => {
+        const windows = [
+            win('Editor, invented', 0),
+            win('Plan', 1, { appName: 'Invented Editor' }),
+        ];
+        expect(titles('invented editor', windows)).toEqual(['Plan', 'Editor, invented']);
+    });
+
+    it('returns no window when one word is missing', () => {
+        expect(titles('report zzz', [win('Report', 0, editor)])).toEqual([]);
+    });
+});

@@ -19,6 +19,10 @@ export enum Tier {
     Keyword,
     GenericName,
     Executable,
+    // Word by word, so after every tier of a whole match.
+    NameWordStarts,
+    NameWords,
+    FieldWords,
 }
 
 interface Ranked {
@@ -36,6 +40,25 @@ export interface RankedApp {
 /** Lowercases and strips accents, so "Café" and "cafe" compare equal. */
 export function fold(text: string): string {
     return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+/** A typed query, folded and trimmed, whole and word by word. */
+export interface Query {
+    readonly whole: string;
+    /** The different words, or none for a query of one word, which matches only as a whole. */
+    readonly words: readonly string[];
+}
+
+/** A query to mark as one text only: a search provider's terms, or a clipboard search. */
+export function wholeQuery(query: string): Query {
+    return { whole: fold(query).trim(), words: [] };
+}
+
+/** Folds, trims and splits a query at white space, once per search. */
+export function parseQuery(query: string): Query {
+    const { whole } = wholeQuery(query);
+    const typed = whole.split(/\s+/u);
+    return { whole, words: typed.length > 1 ? [...new Set(typed)] : [] };
 }
 
 function isWordChar(char: string): boolean {
@@ -77,6 +100,26 @@ export function findQuery(text: string, query: string): Found | null {
     return index === -1 ? null : { index, place: 'substring' };
 }
 
+/** How the words of a query match an item, from best to worst. */
+export type WordMatch = 'word-starts' | 'name' | 'fields';
+
+/**
+ * How every one of `words` occurs: each at the start of a word of `name`, each anywhere in
+ * `name`, or each in `name` or one of `fields`. All are folded. Null when a word occurs in
+ * none of them, or without words.
+ */
+export function matchWords(
+    words: readonly string[],
+    name: string,
+    fields: readonly string[],
+): WordMatch | null {
+    if (words.length === 0) return null;
+    if (words.every((word) => wordStartIndex(name, word) !== -1)) return 'word-starts';
+    if (words.every((word) => name.includes(word))) return 'name';
+    const texts = [name, ...fields];
+    return words.every((word) => texts.some((text) => text.includes(word))) ? 'fields' : null;
+}
+
 function basename(path: string): string {
     return path.slice(path.lastIndexOf('/') + 1);
 }
@@ -92,23 +135,40 @@ function nameTier(place: Place): Tier {
     }
 }
 
-function tierOf(query: string, name: string, app: AppCandidate): Tier | null {
-    const found = findQuery(name, query);
+function wordTier(match: WordMatch): Tier {
+    switch (match) {
+        case 'word-starts':
+            return Tier.NameWordStarts;
+        case 'name':
+            return Tier.NameWords;
+        case 'fields':
+            return Tier.FieldWords;
+    }
+}
+
+function tierOf(query: Query, name: string, app: AppCandidate): Tier | null {
+    const { whole, words } = query;
+    const found = findQuery(name, whole);
     if (found !== null) {
         return nameTier(found.place);
     }
-    if (app.keywords.some((keyword) => fold(keyword).includes(query))) {
+    const keywords = app.keywords.map(fold);
+    if (keywords.some((keyword) => keyword.includes(whole))) {
         return Tier.Keyword;
     }
     // NOTE: desktop_key_match_category in gio/gdesktopappinfo.c (GLib tag 2.90.2) ranks
     // GenericName (4) right after Keywords (3), so it takes the tier after Keyword.
-    if (app.genericName !== null && fold(app.genericName).includes(query)) {
+    const genericName = app.genericName === null ? null : fold(app.genericName);
+    if (genericName?.includes(whole) === true) {
         return Tier.GenericName;
     }
-    if (app.executable !== null && fold(basename(app.executable)).includes(query)) {
+    const executable = app.executable === null ? null : fold(basename(app.executable));
+    if (executable?.includes(whole) === true) {
         return Tier.Executable;
     }
-    return null;
+    const fields = [...keywords, genericName, executable].filter((field) => field !== null);
+    const match = matchWords(words, name, fields);
+    return match === null ? null : wordTier(match);
 }
 
 function compare(a: Ranked, b: Ranked): number {
@@ -126,14 +186,14 @@ function compare(a: Ranked, b: Ranked): number {
 
 /** Returns the apps that match `query` with their tiers, best first, at most `limit` of them. */
 export function rankApps(query: string, apps: readonly AppCandidate[], limit: number): RankedApp[] {
-    const folded = fold(query).trim();
-    if (folded === '') {
+    const parsed = parseQuery(query);
+    if (parsed.whole === '') {
         return [];
     }
     const ranked: Ranked[] = [];
     for (const app of apps) {
         const foldedName = fold(app.name);
-        const tier = tierOf(folded, foldedName, app);
+        const tier = tierOf(parsed, foldedName, app);
         if (tier !== null) {
             ranked.push({ app, tier, foldedName });
         }
@@ -200,24 +260,44 @@ function foldWithMap(original: string): FoldedText {
     return { text: fold(original), starts, ends };
 }
 
+// The best place of `query` in the folded text, as a range of the original one, if any.
+function rangeIn(map: FoldedText, query: string): TextRange[] {
+    const found = findQuery(map.text, query);
+    if (found === null) return [];
+    const start = map.starts[found.index];
+    const end = map.ends[found.index + query.length - 1];
+    return start === undefined || end === undefined ? [] : [{ start, end }];
+}
+
+// Sorts the ranges and joins those that overlap or touch.
+function mergeRanges(ranges: readonly TextRange[]): TextRange[] {
+    const merged: TextRange[] = [];
+    for (const range of ranges.toSorted((a, b) => a.start - b.start)) {
+        const last = merged.at(-1);
+        if (last === undefined || range.start > last.end) {
+            merged.push(range);
+        } else {
+            merged[merged.length - 1] = { start: last.start, end: Math.max(last.end, range.end) };
+        }
+    }
+    return merged;
+}
+
 /**
- * The part of `text` that `query` matches, in `text`'s own UTF-16 indices, found the way
- * the name and title ranks find it (docs/architecture.md section 5.2). Empty when the folded
- * text does not contain the folded, trimmed query.
+ * The parts of `text` that `query` matches, in `text`'s own UTF-16 indices, found the way
+ * the name and title ranks find them (docs/architecture.md section 5.2): the whole query, or
+ * else each of its words that the text holds. A source passes the `Query` it parsed for the
+ * search, so the query is not folded again for each result.
  */
-export function matchRanges(text: string, query: string): TextRange[] {
-    const folded = fold(query).trim();
-    if (folded === '') {
+export function matchRanges(text: string, query: string | Query): TextRange[] {
+    const { whole, words } = typeof query === 'string' ? parseQuery(query) : query;
+    if (whole === '') {
         return [];
     }
     const map = foldWithMap(text);
-    const found = findQuery(map.text, folded);
-    if (found === null) {
-        return [];
-    }
-    const start = map.starts[found.index] ?? text.length;
-    const end = map.ends[found.index + folded.length - 1] ?? text.length;
-    return [{ start, end }];
+    const ranges = rangeIn(map, whole);
+    if (ranges.length > 0) return ranges;
+    return mergeRanges(words.flatMap((word) => rangeIn(map, word)));
 }
 
 /** A piece of a displayed text, matched or not, in order. */

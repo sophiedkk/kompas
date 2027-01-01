@@ -11,7 +11,7 @@ import type { ModuleCalls } from '../lib/command-modules.js';
 import { badgeOf, rankCommands, secondLineOf } from '../lib/commands.js';
 import { openModules, readState, releaseModules } from '../lib/command-modules.js';
 import { error } from '../lib/log.js';
-import { matchRanges, type TextRange, Tier } from '../lib/match.js';
+import { matchRanges, parseQuery, type TextRange, Tier } from '../lib/match.js';
 import { commandResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
 import type { Answer, PlacedResult, ResultItem, RowBadge, Source } from '../result.js';
@@ -144,10 +144,11 @@ export class CommandSource implements Source {
 
     #compute(query: string): Answer {
         const listed = this.#modules.filter((module) => this.#read(module) !== null);
+        const parsed = parseQuery(query);
         const results = rankCommands(query, listed, Infinity).flatMap(({ command, tier }) => {
             const state = this.#states.get(command.id) ?? null;
             if (state === null) return [];
-            const item = this.#item(command, state, matchRanges(command.name, query));
+            const item = this.#item(command, state, matchRanges(command.name, parsed));
             return [{ item, at: { kind: 'row' as const, tier } }];
         });
         return { results, progress: SETTLED };

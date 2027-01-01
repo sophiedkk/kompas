@@ -10,7 +10,7 @@ import { canSaveAsSnippet, matchesWords, searchWords, snippetName } from '../lib
 import type { ClipboardHistory, ClipItem } from '../lib/clipboard-history.js';
 import { contained } from '../lib/contain.js';
 import { error, warn } from '../lib/log.js';
-import { fold, matchRanges, type TextRange } from '../lib/match.js';
+import { fold, matchRanges, type TextRange, wholeQuery } from '../lib/match.js';
 import { SETTLED } from '../lib/search-status.js';
 import { SNIPPETS_KEY } from '../lib/settings.js';
 import { firstLine, parseSnippetEntries, previewText, toSnippetEntry } from '../lib/snippets.js';
@@ -157,7 +157,7 @@ export class ClipboardSource implements Source {
     #item(clip: ClipItem<GLib.Bytes>): ResultItem<'clip'> {
         const shown = this.#shown.get(clip.id) ?? shownOf(clip);
         this.#shown.set(clip.id, shown);
-        const highlights = matchRanges(shown.name, this.#query);
+        const highlights = matchRanges(shown.name, wholeQuery(this.#query));
         const when = age(clip.copiedAt);
         const key = JSON.stringify([highlights, when, clip.copiedAt]);
         const known = this.#items.get(clip.id);

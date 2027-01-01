@@ -5,7 +5,7 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 
 import { addressParts } from '../address-parts.js';
 import { warn } from '../lib/log.js';
-import { matchRanges, type TextRange } from '../lib/match.js';
+import { matchRanges, parseQuery, type TextRange } from '../lib/match.js';
 import { CARD_ROWS } from '../lib/merge.js';
 import {
     linkAddress,
@@ -85,8 +85,9 @@ export class QuickLinkSource implements Source {
         const at = { kind: 'card' as const, card: linksCard() };
         const behind = prefixed === null ? [] : this.#behindPrefix(prefixed);
         const listed = new Set(behind.map((item) => item.id));
+        const parsed = parseQuery(query);
         const named = rankLinks(query, this.#links ?? [])
-            .map(({ link }) => this.#item(link, matchRanges(link.name, query)))
+            .map(({ link }) => this.#item(link, matchRanges(link.name, parsed)))
             .filter((item) => !listed.has(item.id))
             .slice(0, CARD_ROWS);
         const results = [...behind, ...named].map((item) => ({ item, at }));

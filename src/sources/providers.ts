@@ -8,7 +8,7 @@ import { dbusCall, dbusErrorName } from '../dbus.js';
 import { actionsFor, FILES_DESKTOP_ID, type ProviderAction } from '../lib/actions.js';
 import { loggableId } from '../lib/contain.js';
 import { error, warn } from '../lib/log.js';
-import { matchRanges } from '../lib/match.js';
+import { matchRanges, wholeQuery } from '../lib/match.js';
 import { CARD_ROWS } from '../lib/merge.js';
 import {
     countBeyond,
@@ -345,7 +345,7 @@ export class ProviderSource implements Source {
             name: meta.name,
             // NOTE: docs/architecture.md section 5.2: a provider matches names its own way, so
             // the row bolds the terms as one query. No specification governs this: our own design.
-            highlights: matchRanges(meta.name, terms.join(' ')),
+            highlights: matchRanges(meta.name, wholeQuery(terms.join(' '))),
             description: meta.description,
             badge: null,
             gicon: meta.icon ?? provider.icon,

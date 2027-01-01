@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { type AppCandidate, matchRanges, rankApps, splitRanges, Tier } from '../src/lib/match.js';
+import {
+    type AppCandidate,
+    matchRanges,
+    parseQuery,
+    rankApps,
+    splitRanges,
+    Tier,
+    wholeQuery,
+} from '../src/lib/match.js';
 
 function app(name: string, extra: Partial<AppCandidate> = {}): AppCandidate {
     return {
@@ -306,5 +314,141 @@ describe('rankApps', () => {
 
     it('returns nothing for an empty query', () => {
         expect(rankApps('  ', [app('Notebook')], 8)).toEqual([]);
+    });
+});
+
+function tiers(query: string, apps: readonly AppCandidate[]): [string, Tier][] {
+    return rankApps(query, apps, 8).map(({ app: found, tier }) => [found.name, tier]);
+}
+
+describe('parseQuery', () => {
+    it('folds, trims and splits at white space', () => {
+        expect(parseQuery('  Café \t  Lumen ')).toEqual({
+            whole: 'cafe \t  lumen',
+            words: ['cafe', 'lumen'],
+        });
+    });
+
+    it('counts a repeated word once', () => {
+        expect(parseQuery('note NOTE nóte').words).toEqual(['note']);
+    });
+
+    it('gives a query of one word no words', () => {
+        expect(parseQuery(' note ').words).toEqual([]);
+    });
+});
+
+describe('rankApps word by word', () => {
+    it('matches words in any order', () => {
+        expect(tiers('writer office', [app('LibreOffice Writer')])).toEqual([
+            ['LibreOffice Writer', Tier.NameWords],
+        ]);
+    });
+
+    it('ranks words that each start a word of the name as word starts', () => {
+        expect(tiers('wri lib', [app('LibreOffice Writer')])).toEqual([
+            ['LibreOffice Writer', Tier.NameWordStarts],
+        ]);
+    });
+
+    it('matches partial words inside the name', () => {
+        expect(tiers('rite ffice', [app('LibreOffice Writer')])).toEqual([
+            ['LibreOffice Writer', Tier.NameWords],
+        ]);
+    });
+
+    it('matches words spread over the fields', () => {
+        const orbit = app('Orbit', {
+            keywords: ['internet'],
+            genericName: 'Web Browser',
+            executable: '/opt/invented/orbit-run',
+        });
+        expect(tiers('browser internet orbit-run', [orbit])).toEqual([['Orbit', Tier.FieldWords]]);
+    });
+
+    it('ignores accents in words and fields', () => {
+        const apps = [app('Éditeur Lumière'), app('Alpha', { keywords: ['Résumé', 'Café'] })];
+        expect(tiers('lumiere editeur', apps)).toEqual([['Éditeur Lumière', Tier.NameWordStarts]]);
+        expect(tiers('cafe résumé', apps)).toEqual([['Alpha', Tier.FieldWords]]);
+    });
+
+    it('matches a repeated word as one', () => {
+        expect(tiers('note note', [app('Notebook')])).toEqual([['Notebook', Tier.NameWordStarts]]);
+    });
+
+    it('ignores extra spaces', () => {
+        expect(tiers('  writer    libre  ', [app('LibreOffice Writer')])).toEqual([
+            ['LibreOffice Writer', Tier.NameWordStarts],
+        ]);
+    });
+
+    it('returns no app when one word is missing', () => {
+        const apps = [app('LibreOffice Writer', { keywords: ['text'] })];
+        expect(tiers('writer zzz', apps)).toEqual([]);
+        expect(tiers('text zzz', apps)).toEqual([]);
+    });
+
+    it('ranks a whole match above a word match', () => {
+        const apps = [app('Pro Notebook'), app('Zed', { executable: 'notebook pro' })];
+        expect(tiers('notebook pro', apps)).toEqual([
+            ['Zed', Tier.Executable],
+            ['Pro Notebook', Tier.NameWordStarts],
+        ]);
+    });
+
+    it('orders the word tiers and then by name', () => {
+        const apps = [
+            app('Alpha', { keywords: ['pad', 'note'] }),
+            app('Subnote Keypad'),
+            app('Pad of Notes'),
+            app('Big Pad of Notes'),
+        ];
+        expect(tiers('note pad', apps)).toEqual([
+            ['Big Pad of Notes', Tier.NameWordStarts],
+            ['Pad of Notes', Tier.NameWordStarts],
+            ['Subnote Keypad', Tier.NameWords],
+            ['Alpha', Tier.FieldWords],
+        ]);
+    });
+});
+
+describe('matchRanges word by word', () => {
+    it('marks each word, in the order of the name', () => {
+        expect(matchRanges('Kompas Test App', 'app test')).toEqual([
+            { start: 7, end: 11 },
+            { start: 12, end: 15 },
+        ]);
+    });
+
+    it('merges overlapping words', () => {
+        expect(matchRanges('LibreOffice Writer', 'office off')).toEqual([{ start: 5, end: 11 }]);
+    });
+
+    it('merges touching words', () => {
+        expect(matchRanges('Notebook', 'book note')).toEqual([{ start: 0, end: 8 }]);
+    });
+
+    it('marks a whole match as one range', () => {
+        expect(matchRanges('Kompas Test App', 'test app')).toEqual([{ start: 7, end: 15 }]);
+    });
+
+    it('marks the words the name holds when others match elsewhere', () => {
+        expect(matchRanges('Orbit', 'browser orbit')).toEqual([{ start: 0, end: 5 }]);
+    });
+
+    it('maps each word back past accents and lengthening characters', () => {
+        const name = '\u0130d \uD55C Cafe\u0301 \u{1F9ED} Notes';
+        expect(matchRanges(name, 'notes cafe id')).toEqual([
+            { start: 0, end: 2 },
+            { start: 5, end: 10 },
+            { start: 14, end: 19 },
+        ]);
+    });
+
+    it('marks no single word for a query of whole text only', () => {
+        expect(matchRanges('Kompas Test App', wholeQuery('app test'))).toEqual([]);
+        expect(matchRanges('Kompas Test App', wholeQuery(' Test '))).toEqual([
+            { start: 7, end: 11 },
+        ]);
     });
 });

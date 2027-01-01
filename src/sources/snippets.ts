@@ -5,7 +5,7 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 import { setClipboard } from '../clipboard.js';
 import { actionsFor, type SnippetAction } from '../lib/actions.js';
 import { warn } from '../lib/log.js';
-import { matchRanges, type TextRange } from '../lib/match.js';
+import { matchRanges, parseQuery, type TextRange } from '../lib/match.js';
 import { CARD_ROWS } from '../lib/merge.js';
 import { snippetResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
@@ -119,8 +119,9 @@ export class SnippetSource implements Source {
                       .map(({ snippet }) => snippet)
                       .slice(0, behindPrefix === null ? CARD_ROWS : snippets.length);
         const at = { kind: 'card' as const, card: snippetsCard() };
+        const parsed = parseQuery(typed);
         const results = found.map((snippet) => ({
-            item: this.#item(snippet, matchRanges(snippet.name, typed)),
+            item: this.#item(snippet, matchRanges(snippet.name, parsed)),
             at,
         }));
         this.#answered = { results, progress: SETTLED };
