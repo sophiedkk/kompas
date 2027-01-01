@@ -196,6 +196,10 @@ function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean):
             return _('Turn On');
         case 'turn-off':
             return _('Turn Off');
+        case 'run-script':
+            return _('Run');
+        case 'approve-script':
+            return _('Approve…');
         case 'set-alias':
             return _('Set Alias…');
         case 'set-hotkey':

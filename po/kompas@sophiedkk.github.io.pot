@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 21:33+0100\n"
+"POT-Creation-Date: 2027-01-01 23:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -836,6 +836,14 @@ msgid "Turn Off"
 msgstr ""
 
 #: src/rows.ts
+msgid "Run"
+msgstr ""
+
+#: src/rows.ts
+msgid "Approve…"
+msgstr ""
+
+#: src/rows.ts
 msgid "Set Alias…"
 msgstr ""
 
@@ -923,6 +931,18 @@ msgstr ""
 #: src/sources/quick-links.ts
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
+msgstr ""
+
+#: src/sources/scripts.ts
+msgid "This script needs approval in Kompas Preferences"
+msgstr ""
+
+#: src/sources/scripts.ts
+msgid "Needs approval"
+msgstr ""
+
+#: src/sources/scripts.ts
+msgid "Scripts"
 msgstr ""
 
 #: src/sources/web-search.ts

@@ -72,6 +72,12 @@ export type LinkAction = 'open' | 'search-link' | EngineAction;
 export type SnippetAction = 'paste' | 'copy' | EngineAction | PreviewAction;
 
 /**
+ * The actions of a script (docs/architecture.md section 10.13): Run for an approved one, which
+ * its own name keeps out of the history, and only Approve for any other.
+ */
+export type ScriptAction = 'run-script' | 'approve-script' | EngineAction;
+
+/**
  * The actions of the answer row, which their own names keep out of the history
  * (docs/architecture.md section 10.6).
  */
@@ -86,6 +92,7 @@ export type ActionId =
     | WebAction
     | LinkAction
     | SnippetAction
+    | ScriptAction
     | AnswerAction
     | ClipAction;
 
@@ -135,6 +142,11 @@ interface SnippetFacts {
     readonly kind: 'snippet';
 }
 
+interface ScriptFacts {
+    readonly kind: 'script';
+    readonly approved: boolean;
+}
+
 interface ClipFacts {
     readonly kind: 'clip';
     /** True for a text that a snippet can hold. */
@@ -143,7 +155,14 @@ interface ClipFacts {
 
 /** What decides the actions of a result; the adapters read each fact from the shell. */
 export type ResultFacts =
-    AppFacts | WindowFacts | ProviderFacts | CommandFacts | SnippetFacts | AnswerFacts | ClipFacts;
+    | AppFacts
+    | WindowFacts
+    | ProviderFacts
+    | CommandFacts
+    | SnippetFacts
+    | ScriptFacts
+    | AnswerFacts
+    | ClipFacts;
 
 // NOTE: docs/architecture.md section 7.1: Nautilus 51.2 uses the hit's URI as the result id
 // (src/nautilus-shell-search-provider.c), and Files results are this provider's.
@@ -224,6 +243,7 @@ export function actionsFor(facts: WindowFacts): readonly WindowAction[];
 export function actionsFor(facts: ProviderFacts): readonly ProviderAction[];
 export function actionsFor(facts: CommandFacts): readonly CommandAction[];
 export function actionsFor(facts: SnippetFacts): readonly SnippetAction[];
+export function actionsFor(facts: ScriptFacts): readonly ScriptAction[];
 export function actionsFor(facts: AnswerFacts): readonly AnswerAction[];
 export function actionsFor(facts: ClipFacts): readonly ClipAction[];
 export function actionsFor(facts: ResultFacts): readonly ActionId[] {
@@ -238,6 +258,8 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
             return commandActions(facts);
         case 'snippet':
             return ['paste', 'copy', 'set-alias', 'set-hotkey', 'toggle-preview'];
+        case 'script':
+            return facts.approved ? ['run-script', 'set-alias', 'set-hotkey'] : ['approve-script'];
         case 'answer':
             return answerActions(facts);
         case 'clip':
@@ -275,6 +297,7 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
  * search through a quick link and an answer are never recorded, and nor are a power command and
  * Clear Clipboard History, which the recent list would then run on Enter (sections 10.8 and
  * 10.12). Nothing of the clipboard view is recorded, and nor is opening it (section 10.12).
+ * A script run is not recorded, because its query could be the script's text (section 10.13).
  * Search in opens an app on the terms and picks no result (section 5.11).
  */
 // eslint-disable-next-line complexity -- one case per action, so a new action must choose
@@ -291,6 +314,8 @@ export function recordsPick(action: ActionId): boolean {
         case 'run-power':
         case 'clear-clips':
         case 'show-history':
+        case 'run-script':
+        case 'approve-script':
         case 'paste-clip':
         case 'copy-clip':
         case 'save-snippet':

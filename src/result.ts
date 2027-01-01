@@ -8,6 +8,7 @@ import type {
     CommandAction,
     LinkAction,
     ProviderAction,
+    ScriptAction,
     SnippetAction,
     WebAction,
     WindowAction,
@@ -27,7 +28,16 @@ export interface ActionContext {
 
 /** What a result stands for, which the rows and the preview pane read. */
 export type ResultKind =
-    'app' | 'window' | 'provider' | 'command' | 'web' | 'link' | 'snippet' | 'answer' | 'clip';
+    | 'app'
+    | 'window'
+    | 'provider'
+    | 'command'
+    | 'web'
+    | 'link'
+    | 'snippet'
+    | 'script'
+    | 'answer'
+    | 'clip';
 
 /** The actions each kind of result offers; a result of kind `K` takes only these. */
 interface ActionsByKind {
@@ -38,6 +48,7 @@ interface ActionsByKind {
     readonly web: WebAction;
     readonly link: LinkAction;
     readonly snippet: SnippetAction;
+    readonly script: ScriptAction;
     readonly answer: AnswerAction;
     readonly clip: ClipAction;
 }

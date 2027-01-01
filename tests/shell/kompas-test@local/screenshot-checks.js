@@ -17,6 +17,7 @@ import { COMMANDS as POWER_COMMANDS, withPower } from './power-checks.js';
 import { withMixedResults } from './card-checks.js';
 import { linkId } from './quick-link-checks.js';
 import { AIRPLANE, BLUETOOTH, run, withRadios } from './radio-helpers.js';
+import { scriptId, withApproved, withScriptFolder, writeScript } from './script-checks.js';
 import { snippetId, withSnippets } from './snippet-checks.js';
 import { WIFI_ICON, WIFI_ID, runWifi, withNetworkManager } from './wifi-checks.js';
 
@@ -1017,6 +1018,46 @@ async function keyDialogScreenshots() {
     }
 }
 
+// Section 10.13, with section 5.10: the Scripts card after Snippets, with approved scripts and one that
+// needs approval, in the dark, light and high contrast styles.
+async function scriptScreenshots() {
+    const contents = (title, description) => `#!/bin/sh\n# kompas.title: ${title}\n# kompas.description: ${description}\n`;
+    const shopping = contents('Shopping list', 'Adds a line to the list');
+    const backup = contents('Back up notes', 'Copies the notes folder');
+    await setAnimations(false);
+    try {
+        await withEmptyHistory(() =>
+            withSnippets([['shot-s', 'Shopping reply', 'I will bring the lanterns.']], () =>
+                withScriptFolder(() =>
+                    withApproved({ 'shopping-add.sh': shopping, 'shop-backup.sh': backup }, async () => {
+                        writeScript('shopping-add.sh', shopping);
+                        writeScript('shop-backup.sh', backup);
+                        writeScript('shop-new.sh');
+                        for (const [scheme, contrast, suffix] of [
+                            ['default', false, 'dark'],
+                            ['prefer-light', false, 'light'],
+                            ['default', true, 'high-contrast'],
+                        ]) {
+                            await setColorScheme(scheme);
+                            await setHighContrast(contrast);
+                            await withOpenPopup(async (target) => {
+                                await searchFor(target, 'shop', scriptId('shop-new.sh'));
+                                const box = findActor('kompas-box');
+                                await waitFor('the popup to be laid out', () => rowFor(target, scriptId('shop-new.sh')).has_allocation() && box.has_allocation());
+                                await saveScreenshot(box, `scripts-${suffix}`);
+                            });
+                        }
+                    }),
+                ),
+            ),
+        );
+    } finally {
+        await setHighContrast(false);
+        await setColorScheme('default');
+        await setAnimations(true);
+    }
+}
+
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
           ['screenshots', screenshots],
@@ -1036,6 +1077,7 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['quick-link-screenshots', quickLinkScreenshots],
           ['preview-screenshots', previewScreenshots],
           ['snippet-screenshots', snippetScreenshots],
+          ['script-screenshots', scriptScreenshots],
           ['preview-content-screenshots', previewContentScreenshots],
           ['heading-screenshots', headingScreenshots],
           ['layout-screenshots', layoutScreenshots],

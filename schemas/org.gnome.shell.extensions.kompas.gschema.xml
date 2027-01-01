@@ -42,6 +42,11 @@
       <summary>Snippets</summary>
       <description>Each snippet is an id, a name and a text of at most 64 KiB. The name is one line, and no two snippets share an id. Kompas skips a snippet that breaks a rule. The texts are stored in plain text, so keep passwords out.</description>
     </key>
+    <key name="scripts" type="a(ss)">
+      <default>[]</default>
+      <summary>Approved scripts</summary>
+      <description>Each entry is the name of a file in the scripts folder and the SHA-256 of the bytes you approved. A file name has one entry. A script whose bytes differ needs approval again.</description>
+    </key>
     <key name="aliases" type="a(sss)">
       <default>[]</default>
       <summary>Aliases</summary>

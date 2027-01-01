@@ -851,6 +851,14 @@ msgid "Turn Off"
 msgstr "Uitschakelen"
 
 #: src/rows.ts
+msgid "Run"
+msgstr "Uitvoeren"
+
+#: src/rows.ts
+msgid "Approve…"
+msgstr "Goedkeuren…"
+
+#: src/rows.ts
 msgid "Set Alias…"
 msgstr "Alias instellen…"
 
@@ -939,6 +947,18 @@ msgstr "Snelkoppelingen"
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
 msgstr "Op %1$s zoeken naar “%2$s”"
+
+#: src/sources/scripts.ts
+msgid "This script needs approval in Kompas Preferences"
+msgstr "Keur dit script eerst goed in Kompas-voorkeuren"
+
+#: src/sources/scripts.ts
+msgid "Needs approval"
+msgstr "Goedkeuring nodig"
+
+#: src/sources/scripts.ts
+msgid "Scripts"
+msgstr "Scripts"
 
 #: src/sources/web-search.ts
 #, javascript-format

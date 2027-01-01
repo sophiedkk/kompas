@@ -15,6 +15,9 @@ export const QUICK_LINKS_KEY = 'quick-links';
 /** The snippets, each an id, a name and a text (docs/architecture.md section 10.9). */
 export const SNIPPETS_KEY = 'snippets';
 
+/** The approved scripts, each a file name and a SHA-256 (docs/architecture.md section 10.14). */
+export const SCRIPTS_KEY = 'scripts';
+
 /** The aliases, each an alias, a result id and a name (docs/architecture.md section 10.10). */
 export const ALIASES_KEY = 'aliases';
 

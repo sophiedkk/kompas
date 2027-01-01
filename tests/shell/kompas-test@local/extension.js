@@ -43,6 +43,7 @@ import { previewContentChecks } from './preview-content-checks.js';
 import { providerChecks } from './provider-checks.js';
 import { quickLinkChecks } from './quick-link-checks.js';
 import { rtlChecks } from './rtl-checks.js';
+import { scriptChecks } from './script-checks.js';
 import { screenshotChecks } from './screenshot-checks.js';
 import { selectionChecks } from './selection-checks.js';
 import { settingsChecks } from './settings-checks.js';
@@ -81,6 +82,7 @@ const CHECKS = [
     ...quickLinkChecks,
     ...previewChecks,
     ...snippetChecks,
+    ...scriptChecks,
     ...clipboardChecks,
     ...clipboardViewChecks,
     ...cardChecks,
