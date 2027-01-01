@@ -31,7 +31,7 @@ Kompas never touches overview actors and draws its own popup (section 5). The ov
 ### 1.3 Non-goals
 
 - Publishing on extensions.gnome.org. Its review guidelines say "Extensions must not be AI-generated" (<https://gjs.guide/extensions/review-guidelines/review-guidelines.html>). They allow AI as a learning aid or a development tool such as code completion, and most of Kompas is written with an AI assistant, as the README says. Kompas is installed from a zip.
-- Sending data off the machine. The web search row (section 10.3) hands an address to your browser when you pick it, as a quick link does (section 10.7), and Kompas itself connects to nothing. The optional language mode (section 11) talks to localhost only.
+- Sending data off the machine. The web search row (section 10.3) hands an address to your browser when you pick it, as a quick link does (section 10.7), and Kompas itself connects to nothing. A script of yours (section 10.13) is your own program and can do what you can. The optional language mode (section 11) talks to localhost only.
 - GNOME Shell versions before 51.
 
 Ground: No specification governs this: our own design.
@@ -101,7 +101,7 @@ Ground: No specification governs this: our own design.
 
 ### 4.1 Enable and disable
 
-`enable()` creates every object, connects every signal and adds every main loop source. `disable()` undoes all of `enable()`: after it returns, nothing of Kompas runs. Module scope and the `Extension` constructor create no GObject (no `Gio.Settings`, no `St` widget) and connect no signal. Static data and built-in types such as `Map` are allowed, and anything they hold is cleared in `disable()`. The one exception is the clipboard history, which survives a screen lock (section 10.11).
+`enable()` creates every object, connects every signal and adds every main loop source. `disable()` undoes all of `enable()`: after it returns, nothing of Kompas runs. Module scope and the `Extension` constructor create no GObject (no `Gio.Settings`, no `St` widget) and connect no signal. Static data and built-in types such as `Map` are allowed, and anything they hold is cleared in `disable()`. There are two exceptions. The clipboard history survives a screen lock (section 10.11), and a script that shows no output runs on in a service of its own (section 10.15).
 
 When a step of `enable()` throws, `enable()` calls `disable()` and rethrows. The shell catches the error, logs it and sets the extension's state to ERROR without calling `disable()` itself, so partial work would otherwise stay connected.
 
@@ -115,6 +115,7 @@ Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines
 - Every bus name watch is removed with `Gio.bus_unwatch_name`, and the caffeine inhibitor is given back (section 10.5).
 - The shortcut and the hotkey slots (section 10.10) are removed with `Main.wm.removeKeybinding(name)`.
 - The clipboard watcher's signal, reads and timers (section 10.11).
+- The services whose output Kompas waits for, their notification source, and the reads of scripts (section 10.15).
 - The popup's modal grab is released, and the popup is removed from the chrome before it is destroyed (section 5.5).
 - Every `Gio.Cancellable` is cancelled: the provider calls of section 6.3 and the index queries of section 6.5 (also on close), the index connection, the pane's reads of sections 5.9 and 5.13 (also on close), the history read and write of section 8.2, the web search launch of section 10.3 and the proxies and writes of section 10.5.
 - Every virtual input device (section 7.2) is dropped and its field set to null, after its signals are disconnected. An extra `Gio.Settings` object (`org.gnome.shell` in section 5.7, `org.gnome.desktop.search-providers` in section 6.3, `org.gnome.desktop.interface` for dark style in section 10.2) with a connected signal is disconnected on `disable()`. One without a connected signal is left to the garbage collector.
@@ -299,9 +300,9 @@ Results follow the layout of the overview's search (owner decision 2026-12-24, i
 
 **The order.** The list holds these parts, from top to bottom, and leaves out an empty one:
 
-1. The result found by its alias (section 10.10) when it is a quick link or a snippet, or an answer (section 10.6), in a card without a heading.
+1. The result found by its alias (section 10.10) when it is a quick link, a snippet or a script, or an answer (section 10.6), in a card without a heading.
 2. The *row part*: apps and commands, as the row of icons of section 5.12, with no card behind it. It goes above part 1 when its first result was found by its alias, so an alias still wins over an answer.
-3. The cards Quick Links, Snippets and Windows.
+3. The cards Quick Links, Snippets, Scripts (section 10.13) and Windows.
 4. A card for each search provider, in the order of section 6.3.
 5. The web search row (section 10.3), in a card headed Web.
 
@@ -534,6 +535,7 @@ Enter runs the default action of the selected result. Tab, the Menu key or Shift
 | Web search | Open | none |
 | Quick link | Open | section 10.10 |
 | Snippet | Paste back | Copy, section 10.10 |
+| Script | section 10.13 | section 10.13 |
 | Answer (section 10.6) | Paste back | Copy, Open in Calculator |
 | Provider result with `clipboardText` (Characters, Calculator) | Paste back | Copy, Search in |
 | Any other provider result | Open | Search in (section 5.11) |
@@ -657,12 +659,13 @@ The schema `org.gnome.shell.extensions.kompas` has the path `/org/gnome/shell/ex
 | `snippets` | `a(sss)` | empty | id, name and text (section 10.9) |
 | `clipboard-history` | `b` | `false` | keep a clipboard history (section 10.11) |
 | `clipboard-skip-apps` | `as` | `[]` | desktop ids whose copies the history skips (section 10.11) |
+| `scripts` | `a(ss)` | empty | file name and SHA-256 of each approved script (section 10.14) |
 | `aliases` | `a(sss)` | empty | alias, result id and name (section 10.10) |
 | `hotkeys` | `a(sss)` | empty | slot key, result id and name (section 10.10) |
 | `kompas-hotkey-1` to `kompas-hotkey-10` | `as` | `[]` | one accelerator each (section 10.10) |
 | `prefs-request` | `(sssx)` | three empty texts and 0 | a request to the preferences window (section 10.10) |
 
-`popup-width` and `list-rows` carry a schema `<range>`, so GSettings refuses a value outside it. The popup reads `popup-width` and `list-rows` each time it opens and sets them as inline styles: the box's `width` in em, and the result list's `max-height` as `list-rows` units of 3.75em, of which a row takes 2.6em (`popupSize` in `src/lib/size.ts`). Both are in em, so they grow with Large Text as the rest of the popup does (section 5.2), and a change applies at the next open. The width moves in steps of 5em in the preferences window, while the schema takes any value in its range. The owner chose these two settings and their ranges (issue #157, owner decision 2026-12-20) and the default width of the cards (section 5.10). No setting cuts the results: the width decides the row of icons (section 5.12), and each card shows at most 5, as a provider does in the overview. No specification governs the units, the ranges or the steps: our own design. `empty-state` is a schema `<enum>` (`org.gnome.shell.extensions.kompas.EmptyState`), so GSettings rejects any other value; the code still narrows the string it reads and falls back to `recent` for a value it does not know. Mutter requires a keybinding key to be a string array, and a key missing from the schema aborts the shell, so the schema and the code use one constant for each name: `TOGGLE_KEY`, `POPUP_WIDTH_KEY`, `LIST_ROWS_KEY`, `WEB_SEARCH_URL_KEY`, `QUICK_LINKS_KEY`, `SNIPPETS_KEY`, `CLIPBOARD_HISTORY_KEY`, `CLIPBOARD_SKIP_APPS_KEY`, `ALIASES_KEY`, `HOTKEYS_KEY`, `HOTKEY_SLOTS` and `PREFS_REQUEST_KEY` in `src/lib/settings.ts` and `EMPTY_STATE_KEY` in `src/lib/empty-state.ts`, shared by the extension and the preferences window. The settings are read with `Extension.getSettings()`, which loads the schema from the extension's `schemas/` folder.
+`popup-width` and `list-rows` carry a schema `<range>`, so GSettings refuses a value outside it. The popup reads `popup-width` and `list-rows` each time it opens and sets them as inline styles: the box's `width` in em, and the result list's `max-height` as `list-rows` units of 3.75em, of which a row takes 2.6em (`popupSize` in `src/lib/size.ts`). Both are in em, so they grow with Large Text as the rest of the popup does (section 5.2), and a change applies at the next open. The width moves in steps of 5em in the preferences window, while the schema takes any value in its range. The owner chose these two settings and their ranges (issue #157, owner decision 2026-12-20) and the default width of the cards (section 5.10). No setting cuts the results: the width decides the row of icons (section 5.12), and each card shows at most 5, as a provider does in the overview. No specification governs the units, the ranges or the steps: our own design. `empty-state` is a schema `<enum>` (`org.gnome.shell.extensions.kompas.EmptyState`), so GSettings rejects any other value; the code still narrows the string it reads and falls back to `recent` for a value it does not know. Mutter requires a keybinding key to be a string array, and a key missing from the schema aborts the shell, so the schema and the code use one constant for each name: `TOGGLE_KEY`, `POPUP_WIDTH_KEY`, `LIST_ROWS_KEY`, `WEB_SEARCH_URL_KEY`, `QUICK_LINKS_KEY`, `SNIPPETS_KEY`, `CLIPBOARD_HISTORY_KEY`, `CLIPBOARD_SKIP_APPS_KEY`, `ALIASES_KEY`, `HOTKEYS_KEY`, `HOTKEY_SLOTS`, `SCRIPTS_KEY` and `PREFS_REQUEST_KEY` in `src/lib/settings.ts` and `EMPTY_STATE_KEY` in `src/lib/empty-state.ts`, shared by the extension and the preferences window. The settings are read with `Extension.getSettings()`, which loads the schema from the extension's `schemas/` folder.
 
 A value stored for a key that has left the schema, such as an earlier `popup-scale`, stays in the backend and does nothing. GSettings reads a key only at the path of a key the schema has (`g_settings_read_from_backend` in `gio/gsettings.c`, GLib 2.90.2), and it drops a change notification for a key the schema lacks (`settings_backend_changed` and `settings_backend_keys_changed`, same file). The keyfile backend reads one path at a time as well (`get_from_keyfile` in `gio/gkeyfilesettingsbackend.c`, same tag). With GLib 2.90.2 and the keyfile backend, `gsettings list-recursively` and `gsettings set` on the schema without the key run without a warning while the file still holds the old value.
 
@@ -864,13 +867,13 @@ Ground: <https://docs.gtk.org/glib/func.uuid_string_random.html>. No specificati
 
 ### 10.10 Aliases and hotkeys
 
-An alias is your own short name for one result. A hotkey runs one result without opening the popup (owner decision 2026-12-24, issue #269). Both work for results whose id stays the same: apps, commands, quick links (`link-search` excepted) and snippets.
+An alias is your own short name for one result. A hotkey runs one result without opening the popup (owner decision 2026-12-24, issue #269). Both work for results whose id stays the same: apps, commands, quick links (`link-search` excepted), snippets and scripts.
 
 **Setting one.** The actions of such a result end with Set Alias… and Set Hotkey…, which are not recorded, so nearly every row now shows the actions button (section 5.2). Each opens Kompas's preferences with a dialog for that result. The popup cannot capture the keys itself, because a shortcut that GNOME already uses fires instead of reaching it, while the capture dialog holds such shortcuts back (section 9.2). The call that opens the window (section 10.2) cannot carry a request, so Kompas first writes `(kind, id, name, time)` to the key `prefs-request`, type `(sssx)`. The window handles and empties the key when it opens and on `changed::prefs-request`, presents itself, and ignores a request older than 30 seconds, because the shell opens no window while one of another extension is open. When Kompas's window is open already, the shell activates it with `Main.activateWindow` and makes no call: the host refuses a second call, and the window's `present()` has no activation token, so it stays behind. The shell finds it by its Wayland app id, `org.gnome.Shell.Extensions`, and its title. A group in the preferences lists every alias and hotkey, with change, remove and Undo. Undo never takes back a newer choice. A result with a new alias or hotkey keeps it, and an alias that another result has by now stays there. A hotkey whose keys are in use comes back without them. Quick links follow the same rule: an address in use stays, and a link whose keyword is in use comes back without it.
 
 **Resolving an id.** `Engine.resolve(id)` asks each source's `resolve` (section 6.4), also while the popup is closed. A source that reads its setting in `open()`, as the quick links do, then reads it in `resolve`. The power commands ask what is possible in `enable()` too (section 10.8).
 
-**Aliases.** `aliases` is an array of `(alias, result id, name)`, type `a(sss)`. The name is what the preferences show, also when the app is gone. When the whole query, folded as in section 6.1, equals an alias, the engine resolves the id and removes the result from its normal place. An app or a command then leads the row part, which goes above every other part, and a quick link or a snippet goes in the first part, above an answer (section 5.10). Its badge is the alias, unless it has a badge of its own. The engine keeps that badged copy while the source returns the same object, so the tile or row is not rebuilt (section 6.4). An id that resolves to nothing adds nothing. These rules hold, in `src/lib/aliases.ts`: an alias is 1 to 32 characters, starts with a letter, has no space at either end, and no two are equal after folding. A result has at most one.
+**Aliases.** `aliases` is an array of `(alias, result id, name)`, type `a(sss)`. The name is what the preferences show, also when the app is gone. When the whole query, folded as in section 6.1, equals an alias, the engine resolves the id and removes the result from its normal place. An app or a command then leads the row part, which goes above every other part, and a quick link, a snippet or a script goes in the first part, above an answer (section 5.10). Its badge is the alias, unless it has a badge of its own. The engine keeps that badged copy while the source returns the same object, so the tile or row is not rebuilt (section 6.4). An id that resolves to nothing adds nothing. These rules hold, in `src/lib/aliases.ts`: an alias is 1 to 32 characters, starts with a letter, has no space at either end, and no two are equal after folding. A result has at most one.
 
 **Hotkeys.** Mutter takes the GSettings key's name as the name of a binding and refuses a second one (`meta_prefs_add_keybinding`, `src/core/prefs.c`), so a relocatable schema cannot give each result its own. The schema has ten slots, `kompas-hotkey-1` to `kompas-hotkey-10`, type `as` and empty by default. `hotkeys`, type `a(sss)`, holds `(slot key, result id, name)`; it is written before the slot, and removing a hotkey empties the slot first. `enable()` registers all ten as section 5.4 does for the toggle, and Mutter follows their changes itself. With all ten in use, the dialog says so and saves nothing. The dialog captures keys as section 9.2 does (`src/prefs-capture.ts`) and saves when you press Set or Save. A slot that has keys and no entry counts as free, and it loses them when you save those keys elsewhere.
 
@@ -935,9 +938,93 @@ Pasting or copying an item moves it to the top. None of these is recorded, becau
 
 Ground: no specification governs the view, its keys, the actions or the commands: our own design.
 
+### 10.13 Scripts
+
+A script is a text file of your own that Kompas runs as a command (owner decisions 2027-01-01 and 2027-01-02, issue #306). `ScriptSource` (`src/sources/scripts.ts`) is a source of its own after the snippets, and its results have the kind `script`.
+
+**Where they live.** Every file in `~/.config/kompas/scripts` (`GLib.get_user_config_dir()`) that you may execute (`access::can-execute`) is listed. A symbolic link counts as the file it points to, under the link's name. Subfolders, names that start with a dot and names that end with `~` are skipped. Of more than 200 files, the first 200 by name are read. Kompas reads the folder asynchronously when the popup opens, and a file again only when its inode, size, modification time or change time differs. What it shows can therefore be out of date, and what it runs is checked again (section 10.15). Only regular files are opened. Type, owner and mode are checked again on the open stream (`g_file_input_stream_query_info`), and at most 64 KiB and one byte are read, so a file that is swapped in between cannot fill the shell's memory. A pipe swapped in at that moment can hold one GIO thread, never the shell's main loop.
+
+**What a script says about itself.** The first 50 lines can hold settings in comments that start with `#`, `//` or `--`:
+
+| Setting | Meaning |
+| --- | --- |
+| `kompas.title: Add to Groceries` | the name, or else the file name |
+| `kompas.description: Adds a line to the list` | the description in the row |
+| `kompas.keywords: shopping;food` | keywords, as for an app |
+| `kompas.text: What to add` | it asks for text, with this hint |
+| `kompas.output: message` | it shows one line of its output |
+
+A title, a description and a hint pass through `displayName`, which also drops invisible format characters here, and are cut at 80, 200 and 80 characters. An unknown setting is ignored. Two scripts may share a title, and the row then shows their file names.
+
+**Finding one.** An approved script matches on its title, keywords and file name by section 6.1. It stands in the Scripts card, after Snippets, which lists at most 5. Every script row has the icon `utilities-terminal-symbolic`, which no setting changes, so with the heading a script titled "Lock Screen" does not pass for the command. A script that you have not approved (section 10.14) matches on its file name only. Its row shows that name and "Needs approval", and none of its own settings, because nobody has looked at them yet. A file that cannot be approved is listed in the preferences window only.
+
+**Running one.** Enter or a click runs an approved script, and for one that needs approval it opens the approval dialog. A script that asks for text first replaces the results with a view of its own, as the clipboard view does (section 10.12): the entry is empty and shows the hint, and the one row says what Enter will do, with the title and the typed text. Enter on empty text does nothing. Escape goes back to the results. The text is one line of at most 4 KiB in UTF-8, and a pasted line break becomes a space. Kompas never fills it in, from the clipboard or from your query. The actions of an approved script are Run, Set Alias… and Set Hotkey…, and those of one that needs approval only Approve…. Neither offers Show Preview.
+
+Nothing else runs a script: no search, no typing and no language mode (section 11). A script can have an alias and a hotkey (section 10.10), and its result id is `script:` and the file name. `resolve` (section 10.10) answers for each name in the `scripts` setting, with the title once the folder is read, so a hotkey works before the popup was ever open. The run itself reads and checks the file. A hotkey of a script that asks for text opens the popup in that view. A hotkey of a script that needs approval shows the message "This script needs approval in Kompas Preferences" and runs nothing.
+
+**Privacy.** A run is not recorded: the history keys a pick by what you typed, which could be the script's text, and an unrecorded result also stays out of the recent list. The log never gets a script's title, file name, text or output. `loggableId` shortens a script's id to `script`.
+
+Ground: <https://docs.gtk.org/glib/func.get_user_config_dir.html>. No specification governs the folder, the settings, the limits or the view: our own design. Raycast reads settings from comments at the top of a script too (<https://github.com/raycast/script-commands>).
+
+### 10.14 Approving a script
+
+Kompas runs a script only after you have seen its text and approved it, and asks again when the file changes (owner decision 2027-01-01, issue #306).
+
+**What it protects against.** A file can arrive in the folder, or change there, through a sync folder, a download or a `git pull`. Approval stops such a file from running unseen. It does not stop a program that already runs as you, a sandboxed app with access to your home folder included: that program can change Kompas's settings, or Kompas itself. It covers the one file, and neither the programs the script calls nor the files it reads. The preferences window says both in plain words.
+
+**The setting.** `scripts` is an array of `(file name, SHA-256)`, type `a(ss)`, empty by default, with one entry for each file name. A script is approved when the checksum of its bytes equals the entry. Going back to an older version therefore asks again.
+
+**The window.** The preferences have a Scripts group with a button that makes and opens the folder, and a row for each file with its state: approved, new, changed since you approved it, or the reason why it cannot run. The dialog of a file shows:
+
+- its text, in a read-only monospace `Gtk.TextView`, wrapped, with the number of lines;
+- each character of `\p{Cc}` (line feed and tab excepted), `\p{Cf}`, `\p{Zl}`, `\p{Zp}` or `\p{Default_Ignorable_Code_Point}` as its code point in a visible mark, so none hides or reorders text;
+- a warning when it holds right-to-left letters, which can show in another order than they are stored (UAX #9);
+- what it asks for and shows, from its settings;
+- Cancel, which has the focus, and Approve, which works once the view's visible area has held the last character.
+
+The checksum is that of the bytes the dialog shows, read once. There is no "approve all". Approving needs a press of the button: neither Enter as the dialog opens nor a hotkey approves anything. An approved script's row can take the approval back. Approving again shows the whole new text and not what changed, because Kompas keeps only the checksum. From the popup, the dialog opens through `prefs-request` with the kind `script` (section 10.10).
+
+**What cannot be approved.** A file is refused, with the reason, when:
+
+- it is larger than 64 KiB, is not UTF-8 or holds a NUL character, so a compiled program is refused (owner decision 2027-01-02). You can start one from a small script, and approving that script does not cover the program;
+- it does not start with `#!`, because the kernel could not start it;
+- its name has a control or direction character or is not UTF-8;
+- another user owns it, or any user may write to it or to the folder.
+
+Ground: <https://docs.gtk.org/glib/struct.Checksum.html>; execve(2) for `#!`; <https://docs.flatpak.org/en/latest/sandbox-permissions.html> for home access. No specification governs approval: our own design.
+
+### 10.15 Running a script
+
+**The copy.** A file can change between a check and a run. Kompas therefore reads the script once, compares the checksum of those bytes with the approval, writes them to a new folder `kompas/<random id>` under `$XDG_RUNTIME_DIR` that only you can open, closes the file with mode 0700, and runs that copy. It is called `script`, with the original's extension when that is 1 to 10 ASCII letters or digits. A script's own path (`$0`) is that of the copy, so it finds files next to the original only by their full path (owner decision 2027-01-02).
+
+**A service of its own.** A plain child process would stay in GNOME Shell's control group. The shell's unit has `OOMPolicy=stop` by default, so one script that the kernel kills for its memory could end the session. Kompas starts each run with `systemd-run --user --quiet`, as a transient service in `app.slice`, and runs nothing when that fails. The unit is named `kompas-script-<16 hexadecimal digits of the file name's SHA-256>-<the folder's random id>`, with the fixed description "Kompas script", because names and descriptions reach the journal. Its properties:
+
+| Property | Ground |
+| --- | --- |
+| `Type=exec` | a script that cannot start is reported |
+| `CollectMode=inactive-or-failed` | a failed run leaves no unit behind |
+| `TasksMax=4096`, `OOMPolicy=kill`, `OOMScoreAdjust=200` | a runaway script harms itself before the session |
+| `IgnoreSIGPIPE=no` | pipes in a script end as in a terminal |
+| `PartOf=graphical-session.target` | a script that still runs stops at logout |
+| `ExecStopPost=/usr/bin/rm -rf -- <the copy's folder>` | the copy goes when the run ends, also after a failed start |
+
+The service gets the environment of the user manager, and your home folder as its working folder. Its standard input is empty. Kompas starts `systemd-run` with its own error output silenced, or it would go to the journal.
+
+**The text** is the script's first argument, `$1` (owner decision 2027-01-02). It goes after `--` with `--expand-environment=no`, so no shell and no systemd syntax reads it. Other users of the computer can see it while the script runs (proc(5)), and when the program that runs the script crashes, systemd-coredump(8) puts it in the journal.
+
+**A script that only runs** has `StandardOutput=null`, `StandardError=null`, `KillMode=process`, so an app that it starts stays open, and `RuntimeMaxSec=` of 24 hours as a backstop. What it leaves running is outside both limits, as if you had started it yourself.
+
+**A script that shows output** runs with `--wait --pipe`, `KillMode=control-group` and `RuntimeMaxSec=30`. Kompas reads its output in parts and stops the unit past 64 KiB; `communicate_async` would keep all of it in the shell's memory. Error output is thrown away. The first line with content, cleaned as in section 10.13 and cut at 200 characters, shows as a notification with the script's title. The shell's OSD goes away after 1.5 s, too soon to read a line. The notification comes from a source named Kompas, so output that imitates a system message shows where it is from. You asked for it, so it shows also over a full screen app (`forFeedback`) and in Do Not Disturb. The default policy would hold it back there and keep it in the list, so the source has a policy of its own, a subclass of the abstract `NotificationPolicy`, whose `showBanners` is true. It is transient, so it is not kept. Markup shows as text, and the shell makes a web address in it a link, which opens only when you click it. A nonzero exit, a passed limit and a failed start show "The script failed" without output, and a script without output shows nothing.
+
+**One at a time.** Kompas marks a script as starting before its first `await`, asks systemd for units of it that are active, activating, reloading or deactivating (`ListUnitsByPatterns`), and shows "This script is still running" when it finds a mark or a unit. That also holds after a screen lock. The mark goes when `systemd-run` returns. At most four scripts that show output run at once, marks included.
+
+**`disable()`** cancels the one `Gio.Cancellable` that covers a run from the first read to the start. Kompas checks it after every `await` and right before it starts `systemd-run`, so nothing starts after it. It stops the units whose output Kompas waits for (`StopUnit`, sent without that cancellable), ends their `systemd-run` and destroys the notification source. A script that only runs goes on, also past a screen lock (owner decision 2027-01-01). It is a program of yours in a service of its own, and nothing of Kompas waits for it. A unit that systemd had not started yet when the stop came ends after 30 s at most. Kompas removes a copy itself when no unit was made for it. `enable()` removes copies more than a minute old that have no running unit.
+
+Ground: systemd-run(1), systemd.exec(5), systemd.service(5) and systemd.kill(5); `org.freedesktop.systemd1(5)` for the two D-Bus calls; `gio/gsubprocess.c` (GLib 2.90.2) for `communicate_async`; `js/ui/osdWindow.js` and `js/ui/messageTray.js` (tag 51.2). The shell's unit and these properties were tried on systemd 262, except `PartOf=` at logout, a real out-of-memory kill and `TasksMax=`. No specification governs the limits: our own design.
+
 ## 11. Language mode
 
-Language mode lets you type a sentence and have a local model pick one of Kompas's own commands. It runs against Ollama on localhost, is off by default and arrives after v0.4.0. It confirms before it acts. It chooses only from the command modules in section 10 and cannot run an arbitrary command or shell string. It sends nothing off the machine, consistent with the non-goals in section 1.3.
+Language mode lets you type a sentence and have a local model pick one of Kompas's own commands. It runs against Ollama on localhost, is off by default and arrives after v0.4.0. It confirms before it acts. It chooses only from the command modules in section 10 and cannot run an arbitrary command or shell string, nor a script of yours (section 10.13). It sends nothing off the machine, consistent with the non-goals in section 1.3.
 
 Ground: No specification governs this: our own design.
 
