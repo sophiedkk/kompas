@@ -8,6 +8,8 @@ import GLib from 'gi://GLib';
 import { assert, waitFor, withOpenPopup } from './helpers.js';
 
 const PROVIDER_BUS_NAME = 'local.kompas.TestProvider';
+// Kompas takes a provider for Files only on this name (docs/architecture.md section 6.3).
+const FILES_BUS_NAME = 'org.gnome.Nautilus';
 export const FAST_PROVIDER = 'kompas-test-app.desktop';
 export const SLOW_PROVIDER = 'kompas-launch-app.desktop';
 export const PROVIDER_XML = `<node><interface name="org.gnome.Shell.SearchProvider2">
@@ -103,6 +105,10 @@ function makeBrokenProvider() {
 export const CLIP_TERM = 'kompasclip';
 export const CLIP_ID = 'clip-one';
 export const CLIP_TEXT = 'Invented 12.75';
+// Section 7.3: a text with a line break is never pasted.
+export const LINES_TERM = 'kompaslines';
+export const LINES_ID = 'lines-one';
+export const LINES_TEXT = 'Invented line\n';
 // Apps match without case and the fast provider with it, so only the checks of a late group
 // send this query: it finds the test app at once and one provider result later.
 export const LATE_TERM = 'kompas test app';
@@ -176,6 +182,7 @@ export const testProviders = {
         [
             [PROVIDER_TERM, ['probe-one', 'probe-two']],
             [CLIP_TERM, [CLIP_ID]],
+            [LINES_TERM, [LINES_ID]],
             [LATE_TERM, [LATE_ID]],
             [MARKUP_TERM, [MARKUP_ID]],
             [GLYPH_TERM, [GLYPH_ID, GLYPH_BAD_ID]],
@@ -184,6 +191,7 @@ export const testProviders = {
         false,
         (id) => {
             if (id === CLIP_ID) return { clipboardText: new GLib.Variant('s', CLIP_TEXT) };
+            if (id === LINES_ID) return { clipboardText: new GLib.Variant('s', LINES_TEXT) };
             if (id === GLYPH_ID) return { 'icon-data': iconData(GLYPH_SIZE * 4) };
             if (id === GLYPH_BAD_ID) return { 'icon-data': iconData(GLYPH_SIZE * 4 - 1) };
             if (id === MARKUP_ID) return { name: new GLib.Variant('s', MARKUP_NAME) };
@@ -252,7 +260,7 @@ export async function startTestProviders() {
     brokenProvider.export(Gio.DBus.session, '/local/kompas/BrokenProvider');
     testProviders.files.exported.export(Gio.DBus.session, providerObjectPath('kompas-files-provider.ini'));
     fileManager.exported.export(Gio.DBus.session, '/org/freedesktop/FileManager1');
-    for (const name of [PROVIDER_BUS_NAME, FILE_MANAGER_NAME]) {
+    for (const name of [PROVIDER_BUS_NAME, FILES_BUS_NAME, FILE_MANAGER_NAME]) {
         let owned = false;
         Gio.bus_own_name_on_connection(Gio.DBus.session, name, Gio.BusNameOwnerFlags.NONE, () => {
             owned = true;

@@ -9,7 +9,7 @@ function provider(
         desktopId: string;
         scheme: string | null;
         hasPath: boolean;
-        hasClipboardText: boolean;
+        clipboardText: string | null;
     }>,
 ) {
     return {
@@ -17,7 +17,7 @@ function provider(
         desktopId: 'local.invented.Provider.desktop',
         scheme: null,
         hasPath: false,
-        hasClipboardText: false,
+        clipboardText: null,
         ...overrides,
     };
 }
@@ -79,8 +79,15 @@ describe('actionsFor', () => {
     });
 
     it('makes Paste back the default of a result with clipboard text', () => {
-        expect(actionsFor(provider({ hasClipboardText: true }))).toEqual(['paste', 'copy']);
+        expect(actionsFor(provider({ clipboardText: '−12.75 €' }))).toEqual(['paste', 'copy']);
     });
+
+    it.each(['ls\n', 'ls\r', 'a\tb', '\u001b[A', 'a\u2028b', 'a\u2029b', 'a\u0085b'])(
+        'offers only Copy for the clipboard text %j',
+        (clipboardText) => {
+            expect(actionsFor(provider({ clipboardText }))).toEqual(['copy']);
+        },
+    );
 
     it('offers only Open for any other provider result', () => {
         expect(actionsFor(provider({}))).toEqual(['open']);

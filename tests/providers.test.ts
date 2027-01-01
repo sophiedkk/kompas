@@ -43,6 +43,22 @@ describe('parseProviderFile', () => {
         });
     });
 
+    it('skips a provider that takes the desktop id of Files with another bus name', () => {
+        const files = VALID.replace('org.example.Notes.desktop', 'org.gnome.Nautilus.desktop');
+        expect(parseProviderFile(files)).toEqual({
+            kind: 'skipped',
+            reason: 'not the BusName of Files',
+        });
+        const own = files.replace(
+            'BusName=org.example.Notes.SearchProvider',
+            'BusName=org.gnome.Nautilus',
+        );
+        expect(parseProviderFile(own)).toMatchObject({
+            kind: 'provider',
+            provider: { busName: 'org.gnome.Nautilus' },
+        });
+    });
+
     it('skips a version 1 provider, the default version', () => {
         expect(parseProviderFile(VALID.replace('Version=2', 'Version=1'))).toEqual({
             kind: 'skipped',
