@@ -9,6 +9,7 @@ import {
     matchAlias,
     parseAliasEntries,
     readAliases,
+    restoreAlias,
     toAliasEntry,
 } from '../src/lib/aliases.js';
 
@@ -127,5 +128,41 @@ describe('changeAliases', () => {
     it('removes only the entry given', () => {
         const broken = alias('1x', 'one');
         expect(changeAliases([broken, one, two], one, null)).toEqual([broken, two]);
+    });
+});
+
+describe('restoreAlias', () => {
+    const removed = alias('ff', 'one');
+    const other = alias('gg', 'two');
+    const last = alias('hh', 'three');
+    const before = [other, removed, last];
+
+    it('puts the alias back where it was', () => {
+        expect(restoreAlias([other, last], before, removed)).toEqual({
+            kind: 'restore',
+            aliases: before,
+        });
+    });
+
+    it('keeps the same alias that another result has by now', () => {
+        const newer = alias('FF', 'four');
+        expect(restoreAlias([other, last, newer], before, removed)).toEqual({
+            kind: 'taken',
+            holder: newer,
+        });
+    });
+
+    it('keeps the alias that the result has by now', () => {
+        const newer = alias('ii', 'one');
+        expect(restoreAlias([other, last, newer], before, removed)).toEqual({ kind: 'replaced' });
+    });
+
+    it('puts an alias that was not in use back at the end', () => {
+        const skipped = alias('ff', 'five');
+        const held = [removed, skipped, other];
+        expect(restoreAlias([removed, other], held, skipped)).toEqual({
+            kind: 'restore',
+            aliases: [removed, other, skipped],
+        });
     });
 });
