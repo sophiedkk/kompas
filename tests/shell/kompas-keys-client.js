@@ -39,7 +39,7 @@ function keysOf(dialog) {
 const app = new Adw.Application({ application_id: 'local.kompas.Keys', flags: Gio.ApplicationFlags.NON_UNIQUE });
 app.connect('activate', () => {
     const window = new Adw.ApplicationWindow({ application: app, title: 'Kompas Keys', default_width: 600, default_height: 700 });
-    const group = keyboardGroup(window, (text) => text);
+    const { group } = keyboardGroup(window, (text) => text);
     const page = new Adw.PreferencesPage();
     page.add(group);
     window.content = page;

@@ -4,8 +4,17 @@ import type St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type { PopupEntry } from './entry.js';
+import type { PopupSize } from './lib/size.js';
 import { pressedOutside } from './popup-watch.js';
 import type { SignalTracker } from './signal-tracker.js';
+
+/** What the popup asks of the extension. */
+export interface PopupHooks {
+    /** The popup's size from its settings, read on each open (section 9.1). */
+    readonly size: () => PopupSize;
+    /** Opens the preferences window, on the list of keys when `keys` is true (section 5.6). */
+    readonly preferences: (keys: boolean) => void;
+}
 
 /** The popup's actors that signal, for as long as the popup lives. */
 export interface PopupActors {

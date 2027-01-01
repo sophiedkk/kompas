@@ -20,7 +20,6 @@ import {
     findActor,
     findActors,
     isTile,
-    moveToCentre,
     rowFor,
     say,
     searchFor,
@@ -134,7 +133,7 @@ async function headingAboveRows() {
             assert(more.visible && count.x >= line.right && count.y < line.bottom && count.bottom > line.y, 'the count is not beside the name');
             assert(!childNamed(heading, 'kompas-group-icon').visible, 'the narrow heading shows its icon');
             await withPointer(async (pointer) => {
-                await moveToCentre(pointer, heading);
+                await hoverUntil(pointer, heading, 'the pointer to reach the heading', () => heading.hover);
                 click(pointer);
                 await waitFor('the click to open the app', () => testProviders.fast.launched.length === 1);
             });
