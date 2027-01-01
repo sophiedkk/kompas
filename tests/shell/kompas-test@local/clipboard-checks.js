@@ -416,8 +416,11 @@ async function clipboardStalled() {
             });
             await givenUp(app, 'disable()', async () => {
                 stateObj.disable();
-                assert(!keeper().watching && !keeper().reading, 'disable() left the watcher or the read');
-                stateObj.enable();
+                try {
+                    assert(!keeper().watching && !keeper().reading, 'disable() left the watcher or the read');
+                } finally {
+                    stateObj.enable();
+                }
             });
             await givenUp(app, 'Clear', async () => {
                 keeper().clear();
@@ -447,10 +450,11 @@ async function clipboardSettingOff() {
             await copy(`${MARK} to be cleared`);
             keeper().history.paused = true;
             if (whileDisabled) stateObj.disable();
-            settings().set_boolean('clipboard-history', false);
-            if (whileDisabled) {
-                assert(items().length === 1, 'a disabled Kompas reacted to the setting');
-                stateObj.enable();
+            try {
+                settings().set_boolean('clipboard-history', false);
+                if (whileDisabled) assert(items().length === 1, 'a disabled Kompas reacted to the setting');
+            } finally {
+                if (whileDisabled) stateObj.enable();
             }
             assert(items().length === 0 && !keeper().history.paused, `left ${kept()}`);
             assert(!keeper().watching, 'Kompas still follows copies');
