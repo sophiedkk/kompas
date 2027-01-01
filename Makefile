@@ -6,7 +6,8 @@ VOLUME ?= kompas-node-modules
 POT ?= po/$(UUID).pot
 # NOTE: docs/architecture.md section 12.4: a package may be hostile, so each run sees no more
 # of the checkout than it needs, and only the install has a network. Our own design.
-PODMAN := podman run --rm --userns=keep-id -w /src -v $(VOLUME):/src/node_modules
+# A user the image does not know has /src as home, which these runs can't write to.
+PODMAN := podman run --rm --userns=keep-id -e HOME=/tmp -w /src -v $(VOLUME):/src/node_modules
 INSTALL := $(PODMAN) -v $(CURDIR)/package.json:/src/package.json:ro,z -v $(CURDIR)/package-lock.json:/src/package-lock.json:ro,z
 READ := $(PODMAN) --network=none -v $(CURDIR):/src:ro,z
 WRITE := $(PODMAN) --network=none -v $(CURDIR):/src:z -v $(CURDIR)/.git:/src/.git:ro
