@@ -29,7 +29,7 @@ import { SwitchReports } from './lib/switch-report.js';
 import { UndoList } from './lib/undo.js';
 import { showOsd } from './osd.js';
 import { PasteBack } from './paste-back.js';
-import { showPreferences } from './preferences-window.js';
+import { PreferencesWindow } from './preferences-window.js';
 import { Popup } from './popup.js';
 import { Rfkill } from './rfkill.js';
 import { AnswerSource } from './sources/answer.js';
@@ -47,6 +47,7 @@ import { glibWaitHost } from './wait-host.js';
 
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
+    #preferences: PreferencesWindow | null = null;
     readonly #undo = new UndoList(error);
     // NOTE: docs/architecture.md section 10.11: the history outlives disable(), so it survives a
     // screen lock. It holds no GObject until enable().
@@ -75,6 +76,7 @@ export default class KompasExtension extends Extension {
 
     #enableSteps(): void {
         const undo = this.#undo;
+        this.#addPreferences();
         const apps = new AppSource();
         undo.add('apps', () => {
             apps.destroy();
@@ -208,10 +210,17 @@ export default class KompasExtension extends Extension {
         return history;
     }
 
-    #showPreferences(): void {
-        showPreferences(this.metadata.name, () => {
-            this.openPreferences();
+    #addPreferences(): void {
+        const preferences = new PreferencesWindow(this.uuid, this.metadata.name);
+        this.#preferences = preferences;
+        this.#undo.add('preferences window', () => {
+            this.#preferences = null;
+            preferences.destroy();
         });
+    }
+
+    #showPreferences(): void {
+        this.#preferences?.show();
     }
 
     #addHotkeys(parts: HotkeyParts): void {

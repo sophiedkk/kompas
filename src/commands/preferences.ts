@@ -38,8 +38,7 @@ export class Preferences implements CommandModule {
         // Nothing was connected.
     }
 
-    // NOTE: openExtensionPrefs in js/ui/extensionSystem.js (tag 51.2) logs a failed D-Bus call
-    // itself and openPreferences() returns nothing, so no failure reaches Kompas but a throw.
+    // The window's owner logs a call that fails (src/preferences-window.ts).
     run(): void {
         this.#openPreferences();
     }

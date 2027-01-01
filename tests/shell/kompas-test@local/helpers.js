@@ -695,6 +695,19 @@ export const PREFS_APP = 'org.gnome.Shell.Extensions';
 // The preferences process starts gjs, Gtk and libadwaita, like the window client.
 export const PREFS_LIMIT_MS = 30000;
 
+// Calls `seen` before each OpenExtensionPrefs call of the shell process, which still goes out.
+// Returns the function that ends it.
+export function onPrefsCall(seen) {
+    const bus = Gio.DBus.session;
+    bus.call = (...args) => {
+        if (args[3] === 'OpenExtensionPrefs') seen();
+        return Object.getPrototypeOf(bus).call.apply(bus, args);
+    };
+    return () => {
+        delete bus.call;
+    };
+}
+
 export function prefsWindows() {
     return global
         .get_window_actors()

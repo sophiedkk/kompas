@@ -26,6 +26,7 @@ import {
     idle,
     kompas,
     listed,
+    onPrefsCall,
     passDisplay,
     prefsWindows,
     requirePopup,
@@ -408,31 +409,27 @@ async function preferencesQueries() {
     }
 }
 
-// Section 10.2 and section 5.5: Enter closes the popup and then calls openPreferences(), which
-// calls OpenExtensionPrefs on org.gnome.Shell.Extensions; the window it opens is Kompas's. The
-// check records the popup's state at the call and passes the call on.
+// Section 10.2 and section 5.5: Enter closes the popup and then calls OpenExtensionPrefs on
+// org.gnome.Shell.Extensions; the window it opens is Kompas's. The check records the popup's
+// state at the call and passes the call on.
 async function preferencesEnter() {
     await passDisplay(Gio.DBus.session);
-    const { stateObj } = kompas();
     const calls = [];
-    stateObj.openPreferences = () => {
-        calls.push(stateObj.popup.isOpen);
-        Object.getPrototypeOf(stateObj).openPreferences.call(stateObj);
-    };
+    const restore = onPrefsCall(() => calls.push(requirePopup().isOpen));
     try {
         await runPreferences();
         await waitFor('the preferences window to map', () => prefsWindows().length > 0, PREFS_LIMIT_MS);
-        assert(calls.length === 1 && calls[0] === false, `openPreferences() ran with the popup open: [${calls.join(', ')}]`);
+        assert(calls.length === 1 && calls[0] === false, `OpenExtensionPrefs was called with the popup open: [${calls.join(', ')}]`);
         const [window] = prefsWindows();
         await waitFor('the window title', () => (window.get_title() ?? '') !== '');
         assert(window.get_title() === 'Kompas', `the preferences window is titled "${window.get_title()}"`);
     } finally {
-        delete stateObj.openPreferences;
+        restore();
         await closePrefsWindows();
     }
 }
 
-async function runPreferences() {
+export async function runPreferences() {
     await withOpenPopup(async (target) => {
         await searchFor(target, 'preferences', PREFS_ID);
         await withKeyboard(async (keyboard) => {

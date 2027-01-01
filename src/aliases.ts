@@ -10,8 +10,8 @@ import type { AliasHost } from './result.js';
 /** The aliases of the settings, Set Alias and Set Hotkey (docs/architecture.md section 10.10). */
 export function aliasHost(settings: Gio.Settings, showPreferences: () => void): AliasHost {
     const ask = (kind: RequestKind, { id, name }: { id: string; name: string }): void => {
-        // NOTE: openPreferences() takes no argument (js/extensions/extension.js, GNOME Shell
-        // 51.2), so the window reads what to open from this key.
+        // NOTE: docs/architecture.md section 10.10: the call that opens the window carries no
+        // request, so the window reads what to open from this key.
         const entry = toRequestEntry({ kind, id, name, time: Date.now() });
         settings.set_value(PREFS_REQUEST_KEY, new GLib.Variant('(sssx)', entry));
         showPreferences();

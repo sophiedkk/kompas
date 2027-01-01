@@ -38,6 +38,7 @@ import { lifecycleChecks } from './lifecycle-checks.js';
 import { pasteChecks } from './paste-checks.js';
 import { powerChecks } from './power-checks.js';
 import { describePrefsProcess, endPrefsProcess } from './prefs-process.js';
+import { prefsReopenChecks } from './prefs-reopen-checks.js';
 import { previewChecks } from './preview-checks.js';
 import { previewContentChecks } from './preview-content-checks.js';
 import { providerChecks } from './provider-checks.js';
@@ -66,6 +67,7 @@ const CHECKS = [
     ...highlightChecks,
     ...historyChecks,
     ...settingsChecks,
+    ...prefsReopenChecks,
     ...styleChecks,
     ...actionChecks,
     ...actionsButtonChecks,
