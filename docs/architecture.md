@@ -524,7 +524,7 @@ Ground: `libtinysparql/bus/tracker-bus.c`, `bus/tracker-bus-cursor.c`, `LITERAL_
 
 ### 7.1 Default and other actions
 
-Enter runs the default action of the selected result. Tab, the Menu key or Shift+F10 shows all its actions.
+Enter runs the default action of the selected result.
 
 | Result | Default | Other actions |
 | --- | --- | --- |
