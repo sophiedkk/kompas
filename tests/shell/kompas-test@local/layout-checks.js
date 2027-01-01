@@ -19,6 +19,7 @@ import {
     contrast,
     findActor,
     findActors,
+    hoverUntil,
     isTile,
     rowFor,
     say,
