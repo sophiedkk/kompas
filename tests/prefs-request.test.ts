@@ -42,6 +42,14 @@ describe('readRequest', () => {
         expect(readRequest(entry(NOW, 'hotkey'), NOW)?.kind).toBe('hotkey');
     });
 
+    it('reads a request for the list of keys, which names no result', () => {
+        expect(readRequest(entry(NOW, 'keys', ''), NOW)?.kind).toBe('keys');
+    });
+
+    it('ignores an old request for the list of keys', () => {
+        expect(readRequest(entry(NOW - AGE_LIMIT_MS - 1, 'keys', ''), NOW)).toBeNull();
+    });
+
     it('ignores an unknown kind', () => {
         expect(readRequest(entry(NOW, 'invented'), NOW)).toBeNull();
     });

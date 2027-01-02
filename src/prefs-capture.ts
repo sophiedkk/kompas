@@ -28,8 +28,8 @@ export function refusal(capture: Capture): string {
     switch (capture.kind) {
         case 'refuse':
             return capture.reason === 'invalid'
-                ? _('This key cannot be a shortcut.')
-                : _('Add Super, Ctrl or Alt to this key.');
+                ? _('This key cannot be a shortcut')
+                : _('Add Super, Ctrl or Alt to this key');
         case 'wait':
         case 'cancel':
         case 'clear':
@@ -156,7 +156,7 @@ function buildCaptureDialog(): CaptureDialog {
     const header = new Adw.ToolbarView({ content: box });
     header.add_top_bar(new Adw.HeaderBar());
     const dialog = new Adw.Dialog({
-        title: _('Set shortcut'),
+        title: _('Set Shortcut'),
         content_width: 360,
         child: header,
     });
@@ -169,7 +169,7 @@ function saveToggle(settings: Gio.Settings, accelerator: string): string {
     const holder = holderOf(accelerator, ownKeys(settings), entries, TOGGLE_KEY);
     if (holder?.kind === 'hotkey') {
         const name = holder.hotkey.name || holder.hotkey.id;
-        return _('These keys are already the hotkey of %s.').replace('%s', () => name);
+        return _('These keys are already the hotkey of %s').replace('%s', () => name);
     }
     emptyStale(settings, accelerator, entries);
     settings.set_strv(TOGGLE_KEY, [accelerator]);
