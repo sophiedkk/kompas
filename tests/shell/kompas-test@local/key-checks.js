@@ -273,7 +273,7 @@ async function prefsKeys() {
     assert(open === 1 && reopened === 1, `two activations show ${open} dialogs, one after closing shows ${reopened}`);
     assert(group === 'Keyboard' && row === 'Keyboard Shortcuts', `the group is ${group}, its row ${row}`);
     const expected = [
-        ['Select the Previous or Next Result', '', 'Up Down'],
+        ['Select the Previous or Next Result', '', 'Up Down <Control>p <Control>n'],
         ['Move a Page Up or Down', '', 'Page_Up Page_Down'],
         ['Move Along the Icons', 'While the text cursor is at the end', 'Left Right'],
         ['Run the Selected Result or Action', '', 'Return'],

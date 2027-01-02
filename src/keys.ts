@@ -2,6 +2,7 @@ import Clutter from 'gi://Clutter';
 
 import type { ListKey } from './lib/action-list.js';
 import type { ArrowKey } from './lib/icon-keys.js';
+import { letterMove } from './lib/letter-keys.js';
 
 // TODO(#26): @girs types get_current_event as non-null, but it returns NULL when no event
 // is being handled (clutter-event.c, Mutter 51.2).
@@ -41,6 +42,27 @@ const CTRL_OR_SHIFT: Clutter.ModifierType =
 
 export function modifierHeld(): boolean {
     return held(MODIFIERS);
+}
+
+// NOTE: as js/ui/searchController.js (tag 51.2), `has_preedit()` means composing; a key the input
+// method hands back carries FLAG_INPUT_METHOD (clutter-input-method.c, Mutter 51.2).
+/** Whether the key being pressed over `text` is still the input method's (section 5.14). */
+export function inputMethodsKey(text: Clutter.Text): boolean {
+    if (!text.has_preedit()) return false;
+    const flags = currentEvent()?.get_flags() ?? 0;
+    return (flags & Clutter.EventFlags.FLAG_INPUT_METHOD) === 0;
+}
+
+/**
+ * The symbol of the key being pressed, as the popup reads it: Ctrl+N and Ctrl+P are Down and
+ * Up (docs/architecture.md section 5.6).
+ */
+export function pressedSymbol(keys: Clutter.KeyController): number {
+    const [, symbol, code] = keys.get_key();
+    if (!ctrlHeld() || held(MODIFIERS & ~Clutter.ModifierType.CONTROL_MASK)) return symbol;
+    const move = letterMove(String.fromCodePoint(Clutter.keysym_to_unicode(symbol)), code);
+    if (move === null) return symbol;
+    return move === 'down' ? Clutter.KEY_Down : Clutter.KEY_Up;
 }
 
 const ARROW_KEYS = new Map<number, ArrowKey>([

@@ -907,6 +907,34 @@ describe('engine parts', () => {
     });
 });
 
+// Section 10.16: a typed host is a result, and one that waits is not selected by Kompas.
+describe('engine offered results', () => {
+    const typedHost = (waits: boolean) => at({ kind: 'offered', waits }, 'host');
+    const search = (...results: PlacedResult[]) => {
+        const a = new Fake('a');
+        a.results = results;
+        const { engine, update, recorded } = wire([a]);
+        engine.open();
+        return { found: engine.search('q', update), recorded };
+    };
+
+    it('lists it above the web search and counts it, selectable', () => {
+        const { found } = search(at({ kind: 'last' }, 'web'), typedHost(false));
+        expect([ids(found), found.matched, found.selectable]).toEqual([['host', 'web'], 1, 1]);
+        expect(found.parts.map((part) => part.kind)).toEqual(['last']);
+    });
+
+    it('counts one that waits, and leaves it unselectable', () => {
+        const { found } = search(at({ kind: 'last' }, 'web'), typedHost(true));
+        expect([found.matched, found.selectable]).toEqual([1, 0]);
+    });
+
+    it('selects what stands above one that waits', () => {
+        const { found } = search(typedHost(true), byMatch('app'));
+        expect([ids(found), found.matched, found.selectable]).toEqual([['app', 'host'], 2, 1]);
+    });
+});
+
 describe('engine forget picks', () => {
     function picked(): Wiring & { readonly source: Fake; readonly listed: () => SearchResults } {
         const source = new Fake('a');

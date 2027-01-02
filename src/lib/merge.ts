@@ -24,6 +24,11 @@ export type Position<C extends CardRef = CardRef> =
     /** In this card. The cards follow the order of their first result's source. */
     | { readonly kind: 'card'; readonly card: C }
     /**
+     * In the card headed Web above the `last` results, never promoted, and counted as a result.
+     * Kompas selects it when nothing stands above it, unless it waits (section 10.16).
+     */
+    | { readonly kind: 'offered'; readonly waits: boolean }
+    /**
      * After everything, in the card headed Web, never promoted, and offered beside the results:
      * Kompas does not select it or count it as a result (section 10.3).
      */
@@ -47,6 +52,9 @@ export interface Arranged<T, C extends CardRef> {
     /** By tier, apps before commands on a tie. */
     readonly row: readonly T[];
     readonly cards: readonly CardResults<T, C>[];
+    /** The `offered` results Kompas may select, and below them those that wait for Down. */
+    readonly offered: readonly T[];
+    readonly waiting: readonly T[];
     readonly last: readonly T[];
 }
 
@@ -80,6 +88,8 @@ export function arrange<T, C extends CardRef>(
     const first: T[] = [];
     const row: Entry<T>[] = [];
     const cards = new Map<string, { readonly card: C; readonly items: T[] }>();
+    const offered: T[] = [];
+    const waiting: T[] = [];
     const last: T[] = [];
     answers.forEach((answer, source) => {
         for (const { item, at } of answer) {
@@ -97,6 +107,9 @@ export function arrange<T, C extends CardRef>(
                     else known.items.push(item);
                     break;
                 }
+                case 'offered':
+                    (at.waits ? waiting : offered).push(item);
+                    break;
                 case 'last':
                     last.push(item);
                     break;
@@ -105,7 +118,14 @@ export function arrange<T, C extends CardRef>(
     });
     // Array.prototype.sort is stable (ECMAScript 2019), so a source's own order holds in a tier.
     row.sort(byTierThenSource);
-    return { first, row: row.map(({ item }) => item), cards: [...cards.values()], last };
+    return {
+        first,
+        row: row.map(({ item }) => item),
+        cards: [...cards.values()],
+        offered,
+        waiting,
+        last,
+    };
 }
 
 /** What `list` needs to rank and cut the arranged results. */
@@ -158,7 +178,8 @@ export function list<T extends { readonly id: string }, C extends CardRef>(
     const parts = [
         ...(inRow ? [icons, top] : [top, icons]),
         ...cards,
-        part<T, C>('last', arranged.last),
+        // One part, so the typed host and the web search share the card headed Web.
+        part<T, C>('last', [...arranged.offered, ...arranged.waiting, ...arranged.last]),
     ];
     return parts.filter(({ items }) => items.length > 0);
 }

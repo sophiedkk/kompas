@@ -25,7 +25,7 @@ import { GioHistoryFile } from './history-file.js';
 import { type HotkeyParts, Hotkeys } from './hotkeys.js';
 import { History, HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
-import { LIST_ROWS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
+import { LIST_ROWS_KEY, POPUP_WIDTH_KEY, PREFS_REQUEST_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { popupSize } from './lib/size.js';
 import { SwitchReports } from './lib/switch-report.js';
 import { UndoList } from './lib/undo.js';
@@ -42,6 +42,7 @@ import { CommandSource } from './sources/commands.js';
 import { ProviderSource } from './sources/providers.js';
 import { QuickLinkSource } from './sources/quick-links.js';
 import { SnippetSource } from './sources/snippets.js';
+import { TypedSource } from './sources/typed.js';
 import { ViewSwitch } from './sources/views.js';
 import { WebSearchSource } from './sources/web-search.js';
 import { WindowSource } from './sources/windows.js';
@@ -110,10 +111,11 @@ export default class KompasExtension extends Extension {
             links.destroy();
         });
         const snippets = new SnippetSource(settings);
+        const typed = this.#addTypedSource();
         const emptyState = new EmptyStateList(settings, history);
         // NOTE: docs/architecture.md section 10.9: on a tie apps win, then commands, quick links, snippets.
         const engine = new CombinedSource({
-            sources: [apps, commands, links, snippets, windows, answer, providers, web],
+            sources: [apps, commands, links, snippets, windows, answer, typed, providers, web],
             picks: history,
             emptyState: () => emptyState.list(),
             aliases: aliasHost(settings, () => {
@@ -141,7 +143,7 @@ export default class KompasExtension extends Extension {
                     this.#popup?.open();
                 },
                 preferences: () => {
-                    this.#showPreferences();
+                    this.#showPlainPreferences(settings);
                 },
             },
             hadFile,
@@ -156,8 +158,10 @@ export default class KompasExtension extends Extension {
             size: () =>
                 popupSize(settings.get_uint(POPUP_WIDTH_KEY), settings.get_uint(LIST_ROWS_KEY)),
             preferences: (keys) => {
-                if (keys) writeRequest(settings, 'keys', { id: '', name: '' });
-                this.#showPreferences();
+                if (keys) {
+                    writeRequest(settings, 'keys', { id: '', name: '' });
+                    this.#showPreferences();
+                } else this.#showPlainPreferences(settings);
             },
         });
         this.#popup = popup;
@@ -195,7 +199,7 @@ export default class KompasExtension extends Extension {
             },
         );
         const preferences = new Preferences(() => {
-            this.#showPreferences();
+            this.#showPlainPreferences(settings);
         });
         // NOTE: docs/architecture.md section 10.5: registered before the commands that share
         // it, so it goes after them.
@@ -232,6 +236,14 @@ export default class KompasExtension extends Extension {
         return commands;
     }
 
+    #addTypedSource(): TypedSource {
+        const typed = new TypedSource();
+        this.#undo.add('typed address', () => {
+            typed.destroy();
+        });
+        return typed;
+    }
+
     #openHistory(): { history: HistoryStore; hadFile: Promise<boolean> } {
         const history = new HistoryStore(new GioHistoryFile(), { warn, error });
         // NOTE: docs/architecture.md section 8.2: closing cancels a pending write, which
@@ -254,6 +266,13 @@ export default class KompasExtension extends Extension {
             this.#preferences = null;
             preferences.destroy();
         });
+    }
+
+    // NOTE: docs/architecture.md section 10.10: a request from a call that opened no window
+    // would else open its dialog now.
+    #showPlainPreferences(settings: Gio.Settings): void {
+        settings.reset(PREFS_REQUEST_KEY);
+        this.#showPreferences();
     }
 
     #showPreferences(): void {

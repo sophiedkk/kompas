@@ -115,7 +115,7 @@ async function enterView(keyboard, target) {
     assert(target.isOpen, 'the popup closed');
 }
 
-async function withView(body) {
+export async function withView(body) {
     await withOpenPopup(async (target) => {
         await withKeyboard(async (keyboard) => {
             await enterView(keyboard, target);

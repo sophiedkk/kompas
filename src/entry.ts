@@ -80,6 +80,20 @@ export class PopupEntry {
         if (this.#menu?.isOpen === true) this.#menu.close({ animate: false });
     }
 
+    // NOTE: ClutterText's input focus grabs the key focus when a reset clears the composed word,
+    // also during its own focus-out (clutter-text.c, clutter-key-focus.c, Mutter 51.2).
+    /**
+     * Takes back the focus flag that closing while composing leaves on the text, without which
+     * its next grab_key_focus does nothing and typing stays dead (section 5.14).
+     */
+    releaseFocus(): void {
+        const text = this.actor.clutter_text;
+        const focus = global.stage.key_focus;
+        if (focus === text || !text.has_key_focus()) return;
+        global.stage.set_key_focus(text);
+        global.stage.set_key_focus(focus);
+    }
+
     /** Destroys the clear icon, which the entry does not hold while it is empty. */
     destroy(): void {
         this.actor.set_secondary_icon(null);

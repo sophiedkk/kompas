@@ -247,6 +247,22 @@ async function tilesDownAndUp() {
     });
 }
 
+// Section 5.6: Ctrl+N and Ctrl+P take the same way from the icons and back as Down and Up.
+async function tilesLetterKeys() {
+    await withMixedResults(async (target) => {
+        const first = tiles().length;
+        await withKeyboard(async (keyboard) => {
+            tapKey(keyboard, Clutter.KEY_Right);
+            tapKey(keyboard, Clutter.KEY_Right);
+            await selects(2, target);
+            tapWith(keyboard, Clutter.KEY_Control_L, Clutter.KEY_n);
+            await selects(first, target);
+            tapWith(keyboard, Clutter.KEY_Control_L, Clutter.KEY_p);
+            await selects(2, target);
+        });
+    });
+}
+
 function buttonOf(tile) {
     return childNamed(tile, 'kompas-row-actions');
 }
@@ -453,6 +469,7 @@ export const tileChecks = [
     ['tiles-keys', tilesKeys],
     ['tiles-right-to-left', tilesRightToLeft],
     ['tiles-down-and-up', tilesDownAndUp],
+    ['tiles-letter-keys', tilesLetterKeys],
     ['tiles-actions', tilesActions],
     ['tiles-pane-refit', tilesPaneRefit],
     ['tiles-monitor-refit', tilesMonitorRefit],

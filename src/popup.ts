@@ -8,7 +8,7 @@ import { type KeyOutcome, type ListMode, onListKey } from './lib/action-list.js'
 import { type ActionId, chosenAction, chosenRow, type ForgetAction } from './lib/actions.js';
 import { Deferred } from './deferred.js';
 import type { PopupEntry } from './entry.js';
-import { ctrlHeld, listKey } from './keys.js';
+import { ctrlHeld, inputMethodsKey, listKey, pressedSymbol } from './keys.js';
 import { PopupIcons } from './popup-icons.js';
 import { makeFrame } from './popup-frame.js';
 import { PopupLayout } from './popup-layout.js';
@@ -208,6 +208,7 @@ export class Popup {
         if (grab !== null) popIfHeld(grab);
 
         this.#root.hide();
+        this.#entry.releaseFocus();
         this.#source.close();
         if (viewed) this.#forgetView();
         this.#session.end();
@@ -438,7 +439,9 @@ export class Popup {
     }
 
     #onKeyPress(keys: Clutter.KeyController): boolean {
-        const [, symbol] = keys.get_key();
+        // Every key the popup takes passes here, so none acts while a word is composed.
+        if (inputMethodsKey(this.#entry.actor.clutter_text)) return Clutter.EVENT_PROPAGATE;
+        const symbol = pressedSymbol(keys);
         if (this.#mode === 'results' && this.#views.leaves(symbol, this.#entry.text)) {
             this.#enter('results');
             return Clutter.EVENT_STOP;

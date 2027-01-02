@@ -551,7 +551,7 @@ msgstr "Vorig of volgend resultaat kiezen"
 
 #: src/prefs-keyboard.ts
 msgid "Move a Page Up or Down"
-msgstr "Een pagina omhoog of omlaag"
+msgstr "Een pagina omhoog of omlaag gaan"
 
 #: src/prefs-keyboard.ts
 msgid "Move Along the Icons"
@@ -998,6 +998,10 @@ msgstr "Kan %s niet openen"
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
 msgstr "Op %1$s zoeken naar “%2$s”"
+
+#: src/sources/typed.ts
+msgid "Could not open"
+msgstr "Openen is niet gelukt"
 
 #: src/sources/web-search.ts
 #, javascript-format
