@@ -10,34 +10,25 @@ import St from 'gi://St';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import { contrast, setColorScheme, setHighContrast } from './color-helpers.js';
 import {
     withAppsOnly,
     APP_ID,
     KOMPAS_UUID,
-    PREFS_LIMIT_MS,
     accessibleParts,
     assert,
     childNamed,
-    closePrefsWindows,
-    contrast,
     findActor,
     findActors,
-    focusWindow,
     idle,
     kompas,
     listed,
-    onPrefsCall,
-    passDisplay,
-    prefsWindows,
     requirePopup,
-    requireTestWindows,
     rowFor,
     rowParts,
     searchFor,
     selectResult,
     selectedRow,
-    setColorScheme,
-    setHighContrast,
     settings,
     tapKey,
     waitFor,
@@ -46,13 +37,15 @@ import {
     withEmptyState,
     withKeyboard,
     withOpenPopup,
-    withSetting,
     actionsBeforeForget,
+    actionLabels,
+    badgeText,
 } from './helpers.js';
+import { PREFS_LIMIT_MS, closePrefsWindows, onPrefsCall, passDisplay, prefsWindows, PREFS_ID, runPreferences } from './prefs-helpers.js';
+import { focusWindow, requireTestWindows } from './window-helpers.js';
 
 const COMMAND_ID = 'command:dark-style';
 const DARK_APP_ID = 'kompas-dark-app.desktop';
-const PREFS_ID = 'command:preferences';
 const PREFS_ICON = 'preferences-system-symbolic';
 const SETTINGS_APP_ID = 'kompas-settings-app.desktop';
 const SCHEMA = 'org.gnome.desktop.interface';
@@ -75,10 +68,6 @@ async function withColorScheme(value, body) {
     }
 }
 
-function badgeText(target, id = COMMAND_ID) {
-    return childNamed(rowFor(target, id), 'kompas-row-badge')?.text ?? null;
-}
-
 function secondLine(target, id = COMMAND_ID) {
     return rowParts(target, id).description;
 }
@@ -87,7 +76,7 @@ function secondLine(target, id = COMMAND_ID) {
 function waitForRow(target, badge, description) {
     return waitFor(
         `the dark style row to show ${badge} and ${description}`,
-        () => badgeText(target) === badge && secondLine(target) === description,
+        () => badgeText(target, COMMAND_ID) === badge && secondLine(target) === description,
     );
 }
 
@@ -112,7 +101,7 @@ async function commandRow() {
             await waitForLayout(target, [COMMAND_ID]);
             assert(childNamed(rowFor(target, COMMAND_ID), 'kompas-row-name').text === 'Dark Style', 'the name is not "Dark Style"');
             assert(secondLine(target) === 'Turn on', `the second line is ${secondLine(target)} while dark style is off`);
-            assert(badgeText(target) === 'Off', `the badge is ${badgeText(target)} while dark style is off`);
+            assert(badgeText(target, COMMAND_ID) === 'Off', `the badge is ${badgeText(target, COMMAND_ID)} while dark style is off`);
             const accessible = accessibleParts(rowFor(target, COMMAND_ID));
             assert(accessible.labelActor === 'Dark Style', `a screen reader names the row ${accessible.labelActor}`);
             assert(accessible.describedBy === 'Off', `a screen reader reads the badge ${accessible.describedBy}`);
@@ -125,7 +114,7 @@ async function commandRow() {
         withOpenPopup(async (target) => {
             await searchFor(target, 'dark', COMMAND_ID);
             assert(secondLine(target) === 'Turn off', `the second line is ${secondLine(target)} while dark style is on`);
-            assert(badgeText(target) === 'On', `the badge is ${badgeText(target)} while dark style is on`);
+            assert(badgeText(target, COMMAND_ID) === 'On', `the badge is ${badgeText(target, COMMAND_ID)} while dark style is on`);
         }),
     );
 }
@@ -286,10 +275,6 @@ async function commandFollowsState() {
     );
 }
 
-function actionLabels() {
-    return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label')?.text ?? null);
-}
-
 // Section 7.1 and section 10.1: the action list offers the one explicit action, and running
 // Turn On after the state turned on already leaves it on, where a toggle would turn it off.
 async function commandActions() {
@@ -434,17 +419,6 @@ async function preferencesEnter() {
         restore();
         await closePrefsWindows();
     }
-}
-
-export async function runPreferences() {
-    await withOpenPopup(async (target) => {
-        await searchFor(target, 'preferences', PREFS_ID);
-        await withKeyboard(async (keyboard) => {
-            await selectResult(keyboard, target, PREFS_ID);
-            tapKey(keyboard, Clutter.KEY_Return);
-        });
-        await waitFor('the popup to close after Enter', () => !target.isOpen);
-    });
 }
 
 // Section 10.1: with its window open behind another one, the command brings that window forward.

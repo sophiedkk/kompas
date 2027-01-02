@@ -19,7 +19,6 @@ import {
 } from './fake-providers.js';
 import {
     APP_ID,
-    HISTORY_PATH,
     KOMPAS_UUID,
     assert,
     childNamed,
@@ -39,24 +38,19 @@ import {
     waitFor,
     withKeyboard,
     withOpenPopup,
-    withOsd,
     withPointer,
     withSetting,
-    withoutOsd,
+    clickAndWait,
+    historyText,
 } from './helpers.js';
-import { clickAndWait } from './provider-checks.js';
-import { snippetId, withSnippets } from './snippet-checks.js';
+import { headingNamed } from './layout-helpers.js';
+import { withOsd, withoutOsd } from './osd-helpers.js';
+import { snippetId, withSnippets } from './snippet-helpers.js';
 
 // The provider's app name, from the desktop file scripts/test-shell.fish writes.
 const FAST_NAME = 'Kompas Test App';
 const MANY_ID = providerResultId(FAST_PROVIDER, MANY_IDS[0]);
 const LAUNCH_FAILED = 'LaunchSearch failed';
-
-function headingNamed(name) {
-    const heading = findActors('kompas-group-header').find((actor) => childNamed(actor, 'kompas-group-name').text === name);
-    assert(heading, `no ${name} heading`);
-    return heading;
-}
 
 // Lists the fast provider's 17 results for `query`, of which its card shows 5.
 async function withMany(query, body) {
@@ -123,15 +117,6 @@ async function launchHeadingClick() {
     }
 }
 
-function savedHistory() {
-    try {
-        const [, bytes] = GLib.file_get_contents(HISTORY_PATH);
-        return new TextDecoder().decode(bytes);
-    } catch {
-        return '';
-    }
-}
-
 // Section 5.11: Search in ends the actions of a result, does what the heading does from the
 // keyboard, and records no pick.
 async function launchAction() {
@@ -161,8 +146,8 @@ async function launchAction() {
             await waitFor('the pick to close the popup', () => !target.isOpen);
         });
     });
-    await waitFor('the pick to be saved', () => savedHistory().includes(`${picked}"`));
-    assert(!savedHistory().includes(`${MANY_ID}"`), 'the history records Search in');
+    await waitFor('the pick to be saved', () => historyText().includes(`${picked}"`));
+    assert(!historyText().includes(`${MANY_ID}"`), 'the history records Search in');
 }
 
 // Section 5.11: the heading counts the results the card leaves out, and shows nothing when

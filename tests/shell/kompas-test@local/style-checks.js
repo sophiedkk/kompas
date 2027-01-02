@@ -6,8 +6,22 @@ import Gio from 'gi://Gio';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
-import { APP_ID, assert, childNamed, findActor, findActors, rowFor, searchFor, selectResult, setHighContrast, tapKey, waitFor, withKeyboard, withOpenPopup } from './helpers.js';
-import { snippetId, withSnippets } from './snippet-checks.js';
+import { setHighContrast } from './color-helpers.js';
+import {
+    APP_ID,
+    assert,
+    childNamed,
+    findActor,
+    findActors,
+    rowFor,
+    searchFor,
+    selectResult,
+    tapKey,
+    waitFor,
+    withKeyboard,
+    withOpenPopup,
+} from './helpers.js';
+import { snippetId, withSnippets } from './snippet-helpers.js';
 
 const DIMMED = 178;
 const FULL = 255;

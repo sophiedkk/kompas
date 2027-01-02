@@ -9,6 +9,23 @@ import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
+    MARK,
+    copy,
+    copyContent,
+    items,
+    keeper,
+    kept,
+    png,
+    withHistory,
+    HINT,
+    HISTORY_ID,
+    enterView,
+    inView,
+    withView,
+} from './clipboard-helpers.js';
+import { setColorScheme, setHighContrast } from './color-helpers.js';
+import { testProviders } from './fake-providers.js';
+import {
     APP_ID,
     HISTORY_PATH,
     accessibleParts,
@@ -18,7 +35,6 @@ import {
     clipboardHolds,
     findActor,
     findActors,
-    focusWindow,
     kompas,
     kompasActors,
     kompasLogLines,
@@ -32,32 +48,21 @@ import {
     selectResult,
     selectedRow,
     sendKey,
-    setColorScheme,
-    setHighContrast,
     settings,
     tapKey,
     waitFor,
-    withCopiedMessage,
     withKeyboard,
     withOpenPopup,
-    withoutOsd,
-    withOsd,
     withPointer,
     withSetting,
+    noResultsText,
+    openActionList,
+    popupEntry,
+    stageTexts,
+    waitOut,
 } from './helpers.js';
-import {
-    MARK,
-    copy,
-    copyContent,
-    items,
-    keeper,
-    kept,
-    png,
-    settled,
-    withHistory,
-} from './clipboard-checks.js';
-import { testProviders } from './fake-providers.js';
-import { J, pressHotkey, withHotkeys } from './hotkey-checks.js';
+import { J, pressHotkey, withHotkeys } from './hotkey-helpers.js';
+import { withCopiedMessage, withoutOsd, withOsd } from './osd-helpers.js';
 import {
     PASTE_ENTRY_APP,
     PASTE_ENTRY_FILE,
@@ -66,12 +71,11 @@ import {
     clearPasteEntryFile,
     enterPastes,
     withPasteTarget,
-} from './paste-checks.js';
-import { saveScreenshot, setAnimations } from './screenshot-checks.js';
-import { withSnippets } from './snippet-checks.js';
+} from './paste-helpers.js';
+import { saveScreenshot, setAnimations } from './screenshot-helpers.js';
+import { withSnippets } from './snippet-helpers.js';
+import { focusWindow } from './window-helpers.js';
 
-const HISTORY_ID = 'command:clipboard-history';
-const HINT = 'Search clipboard history';
 const EMPTY = 'Clipboard history is empty';
 const TERMINAL_LINE = 'paste back: a terminal takes no image';
 const THUMBNAIL_FAILED = 'clipboard view: the thumbnail of clip:';
@@ -89,52 +93,8 @@ async function copyImage(width, height, colour) {
     await copyContent('image/png', picture(width, height, colour));
 }
 
-function entry() {
-    return findActor('kompas-entry');
-}
-
-function status() {
-    const label = findActor('kompas-no-results');
-    return label.visible ? label.text : null;
-}
-
 function names() {
     return findActors('kompas-row').map((row) => childNamed(row, 'kompas-row-name').text);
-}
-
-function inView() {
-    return entry().hint_text === HINT;
-}
-
-// Runs the command from the normal search, so the popup is in the view.
-async function enterView(keyboard, target) {
-    await searchFor(target, 'clipboard hist', HISTORY_ID);
-    await selectResult(keyboard, target, HISTORY_ID);
-    tapKey(keyboard, Clutter.KEY_Return);
-    await waitFor('the clipboard view', () => inView() && entry().get_text() === '');
-    assert(target.isOpen, 'the popup closed');
-}
-
-export async function withView(body) {
-    await withOpenPopup(async (target) => {
-        await withKeyboard(async (keyboard) => {
-            await enterView(keyboard, target);
-            await body(target, keyboard);
-        });
-    });
-}
-
-// Every text an actor on the stage shows or holds for a screen reader.
-function stageTexts() {
-    const texts = [];
-    const visit = (actor) => {
-        for (const value of [actor.text, actor.accessible_name, actor.hint_text]) {
-            if (typeof value === 'string') texts.push(value);
-        }
-        for (const child of actor.get_children()) visit(child);
-    };
-    visit(global.stage);
-    return texts;
 }
 
 function historyFile() {
@@ -180,11 +140,6 @@ async function withHeldDecodes(body) {
     }
 }
 
-function waitOut(milliseconds) {
-    const end = GLib.get_monotonic_time() + milliseconds * 1000;
-    return waitFor(`${milliseconds} ms to pass`, () => GLib.get_monotonic_time() > end, milliseconds + 2000);
-}
-
 // Section 10.12: Enter on Clipboard History keeps the popup open, empties the entry and changes
 // its hint and name; the rows stand newest first under "Clipboard", and nothing records a pick.
 async function clipboardViewOpens() {
@@ -193,7 +148,7 @@ async function clipboardViewOpens() {
         await copyImage(400, 200);
         await copy(`${MARK} newest`);
         await withView(async (target) => {
-            const text = entry().clutter_text;
+            const text = popupEntry().clutter_text;
             assert(text.accessible_name === HINT, `the entry is named ${text.accessible_name}`);
             assert(target.resultIds.join() === items().map((item) => item.id).join(), listed(target));
             assert(names().join('|') === `${MARK} newest|Image, 400 × 200|${MARK} first line`, names().join('|'));
@@ -208,12 +163,12 @@ async function clipboardViewOpens() {
             const slot = childNamed(row, 'kompas-row-icon');
             assert(image.width > image.height && image.width <= slot.width, `a thumbnail of ${image.width} × ${image.height} in ${slot.width}`);
             assert(selectedRow() === 0, `row ${selectedRow()} is selected`);
-            assert(status() === null, `the status reads ${status()}`);
+            assert(noResultsText() === null, `the status reads ${noResultsText()}`);
         });
         await waitOut(300);
         assert(!historyFile().includes(HISTORY_ID), 'opening the view was recorded');
         await withOpenPopup(async () => {
-            assert(!inView() && entry().clutter_text.accessible_name !== HINT, 'the view outlived closing');
+            assert(!inView() && popupEntry().clutter_text.accessible_name !== HINT, 'the view outlived closing');
         });
     });
 }
@@ -249,7 +204,7 @@ async function clipboardViewSearch() {
                 target.setQuery('image');
                 assert(names().join() === 'Image, 8 × 8', names().join());
                 target.setQuery(`${MARK} nowhere`);
-                assert(target.resultIds.length === 0 && status() === 'No results', `${listed(target)}, ${status()}`);
+                assert(target.resultIds.length === 0 && noResultsText() === 'No results', `${listed(target)}, ${noResultsText()}`);
         });
     });
 }
@@ -258,14 +213,14 @@ async function clipboardViewSearch() {
 async function clipboardViewEmpty() {
     await withHistory(async () => {
         await withView(async (target) => {
-            assert(target.resultIds.length === 0 && status() === EMPTY, `${listed(target)}, ${status()}`);
+            assert(target.resultIds.length === 0 && noResultsText() === EMPTY, `${listed(target)}, ${noResultsText()}`);
             target.setQuery(MARK);
-            assert(status() === EMPTY, `the status reads ${status()}`);
+            assert(noResultsText() === EMPTY, `the status reads ${noResultsText()}`);
         });
         await withOpenPopup(async (target) => {
             target.setQuery(`${MARK} nowhere`);
             await waitFor('the normal search to settle', () => !target.searching);
-            assert(status() !== EMPTY, 'the normal view says the history is empty');
+            assert(noResultsText() !== EMPTY, 'the normal view says the history is empty');
         });
     });
 }
@@ -306,7 +261,7 @@ async function clipboardViewEscape() {
             target.setQuery(MARK);
             tapKey(keyboard, Clutter.KEY_Escape);
             await waitFor('the normal search', () => !inView());
-            assert(target.isOpen && entry().get_text() === '', `the entry holds ${entry().get_text().length} characters`);
+            assert(target.isOpen && popupEntry().get_text() === '', `the entry holds ${popupEntry().get_text().length} characters`);
             assert(target.resultIds.every((id) => !id.startsWith('clip:')), listed(target));
             assertNothingLeft('after Escape');
 
@@ -331,7 +286,7 @@ async function clipboardViewBackspace() {
             target.setQuery('zzzz');
             // One press deletes one letter, so only its repeats empty the entry and follow on.
             sendKey(keyboard, Clutter.KEY_BackSpace, Clutter.KeyState.PRESSED);
-            await waitFor('Backspace to repeat until the entry is empty', () => entry().get_text() === '');
+            await waitFor('Backspace to repeat until the entry is empty', () => popupEntry().get_text() === '');
             await waitOut(300);
             sendKey(keyboard, Clutter.KEY_BackSpace, Clutter.KeyState.RELEASED);
             assert(inView(), 'a repeated Backspace left the view');
@@ -365,12 +320,6 @@ function actionLabels() {
     return findActors('kompas-action-label').map((label) => label.text);
 }
 
-async function showActions(keyboard, target, id) {
-    await selectResult(keyboard, target, id);
-    tapKey(keyboard, Clutter.KEY_Tab);
-    await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
-}
-
 async function runActionRow(keyboard, label) {
     const at = actionLabels().indexOf(label);
     assert(at !== -1, `no ${label} in ${actionLabels().join()}`);
@@ -393,7 +342,7 @@ async function clipboardViewActions() {
                 [image, 'Paste,Copy,Remove,Show Preview'],
                 [long, 'Paste,Copy,Remove,Show Preview'],
             ]) {
-                await showActions(keyboard, target, id);
+                await openActionList(keyboard, target, id);
                 assert(actionLabels().join() === wanted, `${id}: ${actionLabels().join()}`);
                 tapKey(keyboard, Clutter.KEY_Escape);
                 await waitFor('the rows', () => findActors('kompas-action-row').length === 0);
@@ -412,7 +361,7 @@ async function clipboardViewCopy() {
         const [, image, text] = items().map((item) => item.id);
         for (const id of [text, image]) {
             await withView(async (target, keyboard) => {
-                await showActions(keyboard, target, id);
+                await openActionList(keyboard, target, id);
                 await runActionRow(keyboard, 'Copy');
                 await waitFor('the popup to close', () => !target.isOpen);
             });
@@ -432,12 +381,12 @@ async function clipboardViewRemove() {
     await withHistory(async () => {
         for (const name of ['third', 'second', 'first']) await copy(`${MARK} ${name}`);
         await withView(async (target, keyboard) => {
-            await showActions(keyboard, target, items()[1].id);
+            await openActionList(keyboard, target, items()[1].id);
             await runActionRow(keyboard, 'Remove');
             await waitFor('the item to go', () => items().length === 2);
             assert(inView() && target.isOpen, 'the view closed');
             assert(names().join() === `${MARK} first,${MARK} third` && selectedRow() === 1, `${names().join()}, row ${selectedRow()}`);
-            await showActions(keyboard, target, items()[0].id);
+            await openActionList(keyboard, target, items()[0].id);
             await withPointer(async (pointer) => {
                 const row = findActors('kompas-action-row')[actionLabels().indexOf('Remove')];
                 await moveToCentre(pointer, row);
@@ -446,9 +395,9 @@ async function clipboardViewRemove() {
             });
             assert(inView() && names().join() === `${MARK} third`, names().join());
             assert(!stageTexts().some((text) => text.includes(`${MARK} first`)), 'the removed text is left');
-            await showActions(keyboard, target, items()[0].id);
+            await openActionList(keyboard, target, items()[0].id);
             await runActionRow(keyboard, 'Remove');
-            await waitFor('the empty history', () => status() === EMPTY);
+            await waitFor('the empty history', () => noResultsText() === EMPTY);
         });
     });
 }
@@ -465,7 +414,7 @@ async function clipboardViewSave() {
             await copy(`\n${MARK} heading\nmore of it`);
             await withOsd('Saved as snippet, in plain text', 'text-x-generic-symbolic', () =>
                 withView(async (target, keyboard) => {
-                    await showActions(keyboard, target, items()[0].id);
+                    await openActionList(keyboard, target, items()[0].id);
                     await runActionRow(keyboard, 'Save as Snippet');
                     await waitFor('the popup to close', () => !target.isOpen);
                 }),
@@ -586,7 +535,7 @@ async function clipboardViewCloses() {
                     }
                     target.close();
                     assertNothingLeft(actions ? 'after closing the action list' : 'after closing');
-                    assert(findActors('kompas-row').length === 0 && entry().get_text() === '', 'rows or text are left');
+                    assert(findActors('kompas-row').length === 0 && popupEntry().get_text() === '', 'rows or text are left');
                     assert(target.resultIds.length === 0, listed(target));
                 }),
             );
@@ -620,7 +569,7 @@ async function clipboardViewCleared() {
                         clear();
                         assertNothingLeft(`${what}, action list ${actions}`);
                         assert(target.isOpen && findActors('kompas-row').length === 0 && findActors('kompas-action-row').length === 0, 'rows are left');
-                        assert(status() === EMPTY, `the status reads ${status()}`);
+                        assert(noResultsText() === EMPTY, `the status reads ${noResultsText()}`);
                     }),
                 );
             });

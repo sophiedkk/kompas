@@ -3,9 +3,7 @@
 // throwaway home.
 
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -17,7 +15,6 @@ import {
     assert,
     clipboardHolds,
     describe,
-    focusWindow,
     kompasLogLines,
     listed,
     rowFor,
@@ -29,27 +26,28 @@ import {
     settleKeyboard,
     tapKey,
     waitFor,
-    windowResultId,
-    withCopiedMessage,
     withKeyboard,
     withOpenPopup,
-    withoutOsd,
 } from './helpers.js';
+import { withCopiedMessage, withoutOsd } from './osd-helpers.js';
+import {
+    PASTE_ENTRY_APP,
+    PASTE_ENTRY_FILE,
+    PASTE_TERMINAL_APP,
+    arrives,
+    clearPasteEntryFile,
+    enterPastes,
+    hasSeatKeyboard,
+    readText,
+    withPasteTarget,
+} from './paste-helpers.js';
+import { focusWindow, windowResultId } from './window-helpers.js';
 
-export const PASTE_ENTRY_APP = 'local.kompas.PasteEntry.desktop';
-export const PASTE_TERMINAL_APP = 'local.kompas.PasteTerminal.desktop';
-export const PASTE_ENTRY_FILE = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-paste-entry']);
 const PASTE_TERMINAL_FILE = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-paste-terminal']);
 const PASTE_TEXT = '12.75';
 const FOCUS_LIMIT_MS = 1000;
 const CTRL_V = [[Clutter.KEY_Control_L], Clutter.KEY_v];
 const PASTE_FALLBACK_LINE = 'paste back: the window did not get the focus back';
-
-function readText(path) {
-    if (!GLib.file_test(path, GLib.FileTest.EXISTS)) return '';
-    const [, bytes] = GLib.file_get_contents(path);
-    return new TextDecoder().decode(bytes);
-}
 
 // Resolves with the milliseconds until `window` has the focus again, or rejects at the limit.
 function waitForFocusWindow(window, limitMs) {
@@ -77,15 +75,6 @@ function pressCombo(keyboard, [modifiers, keyval]) {
     for (const modifier of [...modifiers].reverse()) sendKey(keyboard, modifier, Clutter.KeyState.RELEASED);
 }
 
-export function seatKeyboards() {
-    const seat = global.stage.context.get_backend().get_default_seat();
-    return seat.list_devices().filter((device) => device.get_device_type() === Clutter.InputDeviceType.KEYBOARD_DEVICE).length;
-}
-
-export function hasSeatKeyboard() {
-    return seatKeyboards() > 0;
-}
-
 // NOTE: lookup_device_capabilities in src/wayland/meta-wayland-seat.c (Mutter 51.2) gives the
 // seat a keyboard only while a keyboard device exists. The headless shell has none, so a stand-in
 // plays the desktop's physical keyboard; without it a fresh device's keys never reach a client.
@@ -94,44 +83,6 @@ async function withSeatKeyboard(body) {
         await waitFor('a keyboard on the seat', hasSeatKeyboard);
         await body();
     });
-}
-
-// Launches the app and returns its new window once it has the focus. The window is killed
-// afterwards: the terminal would ask before it closes with cat still running.
-export async function withPasteTarget(appId, body) {
-    const app = Shell.AppSystem.get_default().lookup_app(appId);
-    assert(app, `${appId} is not installed`);
-    const before = new Set(global.display.list_all_windows());
-    const isNew = (window) => !before.has(window) && window.get_window_type() === Meta.WindowType.NORMAL;
-    app.activate();
-    let window = null;
-    try {
-        await waitFor(`a window of ${appId}`, () => {
-            window = global.display.list_all_windows().find(isNew) ?? null;
-            return window !== null;
-        }, CLIENT_LIMIT_MS);
-        await waitFor(`the ${appId} window to take the focus`, () => global.display.focus_window === window, CLIENT_LIMIT_MS);
-        await body(window);
-    } finally {
-        if (window !== null && global.display.list_all_windows().includes(window)) {
-            window.kill();
-            await waitFor(`the ${appId} window to close`, () => !global.display.list_all_windows().includes(window), CLIENT_LIMIT_MS);
-        }
-    }
-}
-
-export async function arrives(path, before, expected) {
-    try {
-        await waitFor(`${JSON.stringify(expected)} to arrive`, () => readText(path).slice(before.length) === expected);
-    } catch (error) {
-        throw new Error(`${describe(error)}; arrived ${JSON.stringify(readText(path).slice(before.length))}`);
-    }
-}
-
-// Removes the entry's file, so it holds only the text of the check that runs.
-export function clearPasteEntryFile() {
-    const file = Gio.File.new_for_path(PASTE_ENTRY_FILE);
-    if (file.query_exists(null)) file.delete(null);
 }
 
 const CLIP_RESULT = providerResultId(FAST_PROVIDER, CLIP_ID);
@@ -166,20 +117,6 @@ async function overWindowWithClip(window, body) {
 function pasteThroughKompas(window, arrived) {
     resetTestProviders();
     return enterPastes(window, arrived, (body) => overWindowWithClip(window, body));
-}
-
-// The same for any result: `open` opens the popup over `window` with that result selected.
-export async function enterPastes(window, arrived, open) {
-    await withKeyboard(async (keyboard) => {
-        await waitFor('the stand-in keyboard on the seat', hasSeatKeyboard);
-        const keyboards = seatKeyboards();
-        await open(async (target) => {
-            tapKey(keyboard, Clutter.KEY_Return);
-            await waitFor('Enter to close the popup', () => !target.isOpen);
-        });
-        await arrived();
-        await waitFor('Kompas to dispose its keyboard after the paste', () => seatKeyboards() === keyboards);
-    });
 }
 
 // Section 7.2: a popup over the overview closes before the overview does, and the overview

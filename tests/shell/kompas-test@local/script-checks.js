@@ -6,22 +6,19 @@ import GLib from 'gi://GLib';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import { startSystemd, withStandIn } from './fake-systemd.js';
 import {
     KOMPAS_UUID,
-    PREFS_LIMIT_MS,
     WEB_ID,
     assert,
     childNamed,
-    closePrefsWindows,
     findActors,
     idle,
     kompas,
     kompasLogLines,
     listed,
     logLines,
-    passDisplay,
     popup,
-    prefsWindows,
     requirePopup,
     rowFor,
     searchFor,
@@ -31,51 +28,21 @@ import {
     waitFor,
     withKeyboard,
     withOpenPopup,
-    withOsd,
     withSetting,
+    actionLabels,
+    rowText,
 } from './helpers.js';
-import { startSystemd, withStandIn } from './fake-systemd.js';
-import { J, pressHotkey, withHotkeys } from './hotkey-checks.js';
-import { snippetId, withSnippets } from './snippet-checks.js';
+import { J, pressHotkey, withHotkeys } from './hotkey-helpers.js';
+import { withOsd } from './osd-helpers.js';
+import { PREFS_LIMIT_MS, closePrefsWindows, passDisplay, prefsWindows } from './prefs-helpers.js';
+import { module, pathOf, run, scriptId, setMode, text, withApproved, withScriptFolder, writeScript } from './script-helpers.js';
+import { snippetId, withSnippets } from './snippet-helpers.js';
 
 const LIMIT_BYTES = 64 * 1024;
 // In every title, file name and text that a check makes, so a log line with one shows.
 const MARK = 'zzscript';
 const ICON = 'utilities-terminal-symbolic';
 const NEEDS_MESSAGE = 'This script needs approval in Kompas Preferences';
-
-export function scriptId(fileName) {
-    return `script:${fileName}`;
-}
-
-export function scriptsPath() {
-    const config = GLib.get_user_config_dir();
-    // The harness's throwaway folder; a check deletes what is in it.
-    assert(config.includes('kompas-test.'), 'XDG_CONFIG_HOME is not the throwaway folder');
-    return GLib.build_filenamev([config, 'kompas', 'scripts']);
-}
-
-export function pathOf(name) {
-    return GLib.build_filenamev([scriptsPath(), name]);
-}
-
-export function setMode(path, mode) {
-    Gio.File.new_for_path(path).set_attribute_uint32('unix::mode', mode, Gio.FileQueryInfoFlags.NONE, null);
-}
-
-export function text(...lines) {
-    return ['#!/bin/sh', ...lines, ''].join('\n');
-}
-
-export function writeScript(name, contents = text(), mode = 0o755) {
-    GLib.file_set_contents(pathOf(name), contents);
-    setMode(pathOf(name), mode);
-}
-
-export function run(command) {
-    const [, , errors, status] = GLib.spawn_command_line_sync(command);
-    assert(status === 0, `${command} failed: ${new TextDecoder().decode(errors)}`);
-}
 
 function removeTree(file) {
     if (file.query_file_type(Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null) === Gio.FileType.DIRECTORY) {
@@ -85,34 +52,8 @@ function removeTree(file) {
     file.delete(null);
 }
 
-// Runs `body` with an empty scripts folder, and removes the folder afterwards.
-export async function withScriptFolder(body) {
-    const path = scriptsPath();
-    GLib.mkdir_with_parents(path, 0o755);
-    setMode(path, 0o755);
-    try {
-        await body(path);
-    } finally {
-        run(`rm -rf -- ${GLib.shell_quote(path)}`);
-    }
-}
-
-// The approval record of section 10.14, from `{ name: contents }`.
-export function withApproved(approved, body) {
-    const record = Object.entries(approved).map(([name, contents]) => [name, GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, contents, -1)]);
-    return withSetting(settings(), 'scripts', new GLib.Variant('a(ss)', record), body);
-}
-
 function scriptIds(target) {
     return target.resultIds.filter((id) => id.startsWith('script:'));
-}
-
-function rowText(target, id, name) {
-    return childNamed(rowFor(target, id), name)?.text ?? null;
-}
-
-function module(name) {
-    return import(`${kompas().dir.get_uri()}/${name}.js`);
 }
 
 // A source of its own, opened and read to the end; `body` gets it and the number of changes.
@@ -126,23 +67,6 @@ async function withOwnSource(body) {
         await body(source, () => changes);
     } finally {
         source.destroy();
-    }
-}
-
-// Runs `body` with a function that waits for the popup's read of the folder. Until that read
-// ends, a change of a file shows in the open popup.
-export async function withFolderRead(body) {
-    const { ScriptSource } = await module('sources/scripts');
-    const original = ScriptSource.prototype.open;
-    let source = null;
-    ScriptSource.prototype.open = function (changed) {
-        source = this;
-        original.call(this, changed);
-    };
-    try {
-        await body(() => source.reading);
-    } finally {
-        ScriptSource.prototype.open = original;
     }
 }
 
@@ -351,10 +275,6 @@ async function scriptsCard() {
             );
         }),
     );
-}
-
-function actionLabels() {
-    return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label').text);
 }
 
 // Section 10.13, with section 10.14: Enter on a script that needs approval asks the preferences

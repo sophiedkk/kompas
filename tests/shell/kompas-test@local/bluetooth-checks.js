@@ -19,17 +19,16 @@ import {
     waitFor,
     withKeyboard,
     withOpenPopup,
-    withOsd,
-    withoutOsd,
+    hasOwner,
+    runCommand,
 } from './helpers.js';
+import { withOsd, withoutOsd } from './osd-helpers.js';
 import {
     BLUETOOTH,
     assertRow,
     assertUnlisted,
     badge,
-    hasOwner,
     probeProxy,
-    run,
     setKompasEnabled,
     waitForRow,
     withRadios,
@@ -108,7 +107,7 @@ async function bluetoothOn() {
             const icon = childNamed(rowFor(target, BLUETOOTH.id), 'kompas-row-icon').gicon.get_names();
             assert(icon.includes(BLUETOOTH.icon), `the row icon is [${icon.join(', ')}]`);
         });
-        await withOsd('Bluetooth on', BLUETOOTH.icon, () => run(BLUETOOTH));
+        await withOsd('Bluetooth on', BLUETOOTH.icon, () => runCommand(BLUETOOTH));
         assertWrites(radios.writes, [UNBLOCK, power(0)]);
         const [set] = radios.bluez.sets;
         assert(set.type === 'b' && set.value === true, `Set got ${JSON.stringify(set)}`);
@@ -121,7 +120,7 @@ async function bluetoothOn() {
 async function bluetoothOff() {
     await withRadios({ bluez: { adapters: { 0: true } } }, async (radios) => {
         await assertRow(BLUETOOTH, 'On', 'Turn off');
-        await withOsd('Bluetooth off', BLUETOOTH.icon, () => run(BLUETOOTH));
+        await withOsd('Bluetooth off', BLUETOOTH.icon, () => runCommand(BLUETOOTH));
         assertWrites(radios.writes, [BLOCK]);
         await assertRow(BLUETOOTH, 'Off', 'Turn on');
     });
@@ -134,7 +133,7 @@ async function bluetoothRefused() {
         const blocked = `bluetooth: Set BluetoothAirplaneMode failed: ${SET_ERROR}`;
         const powered = `bluetooth: Set Powered failed: ${SET_ERROR}`;
         const before = [kompasLogLines(blocked), kompasLogLines(powered)];
-        await withOsd('Could not turn on Bluetooth', BLUETOOTH.icon, () => run(BLUETOOTH));
+        await withOsd('Could not turn on Bluetooth', BLUETOOTH.icon, () => runCommand(BLUETOOTH));
         await assertRow(BLUETOOTH, 'Off', 'Turn on');
         assertWrites(radios.writes, [UNBLOCK, power(0)]);
         assert(kompasLogLines(blocked) === before[0] + 1, 'the refused block is not logged once');
@@ -153,7 +152,7 @@ async function bluetoothBlocked() {
             const classes = badge(target, BLUETOOTH).style_class.split(' ');
             assert(!classes.includes('default'), `the badge has the classes ${classes.join(' ')}`);
         });
-        await withOsd(BLOCK_MESSAGE, BLUETOOTH.icon, () => run(BLUETOOTH));
+        await withOsd(BLOCK_MESSAGE, BLUETOOTH.icon, () => runCommand(BLUETOOTH));
         assertWrites(radios.writes, []);
     });
 }
@@ -163,7 +162,7 @@ async function bluetoothBlocked() {
 async function bluetoothNoAdapter() {
     await withRadios({ bluez: { adapters: {} } }, async (radios) => {
         await assertRow(BLUETOOTH, 'Off', 'Turn on');
-        await withOsd('Could not turn on Bluetooth', BLUETOOTH.icon, () => run(BLUETOOTH));
+        await withOsd('Could not turn on Bluetooth', BLUETOOTH.icon, () => runCommand(BLUETOOTH));
         assertWrites(radios.writes, [UNBLOCK]);
     });
 }
@@ -173,7 +172,7 @@ async function bluetoothNoAdapter() {
 async function bluetoothTwoAdapters() {
     await withRadios({ bluez: { adapters: { 10: false, 9: true } } }, async (radios) => {
         await assertRow(BLUETOOTH, 'Off', 'Turn on');
-        await withOsd('Bluetooth on', BLUETOOTH.icon, () => run(BLUETOOTH));
+        await withOsd('Bluetooth on', BLUETOOTH.icon, () => runCommand(BLUETOOTH));
         assertWrites(radios.writes, [UNBLOCK, power(10)]);
         await assertRow(BLUETOOTH, 'On', 'Turn off');
     });
@@ -183,7 +182,7 @@ async function bluetoothTwoAdapters() {
 async function bluetoothLateAdapter() {
     await withRadios({ rfkill: { values: { BluetoothAirplaneMode: true } }, bluez: { adapters: {} } }, async (radios) => {
         await withOsd('Bluetooth on', BLUETOOTH.icon, async () => {
-            await run(BLUETOOTH);
+            await runCommand(BLUETOOTH);
             await waitFor('the block to be lifted', () => radios.writes.length === 1);
             await idle();
             radios.bluez.add(1, false);
@@ -195,12 +194,12 @@ async function bluetoothLateAdapter() {
 // Section 10.5: a turn off wins over a turn on whose unblock is still waiting for its reply.
 async function bluetoothOffWins() {
     await withRadios({ rfkill: { holdSet: true }, bluez: { adapters: {} } }, async (radios) => {
-        await run(BLUETOOTH);
+        await runCommand(BLUETOOTH);
         await waitFor('the fake to hold the unblock', () => radios.rfkill.pending.length === 1);
         // Something else powers an adapter, so the row offers the turn off.
         radios.bluez.add(0, true);
         await assertRow(BLUETOOTH, 'On', 'Turn off');
-        await run(BLUETOOTH);
+        await runCommand(BLUETOOTH);
         await waitFor('the fake to hold the block', () => radios.rfkill.pending.length === 2);
         radios.bluez.change(0, false);
         await assertRow(BLUETOOTH, 'Off', 'Turn on');
@@ -296,7 +295,7 @@ async function bluetoothDisableDuringSet() {
         const logged = kompasLogLines('bluetooth:');
         try {
             await withoutOsd(async () => {
-                await run(BLUETOOTH);
+                await runCommand(BLUETOOTH);
                 await waitFor('the fake to hold Set', () => radios.rfkill.pending.length === 1);
                 await setKompasEnabled(false);
                 radios.rfkill.release();

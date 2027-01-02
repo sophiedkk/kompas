@@ -5,9 +5,8 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import { assert, kompas } from './helpers.js';
+import { assert, kompas, CLIENT_LIMIT_MS } from './helpers.js';
 
-const CLIENT_LIMIT_MS = 30000;
 const SHELL_LIBRARIES = '/usr/lib64/gnome-shell';
 
 // Runs the client and returns what it printed.

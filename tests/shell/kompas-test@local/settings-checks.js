@@ -8,36 +8,26 @@ import St from 'gi://St';
 
 import {
     findActors,
-    windowResultId,
-    testWindow,
     BETA_TITLE,
     ALPHA_TITLE,
     KOMPAS_UUID,
-    PREFS_APP,
-    PREFS_LIMIT_MS,
     assert,
-    closePrefsWindows,
     findActor,
     kompas,
-    passDisplay,
-    prefsWindows,
-    requireTestWindows,
     rowFor,
     searchFor,
-    selectedRow,
     WEB_ID,
     setFixtureState,
     settings,
     waitFor,
-    windowCleanup,
-    withCustomShortcut,
     withOpenPopup,
-    withPortalShortcuts,
     withSetting,
 } from './helpers.js';
+import { PREFS_APP, withPrefsWindow } from './prefs-helpers.js';
 import { describePrefsProcess, endPrefsProcess, prefsProcessId } from './prefs-process.js';
+import { withCustomShortcut, withPortalShortcuts } from './shortcut-helpers.js';
+import { windowResultId, testWindow, requireTestWindows, windowCleanup } from './window-helpers.js';
 
-const KOMPAS_NAME = 'Kompas';
 const LOCAL_QUERY = 'Kompas';
 const LOCAL_ID = 'kompas-test-app.desktop';
 
@@ -138,51 +128,12 @@ async function scrollbarBesideRows() {
     }
 }
 
-function callShell(connection, method, parameters, replyType) {
-    return new Promise((resolve, reject) => {
-        connection.call(
-            PREFS_APP,
-            '/org/gnome/Shell/Extensions',
-            PREFS_APP,
-            method,
-            parameters,
-            replyType === null ? null : new GLib.VariantType(replyType),
-            Gio.DBusCallFlags.NONE,
-            PREFS_LIMIT_MS,
-            null,
-            (source, result) => {
-                try {
-                    resolve(source.call_finish(result));
-                } catch (error) {
-                    reject(error);
-                }
-            },
-        );
-    });
-}
-
 // Section 9.2.
 // NOTE: OpenExtensionPrefs in js/extensionsService.js (org.gnome.Shell.Extensions, tag 51.2)
 // shows the window only after fillPreferencesWindow returned, and a failure replaces the
 // title with "Extension Error" (js/extensionPrefsDialog.js).
 function prefsWindow() {
     return withPrefsWindow(() => {});
-}
-
-// Opens Kompas's preferences, asserts that the window loaded, and closes it after `body`.
-export async function withPrefsWindow(body) {
-    const connection = Gio.DBus.session;
-    await passDisplay(connection);
-    await callShell(connection, 'OpenExtensionPrefs', new GLib.Variant('(ssa{sv})', [KOMPAS_UUID, '', {}]), null);
-    await waitFor('the preferences window to map', () => prefsWindows().length > 0, PREFS_LIMIT_MS);
-    const [window] = prefsWindows();
-    try {
-        await waitFor('the window title', () => (window.get_title() ?? '') !== '');
-        assert(window.get_title() === KOMPAS_NAME, `the preferences window is titled "${window.get_title()}"`);
-        await body(window);
-    } finally {
-        await closePrefsWindows();
-    }
 }
 
 // Section 13.2: a stopped process stands in for one that hangs. The report says so, ending it

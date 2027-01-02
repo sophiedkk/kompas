@@ -14,7 +14,6 @@ import {
     clipboardHolds,
     findActor,
     findActors,
-    focusWindow,
     kompas,
     kompasLogLines,
     listed,
@@ -32,46 +31,24 @@ import {
     withEmptyState,
     withKeyboard,
     withOpenPopup,
-    withSetting,
     historyEntries,
+    actionLabels,
+    rowText,
+    waitOut,
 } from './helpers.js';
-import { PASTE_ENTRY_APP, PASTE_ENTRY_FILE, arrives, clearPasteEntryFile, enterPastes, withPasteTarget } from './paste-checks.js';
-import { linkId } from './quick-link-checks.js';
-import { withPrefsWindow } from './settings-checks.js';
+import { PASTE_ENTRY_APP, PASTE_ENTRY_FILE, arrives, clearPasteEntryFile, enterPastes, withPasteTarget } from './paste-helpers.js';
+import { withPrefsWindow } from './prefs-helpers.js';
+import { linkId, withLinks } from './quick-link-helpers.js';
+import { snippetId, withSnippets } from './snippet-helpers.js';
+import { focusWindow } from './window-helpers.js';
 
 const LIMIT_BYTES = 64 * 1024;
 const COMMAND_ID = 'command:dark-style';
 const MARK = 'zzsnip';
 const MULTI_LINE = `\n  Invented ${MARK} address\nLantern Row 4\n\t9999 ZZ\n`;
 
-export function snippetId(id) {
-    return `snippet:${id}`;
-}
-
-export function withSnippets(entries, body) {
-    return withSetting(settings(), 'snippets', new GLib.Variant('a(sss)', entries), body);
-}
-
-function withLinks(entries, body) {
-    return withSetting(settings(), 'quick-links', new GLib.Variant('a(sss)', entries), body);
-}
-
-function rowText(target, id, name) {
-    return childNamed(rowFor(target, id), name)?.text ?? null;
-}
-
 function snippetIds(target) {
     return target.resultIds.filter((id) => id.startsWith('snippet:'));
-}
-
-// Waits `milliseconds` for something that must not happen; providers are asked after 150 ms.
-function waitOut(milliseconds) {
-    const end = GLib.get_monotonic_time() + milliseconds * 1000;
-    return waitFor(`${milliseconds} ms to pass`, () => GLib.get_monotonic_time() > end);
-}
-
-function actionLabels() {
-    return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label').text);
 }
 
 function recorded(id, prefix) {

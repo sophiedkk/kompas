@@ -107,3 +107,5 @@ export async function startFakeCalculator() {
     exported.export(Gio.DBus.session, providerObjectPath('kompas-calculator-provider.ini'));
     await ownCalculatorName();
 }
+
+export const ANSWER_ID = 'answer';

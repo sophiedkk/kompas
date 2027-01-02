@@ -5,7 +5,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { withMixedResults } from './card-checks.js';
+import { withMixedResults } from './card-helpers.js';
 import { testProviders, withProviderQuery } from './fake-providers.js';
 import {
     APP_ID,
@@ -24,10 +24,8 @@ import {
     moveToCentre,
     rowFor,
     searchFor,
-    selectResult,
     selectedRow,
     sendButton,
-    sendKey,
     settings,
     tapKey,
     waitFor,
@@ -37,7 +35,10 @@ import {
     withOpenPopup,
     withPointer,
     withSetting,
+    extents,
+    tapWith,
 } from './helpers.js';
+import { buttonOf, tiles } from './layout-helpers.js';
 
 // Every test app that shows, more than a row holds.
 const APPS = [
@@ -49,16 +50,6 @@ const APPS = [
     'local.kompas.PasteEntry.desktop',
     'local.kompas.PasteTerminal.desktop',
 ];
-
-function extents(actor) {
-    const rect = actor.get_transformed_extents();
-    const [x, y, width, height] = [rect.get_x(), rect.get_y(), rect.get_width(), rect.get_height()];
-    return { x, y, width, height, right: x + width, bottom: y + height };
-}
-
-function tiles() {
-    return findActors('kompas-row').filter(isTile);
-}
 
 function entryText() {
     return findActor('kompas-entry').clutter_text;
@@ -73,13 +64,6 @@ async function searchApps(target) {
 
 function selects(index, target) {
     return waitFor(`tile ${index} to be selected, not ${selectedRow()}; ${listed(target)}`, () => selectedRow() === index);
-}
-
-// Holds `modifier` around one tap of `key`.
-function tapWith(keyboard, modifier, key) {
-    sendKey(keyboard, modifier, Clutter.KeyState.PRESSED);
-    tapKey(keyboard, key);
-    sendKey(keyboard, modifier, Clutter.KeyState.RELEASED);
 }
 
 // The row is one centred line of tiles of one width inside the list.
@@ -173,8 +157,8 @@ async function tilesKeys() {
 
             // The key without a modifier after each shows that the modified one is done.
             text.cursor_position = -1;
-            tapWith(keyboard, Clutter.KEY_Shift_L, Clutter.KEY_Right);
-            tapWith(keyboard, Clutter.KEY_Control_L, Clutter.KEY_Right);
+            tapWith(keyboard, [Clutter.KEY_Shift_L], Clutter.KEY_Right);
+            tapWith(keyboard, [Clutter.KEY_Control_L], Clutter.KEY_Right);
             tapKey(keyboard, Clutter.KEY_Right);
             await selects(2, target);
             tapKey(keyboard, Clutter.KEY_KP_Right);
@@ -255,16 +239,12 @@ async function tilesLetterKeys() {
             tapKey(keyboard, Clutter.KEY_Right);
             tapKey(keyboard, Clutter.KEY_Right);
             await selects(2, target);
-            tapWith(keyboard, Clutter.KEY_Control_L, Clutter.KEY_n);
+            tapWith(keyboard, [Clutter.KEY_Control_L], Clutter.KEY_n);
             await selects(first, target);
-            tapWith(keyboard, Clutter.KEY_Control_L, Clutter.KEY_p);
+            tapWith(keyboard, [Clutter.KEY_Control_L], Clutter.KEY_p);
             await selects(2, target);
         });
     });
-}
-
-function buttonOf(tile) {
-    return childNamed(tile, 'kompas-row-actions');
 }
 
 // The button stands in the tile's top corner at the end side.

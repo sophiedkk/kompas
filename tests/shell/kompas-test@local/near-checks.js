@@ -10,19 +10,8 @@ import {
     testProviders,
     withProviderQuery,
 } from './fake-providers.js';
-import {
-    WEB_ID,
-    assert,
-    findActor,
-    idle,
-    isTile,
-    listed,
-    rowFor,
-    selectedRow,
-    waitFor,
-    withOpenPopup,
-} from './helpers.js';
-import { COMMANDS, withPower } from './power-checks.js';
+import { WEB_ID, assert, findActor, idle, isTile, listed, rowFor, selectedRow, waitFor, withOpenPopup } from './helpers.js';
+import { COMMANDS, withPower } from './power-helpers.js';
 
 const DARKROOM = 'kompas-dark-app.desktop';
 const [, , LOG_OUT, RESTART] = COMMANDS;

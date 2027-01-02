@@ -13,13 +13,11 @@ import {
     LAUNCH_MARKER,
     THROW_MARKER,
     assert,
-    childNamed,
     findActor,
     findActors,
     historyEntries,
     kompas,
     kompasLogLines,
-    requireTestWindows,
     rowFor,
     searchFor,
     selectResult,
@@ -27,13 +25,13 @@ import {
     settings,
     tapKey,
     waitFor,
-    windowCleanup,
-    windowResultId,
     withEmptyState,
     withKeyboard,
     withOpenPopup,
     withSetting,
+    actionLabels,
 } from './helpers.js';
+import { requireTestWindows, windowCleanup, windowResultId } from './window-helpers.js';
 
 const HISTORY_QUERY = 'Kompas';
 // The Forget Picks checks forget every pick of their app, so they take one that no other check
@@ -170,10 +168,6 @@ async function emptyStateThrows() {
 }
 
 const FORGET = 'Forget Picks';
-
-function actionLabels() {
-    return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label')?.text ?? null);
-}
 
 // Selects the result `id` and shows its action list.
 async function showActionsOf(keyboard, target, id) {

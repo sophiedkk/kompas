@@ -34,14 +34,12 @@ import {
     childNamed,
     click,
     clipboardHolds,
-    closeExtraWindows,
     findActor,
     findActors,
     kompasLogLines,
     listed,
     hoverUntil,
     moveToCentre,
-    requireTestWindows,
     rowFor,
     searchFor,
     selectResult,
@@ -49,25 +47,19 @@ import {
     sendKey,
     setClipboard,
     tapKey,
-    testWindow,
     waitFor,
-    windowAppWindows,
-    windowCleanup,
-    windowResultId,
     withKeyboard,
     withOpenPopup,
     withPointer,
-    withoutOsd,
     actionsBeforeForget,
+    actionLabels,
 } from './helpers.js';
+import { withoutOsd } from './osd-helpers.js';
+import { closeExtraWindows, requireTestWindows, testWindow, windowAppWindows, windowCleanup, windowResultId } from './window-helpers.js';
 
 function actionHeaderName() {
     const header = findActors('kompas-action-header')[0];
     return header ? (childNamed(header, 'kompas-row-name')?.text ?? null) : null;
-}
-
-function actionLabels() {
-    return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label')?.text ?? null);
 }
 
 function selectedAction() {

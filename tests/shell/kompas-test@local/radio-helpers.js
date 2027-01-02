@@ -1,13 +1,12 @@
-// What the checks of the Bluetooth and airplane mode commands share (docs/architecture.md
+// What the checks of the Wi-Fi, Bluetooth and airplane mode commands share (docs/architecture.md
 // section 13.2): their fake services and their rows.
 
-import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { startBluez } from './fake-bluez.js';
+import { startNetworkManager } from './fake-network-manager.js';
 import { startRfkill } from './fake-rfkill.js';
 import {
     KOMPAS_UUID,
@@ -19,12 +18,10 @@ import {
     rowFor,
     rowParts,
     searchFor,
-    selectResult,
-    tapKey,
     waitFor,
     waitForState,
-    withKeyboard,
     withOpenPopup,
+    runCommand,
 } from './helpers.js';
 
 export const BLUETOOTH = { id: 'command:bluetooth', query: 'bluetooth', name: 'Bluetooth', icon: 'bluetooth-active-symbolic' };
@@ -48,28 +45,12 @@ export async function assertRow(command, text, description) {
     });
 }
 
-export async function run(command) {
-    await withOpenPopup(async (target) => {
-        await searchFor(target, command.query, command.id);
-        await withKeyboard(async (keyboard) => {
-            await selectResult(keyboard, target, command.id);
-            tapKey(keyboard, Clutter.KEY_Return);
-        });
-        await waitFor('the popup to close after Enter', () => !target.isOpen);
-    });
-}
-
 export async function assertUnlisted(command, reason) {
     await withOpenPopup(async (target) => {
         target.setQuery(command.query);
         await idle();
         assert(!target.resultIds.includes(command.id), `${command.name} is listed ${reason}, ${listed(target)}`);
     });
-}
-
-export function hasOwner(connection, name) {
-    const [owned] = connection.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'NameHasOwner', new GLib.Variant('(s)', [name]), null, Gio.DBusCallFlags.NONE, -1, null).deepUnpack();
-    return owned;
 }
 
 async function waitUntilGone(command) {
@@ -128,4 +109,25 @@ export function probeProxy(bus, name, path) {
             }
         });
     });
+}
+
+export const WIFI_ID = 'command:wifi';
+
+export const WIFI_ICON = 'network-wireless-symbolic';
+
+export const WIFI = { id: WIFI_ID, query: 'wi-fi', name: 'Wi-Fi', icon: WIFI_ICON };
+
+// Runs `body` with a fake NetworkManager, then stops it and waits until Kompas saw it go.
+export async function withNetworkManager(options, body) {
+    const fake = await startNetworkManager(options);
+    try {
+        await body(fake);
+    } finally {
+        fake.stop();
+        await waitUntilGone(WIFI);
+    }
+}
+
+export async function runWifi() {
+    await runCommand(WIFI);
 }

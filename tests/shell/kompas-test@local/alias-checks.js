@@ -3,22 +3,16 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { ANSWER_ID } from './answer-checks.js';
-import { whileDisabled } from './caffeine-checks.js';
-import { resetCalculator } from './fake-calculator.js';
+import { whileDisabled } from './caffeine-helpers.js';
+import { ANSWER_ID, resetCalculator } from './fake-calculator.js';
 import { PROVIDER_TERM, testProviders } from './fake-providers.js';
 import {
     APP_ID,
-    HISTORY_PATH,
     KOMPAS_UUID,
-    PREFS_LIMIT_MS,
     WEB_ID,
     assert,
-    childNamed,
-    closePrefsWindows,
     findActors,
     idle,
     kompas,
@@ -26,12 +20,9 @@ import {
     kompasLogLines,
     listed,
     logLines,
-    passDisplay,
     popup,
-    prefsWindows,
     rowFor,
     searchFor,
-    selectResult,
     selectedRow,
     sendKey,
     settings,
@@ -40,11 +31,23 @@ import {
     withKeyboard,
     withOpenPopup,
     withSetting,
+    actionLabels,
+    badgeText,
+    historyText,
+    openActionList,
 } from './helpers.js';
-import { hasSeatKeyboard } from './paste-checks.js';
-import { withPower } from './power-checks.js';
-import { linkId } from './quick-link-checks.js';
-import { withPrefsWindow } from './settings-checks.js';
+import { withPower } from './power-helpers.js';
+import {
+    PREFS_LIMIT_MS,
+    passDisplay,
+    prefsWindows,
+    withPrefsWindow,
+    closeAfterDialog,
+    dialogDrawn,
+    focusedPrefsWindow,
+    withStandInKeyboard,
+} from './prefs-helpers.js';
+import { linkId } from './quick-link-helpers.js';
 
 const DARK_ID = 'command:dark-style';
 const APP_NAME = 'Kompas Test App';
@@ -75,20 +78,6 @@ function requestValue(time) {
     return new GLib.Variant('(sssx)', ['alias', APP_ID, APP_NAME, time]);
 }
 
-function badge(target, id) {
-    return childNamed(rowFor(target, id), 'kompas-row-badge')?.text ?? null;
-}
-
-function actionLabels() {
-    return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label').text);
-}
-
-async function showActions(keyboard, target, id) {
-    await selectResult(keyboard, target, id);
-    tapKey(keyboard, Clutter.KEY_Tab);
-    await waitFor('the action list', () => actionLabels().length > 0);
-}
-
 // Section 10.10: the whole query, without case, accents and outer spaces, lists its result
 // first and selected, badged with the alias. Part of the alias does not.
 async function aliasFirst() {
@@ -98,7 +87,7 @@ async function aliasFirst() {
                 target.setQuery('');
                 await searchFor(target, query, APP_ID);
                 assert(target.resultIds[0] === APP_ID && selectedRow() === 0, `${query}: ${listed(target)}`);
-                assert(badge(target, APP_ID) === 'Zqé', `the badge reads ${badge(target, APP_ID)}`);
+                assert(badgeText(target, APP_ID) === 'Zqé', `the badge reads ${badgeText(target, APP_ID)}`);
                 assert(target.resultIds.filter((id) => id === APP_ID).length === 1, listed(target));
             }
             target.setQuery('zq');
@@ -149,7 +138,7 @@ async function aliasOwnBadge() {
         withOpenPopup(async (target) => {
             await searchFor(target, 'zqdim', DARK_ID);
             assert(target.resultIds[0] === DARK_ID, listed(target));
-            assert(['On', 'Off'].includes(badge(target, DARK_ID)), `the badge reads ${badge(target, DARK_ID)}`);
+            assert(['On', 'Off'].includes(badgeText(target, DARK_ID)), `the badge reads ${badgeText(target, DARK_ID)}`);
         }),
     );
 }
@@ -199,65 +188,16 @@ async function aliasActionsOfLinks() {
         withOpenPopup(async (target) => {
             await searchFor(target, 'zqlink', linkId(`${LINK}%s`));
             await withKeyboard(async (keyboard) => {
-                await showActions(keyboard, target, linkId(`${LINK}%s`));
+                await openActionList(keyboard, target, linkId(`${LINK}%s`));
                 assert(actionLabels().join(', ') === `Open, ${SET_ALIAS}, Set Hotkey…`, actionLabels().join(', '));
                 tapKey(keyboard, Clutter.KEY_Escape);
                 await waitFor('the results', () => actionLabels().length === 0);
                 await searchFor(target, '!zql words', 'link-search');
-                await showActions(keyboard, target, 'link-search');
+                await openActionList(keyboard, target, 'link-search');
                 assert(!actionLabels().some((label) => label.startsWith('Set ')), actionLabels().join(', '));
             });
         }),
     );
-}
-
-// NOTE: lookup_device_capabilities in src/wayland/meta-wayland-seat.c (Mutter 51.2) gives the
-// seat a keyboard only while a keyboard device exists, so one stands in before the window
-// opens; without it a fresh device's first keys never reach the window.
-export async function withStandInKeyboard(body) {
-    await withKeyboard(async (keyboard) => {
-        await waitFor('a keyboard on the seat', hasSeatKeyboard);
-        await body(keyboard);
-    });
-}
-
-// The window that has the keys, once the preferences have one.
-export async function focusedPrefsWindow() {
-    await waitFor('the preferences window to take the focus', () => prefsWindows().some((window) => global.display.focus_window === window), PREFS_LIMIT_MS);
-    await idle();
-}
-
-function pickColor(x, y) {
-    return new Promise((resolve) => {
-        const screenshot = new Shell.Screenshot();
-        screenshot.pick_color(x, y, (_source, result) => {
-            resolve(screenshot.pick_color_finish(result)[1]);
-        });
-    });
-}
-
-// An open dialog dims its window, so the window's own background beside the header is darker
-// than the light style's. A frame that shows it has its field focused, which the request
-// key that the window emptied a moment earlier does not say.
-export async function dialogDrawn() {
-    const deadline = GLib.get_monotonic_time() + PREFS_LIMIT_MS * 1000;
-    const [window] = prefsWindows();
-    const { x, y } = window.get_frame_rect();
-    while ((await pickColor(x + 20, y + 60)).red > 235) {
-        assert(GLib.get_monotonic_time() < deadline, 'no dialog shows in the preferences window');
-        await idle();
-    }
-}
-
-// The window's own background, as dialogDrawn reads it, before a dialog dims it or after one left.
-export async function windowUndimmed() {
-    const deadline = GLib.get_monotonic_time() + PREFS_LIMIT_MS * 1000;
-    const [window] = prefsWindows();
-    const { x, y } = window.get_frame_rect();
-    while ((await pickColor(x + 20, y + 60)).red <= 235) {
-        assert(GLib.get_monotonic_time() < deadline, 'the preferences window is not drawn undimmed');
-        await idle();
-    }
 }
 
 // Types `text` over the field of the alias dialog and presses Enter, until it is saved. The
@@ -285,32 +225,6 @@ async function typeAlias(keyboard, text) {
     );
 }
 
-// A close that arrives while the saved dialog still animates away closes that dialog only, so
-// the window gets one until it is gone.
-export async function closeAfterDialog() {
-    let next = 0;
-    await waitFor(
-        'the preferences window to close',
-        () => {
-            if (GLib.get_monotonic_time() > next) {
-                next = GLib.get_monotonic_time() + 1_000_000;
-                for (const window of prefsWindows()) window.delete(global.display.get_current_time_roundtrip());
-            }
-            return prefsWindows().length === 0;
-        },
-        PREFS_LIMIT_MS,
-    );
-}
-
-function historyText() {
-    try {
-        const [, bytes] = GLib.file_get_contents(HISTORY_PATH);
-        return new TextDecoder().decode(bytes);
-    } catch {
-        return '';
-    }
-}
-
 // Section 10.10: Set Alias writes the request, closes the popup and opens the preferences,
 // which empty the key and save what you type for that result. No pick is recorded.
 async function aliasSetFromPopup() {
@@ -325,7 +239,7 @@ async function aliasSetFromPopup() {
             await withOpenPopup(async (target) => {
                 await searchFor(target, 'kompas test app', APP_ID);
                 await withKeyboard(async (keyboard) => {
-                    await showActions(keyboard, target, APP_ID);
+                    await openActionList(keyboard, target, APP_ID);
                     const at = actionLabels().indexOf(SET_ALIAS);
                     assert(at === actionLabels().length - 3, `the action list shows [${actionLabels().join(', ')}]`);
                     for (let step = 0; step < at; step++) tapKey(keyboard, Clutter.KEY_Down);
@@ -347,7 +261,7 @@ async function aliasSetFromPopup() {
             }
             await withOpenPopup(async (target) => {
                 await searchFor(target, 'zqv', APP_ID);
-                assert(target.resultIds[0] === APP_ID && badge(target, APP_ID) === 'zqv', listed(target));
+                assert(target.resultIds[0] === APP_ID && badgeText(target, APP_ID) === 'zqv', listed(target));
             });
         }));
         assert(!historyText().includes('set-alias') && !historyText().includes('kompas test app'), 'Set Alias recorded a pick');
