@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 10:09+0100\n"
+"POT-Creation-Date: 2027-01-02 10:57+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -814,8 +814,18 @@ msgstr ""
 
 #: src/prefs-script-dialog.ts
 msgid ""
-"This script mixes Latin with Cyrillic or Greek letters in one word, which "
-"can look like another word"
+"This script has words with letters of another alphabet or style, which can "
+"look like other words"
+msgstr ""
+
+#: src/prefs-script-dialog.ts
+msgid ""
+"This script sets its own text encoding, so the program that runs it can read "
+"something else than you see here"
+msgstr ""
+
+#: src/prefs-script-dialog.ts
+msgid "A marked character is not the plain one that it can look like"
 msgstr ""
 
 #: src/prefs-script-dialog.ts

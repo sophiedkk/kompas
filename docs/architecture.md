@@ -186,7 +186,7 @@ Ground: `Source`, `Notification` and `MessageTray.add` in `js/ui/messageTray.js`
 
 **What it protects.**
 
-- Kompas runs a command or a script, opens a result and pastes only after you press Enter, click or press a hotkey. Typing only searches, which can start a search provider's service, as in the overview.
+- Kompas runs a command or a script, opens a result and pastes only after you press Enter, click or press a hotkey. Typing only searches. That can start a search provider's service, as in the overview, and looks up a path that you type, which can mount a network folder (section 10.16). With the preview open, selecting a file reads it, and can make a thumbnail and store it in the shared cache (section 5.13).
 - A script runs only while its bytes are the ones you approved, from a private copy of them (sections 10.14 and 10.15).
 - Kompas writes no typed or copied text, script name or script output to the log. The pick history keeps on disk what you typed to pick a result (section 8.2).
 - The clipboard history is off by default. It stays in memory, except an item that you save as a snippet.
@@ -202,10 +202,13 @@ Ground: `Source`, `Notification` and `MessageTray.add` in `js/ui/messageTray.js`
 **What it does not protect against.**
 
 - A program that runs as you, or that may write to your home folder or your settings. It can change an approval or Kompas itself.
-- What an approved script does, with the programs it calls and the files it reads.
+- What an approved script does, with the programs it calls and the files it reads. The approval shows you the text, and not how the program that runs it reads that text.
 - Other users of the computer, who can read a script's text while it runs, because it is a process argument (section 10.15).
 - The app that opens an address or a file.
 - Invisible characters in text that you paste with Kompas.
+- A password in the clipboard history, when the app you copied it from does not mark it as secret.
+- Snippets, which are plain text in your settings.
+- Text that you paste with Kompas: it stays on the clipboard.
 - Somebody at your unlocked computer.
 
 **At the lock screen.** GNOME turns Kompas off while the screen is locked, so no hotkey of Kompas works there. The clipboard history stays in memory (section 10.11). A script whose output Kompas waits for is stopped, and any other script goes on.
@@ -1116,7 +1119,9 @@ Kompas runs a script only after you have seen its text and approved it, and asks
 - each character of `\p{Cc}` (line feed and tab excepted), `\p{Cf}`, `\p{Zl}`, `\p{Zp}` or `\p{Default_Ignorable_Code_Point}` as its code point in a visible mark, so none hides or reorders text;
 - the fifth and each later combining mark (`\p{M}`) of a run as its code point too, also in a file name, because a long run draws over the lines above it;
 - a warning when it holds right-to-left letters, which can show in another order than they are stored (UAX #9);
-- a warning when one word mixes Latin letters with Cyrillic or Greek ones, which can look like another word (<https://www.unicode.org/reports/tr39/>);
+- each other character of `\p{P}`, `\p{S}` or `\p{Zs}` outside ASCII, and the few letters that look like a quote or a bar, in the same mark but as it is, because a full-width number sign starts no comment and a curly quote quotes nothing. Emoji have no mark;
+- a warning when one word mixes Latin letters with those of another alphabet, or has a mathematical or full-width letter, which can look like another word (<https://www.unicode.org/reports/tr39/>). Scripts that run on without spaces, such as Japanese, give none beside a Latin word. A whole word in another alphabet gives none either, so it can still pass for a Latin one;
+- a warning when its first two lines set an encoding other than UTF-8 or ASCII, as Python reads it (<https://peps.python.org/pep-0263/>): with `unicode_escape` a comment can hold a line break, and run what follows;
 - what it asks for and shows, from its settings;
 - Cancel, which has the focus, and Approve, which works once the view's visible area has held the last character.
 

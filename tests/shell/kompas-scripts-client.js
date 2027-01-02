@@ -139,6 +139,8 @@ app.connect('activate', () => {
             facts: facts.label,
             rightToLeft: named('kompas-script-rtl').visible,
             mixed: named('kompas-script-mixed').visible,
+            encoding: named('kompas-script-encoding').visible,
+            lookAlikes: named('kompas-script-look-alikes').visible,
             visual: visualLines(view),
             ...gutter(view),
             pending: named('kompas-script-pending').opacity > 0,

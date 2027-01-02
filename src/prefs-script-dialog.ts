@@ -57,9 +57,9 @@ function facts(shown: ShownText, settings: ScriptSettings, texts: ScriptTexts): 
 }
 
 // What the text can hide even with every character shown.
-function warnings({ rightToLeft, mixedScripts }: ShownText, { gettext: _ }: ScriptTexts) {
-    const warning = (name: string, text: string, visible: boolean): Gtk.Label => {
-        const shown = label(text, 'warning');
+function warnings(script: ShownText, { gettext: _ }: ScriptTexts) {
+    const warning = (name: string, text: string, visible: boolean, style = 'warning') => {
+        const shown = label(text, style);
         shown.name = name;
         shown.visible = visible;
         return shown;
@@ -70,14 +70,27 @@ function warnings({ rightToLeft, mixedScripts }: ShownText, { gettext: _ }: Scri
             _(
                 'This script has right-to-left letters. They can show in another order than they run in',
             ),
-            rightToLeft,
+            script.rightToLeft,
         ),
         warning(
             'kompas-script-mixed',
             _(
-                'This script mixes Latin with Cyrillic or Greek letters in one word, which can look like another word',
+                'This script has words with letters of another alphabet or style, which can look like other words',
             ),
-            mixedScripts,
+            script.mixedScripts,
+        ),
+        warning(
+            'kompas-script-encoding',
+            _(
+                'This script sets its own text encoding, so the program that runs it can read something else than you see here',
+            ),
+            script.ownEncoding,
+        ),
+        warning(
+            'kompas-script-look-alikes',
+            _('A marked character is not the plain one that it can look like'),
+            script.lookAlikes,
+            'dim-label',
         ),
     ];
 }

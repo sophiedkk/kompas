@@ -461,7 +461,7 @@ async function scriptsPrefsFits() {
                 const state = await waitForClient(client, 'Approve to work', (next) => next.dialog.approve);
                 assert(state.dialog.scrolled === 0 && !state.dialog.pending, 'the text does not fit');
                 assert(state.dialog.facts === '4 lines\nAsks you for text: Zq invented words\nShows one line of its output', `the facts are ${state.dialog.facts}`);
-                assert(!state.dialog.rightToLeft && !state.dialog.mixed, 'a warning shows');
+                assert(![state.dialog.rightToLeft, state.dialog.mixed, state.dialog.encoding, state.dialog.lookAlikes].includes(true), 'a warning shows');
                 assert(state.focus === 'kompas-script-cancel', `the focus moved to ${state.focus}`);
                 tapKey(keyboard, Clutter.KEY_Return);
                 await waitForClient(client, 'Enter to close the dialog', (next) => next.dialog === null);
@@ -517,6 +517,29 @@ async function scriptsPrefsDeceptive() {
                 assert(dialog.rightToLeft, 'no warning for right-to-left letters');
                 assert(!dialog.mixed, 'a warning for mixed scripts shows');
                 assert(dialog.name === 'zq-deceptive⟨U+200B⟩' && dialog.facts.startsWith('3 lines\n'), `${dialog.name}, ${dialog.facts}`);
+            }),
+        ),
+    );
+}
+
+// Section 10.14: punctuation that only looks plain is marked as it is, and an encoding line, a
+// letter of another style and the marks each give their text.
+async function scriptsPrefsLookAlikes() {
+    const contents = '#!/usr/bin/env python3\n# coding: unicode_escape\n\uFF03 \u2019zq\u2019\u00A0\u{1D68C}p\n';
+    await withScriptFolder(() =>
+        withRecord([], () =>
+            writeFirst(() => {
+                writeScript('zq-alike', contents);
+            }, async (client) => {
+                await openDialog(client, 'zq-alike');
+                const { dialog } = await waitForClient(client, 'the whole dialog', (state) => state.dialog.approve);
+                assert(dialog.text === contents, `the dialog shows ${JSON.stringify(dialog.text)}`);
+                assert(dialog.marks.join() === '\uFF03,\u2019,\u2019\u00A0', `marked: ${JSON.stringify(dialog.marks)}`);
+                assert(dialog.encoding && dialog.lookAlikes && dialog.mixed, 'a text is missing');
+                if (GLib.getenv('KOMPAS_TEST_SCREENSHOTS')) {
+                    await idle();
+                    await saveScreenshot(clientWindows()[0].get_compositor_private(), 'scripts-dialog-look-alikes');
+                }
             }),
         ),
     );
@@ -839,6 +862,7 @@ export const scriptPrefsChecks = [
     ['scripts-prefs-fits', scriptsPrefsFits],
     ['scripts-prefs-large-font', scriptsPrefsLargeFont],
     ['scripts-prefs-deceptive', scriptsPrefsDeceptive],
+    ['scripts-prefs-look-alikes', scriptsPrefsLookAlikes],
     ['scripts-prefs-long-line', scriptsPrefsLongLine],
     ['scripts-prefs-changed-file', scriptsPrefsChangedFile],
     ['scripts-prefs-requests', scriptsPrefsRequests],

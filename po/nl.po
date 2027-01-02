@@ -758,11 +758,23 @@ msgstr ""
 
 #: src/prefs-script-dialog.ts
 msgid ""
-"This script mixes Latin with Cyrillic or Greek letters in one word, which can "
-"look like another word"
+"This script has words with letters of another alphabet or style, which can "
+"look like other words"
 msgstr ""
-"Dit script mengt Latijnse met Cyrillische of Griekse letters in één woord, "
-"wat op een ander woord kan lijken"
+"Dit script heeft woorden met letters uit een ander alfabet of in een andere "
+"stijl, die op andere woorden kunnen lijken"
+
+#: src/prefs-script-dialog.ts
+msgid ""
+"This script sets its own text encoding, so the program that runs it can read "
+"something else than you see here"
+msgstr ""
+"Dit script kiest zijn eigen tekstcodering. Het programma dat het uitvoert, "
+"kan dus iets anders lezen dan je hier ziet"
+
+#: src/prefs-script-dialog.ts
+msgid "A marked character is not the plain one that it can look like"
+msgstr "Een gemarkeerd teken is niet het gewone teken waar het op kan lijken"
 
 #: src/prefs-script-dialog.ts
 msgid "Approve Script"

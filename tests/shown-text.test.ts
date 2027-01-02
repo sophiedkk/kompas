@@ -89,10 +89,38 @@ describe('showText marks what can hide or reorder text', () => {
         ['letters with accents', 'echo "Zoë café"\n'],
         ['a combining accent', 'e\u0301'],
         ['CJK and emoji', '漢字 🎉'],
-        ['spaces of other widths', 'a\u00A0b\u3000c'],
         ['text that looks like a mark', '⟨U+202E⟩'],
     ])('leaves %s as it is', (_kind, text) => {
         expect(showText(text).pieces).toEqual([{ text, mark: false }]);
+    });
+
+    it.each([
+        ['a full-width number sign', '＃'],
+        ['a small number sign', '﹟'],
+        ['a curly quote', '’'],
+        ['an apostrophe letter', 'ʼ'],
+        ['a saltillo', 'ꞌ'],
+        ['a prime', '′'],
+        ['an ornamental quote', '❜'],
+        ['a full-width bar', '｜'],
+        ['a no-break space', '\u00A0'],
+        ['an ideographic space', '\u3000'],
+        ['a blank Braille cell', '\u2800'],
+        ['a dash', '–'],
+    ])('marks %s and leaves it as it is', (_kind, character) => {
+        const shown = showText(`a ${character}b`);
+        expect(shown.pieces).toEqual([
+            { text: 'a ', mark: false },
+            { text: character, mark: true },
+            { text: 'b', mark: false },
+        ]);
+        expect(shown.lookAlikes).toBe(true);
+    });
+
+    it('marks no ASCII', () => {
+        const ascii = String.fromCodePoint(...Array.from({ length: 95 }, (_, n) => n + 32));
+        expect(showText(ascii).pieces).toEqual([{ text: ascii, mark: false }]);
+        expect(showText(`${ascii}é漢🎉`).lookAlikes).toBe(false);
     });
 
     it('drops nothing of a long line', () => {
@@ -202,13 +230,17 @@ describe('showText shows the fifth and later combining mark of a run', () => {
     });
 });
 
-describe('showText warns of a word that mixes Latin with Cyrillic or Greek', () => {
+describe('showText warns of a word with letters of another alphabet or style', () => {
     it.each([
         ['a Cyrillic a in a Latin word', 'echo p\u0430ypal'],
         ['a Greek omicron', 'g\u03BFogle.com'],
         ['a Latin letter in a Cyrillic word', 'при\u0076ет'],
         ['a digit between them', 'a1\u0431'],
         ['an accent between them', 'a\u0301\u0431'],
+        ['a Cherokee letter', '\uABAFp'],
+        ['an Armenian letter', '\u0570ead'],
+        ['a mathematical letter', '\u{1D68C}p'],
+        ['a full-width letter', '\uFF52\uFF4D'],
     ])('%s', (_kind, text) => {
         expect(showText(text).mixedScripts).toBe(true);
     });
@@ -220,8 +252,35 @@ describe('showText warns of a word that mixes Latin with Cyrillic or Greek', () 
         ['the micro sign', '5 \u00B5s'],
         ['a path or an option', 'log/журнал --name=журнал log_журнал'],
         ['Latin beside CJK', 'abc漢字'],
+        ['Japanese around a Latin word', '# Pythonのスクリプトを実行する'],
+        ['Korean and Thai after a Latin word', 'Git을 ใช้Gitได้'],
+        ['ordinal signs and powers', '1º 2ª 10 m²'],
+        ['German and Dutch', 'Größe, coördinatie, één'],
     ])('not for %s', (_kind, text) => {
         expect(showText(text).mixedScripts).toBe(false);
+    });
+});
+
+describe('showText warns of a script that names its encoding', () => {
+    it.each([
+        ['unicode_escape', '#!/usr/bin/env python3\n# coding: unicode_escape\n# \\u000aprint()'],
+        ['utf-7', '# -*- coding: utf-7 -*-\n'],
+        ['raw_unicode_escape', '#!x\r# vim: set fileencoding=raw_unicode_escape :'],
+        ['an old one', '# coding=latin-1\n'],
+    ])('%s', (_kind, text) => {
+        expect(showText(text).ownEncoding).toBe(true);
+    });
+
+    it.each([
+        ['UTF-8', '#!/usr/bin/env python3\n# -*- coding: UTF-8 -*-\n'],
+        ['utf_8', '# coding: utf_8\n'],
+        ['utf8', '# vim: set fileencoding=utf8 :\n'],
+        ['ASCII', '# coding: us-ascii\n'],
+        ['the third line', '#!x\n\n# coding: utf-7\n'],
+        ['code', 'encoding=utf-7\n'],
+        ['a comment about coding', '# coding style: see the wiki\n'],
+    ])('not for %s', (_kind, text) => {
+        expect(showText(text).ownEncoding).toBe(false);
     });
 });
 
