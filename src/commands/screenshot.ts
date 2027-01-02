@@ -2,7 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { showScreenshotUI } from 'resource:///org/gnome/shell/ui/screenshot.js';
+import * as Screenshot from 'resource:///org/gnome/shell/ui/screenshot.js';
 
 import type { CommandAction } from '../lib/actions.js';
 import { splitKeywords } from '../lib/commands.js';
@@ -34,7 +34,8 @@ export class TakeScreenshot implements CommandModule {
     // refuses it only on the login screen, where Kompas does not run.
     state(): 'none' | null {
         const view: unknown = Main.screenshotUI;
-        return view === null || view === undefined ? null : 'none';
+        const show: unknown = Screenshot.showScreenshotUI;
+        return view && typeof show === 'function' ? 'none' : null;
     }
 
     // A popup that opens again would be in the picture, so the wait ends.
@@ -52,12 +53,12 @@ export class TakeScreenshot implements CommandModule {
         if (action !== 'open') return;
         this.#wait.disconnectAll();
         if (!Main.overview.visible) {
-            showScreenshotUI();
+            Screenshot.showScreenshotUI();
             return;
         }
         this.#wait.connectToEmitter(Main.overview, 'hidden', () => {
             this.#wait.disconnectAll();
-            showScreenshotUI();
+            Screenshot.showScreenshotUI();
         });
     }
 

@@ -8,6 +8,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { type KeyOutcome, type ListMode, onListKey } from './lib/action-list.js';
+import { contained } from './lib/contain.js';
+import { error } from './lib/log.js';
 import {
     type ActionId,
     chosenAction,
@@ -153,7 +155,20 @@ export class Popup {
         // Any step below can run a handler that closes or reopens the popup, so
         // each one checks that this call still owns the open state.
         const current = (): boolean => this.#state === 'open' && this.#opening === opening;
+        contained(
+            'opening the popup',
+            () => {
+                this.#show(current);
+            },
+            undefined,
+            (message) => {
+                error(message);
+                if (current()) this.close();
+            },
+        );
+    }
 
+    #show(current: () => boolean): void {
         // NOTE: docs/architecture.md section 7.2, step 1: the focus window is stored and the
         // virtual keyboard created before the grab, so the seat has a keyboard while you type.
         this.#session.begin();
@@ -213,24 +228,47 @@ export class Popup {
     close(): void {
         if (this.#state !== 'open') return;
         this.#state = 'closing';
-        this.#openSignals.disconnectAll();
-        // NOTE: docs/architecture.md section 5.5: the entry menu's grab sits above Kompas's,
-        // so the menu closes first and its popModal returns the focus to the entry.
-        this.#entry.closeMenu();
-        this.#deferred.cancel();
-        this.#actionItem = null;
         const viewed = this.#views.inView;
-        this.#preview.close();
-
         const grab = this.#grab;
         this.#grab = null;
-        if (grab !== null) popIfHeld(grab);
-
-        this.#root.hide();
-        this.#entry.releaseFocus();
-        this.#source.close();
-        if (viewed) this.#forgetView();
-        this.#session.end();
+        this.#actionItem = null;
+        // NOTE: docs/architecture.md section 5.5: a step that throws leaves the others to run,
+        // so the layer over the screen always goes, and with it the grab.
+        const steps = [
+            () => {
+                this.#openSignals.disconnectAll();
+            },
+            // NOTE: docs/architecture.md section 5.5: the entry menu's grab sits above Kompas's,
+            // so the menu closes first and its popModal returns the focus to the entry.
+            () => {
+                this.#entry.closeMenu();
+            },
+            () => {
+                this.#deferred.cancel();
+            },
+            () => {
+                this.#preview.close();
+            },
+            () => {
+                if (grab !== null) popIfHeld(grab);
+            },
+            () => {
+                this.#root.hide();
+            },
+            () => {
+                this.#entry.releaseFocus();
+            },
+            () => {
+                this.#source.close();
+            },
+            () => {
+                if (viewed) this.#forgetView();
+            },
+            () => {
+                this.#session.end();
+            },
+        ];
+        for (const step of steps) contained('closing the popup', step, undefined, error);
         this.#state = 'closed';
     }
 

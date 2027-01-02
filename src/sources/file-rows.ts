@@ -1,11 +1,10 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import { formatTimeSpan } from 'resource:///org/gnome/shell/misc/dateUtils.js';
-
 import { displayName, shownFolder } from '../lib/display-name.js';
 import { detailLine, lastSegment } from '../lib/file-search.js';
 import type { ResultMeta } from '../lib/providers.js';
+import { timeSpan } from '../time-span.js';
 import type { FileHit } from './file-index.js';
 import type { IconMeta } from './provider-metas.js';
 
@@ -29,9 +28,8 @@ function folderOf(file: Gio.File): string {
 }
 
 // NOTE: docs/architecture.md section 6.5: the index stores a missing time as 1970-01-01.
-// formatTimeSpan is the shell's translated wording (js/misc/dateUtils.js, tag 51.2).
 function dateOf(modified: GLib.DateTime | null): string | null {
-    return modified === null || modified.to_unix() === 0 ? null : formatTimeSpan(modified);
+    return modified === null || modified.to_unix() === 0 ? null : timeSpan(modified);
 }
 
 // NOTE: g_content_type_guess with no data guesses from the name alone and reads no file

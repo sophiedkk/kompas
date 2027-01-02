@@ -2,7 +2,6 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import { gettext as _, pgettext } from 'resource:///org/gnome/shell/extensions/extension.js';
-import { formatTimeSpan } from 'resource:///org/gnome/shell/misc/dateUtils.js';
 
 import { type ClipboardContent, setClipboard } from '../clipboard.js';
 import { actionsFor, type ClipAction } from '../lib/actions.js';
@@ -17,6 +16,7 @@ import { SNIPPETS_KEY } from '../lib/settings.js';
 import { firstLine, parseSnippetEntries, previewText, toSnippetEntry } from '../lib/snippets.js';
 import { showOsd } from '../osd.js';
 import type { ActionContext, Answer, Picture, ResultCard, ResultItem, Source } from '../result.js';
+import { timeSpan } from '../time-span.js';
 import { CombinedSource } from './combined.js';
 import type { OwnView } from './views.js';
 
@@ -45,10 +45,8 @@ function shownOf(clip: ClipItem<GLib.Bytes>): Shown {
     };
 }
 
-// NOTE: formatTimeSpan in js/misc/dateUtils.js (tag 51.2) words a time span, translated with
-// plural forms, as the file rows use it.
-function age(copiedAt: number): string {
-    return formatTimeSpan(GLib.DateTime.new_from_unix_local(Math.floor(copiedAt / 1000)));
+function age(copiedAt: number): string | null {
+    return timeSpan(GLib.DateTime.new_from_unix_local(Math.floor(copiedAt / 1000)));
 }
 
 /** Adds `text` as a snippet and says so (docs/architecture.md section 10.12). */
@@ -175,7 +173,7 @@ export class ClipboardSource implements Source {
         shown: Shown,
         row: {
             readonly highlights: readonly TextRange[];
-            readonly description: string;
+            readonly description: string | null;
         },
     ): ResultItem<'clip'> {
         const { picture, preview } = shown;

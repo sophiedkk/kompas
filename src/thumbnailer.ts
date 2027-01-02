@@ -1,7 +1,7 @@
 import type GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import GnomeDesktop from 'gi://GnomeDesktop?version=4.0';
+import type GnomeDesktop from 'gi://GnomeDesktop?version=4.0';
 import St from 'gi://St';
 
 import { coded, errorCode } from './error-code.js';
@@ -38,6 +38,7 @@ interface Waiter {
     readonly start: (may: boolean) => void;
 }
 
+type Library = typeof GnomeDesktop;
 type Factory = GnomeDesktop.DesktopThumbnailFactory;
 
 // NOTE: gnome_desktop_thumbnail_factory_generate_thumbnail_async in gnome-desktop-thumbnail.c
@@ -102,6 +103,7 @@ function wanted(askers: readonly Gio.Cancellable[]): boolean {
  * does (src/nautilus-thumbnails.c, Nautilus 51.2).
  */
 export class Thumbnailer {
+    #library: Library | null = null;
     #factory: Factory | null = null;
     #size: GnomeDesktop.DesktopThumbnailSize | null = null;
     // Ends with destroy(). A run serves every asker, so none of theirs reaches the factory.
@@ -116,10 +118,13 @@ export class Thumbnailer {
      * file may still be written. A file asked for while its thumbnail is on its way joins it.
      */
     async generate(source: ThumbnailSource, cancellable: Gio.Cancellable): Promise<Made | null> {
+        // NOTE: docs/architecture.md section 4.7: loaded at the first file that needs it.
+        this.#library ??= (await import('gi://GnomeDesktop?version=4.0')).default;
+        if (cancellable.is_cancelled() || this.#ended.is_cancelled()) return null;
         const key = `${String(source.mtime)} ${source.uri}`;
         let run = this.#runs.get(key);
         if (run === undefined) {
-            const factory = this.#open();
+            const factory = this.#open(this.#library);
             if (!factory.can_thumbnail(source.uri, source.type, source.mtime)) return null;
             const askers = [cancellable];
             run = { askers, made: this.#make(factory, source, key, askers) };
@@ -148,14 +153,11 @@ export class Thumbnailer {
 
     // Made at the first file that needs it, and again when the wanted size changed: it reads
     // the thumbnailer files and watches them.
-    #open(): Factory {
+    #open({ DesktopThumbnailFactory, DesktopThumbnailSize }: Library): Factory {
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const size =
-            scale > 1
-                ? GnomeDesktop.DesktopThumbnailSize.XLARGE
-                : GnomeDesktop.DesktopThumbnailSize.LARGE;
+        const size = scale > 1 ? DesktopThumbnailSize.XLARGE : DesktopThumbnailSize.LARGE;
         if (this.#factory === null || this.#size !== size) {
-            this.#factory = GnomeDesktop.DesktopThumbnailFactory.new(size);
+            this.#factory = DesktopThumbnailFactory.new(size);
             this.#size = size;
         }
         return this.#factory;

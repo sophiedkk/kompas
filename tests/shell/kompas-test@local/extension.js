@@ -64,6 +64,7 @@ import { scriptPrefsChecks } from './script-prefs-checks.js';
 import { screenshotChecks } from './screenshot-checks.js';
 import { selectionChecks } from './selection-checks.js';
 import { settingsChecks } from './settings-checks.js';
+import { shellApiChecks } from './shell-api-checks.js';
 import { snippetChecks } from './snippet-checks.js';
 import { styleChecks } from './style-checks.js';
 import { switchChecks } from './switch-checks.js';
@@ -77,6 +78,7 @@ import { welcomeChecks } from './welcome-checks.js';
 import { windowChecks } from './window-checks.js';
 
 const CHECKS = [
+    ...shellApiChecks,
     ...lifecycleChecks,
     ...inputChecks,
     ...entryChecks,

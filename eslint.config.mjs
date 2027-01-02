@@ -63,6 +63,33 @@ export default tseslint.config(
         },
     },
     {
+        // NOTE: docs/architecture.md section 4.7: a name the shell lacks stops a static import,
+        // and with it all of Kompas, so these are looked up where they are used.
+        files: ['src/**/*.ts'],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector:
+                        'ImportDeclaration[source.value=/^resource:.*(dateUtils|screenshot).js$/] > ImportSpecifier',
+                    message: 'Import the module as a namespace and look the name up.',
+                },
+            ],
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        {
+                            regex: '^gi://(GnomeDesktop|Soup|Tsparql)',
+                            allowTypeImports: true,
+                            message: 'Load this library with import() where it is used.',
+                        },
+                    ],
+                },
+            ],
+        },
+    },
+    {
         // NOTE: .claude/rules/testing.md keeps src/lib free of GNOME imports so Vitest can load it.
         files: ['src/lib/**/*.ts'],
         rules: {

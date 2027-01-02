@@ -11,9 +11,10 @@ import { SCRIPT_ICON } from './script-messages.js';
 // NOTE: docs/architecture.md section 10.15: the getters of the abstract NotificationPolicy
 // (js/ui/messageTray.js, tag 51.2) answer true for showBanners, also in Do Not Disturb,
 // which only the GSettings policies read.
-const ScriptPolicy = GObject.registerClass(
-    class KompasScriptPolicy extends MessageTray.NotificationPolicy {},
-);
+const registerPolicy = () =>
+    GObject.registerClass(class KompasScriptPolicy extends MessageTray.NotificationPolicy {});
+// Registered with the first notification: docs/architecture.md section 4.7.
+let ScriptPolicy: ReturnType<typeof registerPolicy> | null = null;
 
 /** The one notification source of scripts, made when the first line shows. */
 export class ScriptNotifications {
@@ -49,6 +50,7 @@ export class ScriptNotifications {
     }
 
     #addSource(): MessageTray.Source {
+        ScriptPolicy ??= registerPolicy();
         const source = new MessageTray.Source({
             title: 'Kompas',
             iconName: SCRIPT_ICON,
