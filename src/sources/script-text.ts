@@ -64,6 +64,7 @@ class ScriptTextEngine implements Engine {
             selectable: items.length,
             progress: SETTLED,
             searches: new Map(),
+            more: new Map(),
         };
     }
 

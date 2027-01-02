@@ -410,7 +410,7 @@ The background is a translucent neutral grey of Kompas's own, so it shows in the
 
 **The clipboard view** (section 10.12) is one card without a heading, because the entry's hint names the view. The time since the copy is the description, and a thumbnail takes the place of the icon.
 
-**Ranking.** The history promotes within the row part and within each card (section 8.1), so a picked window rises inside its card and never above the apps. Quick Links, Snippets, Scripts and Windows show at most 5 results each, as a provider does, while `!` and `;` list all. A source cuts before the history promotes, so a picked result beyond those 5 does not rise into the card.
+**Ranking.** The history promotes within the row part and within each card (section 8.1), so a picked window rises inside its card and never above the apps. Quick Links, Snippets, Scripts and Windows show at most 5 results each, as a provider does, while `!` lists all and `;` the first 50. A source cuts before the history promotes, so a picked result beyond those 5 does not rise into the card.
 
 **Windows** have a card of their own. Enter on a running app switches to one of its windows: one on the active workspace first, then the last used (`shell_app_compare_windows`, `src/shell-app.c`). A window found by its title is selected when nothing stands above its card.
 
@@ -432,7 +432,7 @@ The call keeps D-Bus's default timeout in place of the 5 seconds of section 6.3,
 
 **The keyboard.** A heading takes no selection, so the arrow keys keep to the results. The actions of each result in the card end with Search in and the app's name, `launch-search`, which does the same and is not recorded. So every provider result has more than one action and shows the actions button (section 5.2).
 
-**The count.** Under the name, the heading shows how many results the app has beyond the ones listed: "12 more". It is the length of the provider's result set minus the ids Kompas asked the metas of, as in `setMoreCount`. The file index returns no total, so Kompas asks it for one row more than it lists, and shows "More" when that row exists. `Answer` (section 6.4) carries the terms and the count per card. The heading is updated apart from the rows, because the count can change while every row stays the same, and a click reads the terms it holds then.
+**The count.** Under the name, the heading shows how many results the app has beyond the ones listed: "12 more". It is the length of the provider's result set minus the ids Kompas asked the metas of, as in `setMoreCount`. The file index returns no total, so Kompas asks it for one row more than it lists, and shows "More" when that row exists. The Snippets heading counts too, behind `;` (section 10.9). `Answer` (section 6.4) carries the terms and the count per card. The heading is updated apart from the rows, because the count can change while every row stays the same, and a click reads the terms it holds then.
 
 **Look.** The heading is an `St.Button` without key focus. It ends in an arrow, which tells it from a plain heading without a pointer. The headings of Windows, Quick Links and Snippets have no app behind them: they are plain boxes, and a click does nothing. A secondary click on any heading does nothing.
 
@@ -1002,7 +1002,7 @@ Ground: `js/misc/systemActions.js`, `js/misc/loginManager.js`, `js/ui/endSession
 
 A snippet is a saved piece of text with a name, which Kompas pastes into the window you were in (owner decision 2026-12-24, issue #268). `SnippetSource` (`src/sources/snippets.ts`) comes after the quick links, and its results have the kind `snippet`.
 
-**Finding one.** A snippet matches on its name by the tiers of section 6.1 and stands in the Snippets card, which lists at most 5. It has no badge. Its description is the start of its text. `;` alone lists every snippet, and `;` with text those whose name matches, all of them, as `!` does for quick links. For a query that starts with `;`, the search providers and the file index are not asked, so no snippet name goes to another app. The web search row stays.
+**Finding one.** A snippet matches on its name by the tiers of section 6.1 and stands in the Snippets card, which lists at most 5. It has no badge. Its description is the start of its text. `;` alone lists the first 50 snippets, and `;` with text the 50 best of those whose name matches. The heading counts the rest, such as "12 more" (section 5.11). The limit keeps the key press within section 13.6 (owner decision 2027-01-02, issue #288); no specification governs it: our own design. For a query that starts with `;`, the search providers and the file index are not asked, so no snippet name goes to another app. The web search row stays.
 
 **Actions.** Enter pastes the text (section 7.2), and Copy only puts it on the clipboard. Both are recorded. A row shows the first line with content, at most 200 characters, and the preview pane the first 12 lines, at most 2,000 characters, because the shell lays out a label on its main thread.
 
@@ -1340,11 +1340,23 @@ Ground: `add_virtual_monitor_cb` in `src/core/meta-context-main.c` and `ApplyMon
 
 ### 13.6 Speed
 
-`scripts/measure.fish` runs the harness with the measurements of `tests/shell/kompas-test@local/measure.js` in place of the checks. It prints times and memory and judges none. CI and `make test` do not run it. All data is invented on each run (`measure-data.js`), in a typical and a large size.
+`scripts/measure.fish` runs the harness with the measurements of `tests/shell/kompas-test@local/measure.js` in place of the checks. It prints times and memory; you compare them with the limits below. CI and `make test` do not run it. All data is invented on each run (`measure-data.js`), in a typical and a large size.
 
 A time ends at the first `after-paint` of the stage that shows the expected state. Each number comes from 55 runs, of which the first 5 are dropped, and each run starts at a random point of a frame. A measured key press goes through the input method, so it can span two frames. `enable()` is timed without the first import, the history read and Mutter's rebuild of the keybindings.
 
 A headless run shows the cost of Kompas's code and how it grows with data. It does not show the paint cost on your monitors, the wait for the display, a cold disk cache or the load of your apps and other extensions.
+
+**Limits** (owner decision 2027-01-02, issue #288). They hold for the 95th percentile with the large data, on an Intel Core Ultra 7 356H with its own graphics:
+
+| What | Limit |
+| --- | --- |
+| Shortcut to painted popup | 50 ms |
+| Keystroke to painted app | 100 ms |
+| Keystroke to settled list, with the 150 ms wait | 250 ms |
+| `setQuery()`, also for `;` and the clipboard view | 100 ms |
+| `enable()` after `disable()` | 50 ms |
+
+The number of actors after 500 openings equals the number after the warm-up. No specification governs these limits: our own design. 100 ms is what a person still takes as immediate (<https://www.nngroup.com/articles/response-times-3-important-limits/>). A change that breaks a limit is fixed or filed before its release.
 
 Ground: `clutter/clutter/clutter-stage.c` (tag 51.2).
 

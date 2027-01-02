@@ -3,6 +3,7 @@ import type St from 'gi://St';
 
 import { planChildren } from './lib/children.js';
 import { type HeadingView, makePartView, type PartView } from './cards.js';
+import type { MoreResults } from './lib/providers.js';
 import type { CardSearch, ResultItem, ResultPart } from './result.js';
 
 // Puts the wanted actors in `box` in order, leaving those that keep their place untouched.
@@ -27,6 +28,7 @@ export interface ListMakers {
 export interface Listed {
     readonly parts: readonly ResultPart[];
     readonly searches: ReadonlyMap<string, CardSearch>;
+    readonly more: ReadonlyMap<string, MoreResults>;
 }
 
 /**
@@ -64,7 +66,7 @@ export class CardList {
     }
 
     /** Shows the parts and returns their rows in the order of the list. */
-    render({ parts, searches }: Listed, make: ListMakers): St.Button[] {
+    render({ parts, searches, more }: Listed, make: ListMakers): St.Button[] {
         const views = new Map(
             parts.map((part) => [part.key, this.#parts.get(part.key) ?? this.#newPart(part, make)]),
         );
@@ -86,8 +88,10 @@ export class CardList {
             [...views.values()].map((view) => view.actor),
         );
         // A heading updates apart from its rows, which can all stay (section 5.11).
-        for (const part of parts)
-            views.get(part.key)?.heading?.update(searches.get(part.card?.id ?? '') ?? null);
+        for (const part of parts) {
+            const id = part.card?.id ?? '';
+            views.get(part.key)?.heading?.update(searches.get(id) ?? null, more.get(id) ?? 0);
+        }
         this.#parts = views;
         this.#rows = rows;
         this.#fit();

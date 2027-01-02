@@ -4,6 +4,7 @@ import {
     changeSnippets,
     checkSnippet,
     firstLine,
+    listSnippets,
     parseSnippetEntries,
     PREVIEW_LIMIT,
     previewText,
@@ -169,6 +170,27 @@ describe('rankSnippets', () => {
 
     it('matches no text', () => {
         expect(rankSnippets('lantern', [ADDRESS])).toEqual([]);
+    });
+});
+
+describe('listSnippets', () => {
+    const many = Array.from({ length: 7 }, (_item, index) => ({
+        id: `id-${String(index)}`,
+        name: index < 6 ? `Note ${String(index)}` : 'Last note',
+        text: 'x',
+    }));
+
+    it('lists all of them in their order without words', () => {
+        expect(listSnippets('', many, 7)).toEqual({ listed: many, more: 0 });
+    });
+
+    it('stops at the limit and counts the rest', () => {
+        expect(listSnippets('', many, 5)).toEqual({ listed: many.slice(0, 5), more: 2 });
+    });
+
+    it('searches the ones beyond the limit too', () => {
+        expect(listSnippets('last', many, 5)).toEqual({ listed: many.slice(6), more: 0 });
+        expect(listSnippets('note', many, 5)).toEqual({ listed: many.slice(0, 5), more: 2 });
     });
 });
 

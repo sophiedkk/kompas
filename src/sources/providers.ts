@@ -87,6 +87,8 @@ export class ProviderSource implements Source {
     #groups = new Map<Provider, ResultItem[]>();
     // What each group's heading opens, by card id (section 5.11).
     #searches = new Map<string, CardSearch>();
+    // What each group leaves out, by card id.
+    #more = new Map<string, MoreResults>();
     #outcomes = new Map<Provider, ProviderOutcome>();
     #answers = new Map<Provider, ResultSet>();
     #changed: (() => void) | null = null;
@@ -112,6 +114,7 @@ export class ProviderSource implements Source {
         this.#terms = terms;
         this.#groups.clear();
         this.#searches.clear();
+        this.#more.clear();
         this.#outcomes.clear();
         if (terms.length > 0)
             this.#delay = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DELAY_MS, () => {
@@ -140,6 +143,7 @@ export class ProviderSource implements Source {
             ),
             progress: { starting: this.#delay !== 0, outcomes: [...this.#outcomes.values()] },
             searches: new Map(this.#searches),
+            more: new Map(this.#more),
         };
     }
 
@@ -156,6 +160,7 @@ export class ProviderSource implements Source {
         this.#terms = [];
         this.#groups.clear();
         this.#searches.clear();
+        this.#more.clear();
         this.#outcomes.clear();
         this.#answers.clear();
         this.#providers = null;
@@ -291,8 +296,9 @@ export class ProviderSource implements Source {
         found: { readonly terms: readonly string[]; readonly more: MoreResults },
     ): void {
         this.#groups.set(provider, items);
+        this.#more.set(provider.card.id, found.more);
         this.#searches.set(provider.card.id, {
-            ...found,
+            terms: found.terms,
             launch: (terms) => {
                 this.#launchSearch(provider, terms);
             },
