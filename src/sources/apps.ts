@@ -19,6 +19,7 @@ import {
     Tier,
 } from '../lib/match.js';
 import { warn } from '../lib/log.js';
+import { rankNearApps } from '../lib/near.js';
 import { programName } from '../lib/program.js';
 import { appActionResultId, parseAppActionResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
@@ -129,6 +130,7 @@ export class AppSource implements Source {
     // The order of use as read on this opening (section 6.6).
     private use = new Map<string, number>();
     private answered: Answer = { results: [], progress: SETTLED };
+    private query = '';
     // Resolved apps, so an app that did not change is the same object (section 6.4).
     private resolved = new Map<string, Resolved>();
     private resolvedActions = new Map<string, ResultItem<'app'>>();
@@ -152,7 +154,8 @@ export class AppSource implements Source {
     }
 
     search(query: string): void {
-        const candidates = Array.from(this.entries.values(), (entry) => entry.candidate);
+        this.query = query;
+        const candidates = this.candidates();
         const parsed = parseQuery(query);
         const apps = rankApps(query, candidates, Infinity, this.use).map(
             ({ app, tier }): PlacedResult => ({
@@ -171,6 +174,14 @@ export class AppSource implements Source {
 
     answer(): Answer {
         return this.answered;
+    }
+
+    // NOTE: docs/architecture.md section 6.7: apps by their names only, not their actions.
+    near(): PlacedResult[] {
+        return rankNearApps(this.query, this.candidates(), this.use).map(({ app, tier }) => ({
+            item: this.toItem(app, []),
+            at: { kind: 'row', tier },
+        }));
     }
 
     /**
@@ -235,11 +246,16 @@ export class AppSource implements Source {
 
     close(): void {
         this.answered = { results: [], progress: SETTLED };
+        this.query = '';
         this.use = new Map();
     }
 
     destroy(): void {
         this.system.disconnectObject(this.tracker);
+    }
+
+    private candidates(): AppCandidate[] {
+        return Array.from(this.entries.values(), (entry) => entry.candidate);
     }
 
     private refresh(): void {

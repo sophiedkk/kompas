@@ -1,5 +1,6 @@
 import { actionsFor, type CommandAction, type CommandState, type OwnAction } from './actions.js';
 import { fold, type RankedApp, rankApps, type Tier } from './match.js';
+import { allowsNearMatch, nearQuery, nearTier } from './near.js';
 
 /** What the ranking needs to know about a command (docs/architecture.md section 10.1). */
 export interface CommandCandidate {
@@ -10,6 +11,7 @@ export interface CommandCandidate {
     readonly englishName: string;
     /** The translated and the English keywords. */
     readonly keywords: readonly string[];
+    readonly ownAction?: OwnAction;
 }
 
 /** A command that matched, with the tier of its best match. */
@@ -69,6 +71,26 @@ export function rankCommands<T extends CommandCandidate>(
         return command === undefined ? [] : [{ command, tier }];
     });
     return matched.sort(compare).slice(0, Math.max(0, limit));
+}
+
+/**
+ * The commands one mistake away from `query` by their translated or English name, best first.
+ * One that ends the session or deletes something is left out (docs/architecture.md section 6.7).
+ */
+export function rankNearCommands<T extends CommandCandidate>(
+    query: string,
+    commands: readonly T[],
+): RankedCommand<T>[] {
+    const typed = nearQuery(query);
+    if (typed === null) return [];
+    const matched = commands.flatMap((command): RankedCommand<T>[] => {
+        if (!allowsNearMatch(command.ownAction)) return [];
+        const names = [command.name, command.englishName];
+        const tiers = names.flatMap((name) => nearTier(typed, name) ?? []);
+        const [tier] = tiers.toSorted((a, b) => a - b);
+        return tier === undefined ? [] : [{ command, tier }];
+    });
+    return matched.sort(compare);
 }
 
 /** The badge a command row shows at its end, or null for a command without a state. */

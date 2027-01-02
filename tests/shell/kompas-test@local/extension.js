@@ -40,6 +40,7 @@ import { letterKeyChecks } from './letter-key-checks.js';
 import { lifecycleChecks } from './lifecycle-checks.js';
 import { measurements } from './measure.js';
 import { monitorChecks } from './monitor-checks.js';
+import { nearChecks } from './near-checks.js';
 import { pageChecks } from './page-checks.js';
 import { overviewChecks } from './overview-checks.js';
 import { pasteChecks } from './paste-checks.js';
@@ -101,6 +102,7 @@ const CHECKS = [
     ...powerChecks,
     ...takeScreenshotChecks,
     ...webChecks,
+    ...nearChecks,
     ...typedChecks,
     ...quickLinkChecks,
     ...previewChecks,

@@ -64,7 +64,7 @@ export function parseQuery(query: string): Query {
     return { whole, words: typed.length > 1 ? [...new Set(typed)] : [] };
 }
 
-function isWordChar(char: string): boolean {
+export function isWordChar(char: string): boolean {
     return /[\p{L}\p{N}]/u.test(char);
 }
 
@@ -196,6 +196,11 @@ function compare(a: Ranked, b: Ranked): number {
  */
 export type AppUse = ReadonlyMap<string, number>;
 
+// Best first: by tier, use, folded name and id.
+function inOrder(ranked: Ranked[]): RankedApp[] {
+    return ranked.sort(compare).map(({ app, tier }) => ({ app, tier }));
+}
+
 /** The apps that match `query` with their tiers, best first, at most `limit` of them. */
 export function rankApps(
     query: string,
@@ -216,8 +221,22 @@ export function rankApps(
             ranked.push({ app, tier, foldedName, used });
         }
     }
-    ranked.sort(compare);
-    return ranked.slice(0, Math.max(0, limit)).map(({ app, tier }) => ({ app, tier }));
+    return inOrder(ranked).slice(0, Math.max(0, limit));
+}
+
+/** The apps that `tierFor` gives a tier by their name, in the order of `rankApps`. */
+export function rankAppsBy(
+    tierFor: (name: string) => Tier | null,
+    apps: readonly AppCandidate[],
+    use: AppUse = new Map(),
+): RankedApp[] {
+    const ranked = apps.flatMap((app): Ranked[] => {
+        const tier = tierFor(app.name);
+        if (tier === null) return [];
+        const used = use.get(app.id) ?? Infinity;
+        return [{ app, tier, foldedName: fold(app.name), used }];
+    });
+    return inOrder(ranked);
 }
 
 /** The items whose name matches `query`, best first, by the name tiers of section 6.1. */

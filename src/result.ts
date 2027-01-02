@@ -190,6 +190,11 @@ export interface Source {
      * closed; the empty state and aliases resolve their ids with it (sections 5.7 and 10.10).
      */
     resolve(id: string): PlacedResult | null;
+    /**
+     * The results one typing mistake away from the last query. The engine asks only when a
+     * settled search lists no result; only apps and commands have them (section 6.7).
+     */
+    near?(): readonly PlacedResult[];
     /** The popup closed: disconnect the signals of `open` and drop pending work. */
     close(): void;
 }
