@@ -33,6 +33,7 @@ import { inputChecks } from './input-checks.js';
 import { keyChecks } from './key-checks.js';
 import { layoutChecks } from './layout-checks.js';
 import { launchChecks } from './launch-checks.js';
+import { letterKeyChecks } from './letter-key-checks.js';
 import { lifecycleChecks } from './lifecycle-checks.js';
 import { pageChecks } from './page-checks.js';
 import { pasteChecks } from './paste-checks.js';
@@ -91,6 +92,7 @@ const CHECKS = [
     ...tileChecks,
     ...layoutChecks,
     ...keyChecks,
+    ...letterKeyChecks,
     ...aliasChecks,
     ...hotkeyChecks,
     ...previewContentChecks,

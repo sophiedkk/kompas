@@ -2,6 +2,7 @@ import Clutter from 'gi://Clutter';
 
 import type { ListKey } from './lib/action-list.js';
 import type { ArrowKey } from './lib/icon-keys.js';
+import { letterMove } from './lib/letter-keys.js';
 
 // TODO(#26): @girs types get_current_event as non-null, but it returns NULL when no event
 // is being handled (clutter-event.c, Mutter 51.2).
@@ -41,6 +42,18 @@ const CTRL_OR_SHIFT: Clutter.ModifierType =
 
 export function modifierHeld(): boolean {
     return held(MODIFIERS);
+}
+
+/**
+ * The symbol of the key being pressed, as the popup reads it: Ctrl+N and Ctrl+P are Down and
+ * Up (docs/architecture.md section 5.6).
+ */
+export function pressedSymbol(keys: Clutter.KeyController): number {
+    const [, symbol, code] = keys.get_key();
+    if (!ctrlHeld() || held(MODIFIERS & ~Clutter.ModifierType.CONTROL_MASK)) return symbol;
+    const move = letterMove(String.fromCodePoint(Clutter.keysym_to_unicode(symbol)), code);
+    if (move === null) return symbol;
+    return move === 'down' ? Clutter.KEY_Down : Clutter.KEY_Up;
 }
 
 const ARROW_KEYS = new Map<number, ArrowKey>([

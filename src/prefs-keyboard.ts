@@ -17,14 +17,17 @@ interface Section {
     readonly keys: readonly Key[];
 }
 
-// NOTE: docs/architecture.md section 9.3: the keys of `listKey`, `arrowKey`, `ctrlHeld` and the
-// popup's Backspace (src/keys.ts, src/popup.ts). Our own design.
+// NOTE: docs/architecture.md section 9.3: the keys of `listKey`, `arrowKey`, `pressedSymbol`,
+// `ctrlHeld` and the popup's Backspace (src/keys.ts, src/popup.ts). Our own design.
 function sections(_: Translate): readonly Section[] {
     return [
         {
             title: _('Results'),
             keys: [
-                { title: _('Select the Previous or Next Result'), accelerator: 'Up Down' },
+                {
+                    title: _('Select the Previous or Next Result'),
+                    accelerator: 'Up Down <Control>p <Control>n',
+                },
                 { title: _('Move a Page Up or Down'), accelerator: 'Page_Up Page_Down' },
                 {
                     title: _('Move Along the Icons'),
