@@ -36,7 +36,7 @@ install yourself, or you build it from source.
    gnome-extensions enable kompas@sophiedkk.github.io
    ```
 
-4. Press Super+/ to open the popup. The first time, a notification names the
+4. Press Super+K to open the popup. The first time, a notification names the
    shortcut and offers the settings, where you can change it.
 
 To update, repeat steps 1 and 2. To remove Kompas, run
@@ -47,7 +47,7 @@ To update, repeat steps 1 and 2. To remove Kompas, run
 The [milestones](https://github.com/sophiedkk/kompas/milestones) list what
 each release brings. Built so far:
 
-- **Popup and shortcut:** Super+/ opens a popup with a search entry, and Escape, Super+/ again or a click outside closes it. The popup and its messages show on the monitor of the focused window, or the one with the pointer.
+- **Popup and shortcut:** Super+K opens a popup with a search entry, and Escape, Super+K again or a click outside closes it. The popup and its messages show on the monitor of the focused window, or the one with the pointer.
 - **App results:** type part of an app's name, a keyword, its generic name (such as "web browser") or its program name. You can type several words, in any order: "writer libre" finds LibreOffice Writer. A result has to hold every word, and one that holds what you typed as a whole comes first. This also works for commands, windows, quick links and snippets. Among apps that match equally well, the one you use most comes first. Apps and commands show as a row of icons: move along it with Right and Left while the text cursor is at the end of what you typed, and press Enter or click to open one. If the app is already running, Enter switches to it, and Ctrl+Enter or Ctrl+click opens a new window. In the app's action list, Ctrl+Enter does that too, whichever action is selected. The list also has the app's own actions, such as New Private Window, and typing the app's name with the action's name, such as "firefox private", finds one.
 - **Window results:** type part of an open window's title or its app's name, and press Enter or click to switch to that window, on any workspace. Matching windows stand in a card of their own, below the apps.
 - **Search provider results:** results from GNOME search providers (Files, Characters, Calculator, Settings and any app that installs one) appear in their own cards below the apps, each with its provider's name beside it, as they arrive, honouring the providers you turned off or reordered in Settings.

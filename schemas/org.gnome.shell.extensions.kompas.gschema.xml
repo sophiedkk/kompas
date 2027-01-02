@@ -7,7 +7,7 @@
   </enum>
   <schema id="org.gnome.shell.extensions.kompas" path="/org/gnome/shell/extensions/kompas/">
     <key name="kompas-toggle" type="as">
-      <default><![CDATA[['<Super>slash']]]></default>
+      <default><![CDATA[['<Super>k']]]></default>
       <summary>Shortcut that opens and closes Kompas</summary>
     </key>
     <key name="empty-state" enum="org.gnome.shell.extensions.kompas.EmptyState">

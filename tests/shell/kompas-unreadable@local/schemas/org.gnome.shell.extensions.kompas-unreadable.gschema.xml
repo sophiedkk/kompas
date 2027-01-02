@@ -4,7 +4,7 @@
 <schemalist>
   <schema id="org.gnome.shell.extensions.kompas-unreadable" path="/org/gnome/shell/extensions/kompas-unreadable/">
     <key name="open-menu" type="as">
-      <default><![CDATA[['<Super>slash']]]></default>
+      <default><![CDATA[['<Super>k']]]></default>
     </key>
   </schema>
 </schemalist>

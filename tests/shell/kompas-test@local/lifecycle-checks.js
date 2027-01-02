@@ -100,16 +100,16 @@ async function disableWhileOpen() {
     assert(popup(), 'popup missing after re-enable');
 }
 
-// The xkb keycode of the slash key, which the harness's layout puts on KEY_SLASH (53) in
+// The xkb keycode of the K key, which the harness's layout puts on KEY_K (37) in
 // linux/input-event-codes.h, plus 8 (meta_xkb_evdev_to_keycode, meta-xkb-utils.c, Mutter 51.2).
-const SLASH_KEYCODE = 53 + 8;
+const K_KEYCODE = 37 + 8;
 
 // NOTE: docs/architecture.md section 13.2: meta_prefs_add_keybinding (prefs.c, Mutter 51.2)
 // only queues the rebuild of the binding table, so a press right after Kompas's enable() finds
 // no handler (#126). get_keybinding_action reads the table a press reads.
 async function waitForLiveShortcut() {
-    const resolved = () => global.display.get_keybinding_action(SLASH_KEYCODE, Clutter.ModifierType.MOD4_MASK);
-    await waitFor(`Mutter to resolve Super+slash to a binding for ${TOGGLE_KEY}`, () => resolved() !== Meta.KeyBindingAction.NONE);
+    const resolved = () => global.display.get_keybinding_action(K_KEYCODE, Clutter.ModifierType.MOD4_MASK);
+    await waitFor(`Mutter to resolve Super+K to a binding for ${TOGGLE_KEY}`, () => resolved() !== Meta.KeyBindingAction.NONE);
 }
 
 // Section 5.4.
@@ -230,7 +230,7 @@ const CUSTOM_PATH = '/org/gnome/settings-daemon/plugins/media-keys/custom-keybin
 async function gnomeShortcutClash() {
     const source = 'custom shortcut kompas-test';
     const before = kompasLogLines(source);
-    await withCustomShortcut(CUSTOM_PATH, 'Invented test shortcut', '<Mod4>slash', async () => {
+    await withCustomShortcut(CUSTOM_PATH, 'Invented test shortcut', '<Mod4>k', async () => {
         await waitFor(`a Kompas log line that names the ${source}`, () => kompasLogLines(source) > before);
         assert(kompasLogLines('Invented test shortcut') === 0, 'the log line carries the custom shortcut name');
     });
@@ -275,14 +275,14 @@ async function portalShortcutClash() {
     const second = `app ${PORTAL_APP} shortcut kompas-second`;
     const firstBefore = kompasLogLines(first);
     const secondBefore = kompasLogLines(second);
-    await withPortalShortcuts(PORTAL_APP, [['kompas-first', '<Super>slash']], async (app) => {
+    await withPortalShortcuts(PORTAL_APP, [['kompas-first', '<Super>k']], async (app) => {
         await waitFor(`a Kompas log line that names ${first}`, () => kompasLogLines(first) > firstBefore);
         // A second shortcut on the keystroke proves the check ran again on changed::shortcuts.
         app.set_value(
             'shortcuts',
             portalShortcuts([
-                ['kompas-first', '<Super>slash'],
-                ['kompas-second', '<Mod4>slash'],
+                ['kompas-first', '<Super>k'],
+                ['kompas-second', '<Mod4>k'],
             ]),
         );
         await waitFor(`a Kompas log line that names ${second}`, () => kompasLogLines(second) > secondBefore);

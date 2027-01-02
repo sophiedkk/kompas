@@ -1226,5 +1226,9 @@ msgid "Kompas Is Ready"
 msgstr "Kompas is klaar voor gebruik"
 
 #: src/welcome.ts
+msgid "Kompas Has a New Shortcut"
+msgstr "Kompas heeft een nieuwe sneltoets"
+
+#: src/welcome.ts
 msgid "Settings"
 msgstr "Instellingen"

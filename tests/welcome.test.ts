@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { FirstRun, type FirstRunHost, welcomeText } from '../src/lib/welcome.js';
+import { FirstRun, type FirstRunHost, type Reader, welcomeText } from '../src/lib/welcome.js';
 
 class FakeHost implements FirstRunHost {
     isShown = false;
     isChanged = false;
+    hasOwnShortcut = false;
     writable = true;
     failing = false;
     readonly calls: string[] = [];
@@ -18,14 +19,18 @@ class FakeHost implements FirstRunHost {
         return this.isChanged || this.calls.includes('remember');
     }
 
+    ownShortcut(): boolean {
+        return this.hasOwnShortcut;
+    }
+
     remember(): boolean {
         this.calls.push('remember');
         return this.writable;
     }
 
-    show(): void {
+    show(reader: Reader): void {
         if (this.failing) throw new RangeError('invented failure');
-        this.calls.push('show');
+        this.calls.push(`show ${reader}`);
     }
 }
 
@@ -53,7 +58,7 @@ describe('FirstRun', () => {
     it('records the first run before it shows the notification', async () => {
         const host = new FakeHost();
         await decide(host);
-        expect(host.calls).toEqual(['remember', 'show']);
+        expect(host.calls).toEqual(['remember', 'show new']);
     });
 
     it('does nothing once it was shown', async () => {
@@ -63,16 +68,24 @@ describe('FirstRun', () => {
         expect(host.calls).toEqual([]);
     });
 
-    it('only records it when there was a pick history', async () => {
+    it('tells of the new default when there was a pick history', async () => {
         const host = new FakeHost();
         await decide(host, Promise.resolve(true));
-        expect(host.calls).toEqual(['remember']);
+        expect(host.calls).toEqual(['remember', 'show returning']);
     });
 
-    it('only records it when a setting has a value of its own', async () => {
+    it('tells of the new default when a setting has a value of its own', async () => {
         const host = new FakeHost();
         host.isChanged = true;
         await decide(host);
+        expect(host.calls).toEqual(['remember', 'show returning']);
+    });
+
+    it('only records it when the user chose a shortcut', async () => {
+        const host = new FakeHost();
+        host.isChanged = true;
+        host.hasOwnShortcut = true;
+        await decide(host, Promise.resolve(true));
         expect(host.calls).toEqual(['remember']);
     });
 

@@ -627,7 +627,7 @@ async function inDialog(keyboard, [id, name], steps, done) {
 const capture = (key) => (keyboard) => pressHotkey(keyboard, key);
 const captureToggle = (keyboard) => {
     holdSuper(keyboard);
-    tapKey(keyboard, Clutter.KEY_slash);
+    tapKey(keyboard, Clutter.KEY_k);
     releaseSuper(keyboard);
 };
 const pressReturn = (keyboard) => tapKey(keyboard, Clutter.KEY_Return);

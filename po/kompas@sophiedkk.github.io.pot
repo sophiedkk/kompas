@@ -1199,6 +1199,10 @@ msgid "Choose a shortcut in the settings to open it"
 msgstr ""
 
 #: src/welcome.ts
+msgid "Kompas Has a New Shortcut"
+msgstr ""
+
+#: src/welcome.ts
 msgid "Kompas Is Ready"
 msgstr ""
 

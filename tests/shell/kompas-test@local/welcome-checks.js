@@ -38,7 +38,8 @@ import { saveScreenshot, setAnimations } from './screenshot-checks.js';
 
 const SHOWN_KEY = 'welcome-shown';
 const TITLE = 'Kompas Is Ready';
-const OPEN = 'Press Super+/ to open it';
+const NEW_SHORTCUT = 'Kompas Has a New Shortcut';
+const OPEN = 'Press Super+K to open it';
 const CHOOSE = 'Choose a shortcut in the settings to open it';
 
 function source() {
@@ -106,9 +107,9 @@ async function waitForDecision() {
     await waitFor(`${SHOWN_KEY} to be set`, () => settings().get_boolean(SHOWN_KEY));
 }
 
-async function expectBody(body) {
+async function expectBody(body, title = TITLE) {
     const notification = await waitForNotification();
-    assert(notification.title === TITLE, `the title is "${notification.title}"`);
+    assert(notification.title === title, `the title is "${notification.title}"`);
     assert(notification.body === body, `the text is "${notification.body}", expected "${body}"`);
     return notification;
 }
@@ -138,24 +139,42 @@ async function welcomeOnce() {
     });
 }
 
-// Section 4.8: a pick history tells that Kompas ran before.
-async function welcomeNotWithHistory() {
+function writeHistory() {
+    GLib.mkdir_with_parents(GLib.path_get_dirname(HISTORY_PATH), 0o700);
+    GLib.file_set_contents(HISTORY_PATH, '{"version": 1, "entries": []}');
+}
+
+// Section 4.8: a pick history tells that Kompas ran before, and then the text is about the new
+// default, once.
+async function welcomeNewDefaultWithHistory() {
     await withFirstInstall(async () => {
-        GLib.mkdir_with_parents(GLib.path_get_dirname(HISTORY_PATH), 0o700);
-        GLib.file_set_contents(HISTORY_PATH, '{"version": 1, "entries": []}');
+        writeHistory();
+        await enable();
+        await expectBody(OPEN, NEW_SHORTCUT);
+        await disable();
+        await enable();
+        await afterRead();
+        assert(source() === null, 'a second notification after disable and enable');
+    });
+}
+
+// Section 4.8: someone who chose a shortcut keeps it and hears nothing.
+async function welcomeNotWithOwnShortcut() {
+    await withFirstInstall(async (target) => {
+        writeHistory();
+        target.set_strv(TOGGLE_KEY, ['<Super>slash']);
         await enable();
         await waitForDecision();
-        assert(source() === null, 'a notification although there is a pick history');
+        assert(source() === null, 'a notification although the shortcut was chosen');
     });
 }
 
 // Section 4.8: so does a setting with a value of its own.
-async function welcomeNotWithSetting() {
+async function welcomeNewDefaultWithSetting() {
     await withFirstInstall(async (target) => {
         target.set_uint('popup-width', 55);
         await enable();
-        await waitForDecision();
-        assert(source() === null, 'a notification although a setting was changed');
+        await expectBody(OPEN, NEW_SHORTCUT);
     });
 }
 
@@ -165,10 +184,10 @@ async function welcomeSharedShortcut() {
         await withCustomShortcut(
             '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/kompas-welcome/',
             'Invented shortcut',
-            '<Super>slash',
+            '<Super>k',
             async () => {
                 await enable();
-                await expectBody('Another shortcut also uses Super+/. Choose a different one in the settings');
+                await expectBody('Another shortcut also uses Super+K. Choose a different one in the settings');
             },
         );
     });
@@ -201,10 +220,10 @@ async function withDefaultShortcut(value, body) {
 
 // Section 4.8: the text names the shortcut that is set, whatever it is.
 async function welcomeNamesSetShortcut() {
-    await withDefaultShortcut("['<Super>k']", () =>
+    await withDefaultShortcut("['<Super>slash']", () =>
         withFirstInstall(async () => {
             await enable();
-            await expectBody('Press Super+K to open it');
+            await expectBody('Press Super+/ to open it');
         }),
     );
 }
@@ -421,8 +440,9 @@ async function welcomeScreenshots() {
 
 export const welcomeChecks = [
     ['welcome-once', welcomeOnce],
-    ['welcome-not-with-history', welcomeNotWithHistory],
-    ['welcome-not-with-setting', welcomeNotWithSetting],
+    ['welcome-new-default-with-history', welcomeNewDefaultWithHistory],
+    ['welcome-new-default-with-setting', welcomeNewDefaultWithSetting],
+    ['welcome-not-with-own-shortcut', welcomeNotWithOwnShortcut],
     ['welcome-shared-shortcut', welcomeSharedShortcut],
     ['welcome-names-set-shortcut', welcomeNamesSetShortcut],
     ['welcome-no-shortcut', welcomeNoShortcut],
