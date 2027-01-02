@@ -32,6 +32,7 @@ import { quickLinksGroup } from './prefs-quick-links.js';
 import { handleRequests } from './prefs-requests.js';
 import { snippetsGroup } from './prefs-snippets.js';
 import { webSearchGroup } from './prefs-web-search.js';
+import { releaseSettings } from './release-settings.js';
 
 function emptyStateLabel(state: EmptyState): string {
     switch (state) {
@@ -182,6 +183,7 @@ export default class KompasPreferences extends ExtensionPreferences {
             cancellable.cancel();
             for (const id of handlers) settings.disconnect(id);
             for (const row of spinRows) Gio.Settings.unbind(row, 'value');
+            releaseSettings(settings);
             return false;
         });
         return Promise.resolve();

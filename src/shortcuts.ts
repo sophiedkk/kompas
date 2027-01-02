@@ -18,9 +18,11 @@ import {
     openSchema,
     PORTAL_SCHEMA,
     portalAppBindings,
+    releaseOpened,
     schemaBindings,
 } from './shortcut-sources.js';
 import { SignalTracker } from './signal-tracker.js';
+import { releaseSettings } from './release-settings.js';
 
 /** What `KompasExtension` needs of a watcher: its bindings now, and an end to its signals. */
 export interface ShortcutWatcher {
@@ -56,6 +58,7 @@ class ChildSettings {
 
     clear(): void {
         this.#tracker.disconnectAll();
+        releaseOpened(this.#opened);
         this.#opened = [];
     }
 }
@@ -91,6 +94,7 @@ export class GnomeShortcuts {
     destroy(): void {
         this.#tracker.disconnectAll();
         this.#custom.clear();
+        releaseOpened(this.#schemas);
         this.#schemas.length = 0;
     }
 
@@ -138,6 +142,7 @@ export class PortalShortcuts {
     destroy(): void {
         this.#tracker.disconnectAll();
         this.#apps.clear();
+        releaseSettings(this.#list);
     }
 
     #openApps(): void {
@@ -179,6 +184,7 @@ export class ExtensionShortcuts {
 
     destroy(): void {
         this.#tracker.disconnectAll();
+        releaseSettings(...this.#opened.values());
         this.#opened.clear();
         this.#unreadable.clear();
     }
@@ -196,6 +202,8 @@ export class ExtensionShortcuts {
             const settings = this.#opened.get(uuid) ?? this.#open(uuid, schema);
             if (settings !== null) opened.set(uuid, settings);
         }
+        for (const [uuid, settings] of this.#opened)
+            if (!opened.has(uuid)) releaseSettings(settings);
         this.#opened = opened;
     }
 

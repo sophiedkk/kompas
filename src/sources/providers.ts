@@ -32,6 +32,7 @@ import {
     SETTINGS_SCHEMA,
 } from './provider-client.js';
 import { type IconMeta, readIds, readMetas } from './provider-metas.js';
+import { releaseSettings } from '../release-settings.js';
 
 // NOTE: MAX_LIST_SEARCH_RESULTS_ROWS in js/ui/search.js (tag 51.2): the overview shows
 // 5 rows per list provider, and Kompas gives each provider group as many.
@@ -167,6 +168,7 @@ export class ProviderSource implements Source {
         this.close();
         this.#lifetime.cancel();
         this.#index.destroy();
+        releaseSettings(this.#settings);
     }
 
     #cancel(): void {

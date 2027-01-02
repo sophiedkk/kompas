@@ -117,13 +117,16 @@ Ground: the review guidelines at <https://gjs.guide/extensions/review-guidelines
 - The clipboard watcher's signal, reads and timers (section 10.11).
 - The popup's modal grab is released, and the popup is removed from the chrome before it is destroyed (section 5.5).
 - Every `Gio.Cancellable` is cancelled: the provider calls of section 6.3 and the index queries of section 6.5 (also on close), the index connection, the pane's reads of sections 5.9 and 5.13 (also on close), the history read and write of section 8.2, the web search launch of section 10.3 and the proxies and writes of section 10.5.
-- Every virtual input device (section 7.2) is dropped and its field set to null, after its signals are disconnected. An extra `Gio.Settings` object (`org.gnome.shell` in section 5.7, `org.gnome.desktop.search-providers` in section 6.3, `org.gnome.desktop.interface` for dark style in section 10.2) with a connected signal is disconnected on `disable()`. One without a connected signal is left to the garbage collector.
+- Every virtual input device (section 7.2) is dropped and its field set to null, after its signals are disconnected.
+- Every `Gio.Settings` object is disposed with `releaseSettings` (`src/release-settings.ts`), Kompas's own last.
+
+A `Gio.Settings` object that the garbage collector frees can freeze the process for good (issue #333). The collector holds the lock of the GJS toggle queue and waits for the lock of the settings backend, which the dconf thread holds while it reports a change and waits for the first lock. `run_dispose()` takes the object off the backend's list outside the collector. So Kompas disposes each one it creates as soon as it is done with it, also those of a single read (sections 6.5 and 9.2) and the preferences window's.
 
 `enable()` registers an undo for each resource as it creates it, in an `UndoList` (`src/lib/undo.ts`), and `disable()` runs the list newest first, so the order of `disable()` follows the order of `enable()`. An undo that throws is logged without user data and does not stop the rest. The same list releases the partial work when `enable()` throws (section 4.1).
 
 The order matters in three places. The shortcut goes first, so it cannot open a popup that is being destroyed. The popup goes before the paste-back module, because closing the popup ends its paste session (section 7.2). The history closes after everything that can record a pick (section 8.2). Otherwise the order is free.
 
-Ground: `Main.wm.addKeybinding` and `removeKeybinding` are in `js/ui/windowManager.js` (tag 51.2). `removeKeybinding` calls `allowKeybinding(name, Shell.ActionMode.NONE)` when the display removes the binding, so Kompas does not call `allowKeybinding` itself for a binding it added this way.
+Ground: `g_settings_backend_watch_weak_notify` and `g_settings_backend_dispatch_signal` in `gio/gsettingsbackend.c` (GLib 2.90.2), and `update_heap_wrapper_weak_pointers` and `wrapped_gobj_toggle_notify` in `gi/object.cpp` (GJS 1.90.0). `Main.wm.addKeybinding` and `removeKeybinding` are in `js/ui/windowManager.js` (tag 51.2). `removeKeybinding` calls `allowKeybinding(name, Shell.ActionMode.NONE)` when the display removes the binding, so Kompas does not call `allowKeybinding` itself for a binding it added this way.
 
 ### 4.3 Signal trackers
 

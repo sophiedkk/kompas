@@ -44,6 +44,7 @@ import { ViewSwitch } from './sources/views.js';
 import { WebSearchSource } from './sources/web-search.js';
 import { WindowSource } from './sources/windows.js';
 import { glibWaitHost } from './wait-host.js';
+import { releaseSettings } from './release-settings.js';
 
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
@@ -79,7 +80,7 @@ export default class KompasExtension extends Extension {
         undo.add('apps', () => {
             apps.destroy();
         });
-        const settings = this.getSettings();
+        const settings = this.#openSettings();
         this.#addClipboard(settings);
         const commands = this.#addCommands(settings);
         const providers = new ProviderSource();
@@ -105,7 +106,7 @@ export default class KompasExtension extends Extension {
             links.destroy();
         });
         const snippets = new SnippetSource(settings);
-        const emptyState = new EmptyStateList(settings, history);
+        const emptyState = this.#addEmptyState(settings, history);
         // NOTE: docs/architecture.md section 10.9: on a tie apps win, then commands, quick links, snippets.
         const engine = new CombinedSource({
             sources: [apps, commands, links, snippets, windows, answer, providers, web],
@@ -194,6 +195,23 @@ export default class KompasExtension extends Extension {
             reports.destroy();
         });
         return commands;
+    }
+
+    // Opened early, so they go after everything that reads them.
+    #openSettings(): Gio.Settings {
+        const settings = this.getSettings();
+        this.#undo.add('settings', () => {
+            releaseSettings(settings);
+        });
+        return settings;
+    }
+
+    #addEmptyState(settings: Gio.Settings, history: HistoryStore): EmptyStateList {
+        const emptyState = new EmptyStateList(settings, history);
+        this.#undo.add('empty state', () => {
+            emptyState.destroy();
+        });
+        return emptyState;
     }
 
     #openHistory(): HistoryStore {
