@@ -40,6 +40,18 @@ describe('onListKey in the results', () => {
     });
 });
 
+describe('onListKey for the keys that work in either mode', () => {
+    it.each([
+        ['page-up', { kind: 'page', step: -1 }],
+        ['page-down', { kind: 'page', step: 1 }],
+        ['preferences', { kind: 'preferences', keys: false }],
+        ['shortcuts', { kind: 'preferences', keys: true }],
+    ] as const)('answers %s without a selection or in the action list', (key, outcome) => {
+        expect(onListKey('results', key, -1, 0)).toEqual(outcome);
+        expect(onListKey('actions', key, 1, 2)).toEqual(outcome);
+    });
+});
+
 describe('onListKey in the action list', () => {
     it('moves to the next action', () => {
         expect(onListKey('actions', 'down', 0, 2)).toEqual({ kind: 'move', selected: 1 });

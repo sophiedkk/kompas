@@ -64,7 +64,7 @@ export class WebSearchSource implements Source {
         return {
             id: WEB_SEARCH_ID,
             kind: 'web',
-            name: searchLabel(_('Search the web for “%s”'), query),
+            name: searchLabel(_('Search the Web for “%s”'), query),
             highlights: [],
             description: null,
             badge: null,

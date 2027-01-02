@@ -35,11 +35,11 @@ import { scriptsFolder } from './script-files.js';
 function emptyStateLabel(state: EmptyState): string {
     switch (state) {
         case 'recent':
-            return _('Recent results');
+            return _('Recent Results');
         case 'nothing':
             return _('Nothing');
         case 'favourites':
-            return _('Favourite apps');
+            return _('Favorite Apps');
     }
 }
 
@@ -128,7 +128,7 @@ export default class KompasPreferences extends ExtensionPreferences {
 
         const resultsGroup = new Adw.PreferencesGroup({ title: _('Results') });
         const emptyRow = new Adw.ComboRow({
-            title: _('Before you type'),
+            title: _('Before You Type'),
             subtitle: _('What Kompas lists while the search is empty'),
             model: Gtk.StringList.new(EMPTY_STATES.map(emptyStateLabel)),
         });
@@ -148,11 +148,11 @@ export default class KompasPreferences extends ExtensionPreferences {
 
         const spinRows = [
             spinRow(settings, POPUP_WIDTH_KEY, 5, {
-                title: _('Popup width'),
+                title: _('Popup Width'),
                 subtitle: _('In units of the text size'),
             }),
             spinRow(settings, LIST_ROWS_KEY, 1, {
-                title: _('Height of the list'),
+                title: _('Height of the List'),
                 subtitle: _('The list scrolls when it is taller'),
             }),
         ];
@@ -167,7 +167,8 @@ export default class KompasPreferences extends ExtensionPreferences {
         page.add(clipboardGroup(window, settings, handlers));
         const hotkeys = { window, settings, sets, cancellable };
         page.add(namedResultsGroup(hotkeys, handlers));
-        page.add(keyboardGroup(window, _));
+        const keyboard = keyboardGroup(window, _);
+        page.add(keyboard.group);
 
         // eslint-disable-next-line @typescript-eslint/no-deprecated -- the host's window type
         window.add(page);
@@ -178,6 +179,7 @@ export default class KompasPreferences extends ExtensionPreferences {
             script: ({ id }) => {
                 if (isScriptResultId(id)) scripts.review(scriptFileName(id));
             },
+            keys: keyboard.show,
         });
 
         window.connect('close-request', () => {

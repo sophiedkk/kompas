@@ -85,10 +85,10 @@ function refusalFor(context: HotkeyContext, slot: string | null, accelerator: st
     const holder = holderOf(accelerator, keys, readStoredHotkeys(context.settings), slot);
     switch (holder?.kind) {
         case 'toggle':
-            return _('These keys open Kompas.');
+            return _('These keys open Kompas');
         case 'hotkey': {
             const name = holder.hotkey.name || holder.hotkey.id;
-            return _('These keys are already the hotkey of %s.').replace('%s', () => name);
+            return _('These keys are already the hotkey of %s').replace('%s', () => name);
         }
         case undefined:
             return '';
