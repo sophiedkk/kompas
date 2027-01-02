@@ -3,6 +3,7 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
+import St from 'gi://St';
 
 import { calculator } from './fake-calculator.js';
 import { PROVIDER_TERM, testProviders } from './fake-providers.js';
@@ -36,6 +37,7 @@ import {
     rowText,
     waitOut,
 } from './helpers.js';
+import { headingNamed } from './layout-helpers.js';
 import { PASTE_ENTRY_APP, PASTE_ENTRY_FILE, arrives, clearPasteEntryFile, enterPastes, withPasteTarget } from './paste-helpers.js';
 import { withPrefsWindow } from './prefs-helpers.js';
 import { linkId, withLinks } from './quick-link-helpers.js';
@@ -103,6 +105,27 @@ async function snippetPrefixLists() {
             target.setQuery(';zzq');
             await waitFor('only the web row', () => target.resultIds.join() === WEB_ID);
             assert(selectedRow() === -1, `row ${selectedRow()} is selected`);
+        }),
+    );
+}
+
+// Section 10.9: `;` lists the first 50 snippets and the heading counts the rest. Words behind it
+// find one beyond those 50, and the count goes.
+async function snippetPrefixLimit() {
+    const entries = Array.from({ length: 53 }, (_, index) => [`m-${index}`, index === 52 ? 'Zulu last' : `Invented ${index}`, 'x']);
+    await withSnippets(entries, () =>
+        withOpenPopup(async (target) => {
+            await searchFor(target, ';', snippetId('m-0'));
+            const first = entries.slice(0, 50).map(([id]) => snippetId(id));
+            assert(snippetIds(target).join() === first.join(), `${snippetIds(target).length} snippets`);
+            const heading = headingNamed('Snippets');
+            assert(childNamed(heading, 'kompas-group-more').text === '3 more', 'the heading has no count');
+            assert(heading.accessible_name === 'Snippets, 3 more', `the heading is "${heading.accessible_name}"`);
+            assert(!(heading instanceof St.Button), 'the heading is a button');
+
+            target.setQuery(';zulu');
+            await waitFor('the last snippet', () => snippetIds(target).join() === snippetId('m-52'));
+            assert(!childNamed(headingNamed('Snippets'), 'kompas-group-more').visible, 'the count stays');
         }),
     );
 }
@@ -360,6 +383,7 @@ async function snippetPreferences() {
 export const snippetChecks = [
     ['snippet-by-name', snippetByName],
     ['snippet-prefix-lists', snippetPrefixLists],
+    ['snippet-prefix-limit', snippetPrefixLimit],
     ['snippet-prefix-asks-nobody', snippetPrefixAsksNobody],
     ['snippet-ranks-last', snippetRanksLast],
     ['snippet-copy-recorded', snippetCopyRecorded],

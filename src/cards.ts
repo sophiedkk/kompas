@@ -111,9 +111,9 @@ export class HeadingView {
         return this.#search;
     }
 
-    update(search: CardSearch | null): void {
+    update(search: CardSearch | null, more: MoreResults): void {
         this.#search = search;
-        const text = moreText(search?.more ?? 0);
+        const text = moreText(more);
         this.#more.text = text ?? '';
         this.#more.visible = text !== null;
         // A screen reader reads the heading's name, not the labels in it.

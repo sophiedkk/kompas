@@ -113,11 +113,10 @@ export interface CardHeading {
     readonly opensApp?: boolean;
 }
 
-/** What a card's heading opens, and what its app has beyond the card (section 5.11). */
+/** What a card's heading opens (section 5.11). */
 export interface CardSearch {
     /** The terms the card's results answer. */
     readonly terms: readonly string[];
-    readonly more: MoreResults;
     /** Opens the card's app with the search `terms`. */
     launch(terms: readonly string[]): void;
 }
@@ -147,6 +146,8 @@ export interface SearchResults {
     readonly progress: ProviderProgress;
     /** By card id, for the cards whose heading opens an app (section 5.11). */
     readonly searches: ReadonlyMap<string, CardSearch>;
+    /** By card id, what there is beyond the results the card lists (section 5.11). */
+    readonly more: ReadonlyMap<string, MoreResults>;
 }
 
 /** The results before any search. */
@@ -157,6 +158,7 @@ export const NOTHING_FOUND: SearchResults = {
     selectable: 0,
     progress: SETTLED,
     searches: new Map(),
+    more: new Map(),
 };
 
 /** What a source knows now for its last query, and how far it is (section 6.4). */
@@ -166,6 +168,8 @@ export interface Answer {
     readonly progress: ProviderProgress;
     /** By card id, from a source whose cards open an app (section 5.11). */
     readonly searches?: ReadonlyMap<string, CardSearch>;
+    /** By card id, from a source that lists fewer results than it found (section 5.11). */
+    readonly more?: ReadonlyMap<string, MoreResults>;
 }
 
 /** The answer of a source with nothing to show, and nothing still to come. */

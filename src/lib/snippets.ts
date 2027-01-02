@@ -35,6 +35,7 @@ export interface RankedSnippet {
 // our own design.
 export const TEXT_LIMIT_BYTES = 64 * 1024;
 export const ROW_LIMIT = 200;
+export const LISTED_LIMIT = 50;
 export const PREVIEW_LINES = 12;
 export const PREVIEW_LIMIT = 2000;
 
@@ -147,6 +148,18 @@ export function snippetQuery(query: string): string | null {
 /** The snippets whose name matches `query`, best first, by the name tiers of section 6.1. */
 export function rankSnippets(query: string, snippets: readonly Snippet[]): RankedSnippet[] {
     return rankNamed(query, snippets).map(({ item, tier }) => ({ snippet: item, tier }));
+}
+
+/** The snippets to list for `query`, at most `limit`, and how many more there are. */
+export function listSnippets(
+    query: string,
+    snippets: readonly Snippet[],
+    limit: number,
+): { readonly listed: readonly Snippet[]; readonly more: number } {
+    // No words name none, so they list them all.
+    const found =
+        query === '' ? snippets : rankSnippets(query, snippets).map(({ snippet }) => snippet);
+    return { listed: found.slice(0, limit), more: Math.max(0, found.length - limit) };
 }
 
 // The first `limit` characters of `text` (code points, so no pair is split), and their count.

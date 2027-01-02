@@ -311,7 +311,8 @@ export class CombinedSource implements Engine {
         const matched = items.length - arranged.last.length;
         const selectable = matched - arranged.waiting.length;
         const searches = new Map(this.#answers.flatMap((answer) => [...(answer.searches ?? [])]));
-        return { items, parts, matched, selectable, progress, searches };
+        const more = new Map(this.#answers.flatMap((answer) => [...(answer.more ?? [])]));
+        return { items, parts, matched, selectable, progress, searches, more };
     }
 
     #progress(): SearchResults['progress'] {

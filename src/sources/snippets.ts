@@ -13,9 +13,10 @@ import { SETTLED } from '../lib/search-status.js';
 import { SNIPPETS_KEY } from '../lib/settings.js';
 import {
     firstLine,
+    LISTED_LIMIT,
+    listSnippets,
     parseSnippetEntries,
     previewText,
-    rankSnippets,
     type ReadSnippets,
     readSnippets,
     type Snippet,
@@ -79,8 +80,8 @@ function snippetsCard(): ResultCard {
 }
 
 /**
- * Snippet rows (docs/architecture.md section 10.9): behind `;` every snippet or those whose
- * name matches, and otherwise at most five snippets whose name matches, in one card.
+ * Snippet rows (docs/architecture.md section 10.9): behind `;` the first 50 of all, or of those
+ * whose name matches, and otherwise at most five snippets whose name matches, in one card.
  */
 export class SnippetSource implements Source {
     readonly name = 'snippets';
@@ -108,20 +109,18 @@ export class SnippetSource implements Source {
         const snippets = this.#snippets ?? [];
         const behindPrefix = snippetQuery(query);
         const typed = behindPrefix ?? query;
-        // `;` alone names none, so it lists them all.
-        const found =
-            behindPrefix === ''
-                ? snippets
-                : rankSnippets(typed, snippets)
-                      .map(({ snippet }) => snippet)
-                      .slice(0, behindPrefix === null ? CARD_ROWS : snippets.length);
-        const at = { kind: 'card' as const, card: snippetsCard() };
+        const limit = behindPrefix === null ? CARD_ROWS : LISTED_LIMIT;
+        const { listed, more } = listSnippets(typed, snippets, limit);
+        const card = snippetsCard();
+        const at = { kind: 'card' as const, card };
         const parsed = parseQuery(typed);
-        const results = found.map((snippet) => ({
+        const results = listed.map((snippet) => ({
             item: this.#item(snippet, matchRanges(snippet.name, parsed)),
             at,
         }));
-        this.#answered = { results, progress: SETTLED };
+        // A card of five is a sample, as the other cards are; behind `;` the list says what it cut.
+        const counts = new Map(behindPrefix === null ? [] : [[card.id, more]]);
+        this.#answered = { results, progress: SETTLED, more: counts };
     }
 
     answer(): Answer {
