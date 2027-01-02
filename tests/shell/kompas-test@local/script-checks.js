@@ -118,7 +118,7 @@ function module(name) {
 // A source of its own, opened and read to the end; `body` gets it and the number of changes.
 async function withOwnSource(body) {
     const { ScriptSource } = await module('sources/scripts');
-    const source = new ScriptSource(settings(), () => {});
+    const source = new ScriptSource(settings(), { run() {}, askApproval() {} });
     let changes = 0;
     try {
         source.open(() => changes++);
@@ -126,6 +126,23 @@ async function withOwnSource(body) {
         await body(source, () => changes);
     } finally {
         source.destroy();
+    }
+}
+
+// Runs `body` with a function that waits for the popup's read of the folder. Until that read
+// ends, a change of a file shows in the open popup.
+export async function withFolderRead(body) {
+    const { ScriptSource } = await module('sources/scripts');
+    const original = ScriptSource.prototype.open;
+    let source = null;
+    ScriptSource.prototype.open = function (changed) {
+        source = this;
+        original.call(this, changed);
+    };
+    try {
+        await body(() => source.reading);
+    } finally {
+        ScriptSource.prototype.open = original;
     }
 }
 
@@ -249,7 +266,7 @@ async function scriptsReadAgain() {
         withApproved({ [name]: first }, async () => {
             writeScript(name, first);
             const { ScriptSource } = await module('sources/scripts');
-            const source = new ScriptSource(settings(), () => {});
+            const source = new ScriptSource(settings(), { run() {}, askApproval() {} });
             const opened = async () => {
                 source.open(() => {});
                 await source.reading;
@@ -429,7 +446,7 @@ async function scriptsResolveClosed() {
             writeScript(name, contents);
             writeScript('zqresolve-no', contents);
             const { ScriptSource } = await module('sources/scripts');
-            const source = new ScriptSource(settings(), () => {});
+            const source = new ScriptSource(settings(), { run() {}, askApproval() {} });
             try {
                 assert(source.resolve(scriptId('zqresolve-no')) === null, 'an unapproved script resolved');
                 assert(source.resolve(snippetId(name)) === null, 'another kind of id resolved');
@@ -453,7 +470,7 @@ async function scriptsCloseDuringRead() {
     await withScriptFolder(async () => {
         for (const number of [1, 2, 3]) writeScript(`zqclose-${number}`);
         const { ScriptSource } = await module('sources/scripts');
-        const source = new ScriptSource(settings(), () => {});
+        const source = new ScriptSource(settings(), { run() {}, askApproval() {} });
         let changes = 0;
         try {
             const close = (call) => {
