@@ -7,6 +7,7 @@ import type GLib from 'gi://GLib';
 import type { Binding } from './lib/accelerator.js';
 import { extensionSource } from './lib/extensions.js';
 import { portalAppPath, portalBindings } from './lib/portal.js';
+import { releaseSettings } from './release-settings.js';
 
 // NOTE: docs/architecture.md section 9.2 lists these schemas; one that is not installed
 // (settings-daemon may be missing) is skipped.
@@ -39,6 +40,11 @@ export function openSchema(id: string, path?: string): Gio.Settings | null {
     return path === undefined
         ? new Gio.Settings({ settings_schema: schema })
         : new Gio.Settings({ settings_schema: schema, path });
+}
+
+/** Lets go of what the functions below open. */
+export function releaseOpened(opened: readonly Opened[]): void {
+    releaseSettings(...opened.map(({ settings }) => settings));
 }
 
 /** The accelerators of an `s` or `as` value; any other type holds none. */

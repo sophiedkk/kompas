@@ -30,6 +30,7 @@ import { handleRequests } from './prefs-requests.js';
 import { scriptsPrefs } from './prefs-scripts.js';
 import { snippetsGroup } from './prefs-snippets.js';
 import { webSearchGroup } from './prefs-web-search.js';
+import { releaseSettings } from './release-settings.js';
 import { scriptsFolder } from './script-files.js';
 
 function emptyStateLabel(state: EmptyState): string {
@@ -187,6 +188,7 @@ export default class KompasPreferences extends ExtensionPreferences {
             scripts.destroy();
             for (const id of handlers) settings.disconnect(id);
             for (const row of spinRows) Gio.Settings.unbind(row, 'value');
+            releaseSettings(settings);
             return false;
         });
         return Promise.resolve();

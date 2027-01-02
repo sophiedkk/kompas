@@ -5,6 +5,7 @@ import type Tsparql from 'gi://Tsparql?version=3.0';
 import { errorCode } from '../error-code.js';
 import { parameters, searchWords, statementText } from '../lib/file-search.js';
 import { warn } from '../lib/log.js';
+import { releaseSettings } from '../release-settings.js';
 
 const BUS_NAME = 'org.freedesktop.LocalSearch3';
 const SETTINGS_SCHEMA = 'org.freedesktop.Tracker3.Miner.Files';
@@ -143,7 +144,11 @@ export class FileIndex {
         const schema = Gio.SettingsSchemaSource.get_default()?.lookup(SETTINGS_SCHEMA, true);
         if (!schema) return false;
         const settings = new Gio.Settings({ settings_schema: schema });
-        return FOLDER_KEYS.some((key) => schema.has_key(key) && settings.get_strv(key).length > 0);
+        const named = FOLDER_KEYS.some(
+            (key) => schema.has_key(key) && settings.get_strv(key).length > 0,
+        );
+        releaseSettings(settings);
+        return named;
     }
 
     // NOTE: a static import of a library that is not installed stops the whole extension from

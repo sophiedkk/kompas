@@ -358,9 +358,15 @@ async function commandSignals() {
         target.open();
         await waitFor('the popup to open again', () => target.isOpen);
         assert(watched.length === 2 && hasColorSchemeHandler(watched[1]), 'the second opening did not connect its handler');
+        // Disposing drops every handler, so Kompas must have disconnected its own by then.
+        const left = [];
+        watched[1].run_dispose = function () {
+            left.push(hasColorSchemeHandler(this));
+            GObject.Object.prototype.run_dispose.call(this);
+        };
         assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
         await waitFor('Kompas to become inactive', () => kompas().state === ExtensionState.INACTIVE);
-        assert(!hasColorSchemeHandler(watched[1]), 'a handler on color-scheme is left after disable');
+        assert(left.join() === 'false', `disable disposed the settings with these handlers left: [${left.join()}]`);
     } finally {
         SignalTracker.prototype.connect = original;
         Main.extensionManager.enableExtension(KOMPAS_UUID);

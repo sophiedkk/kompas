@@ -9,6 +9,7 @@ import {
     writeSwitch,
 } from '../lib/setting-switch.js';
 import type { SwitchTexts } from '../lib/switch-report.js';
+import { releaseSettings } from '../release-settings.js';
 import { SignalTracker } from '../signal-tracker.js';
 import type { CommandModule } from './command.js';
 
@@ -76,5 +77,6 @@ export abstract class SettingSwitch implements CommandModule {
 
     destroy(): void {
         this.tracker.disconnectAll();
+        releaseSettings(this.#settings);
     }
 }

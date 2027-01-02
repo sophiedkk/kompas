@@ -8,6 +8,7 @@ import { splitKeywords } from '../lib/commands.js';
 import { warn } from '../lib/log.js';
 import { SignalTracker } from '../signal-tracker.js';
 import type { CommandModule } from './command.js';
+import { releaseSettings } from '../release-settings.js';
 
 const SCHEMA = 'org.gnome.desktop.interface';
 
@@ -60,5 +61,6 @@ export class DarkStyle implements CommandModule {
 
     destroy(): void {
         this.#tracker.disconnectAll();
+        releaseSettings(this.#settings);
     }
 }

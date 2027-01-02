@@ -14,6 +14,9 @@ metadata:
   decides when it lands.
 - Subagents can work in parallel on separate files; the orchestrator
   reviews their diffs before anything is committed.
+- Don't report problems to GNOME or propose reports (owner, 2027-01-02): its
+  projects don't welcome AI-written reports. Record the cause on our own issue
+  and work around it here.
 
 **Why:** the owner set this workflow while starting Kompas and its
 predecessor, the maintained Search Light fork.
