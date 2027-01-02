@@ -5,18 +5,10 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
-import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import { formatTimeSpan } from 'resource:///org/gnome/shell/misc/dateUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {
-    FILES_PROVIDER,
-    FILES_TERM,
-    FILES_URI,
-    providerResultId,
-    testProviders,
-    withProviderQuery,
-} from './fake-providers.js';
+import { FILES_PROVIDER, FILES_TERM, FILES_URI, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
 import {
     KOMPAS_UUID,
     assert,
@@ -39,7 +31,8 @@ import {
     withKeyboard,
     withPointer,
     withSetting,
-    withoutOsd,
+    hasOwner,
+    restartKompas,
 } from './helpers.js';
 
 const INDEX_NAME = 'org.freedesktop.LocalSearch3';
@@ -63,30 +56,17 @@ const isolated = (folder) => `\u2068${folder}\u2069`;
 
 let server = null;
 
-function hasOwner() {
-    const reply = Gio.DBus.session.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'NameHasOwner',
-        new GLib.Variant('(s)', [INDEX_NAME]), null, Gio.DBusCallFlags.NONE, -1, null);
-    return reply.deepUnpack()[0];
-}
-
 async function startIndex() {
     if (server !== null) return;
     const script = GLib.build_filenamev([GLib.get_user_data_dir(), 'kompas-fake-index.js']);
     server = Gio.Subprocess.new(['gjs', '-m', script], Gio.SubprocessFlags.NONE);
-    await waitFor('the fake index to own its name', hasOwner, 15000);
+    await waitFor('the fake index to own its name', () => hasOwner(Gio.DBus.session, INDEX_NAME), 15000);
 }
 
 async function killIndex() {
     server?.send_signal(SIGKILL);
     server = null;
-    await waitFor('the fake index to leave the bus', () => !hasOwner());
-}
-
-// A new enable() makes a new, unconnected index client.
-async function restartKompas() {
-    await setFixtureState(KOMPAS_UUID, false);
-    await setFixtureState(KOMPAS_UUID, true);
-    assert(kompas().state === ExtensionState.ACTIVE, 'Kompas did not come back');
+    await waitFor('the fake index to leave the bus', () => !hasOwner(Gio.DBus.session, INDEX_NAME));
 }
 
 function withIndexedFolders(body) {
@@ -154,7 +134,7 @@ async function indexIsolated() {
     } catch (error) {
         assert(error instanceof GLib.Error, `${error}`);
     }
-    assert(started === null && !hasOwner(), 'the bus can start a real LocalSearch');
+    assert(started === null && !hasOwner(Gio.DBus.session, INDEX_NAME), 'the bus can start a real LocalSearch');
 }
 
 // Section 6.5, and section 5.2 for the heading: accents and several words match a name, the group keeps the Files

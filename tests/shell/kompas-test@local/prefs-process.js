@@ -3,7 +3,8 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import { PREFS_APP, PREFS_LIMIT_MS, prefsWindows, waitFor } from './helpers.js';
+import { waitFor } from './helpers.js';
+import { PREFS_APP, PREFS_LIMIT_MS, prefsWindows } from './prefs-helpers.js';
 
 // Every call goes to a process that runs: none of them may start one.
 function ask(name, path, iface, method, parameters, limitMs) {

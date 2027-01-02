@@ -6,21 +6,11 @@ import GLib from 'gi://GLib';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {
-    KOMPAS_UUID,
-    assert,
-    kompas,
-    logLines,
-    requireTestWindows,
-    waitFor,
-    waitForState,
-    withOpenPopup,
-    withOsd,
-    withSetting,
-} from './helpers.js';
 import { copiesPath, copyFolders, startSystemd, withStandIn } from './fake-systemd.js';
-import { text, withApproved, withScriptFolder, writeScript } from './script-checks.js';
-import { MARK, withRunnable, withScriptHotkey } from './script-run-checks.js';
+import { KOMPAS_UUID, assert, kompas, logLines, waitFor, waitForState, withOpenPopup, withSetting } from './helpers.js';
+import { withOsd } from './osd-helpers.js';
+import { text, withApproved, withScriptFolder, writeScript, MARK, withRunnable, withScriptHotkey } from './script-helpers.js';
+import { requireTestWindows } from './window-helpers.js';
 
 const ICON = 'utilities-terminal-symbolic';
 const FAILED = 'The script failed';

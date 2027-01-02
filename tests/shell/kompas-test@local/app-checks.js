@@ -23,15 +23,12 @@ import {
     withEmptyState,
     withKeyboard,
     withOpenPopup,
+    actionLabels,
 } from './helpers.js';
 
 const BROWSER = 'vellichor-browser.desktop';
 const PRIVATE = `app-action:${BROWSER}:private-window`;
 const marker = (id) => GLib.build_filenamev([GLib.get_home_dir(), `kompas-action-${id}`]);
-
-function actionLabels() {
-    return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label')?.text ?? null);
-}
 
 async function openBrowserActions(keyboard, target) {
     await searchFor(target, 'vellichor', BROWSER);

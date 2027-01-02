@@ -11,48 +11,44 @@ import {
     APP_ID,
     BETA_TITLE,
     CLIENT_LIMIT_MS,
-    LAUNCH_ID,
     WEB_ID,
     WINDOW_APP_ID,
     accessibleParts,
     assert,
     childNamed,
     click,
-    closeExtraWindows,
     ctrlEnter,
     findActor,
     findActors,
     kompas,
     moveToCentre,
-    requireTestWindows,
     rowFor,
     searchFor,
     selectResult,
     sendKey,
     tapKey,
-    testWindow,
     waitFor,
-    windowAppWindows,
-    windowCleanup,
-    windowResultId,
     withKeyboard,
     withOpenPopup,
     withPointer,
     actionsBeforeForget,
+    actionLabels,
+    openActionList,
 } from './helpers.js';
-import { closeAfterDialog, dialogDrawn, focusedPrefsWindow, windowUndimmed, withStandInKeyboard } from './alias-checks.js';
-import { actionLabels, details, openPane, pane, paneName } from './preview-checks.js';
-import { withPrefsWindow } from './settings-checks.js';
-import { snippetId, withSnippets } from './snippet-checks.js';
+import {
+    closeAfterDialog,
+    focusedPrefsWindow,
+    windowUndimmed,
+    withStandInKeyboard,
+    withPrefsWindow,
+    openKeysByShortcut,
+} from './prefs-helpers.js';
+import { details, openPane, pane, paneName } from './preview-helpers.js';
+import { snippetId, withSnippets } from './snippet-helpers.js';
+import { closeExtraWindows, requireTestWindows, testWindow, windowAppWindows, windowCleanup, windowResultId } from './window-helpers.js';
 
 const DARK_ID = 'command:dark-style';
 const KEYS_CLIENT_LIMIT_MS = 30000;
-
-async function showActions(keyboard, target, id) {
-    await selectResult(keyboard, target, id);
-    tapKey(keyboard, Clutter.KEY_Tab);
-    await waitFor('the action list', () => actionLabels().length > 0);
-}
 
 async function selectAction(keyboard, label) {
     const index = actionLabels().indexOf(label);
@@ -110,7 +106,7 @@ async function actionKeys() {
             await withOpenPopup(async (target) => {
                 await searchFor(target, 'Kompas Test', APP_ID);
                 await withKeyboard(async (keyboard) => {
-                    await showActions(keyboard, target, APP_ID);
+                    await openActionList(keyboard, target, APP_ID);
                     const expected = 'Open, New Window [Ctrl+Enter], Set Alias…, Set Hotkey…, Show Preview [F9]';
                     assert(actionsBeforeForget(shownKeys(), APP_ID, 'Kompas Test').join(', ') === expected, shownKeys().join(', '));
                     assertKeysRead();
@@ -146,7 +142,7 @@ async function previewOffered() {
     await withOpenPopup(async (target) => {
         await searchFor(target, 'dark', DARK_ID);
         await withKeyboard(async (keyboard) => {
-            await showActions(keyboard, target, DARK_ID);
+            await openActionList(keyboard, target, DARK_ID);
             await runShowPreview(keyboard, DARK_ID, 'dark');
             await waitFor('the command in the pane', () => paneName() === 'Dark Style' && details() !== '');
         });
@@ -156,7 +152,7 @@ async function previewOffered() {
             const id = snippetId('keys-1');
             await searchFor(target, 'keys note', id);
             await withKeyboard(async (keyboard) => {
-                await showActions(keyboard, target, id);
+                await openActionList(keyboard, target, id);
                 await runShowPreview(keyboard, id, 'keys note');
                 await waitFor('the whole text in the pane', () => details().includes('Second invented line'));
             });
@@ -168,7 +164,7 @@ async function previewOffered() {
             const id = windowResultId(testWindow(ALPHA_TITLE));
             await searchFor(target, ALPHA_TITLE, id);
             await withKeyboard(async (keyboard) => {
-                await showActions(keyboard, target, id);
+                await openActionList(keyboard, target, id);
                 assert(actionLabels().join(', ') === 'Switch, Close', actionLabels().join(', '));
             });
         });
@@ -209,14 +205,14 @@ async function ctrlEnterActions() {
             withKeyboard((keyboard) =>
                 withPointer(async (pointer) => {
                     await searchFor(target, 'Kompas Window App', WINDOW_APP_ID);
-                    await showActions(keyboard, target, WINDOW_APP_ID);
+                    await openActionList(keyboard, target, WINDOW_APP_ID);
                     await moveToCentre(pointer, findActors('kompas-action-row')[actionLabels().indexOf('Show Preview')]);
                     sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
                     click(pointer);
                     await waitFor('the clicked Show Preview to open the pane', () => actionLabels().length === 0 && pane().visible);
                     sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
                     assert(windowAppWindows().length === before, 'Ctrl+click on Show Preview opened a window');
-                    await showActions(keyboard, target, WINDOW_APP_ID);
+                    await openActionList(keyboard, target, WINDOW_APP_ID);
                     await selectAction(keyboard, 'Hide Preview');
                     ctrlEnter(keyboard);
                     await waitFor('Ctrl+Enter to close the popup', () => !target.isOpen);
@@ -229,7 +225,7 @@ async function ctrlEnterActions() {
         await withOpenPopup(async (target) => {
             await searchFor(target, BETA_TITLE, id);
             await withKeyboard(async (keyboard) => {
-                await showActions(keyboard, target, id);
+                await openActionList(keyboard, target, id);
                 await selectAction(keyboard, 'Close');
                 ctrlEnter(keyboard);
                 await waitFor('Ctrl+Enter to run Close', () => !target.isOpen && testWindow(BETA_TITLE) === null);
@@ -288,20 +284,6 @@ async function prefsKeys() {
     const listed = new Set(keys.map((key) => JSON.stringify(key)));
     const missing = expected.filter((key) => !listed.has(JSON.stringify(key)));
     assert(missing.length === 0 && listed.size === expected.length, `the dialog lists ${JSON.stringify(keys)}`);
-}
-
-function pressKeysShortcut(keyboard) {
-    sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
-    tapKey(keyboard, Clutter.KEY_question);
-    sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
-}
-
-// Ctrl+? is the HIG's shortcut for the dialog.
-export async function openKeysByShortcut(keyboard, light = true) {
-    await focusedPrefsWindow();
-    pressKeysShortcut(keyboard);
-    // dialogDrawn reads the light style's dimming.
-    if (light) await dialogDrawn();
 }
 
 // Section 9.3: Ctrl+? opens the keys in the preferences window.

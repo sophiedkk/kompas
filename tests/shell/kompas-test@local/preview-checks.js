@@ -3,13 +3,13 @@
 
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
-import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import GnomeDesktop from 'gi://GnomeDesktop?version=4.0';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import { setHighContrast } from './color-helpers.js';
+import { FOLDER_TERM, PICTURE_TERM, PREVIEW, previewName, testProviders, withProviderQuery } from './fake-providers.js';
 import {
     HISTORY_PATH,
     KOMPAS_UUID,
@@ -30,7 +30,6 @@ import {
     searchFor,
     selectResult,
     selectedRow,
-    setHighContrast,
     settings,
     tapKey,
     sendKey,
@@ -41,113 +40,29 @@ import {
     withOpenPopup,
     withPointer,
     withSetting,
+    actionLabels,
+    waitOut,
 } from './helpers.js';
 import {
-    FILES_PROVIDER,
-    FOLDER_TERM,
-    PICTURE_TERM,
-    PREVIEW,
-    PREVIEW_DIR,
-    previewName,
-    providerResultId,
-    testProviders,
-    withProviderQuery,
-} from './fake-providers.js';
-
-const THUMB_WIDTH = 256;
-const THUMB_HEIGHT = 128;
-
-export function resultId(uri) {
-    return providerResultId(FILES_PROVIDER, uri);
-}
-
-export function mtime(path) {
-    const info = Gio.File.new_for_path(path).query_info('time::modified', Gio.FileQueryInfoFlags.NONE, null);
-    return info.get_modification_date_time().to_unix();
-}
-
-export function thumbnailPath(uri) {
-    const folder = GLib.build_filenamev([GLib.get_user_cache_dir(), 'thumbnails', 'large']);
-    GLib.mkdir_with_parents(folder, 0o700);
-    return GLib.build_filenamev([folder, `${GLib.compute_checksum_for_string(GLib.ChecksumType.MD5, uri, -1)}.png`]);
-}
-
-export function picture(colour, width, height) {
-    const pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, false, 8, width, height);
-    pixbuf.fill(colour);
-    return pixbuf;
-}
-
-// The freedesktop thumbnail spec: <md5 of the URI>.png with Thumb::URI and Thumb::MTime.
-function writeThumbnail(uri, path, stale, width = THUMB_WIDTH, height = THUMB_HEIGHT) {
-    const stamp = mtime(path) - (stale ? 100 : 0);
-    picture(0x3584e4ff, width, height).savev(
-        thumbnailPath(uri),
-        'png',
-        ['tEXt::Thumb::URI', 'tEXt::Thumb::MTime'],
-        [uri, String(stamp)],
-    );
-}
-
-// Cuts the PNG before its pixels: GIO still reads the keys and calls it valid, and it cannot
-// be decoded.
-function breakThumbnail(uri) {
-    const path = thumbnailPath(uri);
-    const [, bytes] = GLib.file_get_contents(path);
-    const idat = bytes.findIndex((_value, at) => String.fromCharCode(...bytes.slice(at, at + 4)) === 'IDAT');
-    GLib.file_set_contents(path, bytes.slice(0, idat - 4));
-}
-
-let written = false;
-
-// Writes the invented files once; the folder and the remote URI need no file.
-export function writeFixtures() {
-    if (written) return;
-    written = true;
-    GLib.mkdir_with_parents(PREVIEW_DIR, 0o700);
-    const [folder] = GLib.filename_from_uri(PREVIEW.folder);
-    GLib.mkdir_with_parents(folder, 0o700);
-    for (const uri of [PREVIEW.thumbed, PREVIEW.outdated, PREVIEW.broken]) {
-        const [path] = GLib.filename_from_uri(uri);
-        picture(0x26a269ff, 40, 20).savev(path, 'png', [], []);
-        writeThumbnail(uri, path, uri === PREVIEW.outdated);
-    }
-    breakThumbnail(PREVIEW.broken);
-    const [plain] = GLib.filename_from_uri(PREVIEW.plain);
-    GLib.file_set_contents(plain, 'Invented shopping list\n');
-}
-
-export function pane() {
-    return findActor('kompas-preview');
-}
-
-export function paneName() {
-    return childNamed(pane(), 'kompas-preview-name').text;
-}
-
-export function details() {
-    return childNamed(pane(), 'kompas-preview-details').text;
-}
-
-export function image() {
-    return childNamed(pane(), 'kompas-preview-image');
-}
-
-export function paneIcon() {
-    return childNamed(pane(), 'kompas-preview-icon');
-}
-
-// get_width() gives the preferred width while an actor waits for its layout. A hidden one, such
-// as the list without results, gets none.
-export function laidOut() {
-    const actors = [findActor('kompas-box'), findActor('kompas-results'), pane()];
-    return actors.every((actor) => !actor.mapped || actor.has_allocation());
-}
-
-export async function openPane(keyboard) {
-    tapKey(keyboard, Clutter.KEY_F9);
-    await waitFor('the pane to open', () => pane().visible && laidOut());
-}
+    THUMB_HEIGHT,
+    THUMB_WIDTH,
+    details,
+    image,
+    laidOut,
+    mtime,
+    openPane,
+    pane,
+    paneIcon,
+    paneName,
+    resultId,
+    select,
+    thumbnailPath,
+    waitForRows,
+    withFactory,
+    withHeldReads,
+    writeFixtures,
+    writeThumbnail,
+} from './preview-helpers.js';
 
 // Sends F9 and then Down: keys arrive in order, so once Down took effect F9 was handled.
 async function assertF9Ignored(keyboard, what) {
@@ -155,27 +70,6 @@ async function assertF9Ignored(keyboard, what) {
     const row = selectedRow();
     tapKey(keyboard, Clutter.KEY_Down);
     await waitFor(`Down after ${what}`, () => selectedRow() !== row);
-}
-
-export async function waitForRows(target, ids) {
-    await waitFor('every provider to answer', () => !target.searching);
-    await waitFor('the rows to be laid out', () => ids.every((id) => rowFor(target, id).has_allocation()));
-}
-
-// Replaces methods of the thumbnail factory while `body` runs, so no check starts a
-// thumbnailer: they need Bubblewrap, which a CI container may not allow.
-export async function withFactory(methods, body) {
-    const proto = GnomeDesktop.DesktopThumbnailFactory.prototype;
-    const originals = Object.keys(methods).map((name) => [name, Object.hasOwn(proto, name), proto[name]]);
-    Object.assign(proto, methods);
-    try {
-        await body();
-    } finally {
-        for (const [name, own, original] of originals) {
-            if (own) proto[name] = original;
-            else delete proto[name];
-        }
-    }
 }
 
 // Opens the popup on the preview files, with the pane closed and no thumbnailer.
@@ -200,11 +94,6 @@ function withPictureQuery(body) {
     });
 }
 
-export async function select(keyboard, target, uri, name) {
-    await selectResult(keyboard, target, resultId(uri));
-    await waitFor(`the pane to show ${name}`, () => paneName() === previewName(uri));
-}
-
 function expectedFolder() {
     return `\u2068~/kompas-preview\u2069`;
 }
@@ -213,41 +102,8 @@ function expectedDate(path) {
     return GLib.DateTime.new_from_unix_local(mtime(path)).format('%c');
 }
 
-// Holds the answer of every read of a preview file until release() runs it, and counts them.
-export async function withHeldReads(body, hold = true) {
-    const proto = Object.getPrototypeOf(Gio.File.new_for_path('/'));
-    const own = Object.hasOwn(proto, 'query_info_async');
-    const original = proto.query_info_async;
-    const reads = [];
-    proto.query_info_async = function (attributes, flags, priority, cancellable, callback) {
-        if (!(this.get_uri() ?? '').includes('kompas-preview')) {
-            original.call(this, attributes, flags, priority, cancellable, callback);
-            return;
-        }
-        const read = { uri: this.get_uri(), cancellable, release: null };
-        reads.push(read);
-        original.call(this, attributes, flags, priority, cancellable, (source, result) => {
-            if (hold) read.release = () => callback(source, result);
-            else callback(source, result);
-        });
-    };
-    try {
-        await body(reads);
-    } finally {
-        if (own) proto.query_info_async = original;
-        else delete proto.query_info_async;
-        for (const read of reads) read.release?.();
-    }
-}
-
 export async function held(reads, count) {
     await waitFor(`${count} reads to be held`, () => reads.length === count && reads.every((read) => read.release !== null));
-}
-
-// Waits `milliseconds` for something that must not happen; the pane reads after 100 ms of rest.
-export function waitOut(milliseconds) {
-    const end = GLib.get_monotonic_time() + milliseconds * 1000;
-    return waitFor(`${milliseconds} ms to pass`, () => GLib.get_monotonic_time() > end);
 }
 
 const boxOuterWidth = () => findActor('kompas-box').get_width();
@@ -405,10 +261,6 @@ async function previewNoSelection() {
             });
         }),
     );
-}
-
-export function actionLabels() {
-    return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label').text);
 }
 
 async function actionList(keyboard) {

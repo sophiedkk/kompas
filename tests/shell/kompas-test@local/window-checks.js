@@ -12,14 +12,11 @@ import {
     WINDOW_APP_ID,
     assert,
     click,
-    closeExtraWindows,
     ctrlEnter,
     firstRow,
-    focusWindow,
     listed,
     logLines,
     moveToCentre,
-    requireTestWindows,
     rowFor,
     rowParts,
     childNamed,
@@ -27,16 +24,21 @@ import {
     searchFor,
     selectedRow,
     tapKey,
-    testWindow,
     waitFor,
     waitForLayout,
-    windowAppWindows,
-    windowCleanup,
-    windowResultId,
     withKeyboard,
     withOpenPopup,
     withPointer,
 } from './helpers.js';
+import {
+    closeExtraWindows,
+    focusWindow,
+    requireTestWindows,
+    testWindow,
+    windowAppWindows,
+    windowCleanup,
+    windowResultId,
+} from './window-helpers.js';
 
 // Section 6.2: part of a window title finds the window.
 async function windowSearch() {

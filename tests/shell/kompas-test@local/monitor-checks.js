@@ -10,29 +10,25 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {
     assert,
     findActor,
-    focusWindow,
     idle,
     kompas,
     movePointer,
     requirePopup,
-    requireTestWindows,
     searchFor,
     settings,
     tapKey,
     waitFor,
-    windowCleanup,
-    withCopiedMessage,
     withKeyboard,
     withOpenPopup,
-    withOsd,
     withPointer,
     withSetting,
 } from './helpers.js';
-import { assertPopupFits } from './fit-checks.js';
-import { J, pressHotkey, withHotkeys } from './hotkey-checks.js';
-import { text } from './script-checks.js';
-import { withRunnable, withScriptHotkey } from './script-run-checks.js';
-import { snippetId, withSnippets } from './snippet-checks.js';
+import { J, pressHotkey, withHotkeys } from './hotkey-helpers.js';
+import { assertPopupFits } from './layout-helpers.js';
+import { withCopiedMessage, withOsd } from './osd-helpers.js';
+import { text, withRunnable, withScriptHotkey } from './script-helpers.js';
+import { snippetId, withSnippets } from './snippet-helpers.js';
+import { focusWindow, requireTestWindows, windowCleanup } from './window-helpers.js';
 
 const SECOND = 1;
 const GONE_ID = 'kompas-unknown-app.desktop';

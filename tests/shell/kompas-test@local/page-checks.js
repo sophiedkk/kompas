@@ -6,45 +6,43 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { closeAfterDialog, dialogDrawn, focusedPrefsWindow, windowUndimmed, withStandInKeyboard } from './alias-checks.js';
-import { MARK, copy, withHistory } from './clipboard-checks.js';
+import { MARK, copy, withHistory, HISTORY_ID } from './clipboard-helpers.js';
 import {
     APP_ID,
-    PREFS_LIMIT_MS,
     WEB_ID,
     assert,
-    closePrefsWindows,
     findActor,
     findActors,
     isTile,
     listed,
-    prefsWindows,
     searchFor,
     selectResult,
     selectedRow,
-    sendKey,
     settings,
     tapKey,
     waitFor,
     waitForLayout,
     withKeyboard,
     withOpenPopup,
+    tapWith,
 } from './helpers.js';
-import { snippetId, withSnippets } from './snippet-checks.js';
+import {
+    closeAfterDialog,
+    dialogDrawn,
+    focusedPrefsWindow,
+    windowUndimmed,
+    withStandInKeyboard,
+    PREFS_LIMIT_MS,
+    closePrefsWindows,
+    prefsWindows,
+} from './prefs-helpers.js';
+import { snippetId, withSnippets } from './snippet-helpers.js';
 
-const HISTORY_ID = 'command:clipboard-history';
 const SNIPPETS = Array.from({ length: 20 }, (_item, index) => [
     `page-${index + 10}`,
     `Invented page note ${index + 10}`,
     `invented text ${index + 10}`,
 ]);
-
-// Holds `modifiers` around one tap of `key`.
-function tapWith(keyboard, modifiers, key) {
-    for (const modifier of modifiers) sendKey(keyboard, modifier, Clutter.KeyState.PRESSED);
-    tapKey(keyboard, key);
-    for (const modifier of modifiers) sendKey(keyboard, modifier, Clutter.KeyState.RELEASED);
-}
 
 function selectedAmong(rows) {
     return rows.findIndex((row) => row.has_style_pseudo_class('selected'));

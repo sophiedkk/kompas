@@ -11,30 +11,26 @@ import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
+import { setColorScheme } from './color-helpers.js';
 import {
     HISTORY_PATH,
     KOMPAS_UUID,
-    PREFS_LIMIT_MS,
     TOGGLE_KEY,
     assert,
-    closePrefsWindows,
     idle,
     kompas,
     moveToCentre,
     movePointer,
-    passDisplay,
     popup,
-    prefsWindows,
-    requireTestWindows,
-    setColorScheme,
     settings,
     sendButton,
     waitFor,
-    windowCleanup,
-    withCustomShortcut,
     withPointer,
 } from './helpers.js';
-import { saveScreenshot, setAnimations } from './screenshot-checks.js';
+import { PREFS_LIMIT_MS, closePrefsWindows, passDisplay, prefsWindows } from './prefs-helpers.js';
+import { saveScreenshot, setAnimations } from './screenshot-helpers.js';
+import { withCustomShortcut } from './shortcut-helpers.js';
+import { requireTestWindows, windowCleanup } from './window-helpers.js';
 
 const SHOWN_KEY = 'welcome-shown';
 const TITLE = 'Kompas Is Ready';

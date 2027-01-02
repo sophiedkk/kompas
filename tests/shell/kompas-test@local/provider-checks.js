@@ -29,7 +29,6 @@ import {
     APP_ID,
     assert,
     childNamed,
-    click,
     describe,
     findActor,
     findActors,
@@ -38,7 +37,6 @@ import {
     kompasLogLines,
     listed,
     movePointer,
-    moveToCentre,
     rowFor,
     rowParts,
     searchFor,
@@ -51,6 +49,7 @@ import {
     withOpenPopup,
     withPointer,
     withSetting,
+    clickAndWait,
 } from './helpers.js';
 
 const ABSENT_PROVIDER = 'local.kompas.TestWindow.desktop';
@@ -391,24 +390,6 @@ async function providerHeaderKeys() {
 function centre(actor) {
     const extents = actor.get_transformed_extents();
     return [Math.floor(extents.get_x() + extents.get_width() / 2), Math.floor(extents.get_y() + extents.get_height() / 2)];
-}
-
-// Clicks `button` where the pointer is and waits until the popup saw the release.
-export async function clickAndWait(pointer, button) {
-    const root = findActor('kompas-popup');
-    let released = false;
-    const id = root.connect('captured-event', (_actor, event) => {
-        if (event.type() === Clutter.EventType.BUTTON_RELEASE) released = true;
-        return Clutter.EVENT_PROPAGATE;
-    });
-    try {
-        click(pointer, button);
-        await waitFor(`button ${button} to reach the popup`, () => released);
-    } finally {
-        root.disconnect(id);
-    }
-    // Kompas defers a secondary click's action list to an idle callback of default priority.
-    await idle();
 }
 
 // Section 5.11: a secondary click on a heading does nothing; launch-checks.js covers the

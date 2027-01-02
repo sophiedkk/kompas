@@ -7,8 +7,8 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { whileDisabled } from './caffeine-checks.js';
-import { REFUSED_DETAIL, REFUSED_ERROR, SCREEN_SHIELD, hasOwner, startPowerFakes } from './fake-power.js';
+import { whileDisabled } from './caffeine-helpers.js';
+import { REFUSED_DETAIL, REFUSED_ERROR, SCREEN_SHIELD, hasOwner } from './fake-power.js';
 import {
     HISTORY_PATH,
     assert,
@@ -25,17 +25,9 @@ import {
     withKeyboard,
     withOpenPopup,
     withSetting,
-    withoutOsd,
 } from './helpers.js';
-
-export const COMMANDS = [
-    { id: 'command:lock-screen', query: 'lock screen', name: 'Lock Screen', method: 'Lock', args: [], icon: 'system-lock-screen-symbolic', line: 'Locks right away' },
-    { id: 'command:suspend', query: 'suspend', name: 'Suspend', method: 'Suspend', args: [], icon: 'weather-clear-night-symbolic', line: 'Suspends without asking' },
-    { id: 'command:log-out', query: 'log out', name: 'Log Out', method: 'Logout', args: [0], icon: 'system-log-out-symbolic', line: 'Asks first' },
-    { id: 'command:restart', query: 'restart', name: 'Restart', method: 'Reboot', args: [], icon: 'system-reboot-symbolic', line: 'Asks first' },
-    { id: 'command:power-off', query: 'power off', name: 'Power Off', method: 'Shutdown', args: [], icon: 'system-shutdown-symbolic', line: 'Asks first' },
-];
-const [LOCK, SUSPEND, LOG_OUT, RESTART, POWER_OFF] = COMMANDS;
+import { withoutOsd } from './osd-helpers.js';
+import { COMMANDS, LOCK, LOG_OUT, POWER_OFF, RESTART, SUSPEND, assertListed, withPower } from './power-helpers.js';
 
 const lockdown = () => new Gio.Settings({ schema_id: 'org.gnome.desktop.lockdown' });
 
@@ -45,26 +37,6 @@ function failures(command) {
 
 async function waitListed(target, command) {
     await searchFor(target, command.query, command.id);
-}
-
-// Opens the popup on the command's query and waits until the list has it, or has it not.
-async function assertListed(command, expected) {
-    await withOpenPopup(async (target) => {
-        target.setQuery(command.query);
-        await waitFor(`${command.id} to be ${expected ? 'listed' : 'gone'}`, () => target.resultIds.includes(command.id) === expected);
-    });
-}
-
-// Runs `body` with the invented services, then stops them and waits until Kompas saw it.
-export async function withPower(options, body) {
-    const fake = await startPowerFakes(options);
-    try {
-        await body(fake);
-    } finally {
-        await fake.stop();
-        await assertListed(RESTART, false);
-        await assertListed(LOCK, false);
-    }
 }
 
 // The one way these checks run a power action: verify the owners, then press Enter on the row.

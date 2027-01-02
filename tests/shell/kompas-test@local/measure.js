@@ -8,7 +8,6 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import System from 'system';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { FAST_PROVIDER, PROVIDER_XML, providerResultId, SLOW_PROVIDER, testProviders } from './fake-providers.js';
 import {
@@ -18,17 +17,15 @@ import {
     kompas,
     modifiers,
     requirePopup,
-    requireTestWindows,
     say,
     sendKey,
     settings,
-    tapKey,
     waitFor,
-    windowAppWindows,
     WINDOW_APP_ID,
     withKeyboard,
 } from './helpers.js';
 import { aliases, appId, clips, historyText, quickLinks, SIZES, snippets, TARGET_ID, TARGET_NAME, writeApps } from './measure-data.js';
+import { requireTestWindows, windowAppWindows } from './window-helpers.js';
 
 const RUNS = 55;
 const DROPPED = 5;

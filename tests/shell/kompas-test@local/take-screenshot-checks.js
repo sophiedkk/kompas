@@ -20,18 +20,15 @@ import {
     waitFor,
     withKeyboard,
     withOpenPopup,
+    overviewSettled,
 } from './helpers.js';
-import { J, pressHotkey, withHotkeys } from './hotkey-checks.js';
+import { J, pressHotkey, withHotkeys } from './hotkey-helpers.js';
 
 const ID = 'command:screenshot';
 const QUERY = 'take a screenshot';
 
 const view = () => Main.screenshotUI;
 const viewShown = () => view().visible && view().opacity === 255;
-
-function settled(shown) {
-    return () => Main.overview.visible === shown && !Main.overview.animationInProgress;
-}
 
 // The popup's box on the stage.
 function boxRect() {
@@ -121,12 +118,12 @@ async function overAnimatedOverview(body) {
     try {
         await waitFor('animations to be on', () => St.Settings.get().enable_animations);
         Main.overview.show();
-        await waitFor('the overview to show', settled(true));
+        await waitFor('the overview to show', overviewSettled(true));
         await body();
     } finally {
         popup()?.close();
         Main.overview.hide();
-        await waitFor('the overview to hide', settled(false));
+        await waitFor('the overview to hide', overviewSettled(false));
         global.force_animations = forced;
     }
 }
@@ -167,7 +164,7 @@ async function takeScreenshotReopened() {
                 await runFromPopup(keyboard, popup());
                 popup().open();
                 assert(popup().isOpen && Main.overview.animationInProgress, 'the popup did not open during the wait');
-                await waitFor('the overview to hide', settled(false));
+                await waitFor('the overview to hide', overviewSettled(false));
                 await idle();
                 assert(calls.count === 0, 'the view opened with the popup open');
             }),
@@ -184,7 +181,7 @@ async function takeScreenshotDisabled() {
                     await runFromPopup(keyboard, popup());
                     assert(Main.overview.animationInProgress, 'the overview is not hiding');
                     assert(Main.extensionManager.disableExtension(KOMPAS_UUID), 'disableExtension refused the uuid');
-                    await waitFor('the overview to hide', settled(false));
+                    await waitFor('the overview to hide', overviewSettled(false));
                     await idle();
                     assert(calls.count === 0, 'the view opened after disable');
                     assert(Main.extensionManager.enableExtension(KOMPAS_UUID), 'enableExtension refused the uuid');

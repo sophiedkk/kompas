@@ -4,23 +4,9 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {
-    assert,
-    findActor,
-    popup,
-    pressShortcut,
-    requireTestWindows,
-    say,
-    tapKey,
-    waitFor,
-    windowCleanup,
-    withKeyboard,
-} from './helpers.js';
-import { compose, withStandIn } from './input-method-checks.js';
-
-function settled(shown) {
-    return () => Main.overview.visible === shown && !Main.overview.animationInProgress;
-}
+import { assert, findActor, popup, pressShortcut, say, tapKey, waitFor, withKeyboard, overviewSettled } from './helpers.js';
+import { compose, withStandIn } from './input-method-helpers.js';
+import { requireTestWindows, windowCleanup } from './window-helpers.js';
 
 // NOTE: AnimationsSettings in js/ui/main.js (GNOME Shell 51.2) turns animations off under
 // software rendering, as in this harness, unless global.force_animations is set.
@@ -40,7 +26,7 @@ async function withAnimatedOverview(body) {
         global.stage.disconnect(id);
         popup().close();
         Main.overview.hide();
-        await waitFor('the overview to hide', settled(false));
+        await waitFor('the overview to hide', overviewSettled(false));
         global.force_animations = forced;
         await windowCleanup();
     }
@@ -67,7 +53,7 @@ async function typeThroughAnimation(keyboard) {
 async function openWhileOverviewHides() {
     await withAnimatedOverview(async () => {
         Main.overview.show();
-        await waitFor('the overview to show', settled(true));
+        await waitFor('the overview to show', overviewSettled(true));
         Main.overview.hide();
         await withKeyboard(async (keyboard) => {
             await typeThroughAnimation(keyboard);
@@ -88,7 +74,7 @@ async function openWhileOverviewShows() {
             popup().close();
             assert(Main.modalCount === 1, `${Main.modalCount} grabs, expected the overview's`);
             tapKey(keyboard, Clutter.KEY_Escape);
-            await waitFor('Escape to hide the overview', settled(false));
+            await waitFor('Escape to hide the overview', overviewSettled(false));
         });
     });
 }

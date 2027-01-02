@@ -17,18 +17,16 @@ import {
     rowFor,
     searchFor,
     selectedRow,
-    settings,
     tapKey,
     waitFor,
     withEmptyState,
     withKeyboard,
     withOpenPopup,
-    withSetting,
     historyEntries,
+    rowText,
 } from './helpers.js';
-import { assertInventedHandler, forgetOpened, opened } from './web-checks.js';
+import { assertInventedHandler, forgetOpened, opened, linkId, withLinks } from './quick-link-helpers.js';
 
-const LINKS_KEY = 'quick-links';
 const SEARCH_ID = 'link-search';
 const WIKIPEDIA = 'https://en.wikipedia.org/w/index.php?search=%s';
 const GITHUB = 'https://github.com/search?q=%s';
@@ -36,18 +34,6 @@ const OSM = 'https://www.openstreetmap.org/search?query=%s';
 // The characters that mean something in an address, a pattern or a format, and an accent.
 const TEXT = 'zq b&c%s$1 é';
 const ESCAPED = 'zq%20b%26c%25s%241%20%C3%A9';
-
-export function linkId(address) {
-    return `link:${GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, address, -1).slice(0, 16)}`;
-}
-
-function withLinks(entries, body) {
-    return withSetting(settings(), LINKS_KEY, new GLib.Variant('a(sss)', entries), body);
-}
-
-function rowText(target, id, name) {
-    return childNamed(rowFor(target, id), name)?.text ?? null;
-}
 
 // Runs the selected row with Enter and returns the address the handler got.
 async function enterOpens(target) {

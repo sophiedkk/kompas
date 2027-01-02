@@ -25,50 +25,29 @@ import {
     waitForState,
     withKeyboard,
     withOpenPopup,
-    withOsd,
     withSetting,
+    waitOut,
 } from './helpers.js';
-import { J, pressHotkey, withHotkeys } from './hotkey-checks.js';
-import { scriptId, text, withApproved, withFolderRead, withScriptFolder, writeScript } from './script-checks.js';
+import { withOsd } from './osd-helpers.js';
+import {
+    scriptId,
+    text,
+    withApproved,
+    withFolderRead,
+    withScriptFolder,
+    writeScript,
+    MARK,
+    withRunnable,
+    withScriptHotkey,
+} from './script-helpers.js';
 
 const ICON = 'utilities-terminal-symbolic';
 const NEEDS = 'This script needs approval in Kompas Preferences';
 const RUNNING = 'This script is still running';
 const NO_MANAGER = 'Running a script needs the systemd user manager';
 const FAILED = 'The script failed';
-// In every title, file name and text a check makes, so a log line with one shows.
-export const MARK = 'zzscript';
 
 const sha256 = (data) => GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, data, -1);
-
-// Runs `body` with an approved script `name`, the fake manager and the stand-in.
-export async function withRunnable({ name, contents, behaviour = null, manager = {} }, body) {
-    await withScriptFolder(() =>
-        withStandIn(behaviour, async (standIn) => {
-            const fake = await startSystemd(manager);
-            try {
-                await withApproved({ [name]: contents }, async () => {
-                    writeScript(name, contents);
-                    await body({ standIn, fake });
-                });
-            } finally {
-                fake.stop();
-            }
-        }),
-    );
-}
-
-// Runs `body` with `press`, which presses the hotkey of the script `name`.
-export function withScriptHotkey(name, body) {
-    return withHotkeys([[1, scriptId(name), name, J]], () =>
-        withKeyboard((keyboard) => body(() => pressHotkey(keyboard, J))),
-    );
-}
-
-function settle(milliseconds = 300) {
-    const end = GLib.get_monotonic_time() + milliseconds * 1000;
-    return waitFor(`${milliseconds} ms to pass`, () => GLib.get_monotonic_time() > end, milliseconds + 2000);
-}
 
 function mode(path) {
     const info = Gio.File.new_for_path(path).query_info('unix::mode', Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
@@ -400,7 +379,7 @@ async function scriptRunDisabled() {
                     await waitFor('Kompas to become inactive', () => kompas().state === ExtensionState.INACTIVE);
                     if (held) held.release();
                     else fake.release();
-                    await settle();
+                    await waitOut(300);
                     assert(standIn.calls().length === 0 && copyFolders().length === 0, `a script started after disable() at ${step}`);
                 } finally {
                     held?.restore();

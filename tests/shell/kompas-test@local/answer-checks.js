@@ -14,6 +14,7 @@ import {
     ownCalculatorName,
     releaseCalculatorName,
     resetCalculator,
+    ANSWER_ID,
 } from './fake-calculator.js';
 import {
     APP_ID,
@@ -25,7 +26,6 @@ import {
     clipboardHolds,
     findActor,
     findActors,
-    focusWindow,
     idle,
     kompasLogLines,
     listed,
@@ -40,9 +40,16 @@ import {
     withOpenPopup,
     withSetting,
 } from './helpers.js';
-import { PASTE_ENTRY_APP, PASTE_ENTRY_FILE, arrives, clearPasteEntryFile, hasSeatKeyboard, seatKeyboards, withPasteTarget } from './paste-checks.js';
-
-export const ANSWER_ID = 'answer';
+import {
+    PASTE_ENTRY_APP,
+    PASTE_ENTRY_FILE,
+    arrives,
+    clearPasteEntryFile,
+    hasSeatKeyboard,
+    seatKeyboards,
+    withPasteTarget,
+} from './paste-helpers.js';
+import { focusWindow } from './window-helpers.js';
 
 async function withCalculator(body) {
     resetCalculator();

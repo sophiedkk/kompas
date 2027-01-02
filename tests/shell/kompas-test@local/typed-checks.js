@@ -5,7 +5,6 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 
 import { fileManager, resetTestProviders } from './fake-providers.js';
 import {
@@ -33,9 +32,10 @@ import {
     waitFor,
     withKeyboard,
     withOpenPopup,
-    withOsd,
+    restartKompas,
 } from './helpers.js';
-import { assertInventedHandler, forgetOpened, opened } from './web-checks.js';
+import { withOsd } from './osd-helpers.js';
+import { assertInventedHandler, forgetOpened, opened } from './quick-link-helpers.js';
 
 const ADDRESS_ID = 'typed-address';
 const PATH_ID = 'typed-path';
@@ -419,12 +419,6 @@ async function typedProgramTypes() {
 async function typedSystemClass() {
     const { TypedSystem } = await import(`${kompas().dir.get_uri()}/typed-system.js`);
     return TypedSystem;
-}
-
-async function restartKompas() {
-    await setFixtureState(KOMPAS_UUID, false);
-    await setFixtureState(KOMPAS_UUID, true);
-    assert(kompas().state === ExtensionState.ACTIVE, 'Kompas did not come back');
 }
 
 // Section 10.16: a check that hangs blocks nothing, at most two run, the newest text waits, and

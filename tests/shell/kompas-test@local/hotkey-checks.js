@@ -10,55 +10,62 @@ import St from 'gi://St';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { CAFFEINE_ID, whileDisabled, withSessionManager } from './caffeine-checks.js';
+import { CAFFEINE_ID, whileDisabled, withSessionManager } from './caffeine-helpers.js';
+import { setColorScheme } from './color-helpers.js';
 import {
     APP_ID,
     HISTORY_PATH,
     KOMPAS_UUID,
     LAUNCH_ID,
     LAUNCH_MARKER,
-    PREFS_LIMIT_MS,
     THROW_MARKER,
     assert,
     childNamed,
     click,
     clipboardHolds,
-    closePrefsWindows,
     findActor,
     findActors,
-    focusWindow,
     idle,
     kompas,
     kompasLogLines,
     logLines,
     movePointer,
-    passDisplay,
     popup,
-    prefsWindows,
-    requireTestWindows,
     searchFor,
     selectResult,
     sendKey,
-    setColorScheme,
     settings,
     tapKey,
     waitFor,
-    withCopiedMessage,
     withKeyboard,
     withOpenPopup,
-    withOsd,
     withPointer,
     withSetting,
-    withoutOsd,
     historyEntries,
+    markerExists,
+    waitOut,
 } from './helpers.js';
-import { PASTE_ENTRY_APP, PASTE_ENTRY_FILE, arrives, clearPasteEntryFile, hasSeatKeyboard, withPasteTarget } from './paste-checks.js';
-import { COMMANDS, withPower } from './power-checks.js';
-import { linkId } from './quick-link-checks.js';
-import { AIRPLANE, BLUETOOTH, withRadios } from './radio-helpers.js';
-import { withPrefsWindow } from './settings-checks.js';
-import { assertInventedHandler, forgetOpened, opened } from './web-checks.js';
-import { WIFI_ID, withNetworkManager } from './wifi-checks.js';
+import {
+    J,
+    K,
+    SLOT_COUNT,
+    clearSlots,
+    ctrlTap,
+    holdSuper,
+    pressHotkey,
+    releaseSuper,
+    setHotkeys,
+    slotKey,
+    waitForBinding,
+    withHotkeys,
+} from './hotkey-helpers.js';
+import { withCopiedMessage, withOsd, withoutOsd } from './osd-helpers.js';
+import { PASTE_ENTRY_APP, PASTE_ENTRY_FILE, arrives, clearPasteEntryFile, hasSeatKeyboard, withPasteTarget } from './paste-helpers.js';
+import { COMMANDS, withPower } from './power-helpers.js';
+import { PREFS_LIMIT_MS, closePrefsWindows, passDisplay, prefsWindows, withPrefsWindow } from './prefs-helpers.js';
+import { linkId, assertInventedHandler, forgetOpened, opened } from './quick-link-helpers.js';
+import { AIRPLANE, BLUETOOTH, withRadios, WIFI_ID, withNetworkManager } from './radio-helpers.js';
+import { focusWindow, requireTestWindows } from './window-helpers.js';
 
 const APP_NAME = 'Kompas Test App';
 const LINK = 'https://hotkeyed.invalid/';
@@ -68,87 +75,16 @@ const SET_ALIAS = 'Set Alias…';
 const SET_HOTKEY = 'Set Hotkey…';
 const HELD_LINE = 'paste back: a modifier key stayed down';
 const MODE_LINE = 'paste back: the shell left its normal mode';
-const SLOT_COUNT = 10;
 // Shorter than the limit of 1 s that a hotkey's paste waits for the modifiers.
 const SEEN_WAITING_MS = 300;
 const PAST_LIMIT_MS = 1300;
-
-const slotKey = (number) => `kompas-hotkey-${number}`;
-
-// A key of the hotkeys: its keyval, its xkb keycode (linux/input-event-codes.h plus 8) and the
-// accelerator it makes with Ctrl and Super.
-export const J = { keyval: Clutter.KEY_j, keycode: 36 + 8, keys: '<Control><Super>j' };
-const K = { keyval: Clutter.KEY_k, keycode: 37 + 8, keys: '<Control><Super>k' };
-const CTRL_SUPER = Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.MOD4_MASK;
 
 function stored() {
     return settings().get_value('hotkeys').deepUnpack();
 }
 
-function setHotkeys(entries) {
-    settings().set_value('hotkeys', new GLib.Variant('a(sss)', entries));
-}
-
-function resolvesAs(key) {
-    return global.display.get_keybinding_action(key.keycode, CTRL_SUPER);
-}
-
-// NOTE: docs/architecture.md section 13.2: Mutter rebuilds its binding table on an idle, so a
-// press right after a slot changed finds no handler.
-function waitForBinding(key, live = true) {
-    return waitFor(`${key.keys} to be ${live ? 'bound' : 'free'}`, () => (resolvesAs(key) !== Meta.KeyBindingAction.NONE) === live);
-}
-
-function clearSlots() {
-    for (let number = 1; number <= SLOT_COUNT; number++) settings().reset(slotKey(number));
-    settings().reset('hotkeys');
-}
-
-// Binds each [slot number, id, name, key] while `body` runs, then empties every slot.
-export async function withHotkeys(hotkeys, body) {
-    try {
-        setHotkeys(hotkeys.map(([number, id, name]) => [slotKey(number), id, name]));
-        for (const [number, , , key] of hotkeys) settings().set_strv(slotKey(number), [key.keys]);
-        for (const [, , , key] of hotkeys) await waitForBinding(key);
-        await body();
-    } finally {
-        clearSlots();
-        for (const key of [J, K]) await waitForBinding(key, false);
-    }
-}
-
-function holdSuper(keyboard) {
-    sendKey(keyboard, Clutter.KEY_Super_L, Clutter.KeyState.PRESSED);
-}
-
-function releaseSuper(keyboard) {
-    sendKey(keyboard, Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
-}
-
-function ctrlTap(keyboard, keyval) {
-    sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
-    tapKey(keyboard, keyval);
-    sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
-}
-
-export function pressHotkey(keyboard, key) {
-    holdSuper(keyboard);
-    ctrlTap(keyboard, key.keyval);
-    releaseSuper(keyboard);
-}
-
-// Waits `milliseconds` for something that must not happen.
-function waitOut(milliseconds) {
-    const end = GLib.get_monotonic_time() + milliseconds * 1000;
-    return waitFor(`${milliseconds} ms to pass`, () => GLib.get_monotonic_time() > end, milliseconds + 2000);
-}
-
-function launched() {
-    return GLib.file_test(LAUNCH_MARKER, GLib.FileTest.EXISTS);
-}
-
 function forgetLaunch() {
-    if (launched()) Gio.File.new_for_path(LAUNCH_MARKER).delete(null);
+    if (markerExists()) Gio.File.new_for_path(LAUNCH_MARKER).delete(null);
 }
 
 function launchHotkey() {
@@ -167,7 +103,7 @@ async function hotkeyRunsApp() {
                     await waitFor('the overview to show', () => Main.overview.visible && !Main.overview.animationInProgress);
                 }
                 pressHotkey(keyboard, J);
-                await waitFor(`the app to launch${inOverview ? ' from the overview' : ''}`, launched);
+                await waitFor(`the app to launch${inOverview ? ' from the overview' : ''}`, markerExists);
                 await waitFor('the overview to hide', () => !Main.overview.visible);
                 assert(!popup().isOpen, 'the hotkey opened the popup');
             }
@@ -207,7 +143,7 @@ async function hotkeyPopupOpen() {
                 assert(calls.length === 0, `a hotkey ran while the popup was open: ${calls.join(', ')}`);
             });
             assert(target.isOpen, 'the hotkey closed the popup');
-            assert(!launched(), 'the app launched while the popup was open');
+            assert(!markerExists(), 'the app launched while the popup was open');
         }),
     );
 }
@@ -267,7 +203,7 @@ async function hotkeyInvalidSkipped() {
             [slotKey(1), LAUNCH_ID, 'Kompas Launch App'],
         ]);
         await withKeyboard(async (keyboard) => pressHotkey(keyboard, J));
-        await waitFor('the valid hotkey to launch the app', launched);
+        await waitFor('the valid hotkey to launch the app', markerExists);
     });
     forgetLaunch();
     await waitFor('a log line for the skipped hotkeys', () => kompasLogLines(line) === before + 1);
@@ -499,7 +435,7 @@ async function hotkeyChangesApply() {
             await waitForBinding(K);
             await waitForBinding(J, false);
             pressHotkey(keyboard, K);
-            await waitFor('the new keys to launch the app', launched);
+            await waitFor('the new keys to launch the app', markerExists);
             forgetLaunch();
             settings().set_strv(slotKey(1), []);
             await waitForBinding(K, false);
@@ -563,7 +499,7 @@ async function hotkeySlotTaken() {
         await waitFor(`a log line that names ${name}`, () => kompasLogLines(line) === before + 1);
         await withHotkeys([launchHotkey()], async () => {
             await withKeyboard(async (keyboard) => pressHotkey(keyboard, J));
-            await waitFor('the hotkey of another slot to launch the app', launched);
+            await waitFor('the hotkey of another slot to launch the app', markerExists);
         });
         await whileDisabled(async () => {
             held = global.display.remove_keybinding(name);

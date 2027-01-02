@@ -8,10 +8,8 @@ import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { testProviders } from './fake-providers.js';
-import { compose, withStandIn } from './input-method-checks.js';
 import {
     APP_ID,
-    HISTORY_PATH,
     KOMPAS_UUID,
     assert,
     childNamed,
@@ -36,13 +34,18 @@ import {
     withAnnouncements,
     withKeyboard,
     withOpenPopup,
-    withOsd,
     withPointer,
     withSetting,
+    historyText,
+    noResultsText,
+    popupEntry,
+    stageTexts,
+    waitOut,
 } from './helpers.js';
-import { scriptId, text, writeScript } from './script-checks.js';
-import { MARK, withRunnable, withScriptHotkey } from './script-run-checks.js';
-import { saveScreenshot } from './screenshot-checks.js';
+import { compose, withStandIn } from './input-method-helpers.js';
+import { withOsd } from './osd-helpers.js';
+import { saveScreenshot } from './screenshot-helpers.js';
+import { scriptId, text, writeScript, MARK, withRunnable, withScriptHotkey } from './script-helpers.js';
 
 const ROW = 'script-text';
 const ICON = 'utilities-terminal-symbolic';
@@ -57,25 +60,11 @@ const FLAT = `${MARK} one two three fourfive`;
 
 const asking = (hint, ...lines) => text(`# kompas.title: Zqtitle Invented`, `# kompas.text: ${hint}`, ...(lines.length ? lines : ['true']));
 
-function entry() {
-    return findActor('kompas-entry');
-}
-
-function status() {
-    const label = findActor('kompas-no-results');
-    return label.visible ? label.text : null;
-}
-
 function rowText(target, name) {
     return childNamed(rowFor(target, ROW), name)?.text ?? null;
 }
 
-function settle(milliseconds = 400) {
-    const end = GLib.get_monotonic_time() + milliseconds * 1000;
-    return waitFor(`${milliseconds} ms to pass`, () => GLib.get_monotonic_time() > end, milliseconds + 2000);
-}
-
-const inView = (target, hint) => target.isOpen && entry().hint_text === hint && target.resultIds.join() === ROW;
+const inView = (target, hint) => target.isOpen && popupEntry().hint_text === hint && target.resultIds.join() === ROW;
 
 function waitForView(target, hint) {
     return waitFor(`the view of ${hint}`, () => inView(target, hint));
@@ -102,36 +91,19 @@ async function withView(body, { name = `zqtext-${MARK}.sh`, hint = 'Zqhint what 
     });
 }
 
-function textsOnStage() {
-    const texts = [];
-    const visit = (actor) => {
-        for (const value of [actor.text, actor.accessible_name, actor.hint_text]) {
-            if (typeof value === 'string') texts.push(value);
-        }
-        for (const child of actor.get_children()) visit(child);
-    };
-    visit(global.stage);
-    return texts;
-}
-
-function historyText() {
-    if (!GLib.file_test(HISTORY_PATH, GLib.FileTest.EXISTS)) return '';
-    return new TextDecoder().decode(GLib.file_get_contents(HISTORY_PATH)[1]);
-}
-
 function assertNothingLeft(what) {
-    const held = textsOnStage().filter((value) => value.includes(MARK) || value.includes('Zqhint'));
+    const held = stageTexts().filter((value) => value.includes(MARK) || value.includes('Zqhint'));
     assert(held.length === 0, `${what}: ${held.length} texts on the stage are left from the view`);
 }
 
 // Sends a key with an effect and waits for it, so every key sent before it has been handled: a
 // letter into an empty entry, else Home, because a full entry takes no letter.
 async function afterKeys(keyboard) {
-    const empty = entry().get_text() === '';
-    const text = entry().clutter_text;
+    const empty = popupEntry().get_text() === '';
+    const text = popupEntry().clutter_text;
     assert(empty || text.cursor_position !== 0, 'the cursor is at the start already');
     tapKey(keyboard, empty ? Clutter.KEY_q : Clutter.KEY_Home);
-    await waitFor('the key after the keys', () => (empty ? entry().get_text() === 'q' : text.cursor_position === 0));
+    await waitFor('the key after the keys', () => (empty ? popupEntry().get_text() === 'q' : text.cursor_position === 0));
 }
 
 // The text a started script got: the one argument after its copy.
@@ -167,14 +139,14 @@ async function scriptTextView() {
                     root.disconnect(watch);
                 }
                 assert(hides === 0, 'the popup closed on the way to the view');
-                assert(entry().get_text() === '', `the entry holds ${entry().get_text().length} characters`);
-                const named = entry().clutter_text.accessible_name;
+                assert(popupEntry().get_text() === '', `the entry holds ${popupEntry().get_text().length} characters`);
+                const named = popupEntry().clutter_text.accessible_name;
                 assert(named === shown, `the entry is named ${named}`);
                 assert(rowText(target, 'kompas-row-name') === 'Run Zqtitle Invented', rowText(target, 'kompas-row-name'));
                 assert(rowText(target, 'kompas-row-description') === null, 'the empty row shows text');
-                assert(status() === null, `the status reads ${status()}`);
+                assert(noResultsText() === null, `the status reads ${noResultsText()}`);
                 if (GLib.getenv('KOMPAS_TEST_SCREENSHOTS')) {
-                    await settle();
+                    await waitOut(400);
                     await saveScreenshot(findActor('kompas-box'), 'script-text-empty');
                 }
                 tapKey(keyboard, Clutter.KEY_Return);
@@ -186,7 +158,7 @@ async function scriptTextView() {
                 const label = childNamed(rowFor(target, ROW), 'kompas-row-description');
                 assert(label.text === '<b>bold</b> & $HOME' && !label.clutter_text.use_markup, `the row shows ${label.text}`);
                 if (GLib.getenv('KOMPAS_TEST_SCREENSHOTS')) {
-                    await settle();
+                    await waitOut(400);
                     await saveScreenshot(findActor('kompas-box'), 'script-text-typed');
                 }
             });
@@ -204,13 +176,13 @@ async function scriptTextRuns() {
         tapKey(keyboard, Clutter.KEY_Return);
         tapKey(keyboard, Clutter.KEY_Return);
         await waitFor('the start', () => standIn.calls().length === 1);
-        await settle();
+        await waitOut(400);
         assert(standIn.calls().length === 1, `${standIn.calls().length} starts`);
         assert(argumentsOf(standIn.calls()[0]) === HOSTILE, `the script got ${argumentsOf(standIn.calls()[0])}`);
         assert(!target.isOpen, 'the popup stayed open');
         assertNothingLeft('after the run');
     });
-    await settle();
+    await waitOut(400);
     assert(logLines(MARK) === logged && logLines('ExecStartPost') === 0, 'a log line holds the text');
     assert(!historyText().includes(MARK) && !historyText().includes(ROW), 'the history holds the text');
 }
@@ -220,7 +192,7 @@ async function scriptTextRuns() {
 async function scriptTextPasted() {
     await withView(async ({ target, keyboard, standIn }) => {
         paste(keyboard, BROKEN);
-        await waitFor('the paste', () => entry().get_text().includes('five'));
+        await waitFor('the paste', () => popupEntry().get_text().includes('five'));
         assert(rowText(target, 'kompas-row-description') === FLAT, JSON.stringify(rowText(target, 'kompas-row-description')));
         tapKey(keyboard, Clutter.KEY_Return);
         await waitFor('the start', () => standIn.calls().length === 1);
@@ -235,7 +207,7 @@ async function scriptTextFormat() {
     const shown = 'zq⟨U+200B⟩a⟨U+00AD⟩b\u200Cc\u200Dd⟨U+E0061⟩';
     await withView(async ({ target, keyboard, standIn }) => {
         paste(keyboard, pasted);
-        await waitFor('the paste', () => entry().get_text() === pasted);
+        await waitFor('the paste', () => popupEntry().get_text() === pasted);
         assert(rowText(target, 'kompas-row-description') === shown, JSON.stringify(rowText(target, 'kompas-row-description')));
         tapKey(keyboard, Clutter.KEY_Return);
         await waitFor('the start', () => standIn.calls().length === 1);
@@ -248,7 +220,7 @@ async function scriptTextFormat() {
 async function scriptTextTooLong() {
     await withView(async ({ target, keyboard, standIn }) => {
         const refused = async (what) => {
-            assert(status() === TOO_LONG, `${what}: the status reads ${status()}`);
+            assert(noResultsText() === TOO_LONG, `${what}: the status reads ${noResultsText()}`);
             tapKey(keyboard, Clutter.KEY_Return);
             tapKey(keyboard, Clutter.KEY_Tab);
             await afterKeys(keyboard);
@@ -258,23 +230,23 @@ async function scriptTextTooLong() {
         target.setQuery('\u{1F331}'.repeat(1025));
         await refused('four-byte characters');
         if (GLib.getenv('KOMPAS_TEST_SCREENSHOTS')) {
-            await settle();
+            await waitOut(400);
             await saveScreenshot(findActor('kompas-box'), 'script-text-too-long');
         }
         target.setQuery('');
         paste(keyboard, 'x'.repeat(5000));
-        await waitFor('the paste', () => entry().get_text().length > 0);
-        assert(entry().get_text().length === 4097, `the entry holds ${entry().get_text().length} characters`);
+        await waitFor('the paste', () => popupEntry().get_text().length > 0);
+        assert(popupEntry().get_text().length === 4097, `the entry holds ${popupEntry().get_text().length} characters`);
         await refused('a long paste');
         const fits = '\u{1F331}'.repeat(1024);
         target.setQuery(fits);
-        assert(status() === null, `the status reads ${status()}`);
+        assert(noResultsText() === null, `the status reads ${noResultsText()}`);
         tapKey(keyboard, Clutter.KEY_Return);
         await waitFor('the start', () => standIn.calls().length === 1);
         assert(argumentsOf(standIn.calls()[0]) === fits, 'the script got another text');
         target.open();
         target.setQuery('a'.repeat(5000));
-        assert(entry().get_text().length === 4096, `the entry holds ${entry().get_text().length} characters`);
+        assert(popupEntry().get_text().length === 4096, `the entry holds ${popupEntry().get_text().length} characters`);
     });
 }
 
@@ -284,14 +256,14 @@ async function scriptTextPrivate() {
     const aliases = new GLib.Variant('a(sss)', [['zzalias', APP_ID, 'Invented']]);
     await withSetting(settings(), 'aliases', aliases, () =>
         withView(async ({ target }) => {
-            await settle(700);
+            await waitOut(700);
             const calls = () => [testProviders.fast, testProviders.slow].map((state) => state.calls.length).join();
             const [before, file] = [calls(), historyText()];
             for (const query of ['kompasprob', 'zzalias', 'Kompas', '2+2', 'wifi', 'example.org', 'zqtitle']) {
                 target.setQuery(query);
                 assert(target.resultIds.join() === ROW, `${query}: ${listed(target)}`);
             }
-            await settle(700);
+            await waitOut(700);
             assert(!target.searching && calls() === before, 'a provider was asked');
             assert(historyText() === file, 'the pick history changed');
         }),
@@ -304,10 +276,10 @@ async function scriptTextLeaves() {
     await withView(async ({ target, keyboard, name, hint }) => {
         const back = async (key) => {
             tapKey(keyboard, key);
-            await waitFor('the normal search', () => entry().hint_text !== hint);
-            assert(target.isOpen && entry().get_text() === '', `the entry holds ${entry().get_text().length} characters`);
+            await waitFor('the normal search', () => popupEntry().hint_text !== hint);
+            assert(target.isOpen && popupEntry().get_text() === '', `the entry holds ${popupEntry().get_text().length} characters`);
             assert(!target.resultIds.includes(ROW), listed(target));
-            assert(entry().clutter_text.accessible_name === 'Search', entry().clutter_text.accessible_name);
+            assert(popupEntry().clutter_text.accessible_name === 'Search', popupEntry().clutter_text.accessible_name);
             assertNothingLeft('after leaving');
         };
         target.setQuery(`${MARK} escape`);
@@ -321,7 +293,7 @@ async function scriptTextLeaves() {
         await waitFor('the popup to close', () => !target.isOpen);
         assertNothingLeft('after closing');
         target.open();
-        assert(entry().hint_text !== hint && !target.resultIds.includes(ROW), 'the view outlived closing');
+        assert(popupEntry().hint_text !== hint && !target.resultIds.includes(ROW), 'the view outlived closing');
 
         await enterView(keyboard, target, name, hint);
         target.setQuery(`${MARK} disable`);
@@ -347,8 +319,8 @@ async function scriptTextHotkey() {
                 for (const cached of [false, true]) {
                     press();
                     await waitFor(`the view, cached ${cached}`, () => popup().isOpen && inView(popup(), shown));
-                    assert(entry().get_text() === '', 'the entry holds text');
-                    await settle();
+                    assert(popupEntry().get_text() === '', 'the entry holds text');
+                    await waitOut(400);
                     assert(standIn.calls().length === 0, 'the hotkey ran the script');
                     assert(findActor('kompas-row-name').text === 'Run Zqtitle Invented', findActor('kompas-row-name').text);
                     popup().close();
@@ -387,7 +359,7 @@ async function scriptTextClicks() {
     await withView(async ({ target, keyboard, standIn, name, hint }) => {
         const leave = async () => {
             tapKey(keyboard, Clutter.KEY_Escape);
-            await waitFor('the normal search', () => entry().hint_text !== hint);
+            await waitFor('the normal search', () => popupEntry().hint_text !== hint);
         };
         await leave();
         await searchFor(target, 'zqtitle', scriptId(name));
@@ -460,7 +432,7 @@ async function scriptTextComposing() {
             assert(standIn.calls().length === 0, 'a key ran the script');
             await compose(inputMethod, null);
             tapKey(keyboard, Clutter.KEY_Escape);
-            await waitFor('Escape to leave the view', () => entry().hint_text !== hint);
+            await waitFor('Escape to leave the view', () => popupEntry().hint_text !== hint);
         }),
     );
 }
@@ -476,7 +448,7 @@ async function scriptTextControlN() {
         }
         await afterKeys(keyboard);
         assert(inView(target, hint) && selectedRow() === 0, `row ${selectedRow()}, ${listed(target)}`);
-        assert(entry().get_text() === `${MARK} keys`, `the entry holds "${entry().get_text()}"`);
+        assert(popupEntry().get_text() === `${MARK} keys`, `the entry holds "${popupEntry().get_text()}"`);
         assert(standIn.calls().length === 0, 'a key ran the script');
     });
 }
@@ -499,7 +471,7 @@ async function scriptTextHotkeyTyping() {
                         return;
                     }
                     await withOsd(TYPING, ICON, () => fake.release());
-                    assert(target.isOpen && entry().get_text() === typed && entry().hint_text !== hint, 'the popup changed');
+                    assert(target.isOpen && popupEntry().get_text() === typed && popupEntry().hint_text !== hint, 'the popup changed');
                 });
                 assert(standIn.calls().length === 0, 'the script ran');
             });

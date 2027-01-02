@@ -1,10 +1,9 @@
 // Checks for the Do Not Disturb and Night Light commands (docs/architecture.md section 10.17).
 // They run in the throwaway session, and each one restores the keys it sets.
 
-import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 
-import { whileDisabled } from './caffeine-checks.js';
+import { whileDisabled } from './caffeine-helpers.js';
 import {
     assert,
     childNamed,
@@ -14,13 +13,12 @@ import {
     rowParts,
     say,
     searchFor,
-    selectResult,
-    tapKey,
     waitFor,
-    withKeyboard,
     withOpenPopup,
-    withOsd,
+    badgeText,
+    runCommand,
 } from './helpers.js';
+import { withOsd } from './osd-helpers.js';
 
 const DND_ID = 'command:do-not-disturb';
 const NIGHT_ID = 'command:night-light';
@@ -56,23 +54,8 @@ async function withNightLightSupport(value, body) {
     }
 }
 
-function badgeText(target, id) {
-    return childNamed(rowFor(target, id), 'kompas-row-badge')?.text ?? null;
-}
-
 async function assertRow(target, command, badge, description) {
     await waitFor(`the ${command.name} row to show ${badge} and ${description}`, () => badgeText(target, command.id) === badge && rowParts(target, command.id).description === description);
-}
-
-async function pickWithEnter(command) {
-    await withOpenPopup(async (target) => {
-        await searchFor(target, command.query, command.id);
-        await withKeyboard(async (keyboard) => {
-            await selectResult(keyboard, target, command.id);
-            tapKey(keyboard, Clutter.KEY_Return);
-        });
-        await waitFor('the popup to close after Enter', () => !target.isOpen);
-    });
 }
 
 // Turns `command` on and off from its row, and checks the key, the OSD and the row.
@@ -86,13 +69,13 @@ async function switchesBothWays(command) {
             const icons = childNamed(rowFor(target, command.id), 'kompas-row-icon').gicon.get_names();
             assert(icons.includes(command.icon), `the row icon is [${icons.join(', ')}]`);
         });
-        await withOsd(`${command.name} on`, command.icon, () => pickWithEnter(command));
+        await withOsd(`${command.name} on`, command.icon, () => runCommand(command));
         assert(settings.get_boolean(command.key) === command.onWhen, `${command.key} is ${settings.get_boolean(command.key)} after Turn on`);
         await withOpenPopup(async (target) => {
             await searchFor(target, command.query, command.id);
             await assertRow(target, command, 'On', 'Turn off');
         });
-        await withOsd(`${command.name} off`, command.icon, () => pickWithEnter(command));
+        await withOsd(`${command.name} off`, command.icon, () => runCommand(command));
         assert(settings.get_boolean(command.key) !== command.onWhen, `${command.key} is ${settings.get_boolean(command.key)} after Turn off`);
         await withOpenPopup(async (target) => {
             await searchFor(target, command.query, command.id);

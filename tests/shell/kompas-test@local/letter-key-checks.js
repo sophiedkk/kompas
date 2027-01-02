@@ -4,21 +4,9 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import { copy, withHistory, MARK } from './clipboard-checks.js';
-import { withView } from './clipboard-view-checks.js';
-import {
-    assert,
-    findActor,
-    findActors,
-    searchFor,
-    selectedRow,
-    sendKey,
-    tapKey,
-    waitFor,
-    withKeyboard,
-    withOpenPopup,
-} from './helpers.js';
-import { snippetId, withSnippets } from './snippet-checks.js';
+import { copy, withHistory, MARK, withView } from './clipboard-helpers.js';
+import { assert, findActor, findActors, searchFor, selectedRow, sendKey, tapKey, waitFor, withKeyboard, withOpenPopup } from './helpers.js';
+import { snippetId, withSnippets } from './snippet-helpers.js';
 
 // The evdev codes of the keys that have N, P, L and R on a US layout.
 const EVDEV_N = 49;

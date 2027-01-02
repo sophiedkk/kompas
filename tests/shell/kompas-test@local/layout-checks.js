@@ -2,31 +2,37 @@
 // 5.12). They measure allocations, not styles, except where a colour is what they check.
 
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
-import { withMixedResults } from './card-checks.js';
-import { FAST_PROVIDER, MANY_IDS, MANY_TERM, PICTURE_TERM, PREVIEW, QUIET_TERM, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
+import { withMixedResults } from './card-helpers.js';
+import { contrast, setColorScheme, over } from './color-helpers.js';
+import {
+    FAST_PROVIDER,
+    MANY_IDS,
+    MANY_TERM,
+    PICTURE_TERM,
+    PREVIEW,
+    QUIET_TERM,
+    providerResultId,
+    testProviders,
+    withProviderQuery,
+} from './fake-providers.js';
 import {
     APP_ID,
     LAUNCH_ID,
     WEB_ID,
     assert,
-    blend,
     childNamed,
     click,
-    contrast,
     findActor,
     findActors,
     hoverUntil,
-    isTile,
     rowFor,
     say,
     searchFor,
     selectResult,
     selectedRow,
-    setColorScheme,
     settings,
     tapKey,
     waitFor,
@@ -35,27 +41,19 @@ import {
     withOpenPopup,
     withPointer,
     withSetting,
+    extents,
 } from './helpers.js';
-import { linkId } from './quick-link-checks.js';
-import { resultId, writeFixtures } from './preview-checks.js';
+import { headingNamed, tiles } from './layout-helpers.js';
+import { resultId, writeFixtures } from './preview-helpers.js';
+import { linkId } from './quick-link-helpers.js';
 
 const LINK_ID = linkId('https://invented.invalid/kompas');
 const MANY_ID = providerResultId(FAST_PROVIDER, MANY_IDS[0]);
 const NARROW = () => new GLib.Variant('u', 30);
 
-function extents(actor) {
-    const rect = actor.get_transformed_extents();
-    const [x, y, width, height] = [rect.get_x(), rect.get_y(), rect.get_width(), rect.get_height()];
-    return { x, y, width, height, right: x + width, bottom: y + height };
-}
-
 // An em of the box's font in pixels, from the row of the web search, which is 2.6em high.
 function em(target) {
     return extents(rowFor(target, WEB_ID)).height / 2.6;
-}
-
-function tiles() {
-    return findActors('kompas-row').filter(isTile);
 }
 
 function laidOut() {
@@ -209,12 +207,6 @@ async function webRowLinesUp() {
     await withSetting(settings(), 'popup-width', NARROW(), inBothDirections);
 }
 
-function headingNamed(name) {
-    const heading = findActors('kompas-group-header').find((actor) => childNamed(actor, 'kompas-group-name').text === name);
-    assert(heading, `no ${name} heading`);
-    return heading;
-}
-
 // The button heading of the only provider card, and the row beside it.
 async function providerHeading(target) {
     await searchFor(target, MANY_TERM, MANY_ID);
@@ -334,11 +326,6 @@ async function paneIconHeight() {
     const [first, second, picture] = heights;
     assert(Math.abs(first - 7) < 0.1 && second === first, `apps get ${first} and ${second} em`);
     assert(Math.abs(picture - 13) < 0.1, `a picture gets ${picture} em`);
-}
-
-// `color` on the opaque `base`.
-function over(color, base) {
-    return { ...blend(color, base), alpha: 255 };
 }
 
 // Section 5.10: in the light style the selected row stands out from its card, the card from the

@@ -7,60 +7,42 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import { LINK, LINK_ID, NOTE_ID, links, withMixedResults } from './card-helpers.js';
+import { setColorScheme, setHighContrast } from './color-helpers.js';
 import { FAST_PROVIDER, SLOW_PROVIDER, TALL_IDS, TALL_TERM, providerResultId, testProviders, withProviderQuery } from './fake-providers.js';
 import {
     isTile,
-    ALPHA_TITLE,
     APP_ID,
-    BETA_TITLE,
     WEB_ID,
     assert,
     childNamed,
-    click,
     findActor,
     findActors,
     idle,
     listed,
     moveToCentre,
-    requireTestWindows,
     rowFor,
     searchFor,
     selectResult,
     selectedRow,
     sendButton,
-    setColorScheme,
-    setHighContrast,
     settings,
     tapKey,
-    testWindow,
     waitFor,
     waitForLayout,
-    windowCleanup,
-    windowResultId,
     withKeyboard,
     withOpenPopup,
     withPointer,
     withSetting,
+    extents,
 } from './helpers.js';
-import { linkId } from './quick-link-checks.js';
-import { snippetId, withSnippets } from './snippet-checks.js';
-import { assertInventedHandler, forgetOpened, opened } from './web-checks.js';
+import { assertInventedHandler, forgetOpened, opened } from './quick-link-helpers.js';
+import { withSnippets } from './snippet-helpers.js';
 
-const LINK = 'https://invented.invalid/kompas';
-const LINK_ID = linkId(LINK);
-const NOTE_ID = snippetId('card-1');
 const PROBE_ID = providerResultId(FAST_PROVIDER, 'probe-one');
 const PROBE_TWO_ID = providerResultId(FAST_PROVIDER, 'probe-two');
 const SLOW_ID = providerResultId(SLOW_PROVIDER, 'slow-one');
 const CARD_HEADINGS = 'Quick Links, Snippets, Windows, Web';
-
-const links = (entries) => new GLib.Variant('a(sss)', entries);
-
-function extents(actor) {
-    const rect = actor.get_transformed_extents();
-    const [x, y, width, height] = [rect.get_x(), rect.get_y(), rect.get_width(), rect.get_height()];
-    return { x, y, width, height, right: x + width, bottom: y + height };
-}
 
 function list() {
     return findActor('kompas-results-list');
@@ -79,26 +61,6 @@ function headingNames() {
     return findActors('kompas-group-name')
         .map((label) => label.text)
         .join(', ');
-}
-
-// Lists a result of every card for "Kompas": apps, a quick link, a snippet and the two windows.
-export async function withMixedResults(body) {
-    await requireTestWindows();
-    const windows = [ALPHA_TITLE, BETA_TITLE].map((title) => windowResultId(testWindow(title)));
-    try {
-        await withSetting(settings(), 'quick-links', links([['Kompas invented link', 'zz1', LINK]]), () =>
-            withSnippets([['card-1', 'Kompas invented note', 'Invented note text']], () =>
-                withOpenPopup(async (target) => {
-                    // No app is named: a narrow row of icons cuts any one of them (section 5.12).
-                    for (const id of [LINK_ID, NOTE_ID, ...windows]) await searchFor(target, 'Kompas', id);
-                    await waitForLayout(target, [LINK_ID, NOTE_ID, ...windows]);
-                    await body(target, windows);
-                }),
-            ),
-        );
-    } finally {
-        await windowCleanup();
-    }
 }
 
 function assertHeadingBeside(card, rtl) {

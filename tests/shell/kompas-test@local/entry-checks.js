@@ -11,7 +11,6 @@ import {
     KOMPAS_UUID,
     assert,
     click,
-    findActor,
     kompas,
     kompasActors,
     moveToCentre,
@@ -24,22 +23,19 @@ import {
     withKeyboard,
     withOpenPopup,
     withPointer,
+    popupEntry,
 } from './helpers.js';
-
-function entry() {
-    return findActor('kompas-entry');
-}
 
 // addContextMenu stores the menu on the entry (js/ui/shellEntry.js, tag 51.2).
 function entryMenu() {
-    const menu = entry().menu;
+    const menu = popupEntry().menu;
     assert(menu, 'the entry has no context menu');
     return menu;
 }
 
 function focusInEntry() {
     const focus = global.stage.key_focus;
-    return focus !== null && entry().contains(focus);
+    return focus !== null && popupEntry().contains(focus);
 }
 
 function modals() {
@@ -50,12 +46,12 @@ function modals() {
 // own stylesheet.
 async function entryIcons() {
     await withOpenPopup(async (target) => {
-        const find = entry().primary_icon;
+        const find = popupEntry().primary_icon;
         assert(find?.name === 'kompas-entry-find', `the primary icon is ${find?.name}`);
         assert(find.icon_name === 'edit-find-symbolic', `the primary icon shows ${find.icon_name}`);
-        assert(entry().secondary_icon === null, 'the empty entry shows a secondary icon');
+        assert(popupEntry().secondary_icon === null, 'the empty entry shows a secondary icon');
         await searchFor(target, 'Kompas', APP_ID);
-        const clear = entry().secondary_icon;
+        const clear = popupEntry().secondary_icon;
         assert(clear?.name === 'kompas-entry-clear', `the secondary icon is ${clear?.name}`);
         assert(clear.icon_name === 'edit-clear-symbolic', `the secondary icon shows ${clear.icon_name}`);
         for (const icon of [find, clear]) {
@@ -69,15 +65,15 @@ async function entryIcons() {
 async function entryClearClick() {
     await withOpenPopup(async (target) => {
         await searchFor(target, 'Kompas', APP_ID);
-        const clear = entry().secondary_icon;
+        const clear = popupEntry().secondary_icon;
         assert(clear, 'no clear icon with text in the entry');
         await withPointer(async (pointer) => {
             await moveToCentre(pointer, clear);
             click(pointer);
-            await waitFor('the clear icon to empty the entry', () => entry().get_text() === '');
+            await waitFor('the clear icon to empty the entry', () => popupEntry().get_text() === '');
         });
         assert(target.isOpen, 'a click on the clear icon closed the popup');
-        assert(entry().secondary_icon === null, 'the empty entry still shows the clear icon');
+        assert(popupEntry().secondary_icon === null, 'the empty entry still shows the clear icon');
         assert(focusInEntry(), 'the entry lost the key focus to the clear icon');
     });
 }
@@ -91,7 +87,7 @@ async function entryMenuInGrab() {
         const mode = Main.actionMode;
         const menu = entryMenu();
         await withPointer(async (pointer) => {
-            await moveToCentre(pointer, entry());
+            await moveToCentre(pointer, popupEntry());
             click(pointer, Clutter.BUTTON_SECONDARY);
             await waitFor('a secondary click to open the entry menu', () => menu.isOpen);
         });
@@ -106,7 +102,7 @@ async function entryMenuInGrab() {
         assert(modals() === before, `${modals()} modal grabs after the menu closed, expected ${before}`);
         assert(Main.actionMode === mode, `action mode is ${Main.actionMode} after the menu closed, expected ${mode}`);
         await waitFor('the key focus to return to the entry', focusInEntry);
-        assert(entry().get_text() === 'Kompas', `the entry holds ${entry().get_text()}`);
+        assert(popupEntry().get_text() === 'Kompas', `the entry holds ${popupEntry().get_text()}`);
     });
 }
 
@@ -155,7 +151,7 @@ async function entryMenuDisable() {
 async function entryLongText() {
     await withOpenPopup(async (target) => {
         target.setQuery('a'.repeat(100_000));
-        const { length } = entry().get_text();
+        const { length } = popupEntry().get_text();
         assert(length === 4096, `the entry holds ${length} characters`);
     });
 }

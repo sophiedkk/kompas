@@ -8,7 +8,6 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as OsdWindow from 'resource:///org/gnome/shell/ui/osdWindow.js';
 
 export const KOMPAS_UUID = 'kompas@sophiedkk.github.io';
 export const TOGGLE_KEY = 'kompas-toggle';
@@ -21,7 +20,6 @@ export const WEB_ID = 'web-search';
 export const WINDOW_APP_ID = 'local.kompas.TestWindow.desktop';
 export const ALPHA_TITLE = 'Kompas Window Alpha';
 export const BETA_TITLE = 'Kompas Window Beta';
-const TEST_TITLES = [ALPHA_TITLE, BETA_TITLE];
 // The client starts gjs and Gtk, which takes longer than a shell-side change.
 export const CLIENT_LIMIT_MS = 30000;
 // The harness writes the launch app's Exec line to create this file.
@@ -112,7 +110,7 @@ export function hasShortcut() {
 }
 
 // Returns the actors under `root`, `root` included, that `match` accepts, depth first in child order.
-function walkActors(match, root = global.stage) {
+export function walkActors(match, root = global.stage) {
     const found = [];
     const visit = (actor) => {
         if (match(actor)) found.push(actor);
@@ -420,84 +418,6 @@ export function click(pointer, button = Clutter.BUTTON_PRIMARY) {
     sendButton(pointer, Clutter.ButtonState.RELEASED, button);
 }
 
-export function windowResultId(window) {
-    return `window:${window.get_id()}`;
-}
-
-export function testWindow(title) {
-    return global.display.list_all_windows().find((window) => window.get_title() === title) ?? null;
-}
-
-function windowApp(window) {
-    return Shell.WindowTracker.get_default().get_window_app(window)?.get_id() ?? null;
-}
-
-export function windowAppWindows() {
-    return Shell.AppSystem.get_default().lookup_app(WINDOW_APP_ID)?.get_windows() ?? [];
-}
-
-// Every window with a test title, from every running copy of the client.
-function testWindows() {
-    return global.display.list_all_windows().filter((window) => TEST_TITLES.includes(window.get_title()));
-}
-
-// True when `windows` is one Alpha and one Beta of one client process.
-function isOnePair(windows) {
-    const titles = windows.map((window) => window.get_title()).sort();
-    return titles.join() === TEST_TITLES.join() && windows[0].get_pid() === windows[1].get_pid();
-}
-
-export async function windowCleanup() {
-    for (const window of testWindows()) window.delete(global.get_current_time());
-    await waitFor('the test windows to close', () => testWindows().length === 0);
-}
-
-// Closes the windows of the window app other than Alpha and Beta.
-// NOTE: shell_app_open_new_window (src/shell-app.c, tag 51.2) launches the client again, and
-// that copy maps its two windows one at a time, so its windows are closed once both are mapped.
-export async function closeExtraWindows({ alpha, beta }) {
-    const extra = () => testWindows().filter((window) => window !== alpha && window !== beta);
-    const clients = new Set(extra().map((window) => window.get_pid()));
-    const mapped = (pid) => isOnePair(extra().filter((window) => window.get_pid() === pid));
-    await waitFor('each extra client to map both its windows', () => [...clients].every(mapped), CLIENT_LIMIT_MS);
-    for (const window of extra()) window.delete(global.get_current_time());
-    await waitFor('the extra windows to close', () => extra().length === 0, CLIENT_LIMIT_MS);
-}
-
-// Returns the client's two windows, each tracked as the window app's, launching it if needed.
-// NOTE: shell_app_activate_full (src/shell-app.c, tag 51.2) launches only a stopped app, so
-// when the test windows are not one pair of one client, all close and the client quits first.
-export async function requireTestWindows() {
-    const app = Shell.AppSystem.get_default().lookup_app(WINDOW_APP_ID);
-    assert(app, `${WINDOW_APP_ID} is not installed`);
-    const found = testWindows();
-    if (found.length > 0 && !isOnePair(found)) {
-        await windowCleanup();
-        await waitFor('the window client to quit', () => app.get_state() === Shell.AppState.STOPPED, CLIENT_LIMIT_MS);
-    }
-    const launch = testWindow(ALPHA_TITLE) === null;
-    if (launch) app.activate();
-    const ready = (title) => {
-        const window = testWindow(title);
-        return window !== null && windowApp(window) === WINDOW_APP_ID;
-    };
-    await waitFor('both test windows to open', () => ready(ALPHA_TITLE) && ready(BETA_TITLE), CLIENT_LIMIT_MS);
-    const windows = { alpha: testWindow(ALPHA_TITLE), beta: testWindow(BETA_TITLE) };
-    // Mutter focuses a new window once it is shown. A popup grab defers that focus to after the
-    // grab, where it would undo a check's own focus, so the first popup waits for it.
-    if (launch) {
-        await waitFor('a test window to take the focus', () => [windows.alpha, windows.beta].includes(global.display.focus_window));
-    }
-    return windows;
-}
-
-export async function focusWindow(window) {
-    window.activate(global.get_current_time());
-    await waitFor(`${windowResultId(window)} to have focus`, () => global.display.focus_window === window);
-    await idle();
-    assert(global.display.focus_window === window, `${windowResultId(window)} lost the focus right after it took it`);
-}
-
 // The app source answers with the apps of `ids` alone while `body` runs, so a command keeps
 // its place in the row of icons however many apps match (section 5.12). It patches the
 // prototype of the class Kompas uses (section 13.2).
@@ -553,109 +473,6 @@ export function actionsBeforeForget(labels, id, query) {
     return picked ? labels.slice(0, -1) : labels;
 }
 
-export async function setHighContrast(enabled) {
-    const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
-    settings.set_boolean('high-contrast', enabled);
-    await waitFor(`high contrast to be ${enabled ? 'on' : 'off'}`, () => St.Settings.get().high_contrast === enabled);
-}
-
-// The user session mode prefers dark; prefer-light gives the light style (getStyleVariant in
-// js/ui/main.js, tag 51.2). The shell reloads its theme only when the style changes between
-// light and dark, so only such a change waits for the reload.
-export async function setColorScheme(scheme) {
-    const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
-    const old = settings.get_string('color-scheme');
-    if (old === scheme) return;
-    if ((old === 'prefer-light') === (scheme === 'prefer-light')) {
-        settings.set_string('color-scheme', scheme);
-        return;
-    }
-    const context = St.ThemeContext.get_for_stage(global.stage);
-    let reloaded = false;
-    const id = context.connect('changed', () => {
-        reloaded = true;
-    });
-    try {
-        settings.set_string('color-scheme', scheme);
-        await waitFor(`the theme to reload for ${scheme}`, () => reloaded);
-    } finally {
-        context.disconnect(id);
-    }
-}
-
-// The relative luminance of a colour (WCAG 2.x), from channels of 0 to 255.
-function luminance(color) {
-    const channel = (value) => {
-        const unit = value / 255;
-        return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
-    };
-    return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue);
-}
-
-// `color` as it looks on the opaque `background`.
-export function blend(color, background) {
-    const part = color.alpha / 255;
-    const mix = (channel) => color[channel] * part + background[channel] * (1 - part);
-    return { red: mix('red'), green: mix('green'), blue: mix('blue') };
-}
-
-export function contrast(text, background) {
-    const shown = blend(text, background);
-    const [high, low] = [luminance(shown), luminance(background)].sort((x, y) => y - x);
-    return (high + 0.05) / (low + 0.05);
-}
-
-const MEDIA_KEYS = 'org.gnome.settings-daemon.plugins.media-keys';
-const CUSTOM_KEYS = ['name', 'command', 'binding'];
-
-// Adds an invented custom shortcut in the throwaway settings while `body` runs, then removes it.
-export async function withCustomShortcut(path, name, accelerator, body) {
-    const mediaKeys = new Gio.Settings({ schema_id: MEDIA_KEYS });
-    const custom = new Gio.Settings({ schema_id: `${MEDIA_KEYS}.custom-keybinding`, path });
-    const list = mediaKeys.get_strv('custom-keybindings');
-    try {
-        custom.set_string('name', name);
-        custom.set_string('command', 'true');
-        custom.set_string('binding', accelerator);
-        mediaKeys.set_strv('custom-keybindings', [...list, path]);
-        await body();
-    } finally {
-        mediaKeys.set_strv('custom-keybindings', list);
-        for (const key of CUSTOM_KEYS) custom.reset(key);
-    }
-}
-
-const PORTAL_SCHEMA = 'org.gnome.settings-daemon.global-shortcuts';
-export const PORTAL_DESCRIPTION = 'Invented portal description';
-
-// The `shortcuts` value of an invented portal app; `entries` are [id, accelerator] pairs.
-export function portalShortcuts(entries) {
-    return new GLib.Variant(
-        'a(sa{sv})',
-        entries.map(([id, accelerator]) => [
-            id,
-            { description: new GLib.Variant('s', PORTAL_DESCRIPTION), shortcuts: new GLib.Variant('as', [accelerator]) },
-        ]),
-    );
-}
-
-// Writes an invented app's portal shortcuts where gnome-control-center stores the ones the
-// user approved (docs/architecture.md section 9.2) while `body` runs, then removes them.
-// `body` gets the app's settings, to change the shortcuts mid-check.
-export async function withPortalShortcuts(appId, entries, body) {
-    const list = new Gio.Settings({ schema_id: PORTAL_SCHEMA });
-    const app = new Gio.Settings({ schema_id: `${PORTAL_SCHEMA}.application`, path: `/org/gnome/settings-daemon/global-shortcuts/${appId}/` });
-    const apps = list.get_strv('applications');
-    try {
-        app.set_value('shortcuts', portalShortcuts(entries));
-        list.set_strv('applications', [...apps, appId]);
-        await body(app);
-    } finally {
-        list.set_strv('applications', apps);
-        app.reset('shortcuts');
-    }
-}
-
 // Reads the clipboard until it holds `expected`; St.Clipboard answers asynchronously.
 export async function clipboardHolds(expected) {
     let latest = null;
@@ -676,58 +493,6 @@ export function setClipboard(text) {
     St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
 }
 
-// Section 7.2: the OSD of a paste-back fallback. The harness runs with LANG=C.UTF-8.
-const COPIED_LABEL = 'Copied to clipboard';
-const COPIED_ICON = 'edit-copy-symbolic';
-
-// The OSD windows on screen, each as its label text (null without one) and icon names. It
-// only reads the actors OsdWindow in js/ui/osdWindow.js (tag 51.2) adds to the UI group.
-function shownOsds() {
-    return Main.layoutManager.uiGroup
-        .get_children()
-        .filter((actor) => actor instanceof OsdWindow.OsdWindow && actor.visible)
-        .map((osd) => {
-            const [label] = walkActors((actor) => actor instanceof St.Label && actor.visible, osd);
-            const [icon] = walkActors((actor) => actor instanceof St.Icon, osd);
-            return { label: label?.text ?? null, icons: icon?.gicon?.get_names?.() ?? [] };
-        });
-}
-
-// An OSD of an earlier check hides within 1.6 s (HIDE_TIMEOUT and FADE_TIME in osdWindow.js).
-function noOsdShows() {
-    return waitFor('earlier OSD windows to hide', () => shownOsds().length === 0);
-}
-
-// Runs `body`, which ends once Kompas decided on its message, and fails when an OSD shows.
-export async function withoutOsd(body) {
-    await noOsdShows();
-    await body();
-    const shown = shownOsds();
-    assert(shown.length === 0, `an OSD shows ${JSON.stringify(shown)}`);
-}
-
-// Runs `body` and waits for the one OSD with `label`, which shows `icon`. It returns what the
-// OSD says (section 10.1).
-export async function withOsd(label, icon, body) {
-    await noOsdShows();
-    await body();
-    await waitFor(`the "${label}" OSD`, () => shownOsds().some((osd) => osd.label === label));
-    const shown = shownOsds();
-    assert(shown.length === 1, `${shown.length} OSD windows show ${JSON.stringify(shown)}`);
-    assert(shown[0].icons.includes(icon), `the OSD shows the icons ${JSON.stringify(shown[0].icons)}`);
-    return shown[0].label;
-}
-
-// Runs `body` and waits for the one OSD of a paste-back fallback, which never names `text`.
-export async function withCopiedMessage(text, body) {
-    const label = await withOsd(COPIED_LABEL, COPIED_ICON, body);
-    assert(!label.includes(text), 'the OSD shows the copied text');
-}
-
-export const PREFS_APP = 'org.gnome.Shell.Extensions';
-// The preferences process starts gjs, Gtk and libadwaita, like the window client.
-export const PREFS_LIMIT_MS = 30000;
-
 // Runs `body` with `said`, the texts and politeness the popup asks a screen reader to read.
 export async function withAnnouncements(body) {
     const accessible = findActor('kompas-box').get_accessible();
@@ -740,59 +505,117 @@ export async function withAnnouncements(body) {
     }
 }
 
-// Calls `seen` before each OpenExtensionPrefs call of the shell process, which still goes out.
-// Returns the function that ends it.
-export function onPrefsCall(seen) {
-    const bus = Gio.DBus.session;
-    bus.call = (...args) => {
-        if (args[3] === 'OpenExtensionPrefs') seen();
-        return Object.getPrototypeOf(bus).call.apply(bus, args);
-    };
-    return () => {
-        delete bus.call;
-    };
+// Waits `milliseconds` for something that must not happen, for example past the 100 ms of rest
+// before the pane reads a file, or the 150 ms before the providers are asked.
+export function waitOut(milliseconds) {
+    const end = GLib.get_monotonic_time() + milliseconds * 1000;
+    const limit = Math.max(WAIT_LIMIT_MS, milliseconds + 2000);
+    return waitFor(`${milliseconds} ms to pass`, () => GLib.get_monotonic_time() > end, limit);
 }
 
-export function prefsWindows() {
-    return global
-        .get_window_actors()
-        .map((actor) => actor.meta_window)
-        .filter((window) => window.get_gtk_application_id() === PREFS_APP || window.get_wm_class() === PREFS_APP);
+export function badgeText(target, id) {
+    return childNamed(rowFor(target, id), 'kompas-row-badge')?.text ?? null;
 }
 
-export async function closePrefsWindows() {
-    for (const window of prefsWindows()) window.delete(global.display.get_current_time_roundtrip());
-    await waitFor('the preferences window to close', () => prefsWindows().length === 0, PREFS_LIMIT_MS);
+export function rowText(target, id, name) {
+    return childNamed(rowFor(target, id), name)?.text ?? null;
 }
 
-// The activated preferences service needs the compositor's display, which a desktop
-// session passes to the bus; the harness has no session manager, so the check does.
-export function passDisplay(connection) {
-    const names = ['WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR'];
-    const environment = {};
-    for (const name of names) {
-        const value = GLib.getenv(name);
-        if (value !== null) environment[name] = value;
-    }
-    return new Promise((resolve, reject) => {
-        connection.call(
-            'org.freedesktop.DBus',
-            '/org/freedesktop/DBus',
-            'org.freedesktop.DBus',
-            'UpdateActivationEnvironment',
-            new GLib.Variant('(a{ss})', [environment]),
-            null,
-            Gio.DBusCallFlags.NONE,
-            -1,
-            null,
-            (source, result) => {
-                try {
-                    source.call_finish(result);
-                    resolve();
-                } catch (error) {
-                    reject(error);
-                }
-            },
-        );
+export function actionLabels() {
+    return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label').text);
+}
+
+export async function openActionList(keyboard, target, id) {
+    await selectResult(keyboard, target, id);
+    tapKey(keyboard, Clutter.KEY_Tab);
+    await waitFor('the action list', () => actionLabels().length > 0);
+}
+
+export async function runCommand(command) {
+    await withOpenPopup(async (target) => {
+        await searchFor(target, command.query, command.id);
+        await withKeyboard(async (keyboard) => {
+            await selectResult(keyboard, target, command.id);
+            tapKey(keyboard, Clutter.KEY_Return);
+        });
+        await waitFor('the popup to close after Enter', () => !target.isOpen);
     });
+}
+
+// Holds `modifiers` around one tap of `key`.
+export function tapWith(keyboard, modifiers, key) {
+    for (const modifier of modifiers) sendKey(keyboard, modifier, Clutter.KeyState.PRESSED);
+    tapKey(keyboard, key);
+    for (const modifier of modifiers) sendKey(keyboard, modifier, Clutter.KeyState.RELEASED);
+}
+
+export function extents(actor) {
+    const rect = actor.get_transformed_extents();
+    const [x, y, width, height] = [rect.get_x(), rect.get_y(), rect.get_width(), rect.get_height()];
+    return { x, y, width, height, right: x + width, bottom: y + height };
+}
+
+export function popupEntry() {
+    return findActor('kompas-entry');
+}
+
+export function noResultsText() {
+    const label = findActor('kompas-no-results');
+    return label.visible ? label.text : null;
+}
+
+// Every text an actor on the stage shows or holds for a screen reader.
+export function stageTexts() {
+    const texts = [];
+    const visit = (actor) => {
+        for (const value of [actor.text, actor.accessible_name, actor.hint_text]) {
+            if (typeof value === 'string') texts.push(value);
+        }
+        for (const child of actor.get_children()) visit(child);
+    };
+    visit(global.stage);
+    return texts;
+}
+
+export function historyText() {
+    if (!GLib.file_test(HISTORY_PATH, GLib.FileTest.EXISTS)) return '';
+    return new TextDecoder().decode(GLib.file_get_contents(HISTORY_PATH)[1]);
+}
+
+// A new enable() makes a new, unconnected index client.
+export async function restartKompas() {
+    await setFixtureState(KOMPAS_UUID, false);
+    await setFixtureState(KOMPAS_UUID, true);
+    assert(kompas().state === ExtensionState.ACTIVE, 'Kompas did not come back');
+}
+
+export function overviewSettled(shown) {
+    return () => Main.overview.visible === shown && !Main.overview.animationInProgress;
+}
+
+export function markerExists() {
+    return GLib.file_test(LAUNCH_MARKER, GLib.FileTest.EXISTS);
+}
+
+export function hasOwner(connection, name) {
+    const [owned] = connection.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'NameHasOwner', new GLib.Variant('(s)', [name]), null, Gio.DBusCallFlags.NONE, -1, null).deepUnpack();
+    return owned;
+}
+
+// Clicks `button` where the pointer is and waits until the popup saw the release.
+export async function clickAndWait(pointer, button) {
+    const root = findActor('kompas-popup');
+    let released = false;
+    const id = root.connect('captured-event', (_actor, event) => {
+        if (event.type() === Clutter.EventType.BUTTON_RELEASE) released = true;
+        return Clutter.EVENT_PROPAGATE;
+    });
+    try {
+        click(pointer, button);
+        await waitFor(`button ${button} to reach the popup`, () => released);
+    } finally {
+        root.disconnect(id);
+    }
+    // Kompas defers a secondary click's action list to an idle callback of default priority.
+    await idle();
 }

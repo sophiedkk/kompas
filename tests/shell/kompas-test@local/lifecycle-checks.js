@@ -8,7 +8,6 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
     KOMPAS_UUID,
-    PORTAL_DESCRIPTION,
     TOGGLE_KEY,
     assert,
     describe,
@@ -19,17 +18,15 @@ import {
     kompasActors,
     kompasLogLines,
     popup,
-    portalShortcuts,
     pressShortcut,
     requirePopup,
     setFixtureState,
     waitFor,
     waitForState,
-    withCustomShortcut,
     withKeyboard,
     withOpenPopup,
-    withPortalShortcuts,
 } from './helpers.js';
+import { PORTAL_DESCRIPTION, portalShortcuts, withCustomShortcut, withPortalShortcuts } from './shortcut-helpers.js';
 
 const TOGGLE_COUNT = 20;
 

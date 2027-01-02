@@ -8,16 +8,15 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import { contrast, setColorScheme, setHighContrast, over } from './color-helpers.js';
 import {
     isTile,
     APP_ID,
     LAUNCH_ID,
     LAUNCH_MARKER,
     assert,
-    blend,
     childNamed,
     click,
-    contrast,
     findActor,
     findActors,
     idle,
@@ -32,8 +31,6 @@ import {
     WEB_ID,
     sendButton,
     sendKey,
-    setColorScheme,
-    setHighContrast,
     settings,
     tapKey,
     waitFor,
@@ -42,8 +39,9 @@ import {
     withOpenPopup,
     withPointer,
     withSetting,
+    markerExists,
 } from './helpers.js';
-import { snippetId, withSnippets } from './snippet-checks.js';
+import { snippetId, withSnippets } from './snippet-helpers.js';
 
 const COMMAND_ID = 'command:dark-style';
 // An app that ties with the command, so "dark" lists both in the row of icons.
@@ -66,10 +64,6 @@ function extents(actor) {
     const [x, y] = actor.get_transformed_position();
     const [width, height] = actor.get_transformed_size();
     return { x, y, width, height, right: x + width };
-}
-
-function markerExists() {
-    return GLib.file_test(LAUNCH_MARKER, GLib.FileTest.EXISTS);
 }
 
 // A late provider group selects again, which can swallow a motion still queued (section 5.6).
@@ -426,11 +420,6 @@ async function buttonNotInActionList() {
         assert(buttons.length === 0, `the action list holds ${buttons.length} actions buttons`);
         assert(findActors('kompas-row-actions-slot', findActor('kompas-results-list')).length === 0, 'the action list keeps room for a button');
     });
-}
-
-// `color` on `base`, both as St reports them.
-function over(color, base) {
-    return { ...blend(color, base), alpha: 255 };
 }
 
 // The contrast of the button's icon against what shows behind it: the button's background on the

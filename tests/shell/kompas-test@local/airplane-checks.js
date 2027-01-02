@@ -24,22 +24,12 @@ import {
     waitFor,
     withKeyboard,
     withOpenPopup,
-    withOsd,
-    withoutOsd,
     actionsBeforeForget,
-} from './helpers.js';
-import {
-    AIRPLANE,
-    assertRow,
-    assertUnlisted,
-    badge,
     hasOwner,
-    probeProxy,
-    run,
-    setKompasEnabled,
-    waitForRow,
-    withRfkill,
-} from './radio-helpers.js';
+    runCommand,
+} from './helpers.js';
+import { withOsd, withoutOsd } from './osd-helpers.js';
+import { AIRPLANE, assertRow, assertUnlisted, badge, probeProxy, setKompasEnabled, waitForRow, withRfkill } from './radio-helpers.js';
 
 const BLOCK_LABEL = 'Turned on by a hardware switch';
 const BLOCK_MESSAGE = 'Airplane mode is turned on by a hardware switch';
@@ -78,7 +68,7 @@ async function airplaneOn() {
             const icon = childNamed(rowFor(target, AIRPLANE.id), 'kompas-row-icon').gicon.get_names();
             assert(icon.includes(AIRPLANE.icon), `the row icon is [${icon.join(', ')}]`);
         });
-        await withOsd('Airplane mode on', AIRPLANE.icon, () => run(AIRPLANE));
+        await withOsd('Airplane mode on', AIRPLANE.icon, () => runCommand(AIRPLANE));
         assert(JSON.stringify(fake.sets) === JSON.stringify([{ name: 'AirplaneMode', type: 'b', value: true }]), `Set got ${JSON.stringify(fake.sets)}`);
         await assertRow(AIRPLANE, 'On', 'Turn off');
     });
@@ -88,7 +78,7 @@ async function airplaneOn() {
 async function airplaneOff() {
     await withRfkill({ values: { AirplaneMode: true } }, async (fake) => {
         await assertRow(AIRPLANE, 'On', 'Turn off');
-        await withOsd('Airplane mode off', AIRPLANE.icon, () => run(AIRPLANE));
+        await withOsd('Airplane mode off', AIRPLANE.icon, () => runCommand(AIRPLANE));
         assert(fake.sets.length === 1 && fake.sets[0].value === false, `Set got ${JSON.stringify(fake.sets)}`);
         await assertRow(AIRPLANE, 'Off', 'Turn on');
     });
@@ -100,7 +90,7 @@ async function airplaneRefused() {
     await withRfkill({ refuse: true }, async () => {
         const line = `airplane-mode: Set AirplaneMode failed: ${SET_ERROR}`;
         const named = kompasLogLines(line);
-        await withOsd('Could not turn on airplane mode', AIRPLANE.icon, () => run(AIRPLANE));
+        await withOsd('Could not turn on airplane mode', AIRPLANE.icon, () => runCommand(AIRPLANE));
         await assertRow(AIRPLANE, 'Off', 'Turn on');
         assert(kompasLogLines(line) === named + 1, 'the error name is not logged once');
         assert(logLines(SET_ERROR_DETAIL) === 0, 'the log holds the error message');
@@ -124,7 +114,7 @@ async function airplaneBlocked() {
                 assert(actionsBeforeForget(labels, AIRPLANE.id, AIRPLANE.query).join(', ') === `${BLOCK_LABEL}, Set Alias…, Set Hotkey…, Show Preview`, `the action list shows [${labels.join(', ')}]`);
             });
         });
-        await withOsd(BLOCK_MESSAGE, AIRPLANE.icon, () => run(AIRPLANE));
+        await withOsd(BLOCK_MESSAGE, AIRPLANE.icon, () => runCommand(AIRPLANE));
         assert(fake.sets.length === 0, `Set got ${JSON.stringify(fake.sets)}`);
     });
 }
@@ -233,7 +223,7 @@ async function airplaneDisableDuringSet() {
         const logged = kompasLogLines('airplane-mode:');
         try {
             await withoutOsd(async () => {
-                await run(AIRPLANE);
+                await runCommand(AIRPLANE);
                 await waitFor('the fake to hold Set', () => fake.pending.length === 1);
                 await setKompasEnabled(false);
                 fake.release();

@@ -6,11 +6,19 @@ import GLib from 'gi://GLib';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { runPreferences } from './command-checks.js';
 import { hasOwner } from './fake-power.js';
-import { KOMPAS_UUID, PREFS_APP, PREFS_LIMIT_MS, assert, closePrefsWindows, idle, kompasLogLines, onPrefsCall, passDisplay, prefsWindows, waitFor, waitForState } from './helpers.js';
+import { KOMPAS_UUID, assert, idle, kompasLogLines, waitFor, waitForState } from './helpers.js';
+import {
+    runPreferences,
+    PREFS_APP,
+    PREFS_LIMIT_MS,
+    closePrefsWindows,
+    onPrefsCall,
+    passDisplay,
+    prefsWindows,
+    withPrefsWindow,
+} from './prefs-helpers.js';
 import { endPrefsProcess, prefsProcessId } from './prefs-process.js';
-import { withPrefsWindow } from './settings-checks.js';
 
 const FAILED = 'preferences: opening the window failed: org.freedesktop.DBus.Error.UnknownMethod';
 

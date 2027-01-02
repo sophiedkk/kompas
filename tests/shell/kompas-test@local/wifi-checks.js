@@ -4,12 +4,9 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { NETWORK_MANAGER_NAME, SET_ERROR, SET_ERROR_DETAIL, startNetworkManager } from './fake-network-manager.js';
 import {
-    KOMPAS_UUID,
     THROW_MARKER,
     assert,
     childNamed,
@@ -17,25 +14,33 @@ import {
     idle,
     kompas,
     kompasLogLines,
-    listed,
     logLines,
     rowFor,
-    rowParts,
     searchFor,
     selectResult,
     selectedRow,
     tapKey,
     waitFor,
-    waitForState,
     withKeyboard,
     withOpenPopup,
-    withOsd,
-    withoutOsd,
     actionsBeforeForget,
+    hasOwner,
 } from './helpers.js';
+import { withOsd, withoutOsd } from './osd-helpers.js';
+import {
+    WIFI,
+    WIFI_ICON,
+    WIFI_ID,
+    assertRow,
+    assertUnlisted,
+    badge,
+    probeProxy,
+    runWifi,
+    setKompasEnabled,
+    waitForRow,
+    withNetworkManager,
+} from './radio-helpers.js';
 
-export const WIFI_ID = 'command:wifi';
-export const WIFI_ICON = 'network-wireless-symbolic';
 const BLOCK_LABEL = 'Turned off by a hardware switch';
 const BLOCK_MESSAGE = 'Wi-Fi is turned off by a hardware switch';
 
@@ -53,62 +58,10 @@ export async function systemBusThrowaway() {
     assert(system === session, `the system bus has the id ${system} and the throwaway bus ${session}`);
 }
 
-function badge(target) {
-    return childNamed(rowFor(target, WIFI_ID), 'kompas-row-badge');
-}
-
-function waitForRow(target, text, description) {
-    return waitFor(
-        `the Wi-Fi row to show ${text} and ${description}`,
-        () => badge(target)?.text === text && rowParts(target, WIFI_ID).description === description,
-    );
-}
-
-async function assertRow(text, description) {
-    await withOpenPopup(async (target) => {
-        await searchFor(target, 'wi-fi', WIFI_ID);
-        await waitForRow(target, text, description);
-    });
-}
-
-// Runs `body` with a fake NetworkManager, then stops it and waits until Kompas saw it go.
-export async function withNetworkManager(options, body) {
-    const fake = await startNetworkManager(options);
-    try {
-        await body(fake);
-    } finally {
-        fake.stop();
-        await withOpenPopup(async (target) => {
-            target.setQuery('wi-fi');
-            await waitFor('Wi-Fi to leave the list', () => !target.resultIds.includes(WIFI_ID));
-        });
-    }
-}
-
-export async function runWifi() {
-    await withOpenPopup(async (target) => {
-        await searchFor(target, 'wi-fi', WIFI_ID);
-        await withKeyboard(async (keyboard) => {
-            await selectResult(keyboard, target, WIFI_ID);
-            tapKey(keyboard, Clutter.KEY_Return);
-        });
-        await waitFor('the popup to close after Enter', () => !target.isOpen);
-    });
-}
-
-async function assertUnlisted(reason) {
-    await withOpenPopup(async (target) => {
-        target.setQuery('wi-fi');
-        await idle();
-        assert(!target.resultIds.includes(WIFI_ID), `Wi-Fi is listed ${reason}, ${listed(target)}`);
-    });
-}
-
 // Section 10.2: without NetworkManager the command is not listed, and Kompas started none.
 async function wifiUnlisted() {
-    const [owned] = Gio.DBus.system.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'NameHasOwner', new GLib.Variant('(s)', [NETWORK_MANAGER_NAME]), null, Gio.DBusCallFlags.NONE, -1, null).deepUnpack();
-    assert(!owned, `${NETWORK_MANAGER_NAME} has an owner without the fake`);
-    await assertUnlisted('without NetworkManager');
+    assert(!hasOwner(Gio.DBus.system, NETWORK_MANAGER_NAME), `${NETWORK_MANAGER_NAME} has an owner without the fake`);
+    await assertUnlisted(WIFI, 'without NetworkManager');
 }
 
 // Section 10.5: the command enters an open list when NetworkManager starts and leaves it when
@@ -132,7 +85,7 @@ async function wifiOn() {
     await withNetworkManager({ enabled: false }, async (fake) => {
         await withOpenPopup(async (target) => {
             await searchFor(target, 'wifi', WIFI_ID);
-            await waitForRow(target, 'Off', 'Turn on');
+            await waitForRow(target, WIFI, 'Off', 'Turn on');
             const name = childNamed(rowFor(target, WIFI_ID), 'kompas-row-name').text;
             assert(name === 'Wi-Fi', `the name is "${name}"`);
             const icon = childNamed(rowFor(target, WIFI_ID), 'kompas-row-icon').gicon.get_names();
@@ -140,17 +93,17 @@ async function wifiOn() {
         });
         await withOsd('Wi-Fi on', WIFI_ICON, runWifi);
         assert(JSON.stringify(fake.sets) === JSON.stringify([{ name: 'WirelessEnabled', type: 'b', value: true }]), `Set got ${JSON.stringify(fake.sets)}`);
-        await assertRow('On', 'Turn off');
+        await assertRow(WIFI, 'On', 'Turn off');
     });
 }
 
 // Section 10.1 and section 10.2: turning off writes false and shows the OSD of the new state.
 async function wifiOff() {
     await withNetworkManager({}, async (fake) => {
-        await assertRow('On', 'Turn off');
+        await assertRow(WIFI, 'On', 'Turn off');
         await withOsd('Wi-Fi off', WIFI_ICON, runWifi);
         assert(fake.sets.length === 1 && fake.sets[0].value === false, `Set got ${JSON.stringify(fake.sets)}`);
-        await assertRow('Off', 'Turn on');
+        await assertRow(WIFI, 'Off', 'Turn on');
     });
 }
 
@@ -161,7 +114,7 @@ async function wifiRefused() {
         const line = `wifi: Set WirelessEnabled failed: ${SET_ERROR}`;
         const named = kompasLogLines(line);
         await withOsd('Could not turn on Wi-Fi', WIFI_ICON, runWifi);
-        await assertRow('Off', 'Turn on');
+        await assertRow(WIFI, 'Off', 'Turn on');
         assert(kompasLogLines(line) === named + 1, 'the error name is not logged once');
         assert(logLines(SET_ERROR_DETAIL) === 0, 'the log holds the error message');
     });
@@ -173,8 +126,8 @@ async function wifiBlocked() {
     await withNetworkManager({ enabled: false, hardware: false }, async (fake) => {
         await withOpenPopup(async (target) => {
             await searchFor(target, 'wi-fi', WIFI_ID);
-            await waitForRow(target, 'Blocked', BLOCK_LABEL);
-            const classes = badge(target).style_class.split(' ');
+            await waitForRow(target, WIFI, 'Blocked', BLOCK_LABEL);
+            const classes = badge(target, WIFI).style_class.split(' ');
             assert(!classes.includes('default'), `the badge has the classes ${classes.join(' ')}`);
             await withKeyboard(async (keyboard) => {
                 await selectResult(keyboard, target, WIFI_ID);
@@ -203,7 +156,7 @@ async function wifiBlockedDuringWait() {
 // Section 10.2: with networking off the command leaves an open list, and it comes back.
 async function wifiNetworkingOff() {
     await withNetworkManager({ networking: false }, async (fake) => {
-        await assertUnlisted('with networking off');
+        await assertUnlisted(WIFI, 'with networking off');
         await withOpenPopup(async (target) => {
             target.setQuery('wi-fi');
             fake.change('NetworkingEnabled', true);
@@ -218,7 +171,7 @@ async function wifiNetworkingOff() {
 // command is not listed.
 async function wifiNoRadio() {
     await withNetworkManager({ radioFlags: 2 }, async (fake) => {
-        await assertUnlisted('without the Wi-Fi bit');
+        await assertUnlisted(WIFI, 'without the Wi-Fi bit');
         await withOpenPopup(async (target) => {
             target.setQuery('wi-fi');
             fake.change('RadioFlags', 3);
@@ -234,35 +187,15 @@ async function wifiFollowsProperty() {
         await withOpenPopup(async (target) => {
             await searchFor(target, 'wi-fi', WIFI_ID);
             await withKeyboard(async (keyboard) => {
-                await waitForRow(target, 'On', 'Turn off');
+                await waitForRow(target, WIFI, 'On', 'Turn off');
                 const index = await selectResult(keyboard, target, WIFI_ID);
                 fake.change('WirelessEnabled', false);
-                await waitForRow(target, 'Off', 'Turn on');
+                await waitForRow(target, WIFI, 'Off', 'Turn on');
                 fake.change('WirelessHardwareEnabled', false);
-                await waitForRow(target, 'Blocked', BLOCK_LABEL);
+                await waitForRow(target, WIFI, 'Blocked', BLOCK_LABEL);
                 assert(target.isOpen, 'the popup closed on a state change');
                 assert(selectedRow() === index, `row ${selectedRow()} is selected after the changes, expected ${index}`);
             });
-        });
-    });
-}
-
-async function setKompasEnabled(enabled) {
-    const manager = Main.extensionManager;
-    assert(enabled ? manager.enableExtension(KOMPAS_UUID) : manager.disableExtension(KOMPAS_UUID), 'the shell refused the uuid');
-    await waitForState(enabled ? 'active' : 'inactive', enabled ? ExtensionState.ACTIVE : ExtensionState.INACTIVE);
-    assert(kompas().state !== ExtensionState.ERROR, 'Kompas is in the error state');
-}
-
-// Creates a proxy of its own and waits for it. It arrives after every reply sent before it.
-function probeProxy() {
-    return new Promise((resolve, reject) => {
-        Gio.DBusProxy.new_for_bus(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.DO_NOT_AUTO_START, null, NETWORK_MANAGER_NAME, '/org/freedesktop/NetworkManager', NETWORK_MANAGER_NAME, null, (_source, result) => {
-            try {
-                resolve(Gio.DBusProxy.new_for_bus_finish(result));
-            } catch (error) {
-                reject(error);
-            }
         });
     });
 }
@@ -284,14 +217,14 @@ async function wifiDisableDuringCreation() {
         fake = await startNetworkManager();
         // NOTE: GIO's network monitor in the shell has a proxy of its own on NetworkManager. It
         // asks when the name appears, so the replies are held only once the probe was answered.
-        await probeProxy();
+        await probeProxy(Gio.BusType.SYSTEM, NETWORK_MANAGER_NAME, '/org/freedesktop/NetworkManager');
         fake.holdGetAll = true;
         const logged = kompasLogLines('wifi');
         await setKompasEnabled(true);
         await waitFor('the proxy to ask for the properties', () => fake.pending.length === 1);
         await setKompasEnabled(false);
         fake.release();
-        const probe = probeProxy();
+        const probe = probeProxy(Gio.BusType.SYSTEM, NETWORK_MANAGER_NAME, '/org/freedesktop/NetworkManager');
         await waitFor('the probe to ask for the properties', () => fake.pending.length === 1);
         fake.release();
         await probe;
@@ -321,7 +254,7 @@ async function wifiProxyFails() {
         await setKompasEnabled(true);
         await waitFor('the failed proxy to be logged', () => kompasLogLines(line) === before + 1);
         assert(logLines('[Kompas]', THROW_MARKER) === 0, 'the log holds the error message');
-        await assertUnlisted('without its proxy');
+        await assertUnlisted(WIFI, 'without its proxy');
     } finally {
         Gio.DBusProxy.new_for_bus_finish = original;
         fake?.stop();
