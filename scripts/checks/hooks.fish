@@ -54,11 +54,49 @@ set -l cases \
     "$B|0|git -C /x push -u origin feat/x" \
     "$B|0|git commit -m 'docs: explain the -a flag'" \
     "$B|0|git commit -m \"fix: use -va for verbose\"" \
-    "$B|2|git commit -m 'fix: y' -a"
+    "$B|2|git commit -m 'fix: y' -a" \
+    "$B|2|git diff --output=src/a.ts" \
+    "$B|2|git -C /x log -p --output src/a.ts" \
+    "$B|2|git show HEAD --output='src/a.ts'" \
+    "$B|0|git diff --output-indicator-new=+ main" \
+    "$B|0|git log --oneline; some-tool --output x"
 
 for case in $cases
     set -l parts (string split -m 2 '|' -- $case)
     check $parts[1] $parts[2] $parts[3]; or set failed 1
+end
+
+# A gh of our own answers with one issue by the owner and one by somebody else.
+mkdir $tmp/bin
+echo '{"data": {"repository": {"issues": {"nodes": [
+    {"number": 1, "title": "Own title", "author": {"login": "owner"}, "milestone": null,
+     "labels": {"nodes": []}, "blockedBy": {"nodes": []}},
+    {"number": 2, "title": "Foreign title", "author": {"login": "someone"}, "milestone": null,
+     "labels": {"nodes": []}, "blockedBy": {"nodes": []}},
+    {"number": 3, "title": "Ghost title", "author": null, "milestone": null,
+     "labels": {"nodes": []}, "blockedBy": {"nodes": []}}]}}}}' >$tmp/issues.json
+echo '#!/usr/bin/env fish
+switch "$argv[1]"
+    case auth
+        exit 0
+    case repo
+        echo owner/kompas
+    case api
+        jq -r "$argv[-1]" '$tmp'/issues.json
+end' >$tmp/bin/gh
+chmod +x $tmp/bin/gh
+set -l shown (PATH="$tmp/bin:$PATH" fish $hooks/session_start.fish | string collect)
+string match -q '*#1  Own title*' -- $shown; or begin
+    echo "FAIL session_start.fish: the owner's issue is missing" >&2
+    set failed 1
+end
+string match -qr 'Foreign|Ghost' -- $shown; and begin
+    echo "FAIL session_start.fish: it shows the title of somebody else's issue" >&2
+    set failed 1
+end
+string match -q '*2 more by other people*' -- $shown; or begin
+    echo "FAIL session_start.fish: it does not count the other issues" >&2
+    set failed 1
 end
 
 rm -r $tmp
