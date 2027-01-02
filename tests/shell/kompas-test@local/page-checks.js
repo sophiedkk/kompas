@@ -3,6 +3,7 @@
 
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { closeAfterDialog, dialogDrawn, focusedPrefsWindow, windowUndimmed, withStandInKeyboard } from './alias-checks.js';
@@ -187,8 +188,12 @@ async function ctrlComma() {
                 tapWith(keyboard, [Clutter.KEY_Control_L, Clutter.KEY_Alt_L], Clutter.KEY_comma);
                 tapKey(keyboard, Clutter.KEY_comma);
                 await waitFor('Ctrl+Alt+, to leave the popup open', () => target.isOpen && findActor('kompas-entry').get_text() === ',,');
+                // A request that opened no window, as section 10.10 describes.
+                settings().set_value('prefs-request', new GLib.Variant('(sssx)', ['keys', '', '', Date.now()]));
                 tapWith(keyboard, [Clutter.KEY_Control_L], Clutter.KEY_comma);
                 await waitFor('the popup to close', () => !target.isOpen);
+                const [kind] = settings().get_value('prefs-request').recursiveUnpack();
+                assert(kind === '', `a request for ${kind} is left`);
             });
         });
         await waitFor('the preferences window', () => prefsWindows().length === 1, PREFS_LIMIT_MS);

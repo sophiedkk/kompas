@@ -25,7 +25,7 @@ import { GioHistoryFile } from './history-file.js';
 import { type HotkeyParts, Hotkeys } from './hotkeys.js';
 import { History, HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
-import { LIST_ROWS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
+import { LIST_ROWS_KEY, POPUP_WIDTH_KEY, PREFS_REQUEST_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { popupSize } from './lib/size.js';
 import { SwitchReports } from './lib/switch-report.js';
 import { UndoList } from './lib/undo.js';
@@ -133,8 +133,10 @@ export default class KompasExtension extends Extension {
             size: () =>
                 popupSize(settings.get_uint(POPUP_WIDTH_KEY), settings.get_uint(LIST_ROWS_KEY)),
             preferences: (keys) => {
-                if (keys) writeRequest(settings, 'keys', { id: '', name: '' });
-                this.#showPreferences();
+                if (keys) {
+                    writeRequest(settings, 'keys', { id: '', name: '' });
+                    this.#showPreferences();
+                } else this.#showPlainPreferences(settings);
             },
         });
         this.#popup = popup;
@@ -172,7 +174,7 @@ export default class KompasExtension extends Extension {
             },
         );
         const preferences = new Preferences(() => {
-            this.#showPreferences();
+            this.#showPlainPreferences(settings);
         });
         // NOTE: docs/architecture.md section 10.5: registered before the commands that share
         // it, so it goes after them.
@@ -230,6 +232,13 @@ export default class KompasExtension extends Extension {
             this.#preferences = null;
             preferences.destroy();
         });
+    }
+
+    // NOTE: docs/architecture.md section 10.10: a request from a call that opened no window
+    // would else open its dialog now.
+    #showPlainPreferences(settings: Gio.Settings): void {
+        settings.reset(PREFS_REQUEST_KEY);
+        this.#showPreferences();
     }
 
     #showPreferences(): void {
