@@ -21,7 +21,7 @@ install yourself, or you build it from source.
 1. Download the zip from the latest release and install it:
 
    ```sh
-   curl -fsSL -o /tmp/kompas.zip https://github.com/sophiedkk/kompas/releases/latest/download/kompas@sophiedkk.github.io.shell-extension.zip && gnome-extensions install --force /tmp/kompas.zip
+   curl -fsSL -o ~/.cache/kompas.zip https://github.com/sophiedkk/kompas/releases/latest/download/kompas@sophiedkk.github.io.shell-extension.zip && gnome-extensions install --force ~/.cache/kompas.zip
    ```
 
    If you'd rather download by hand, take
