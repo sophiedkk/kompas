@@ -765,7 +765,7 @@ The Keyboard group, the last on the page, has one row, Keyboard Shortcuts, which
 
 ## 10. Commands
 
-A command is a result that changes a setting of the session, opens Kompas's own preferences (section 10.2), or locks, suspends or ends the session (section 10.8). `CommandSource` (`src/sources/commands.ts`) is one source for the query engine (section 6.4) that holds a list of command modules, each in its own file (`src/commands/`) behind one interface: a fixed id, its name and keywords, its icon, its state now, the signals it follows while the popup is open, running an action, and the texts of its OSD, or none. Commands are their own result kind with their own actions (section 7.1) and the ids `command:<id>`, such as `command:dark-style`. The decisions in this section are the owner's (2026-12-20, issue #19), from a design round with mockups and a check of each route against its source.
+A command is a result that changes a setting of the session, opens Kompas's own preferences (section 10.2) or GNOME's screenshot view (section 10.18), or locks, suspends or ends the session (section 10.8). `CommandSource` (`src/sources/commands.ts`) is one source for the query engine (section 6.4) that holds a list of command modules, each in its own file (`src/commands/`) behind one interface: a fixed id, its name and keywords, its icon, its state now, the signals it follows while the popup is open, running an action, and the texts of its OSD, or none. Commands are their own result kind with their own actions (section 7.1) and the ids `command:<id>`, such as `command:dark-style`. The decisions in this section are the owner's (2026-12-20, issue #19), from a design round with mockups and a check of each route against its source.
 
 ### 10.1 Command rows
 
@@ -1133,6 +1133,22 @@ Kompas writes that one key, as the tiles do, and shows the OSD of section 10.1. 
 The names are those of the tiles. Do Not Disturb has the keywords "notifications", "banners", "silence", "mute", "focus" and "dnd", and Night Light "blue light", "warm colors", "color temperature" and "eyes". The open list follows both keys, their locks and `night-light-supported`.
 
 Ground: `js/ui/status/doNotDisturb.js` and `js/ui/status/nightLight.js` (tag 51.2); `src/backends/meta-monitor-manager.c` (Mutter 51.2). Leaving out a locked key is our own design. No specification governs the keywords: our own design.
+
+### 10.18 Take a Screenshot
+
+A command without a state that opens GNOME Shell's screenshot view, as "Take a Screenshot" in the overview does (issue #336). `src/commands/screenshot.ts` holds it. Its id is `command:screenshot` and its action Open, so the history records it (section 8.2), and it takes an alias and a hotkey (section 10.10).
+
+**Name and keywords** are GNOME's: the name with the context `search-result`, the keyword string and the icon `record-screen-symbolic`. Kompas reads the two strings in the `gnome-shell` text domain, so they have GNOME's translations and are not in Kompas's catalog. The English ones match in every language.
+
+**Opening.** Kompas calls `showScreenshotUI()`, which the screenshot key calls too. The system action `open-screenshot-ui` is not used: `activateScreenshotUI` only waits for the overview's `hidden` signal, so with the overview closed the view would open much later.
+
+**The popup is not in the picture.** `ScreenshotUI.open()` takes the picture before it shows the view: `screenshot_stage_to_content` paints the stage anew, inside that call, with `clutter_stage_paint_to_content`. A hidden actor is not painted, and the popup is hidden before an action runs (section 5.5), so Kompas waits for no frame and no signal.
+
+**Over the overview** Kompas waits for `hidden`, as GNOME's action does, so the picture shows the desktop. The wait ends when the signal comes, when you open the popup again, which would otherwise be in the picture, and in `disable()`.
+
+**Listed** while `Main.screenshotUI` exists. GNOME binds the screenshot key in every mode but the login screen, and Kompas runs only in a user session (section 4.1). The lockdown key `disable-save-to-disk` leaves the view in place, so it leaves the command too.
+
+Ground: `activateScreenshotUI` and the entry `open-screenshot-ui` in `js/misc/systemActions.js`, `showScreenshotUI`, `ScreenshotUI.open()` and its keybindings in `js/ui/screenshot.js`, `_hideDone` in `js/ui/overview.js`, and `grab_screenshot_content` in `src/shell-screenshot.c` (tag 51.2); `clutter/clutter/clutter-stage.c` (Mutter 51.2). No specification governs ending the wait when the popup opens: our own design.
 
 ## 11. Language mode
 
