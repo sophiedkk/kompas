@@ -25,6 +25,8 @@ string match -qr '\bgh\s+pr\s+merge\b[^;&|]*--admin' -- $command
 and refuse "never merge past the ruleset with --admin"
 string match -qr $git'worktree\s+remove\b[^;&|]*--force' -- $command
 and refuse "remove a worktree without --force, after its changes are merged"
+string match -qr $git'[^;&|]*\s--output(=|\s|$)' -- $command
+and refuse "git's --output overwrites any file without asking"
 string match -qr '(^|[;&|]\s*)(pkill|killall)\b' -- $command
 and refuse "stop only processes you started, by PID"
 exit 0

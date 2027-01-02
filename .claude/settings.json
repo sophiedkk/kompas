@@ -13,7 +13,13 @@
       "Bash(gh pr checks:*)",
       "Bash(fish scripts/checks/*)"
     ],
-    "deny": ["Bash(sudo:*)", "Bash(gh pr merge * --admin*)"]
+    "deny": [
+      "Bash(sudo:*)",
+      "Bash(gh pr merge * --admin*)",
+      "Bash(git diff *--output=*)",
+      "Bash(git log *--output=*)",
+      "Bash(git show *--output=*)"
+    ]
   },
   "hooks": {
     "PreToolUse": [
