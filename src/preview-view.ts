@@ -7,6 +7,13 @@ import type { Size } from './lib/preview.js';
 import type { Thumbnail } from './preview-file.js';
 import { descriptionOpacity } from './rows.js';
 
+// The heights of the visual and the size of its icon in stylesheet.css, and the share of a
+// low pane the visual may take.
+const VISUAL_EM = 13;
+const SHORT_EM = 7;
+const ICON_EM = 6;
+const VISUAL_SHARE = 0.45;
+
 function label(name: string): St.Label {
     return new St.Label({ name, style_class: name, x_expand: true });
 }
@@ -21,6 +28,8 @@ export class PreviewView {
     readonly #details: St.Label;
     readonly #contents: St.Label;
     #image: Clutter.Actor | null = null;
+    // The most pixels the visual may take, and an em, as the last sizing found them.
+    #low: { readonly limit: number; readonly emPx: number; readonly scale: number } | null = null;
 
     constructor() {
         this.actor = new St.BoxLayout({
@@ -30,6 +39,8 @@ export class PreviewView {
             y_align: Clutter.ActorAlign.START,
             x_align: Clutter.ActorAlign.END,
             visible: false,
+            // On a low monitor the lines that don't fit are cut off.
+            clip_to_allocation: true,
         });
         this.#visual = new St.Widget({
             name: 'kompas-preview-visual',
@@ -74,10 +85,34 @@ export class PreviewView {
         this.#icon.show();
     }
 
+    // NOTE: docs/architecture.md section 5.9: the stylesheet's height is the visual's minimum
+    // too, which max-height leaves alone, so a low pane sets the height itself. A thumbnail
+    // is decoded to fit the height it gets.
+    /** Keeps the pane within `room` pixels of height, with an em of `emPx` pixels. */
+    fit(room: number, emPx: number, scale: number): void {
+        this.actor.set_style(`max-height: ${String(room / scale)}px;`);
+        this.#low = { limit: Math.floor(room * VISUAL_SHARE), emPx, scale };
+        this.#sizeVisual();
+    }
+
     /** Gives the visual the height of a picture or a text, or of an icon alone. */
     setTall(tall: boolean): void {
         if (tall) this.#visual.remove_style_class_name('kompas-preview-short');
         else this.#visual.add_style_class_name('kompas-preview-short');
+        this.#sizeVisual();
+    }
+
+    #sizeVisual(): void {
+        const low = this.#low;
+        if (low === null) return;
+        const { limit, emPx, scale } = low;
+        const short = this.#visual.has_style_class_name('kompas-preview-short');
+        const px = (pixels: number): string => `${String(pixels / scale)}px`;
+        const tooTall = limit < (short ? SHORT_EM : VISUAL_EM) * emPx;
+        this.#visual.set_style(
+            tooTall ? `height: ${px(limit)}; -kompas-thumbnail-height: ${px(limit)};` : null,
+        );
+        this.#icon.set_style(limit < ICON_EM * emPx ? `icon-size: ${px(limit)};` : null);
     }
 
     set name(text: string) {

@@ -32,3 +32,17 @@ export function showsNoResults(
 ): boolean {
     return foldQuery(query) !== '' && resultCount === 0 && !searching(progress);
 }
+
+/**
+ * What a screen reader heard of the status line once it shows `line`, null while it is hidden.
+ * The line hides while the providers of each new query are searched, which is not its end
+ * (docs/architecture.md section 8.1).
+ */
+export function heardLine(
+    heard: string | null,
+    line: string | null,
+    progress: ProviderProgress,
+): string | null {
+    if (line !== null) return line;
+    return searching(progress) ? heard : null;
+}

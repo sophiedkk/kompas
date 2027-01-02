@@ -281,7 +281,7 @@ async function prefsKeys() {
         ['Show or Hide the Actions', '', 'Tab Menu <Shift>F10'],
         ['Show or Hide the Preview', '', 'F9'],
         ['Go Back or Close Kompas', '', 'Escape'],
-        ['Leave the Clipboard History', 'While the search is empty', 'BackSpace'],
+        ['Leave the Clipboard History or a Script’s Text', 'While the search is empty', 'BackSpace'],
         ['Open the Preferences', '', '<Control>comma'],
         ['Show the Keyboard Shortcuts', '', '<Control>question'],
     ];

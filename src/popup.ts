@@ -1,3 +1,6 @@
+// The popup is one object with one state, which the modules around it already take apart.
+// TODO(#290): split this file.
+/* eslint-disable max-lines -- see above */
 import Clutter from 'gi://Clutter';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -83,8 +86,14 @@ export class Popup {
             this.#view.setNarrow(narrow);
             this.#fitIcons(tiles);
         });
-        this.#views = new PopupView(source, frame, () => {
-            this.#search();
+        this.#views = new PopupView(source, frame, {
+            search: () => {
+                this.#search();
+            },
+            // The status line takes room from the list.
+            resized: () => {
+                this.#layout.fitHeight();
+            },
         });
         this.#rows = new PopupRows(
             {
@@ -167,6 +176,7 @@ export class Popup {
         this.#grab = grab;
         this.#entry.actor.grab_key_focus();
         if (!current()) return;
+        this.#views.speak(this.#found);
 
         watchOpenPopup(this.#openSignals, {
             root: this.#root,
@@ -177,6 +187,12 @@ export class Popup {
                 this.close();
             },
         });
+    }
+
+    /** Whether the open popup holds text you typed or a word you compose (section 10.13). */
+    get holdsText(): boolean {
+        if (this.#state !== 'open') return false;
+        return this.#entry.text !== '' || this.#entry.actor.clutter_text.has_preedit();
     }
 
     /**

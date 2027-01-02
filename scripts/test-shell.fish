@@ -87,6 +87,8 @@ function install_into_tree --argument-names tree
     cp $root/tests/shell/kompas-keys-client.js $tree/data/; or return 1
     # The script preferences checks drive the Scripts group in a Gtk client of its own.
     cp $root/tests/shell/kompas-scripts-client.js $tree/data/; or return 1
+    # What the preferences tell a screen reader is read in a Gtk client of its own.
+    cp $root/tests/shell/kompas-a11y-client.js $tree/data/; or return 1
     cp $root/tests/shell/kompas-paste-entry.js $tree/data/; or return 1
     write_desktop $tree/data/applications/local.kompas.PasteEntry.desktop 'Kompas Paste Entry' \
         "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-paste-entry.js $tree/home/kompas-paste-entry"

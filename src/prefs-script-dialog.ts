@@ -56,12 +56,12 @@ function facts(shown: ShownText, settings: ScriptSettings, texts: ScriptTexts): 
 }
 
 function textView(shown: ShownText, name: string): Gtk.TextView {
-    // NOTE: with the cursor hidden, the arrow, page and end keys scroll the view
-    // (gtk_text_view_move_cursor in gtk/gtktextview.c, GTK 4.24.2).
+    // NOTE: the caret shows, so a screen reader follows it line by line; the arrow and page
+    // keys then move it and the view scrolls along (gtk_text_view_move_cursor in
+    // gtk/gtktextview.c, GTK 4.24.2). Approve still waits for the end to be in view.
     const view = new Gtk.TextView({
         name: 'kompas-script-text',
         editable: false,
-        cursor_visible: false,
         accepts_tab: false,
         monospace: true,
         wrap_mode: Gtk.WrapMode.WORD_CHAR,

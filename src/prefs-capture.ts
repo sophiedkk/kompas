@@ -22,6 +22,7 @@ import {
 import { holderOf } from './lib/hotkeys.js';
 import { TOGGLE_KEY } from './lib/settings.js';
 import { emptyStale, ownKeys, readStoredHotkeys } from './prefs-hotkey-store.js';
+import { announce } from './prefs-list.js';
 
 /** Why a press was refused, or the empty string for one that was not. */
 export function refusal(capture: Capture): string {
@@ -176,6 +177,12 @@ function saveToggle(settings: Gio.Settings, accelerator: string): string {
     return '';
 }
 
+// Each refused press is read out, the same reason twice too.
+function refuse(problem: Gtk.Label, why: string): void {
+    problem.label = why;
+    announce(problem, why);
+}
+
 /** The dialog that sets the shortcut that opens Kompas. */
 export function captureShortcut(parent: Gtk.Widget, settings: Gio.Settings): void {
     const { dialog, problem } = buildCaptureDialog();
@@ -191,12 +198,14 @@ export function captureShortcut(parent: Gtk.Widget, settings: Gio.Settings): voi
                 dialog.close();
                 break;
             case 'refuse':
-                problem.label = refusal(capture);
+                refuse(problem, refusal(capture));
                 break;
-            case 'set':
-                problem.label = saveToggle(settings, capture.accelerator);
-                if (problem.label === '') dialog.close();
+            case 'set': {
+                const why = saveToggle(settings, capture.accelerator);
+                if (why === '') dialog.close();
+                else refuse(problem, why);
                 break;
+            }
         }
     });
     dialog.present(parent);

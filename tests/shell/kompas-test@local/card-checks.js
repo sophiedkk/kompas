@@ -1,5 +1,6 @@
 // Checks for the cards of the results (docs/architecture.md section 5.10).
 
+import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -335,6 +336,20 @@ function assertHeadingAbove(card) {
     assert(rows.every((row) => heading.bottom <= row.y + 0.5), `the ${name} heading is not above its rows`);
 }
 
+// Section 5.10: each card with a heading is a grouping under the heading's name, which a screen
+// reader speaks as the selection enters it; a card without one has no name.
+async function cardsNamed() {
+    await withMixedResults(async () => {
+        const cards = findActors('kompas-card');
+        const got = cards.map((card) => `${card.get_accessible().get_name() ?? ''}:${card.get_accessible().get_role() === Atk.Role.GROUPING}`);
+        const wanted = cards.map((card) => {
+            const name = childNamed(card, 'kompas-group-name')?.text;
+            return name === undefined ? ':false' : `${name}:true`;
+        });
+        assert(got.join() === wanted.join() && wanted.some((card) => card.endsWith(':true')), `the cards are ${got}, wanted ${wanted}`);
+    });
+}
+
 // Section 5.10: below 35em of list width, a heading stands above its rows.
 async function cardsNarrow() {
     await withSetting(settings(), 'popup-width', new GLib.Variant('u', 30), () =>
@@ -544,6 +559,7 @@ export const cardChecks = [
     ['cards-keys', cardsKeys],
     ['cards-late', cardsLate],
     ['cards-late-during-click', cardsLateDuringClick],
+    ['cards-named', cardsNamed],
     ['cards-narrow', cardsNarrow],
     ['cards-large-text', cardsLargeText],
     ['cards-alias-first', cardsAliasFirst],

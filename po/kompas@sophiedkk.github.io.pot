@@ -656,7 +656,7 @@ msgid "Go Back or Close Kompas"
 msgstr ""
 
 #: src/prefs-keyboard.ts
-msgid "Leave the Clipboard History"
+msgid "Leave the Clipboard History or a Script’s Text"
 msgstr ""
 
 #: src/prefs-keyboard.ts
@@ -685,6 +685,11 @@ msgstr ""
 
 #: src/prefs-list.ts src/prefs-script-dialog.ts
 msgid "Cancel"
+msgstr ""
+
+#: src/prefs-list.ts
+#, javascript-format
+msgid "Remove %s"
 msgstr ""
 
 #: src/prefs-list.ts src/prefs-quick-links.ts src/prefs-snippets.ts
@@ -882,6 +887,11 @@ msgstr ""
 
 #: src/prefs-scripts.ts
 msgid "Remove Approval"
+msgstr ""
+
+#: src/prefs-scripts.ts
+#, javascript-format
+msgid "Remove Approval of %s"
 msgstr ""
 
 #: src/prefs-scripts.ts
@@ -1087,6 +1097,10 @@ msgstr ""
 
 #: src/script-messages.ts
 msgid "Running a script needs the systemd user manager"
+msgstr ""
+
+#: src/script-messages.ts
+msgid "The script did not ask for text, because you are typing"
 msgstr ""
 
 #: src/script-messages.ts src/script-runner.ts

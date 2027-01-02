@@ -29,6 +29,7 @@ import {
     type ListEntry,
     problemLabel,
     removeGroup,
+    showProblem,
 } from './prefs-list.js';
 
 /** What the hotkey rows and dialog need of the preferences window. */
@@ -67,7 +68,12 @@ function buildForm(name: string): Form {
     group.add(result);
     group.add(row);
     const problem = problemLabel();
-    const clash = new Gtk.Label({ wrap: true, xalign: 0, css_classes: ['warning'] });
+    const clash = new Gtk.Label({
+        wrap: true,
+        xalign: 0,
+        css_classes: ['warning'],
+        visible: false,
+    });
     return { box: formBox(group, problem, clash), keys, problem, clash };
 }
 
@@ -164,8 +170,9 @@ class HotkeyDialog {
                 this.#show('');
                 break;
             case 'refuse':
-                this.#form.problem.label = refusal(capture);
-                this.#form.problem.visible = true;
+                // Each refused press is read out, the same reason twice too.
+                this.#form.problem.visible = false;
+                showProblem(this.#form.problem, refusal(capture));
                 break;
             case 'set':
                 this.#show(capture.accelerator);
@@ -182,8 +189,7 @@ class HotkeyDialog {
         const slot = slotFor(this.#context, this.#target);
         const why =
             slot !== null && accelerator === '' ? '' : refusalFor(this.#context, slot, accelerator);
-        this.#form.problem.label = why;
-        this.#form.problem.visible = why !== '';
+        showProblem(this.#form.problem, why);
         this.#save.sensitive = accelerator !== '' && why === '';
         this.#showClash(accelerator);
     }
@@ -199,8 +205,7 @@ class HotkeyDialog {
         })
             .then((labels) => {
                 if (current !== this.#check || labels.length === 0) return;
-                clash.label = `${_('Also used by:')} ${labels.join(', ')}`;
-                clash.visible = true;
+                showProblem(clash, `${_('Also used by:')} ${labels.join(', ')}`);
             })
             .catch((thrown: unknown) => {
                 error(`shortcut check failed: ${describeThrown(thrown)}`);

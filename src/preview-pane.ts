@@ -95,6 +95,11 @@ export class PreviewPane {
         this.#view.applyContrast();
     }
 
+    /** Keeps the pane within `room` pixels of height. */
+    fit(room: number, emPx: number, scale: number): void {
+        this.#view.fit(room, emPx, scale);
+    }
+
     /**
      * Shows `item`, the result of the selected row `row`, or nothing without one, and lays
      * out the list's side of the popup around the pane. While `searching`, a pane that shows

@@ -7,12 +7,20 @@ interface Request<T> {
     readonly number: number;
 }
 
+// What a hung check of `path` holds back, without its last slash: the folder it is typed in, or
+// the path itself directly in `/`, where a folder that hangs is a mount of its own.
+function heldBy(path: string): string {
+    const folder = path.slice(0, path.lastIndexOf('/'));
+    return folder === '' ? path : folder;
+}
+
 /**
  * Runs the checks of typed paths, at most `CHECK_LIMIT` at once, and answers only the last one
  * asked (docs/architecture.md section 10.16). A check that hangs keeps its place: cancelling
  * would not free the thread of its call (g_task_run_in_thread, gio/gfile.c, GLib 2.90.2).
- * Typing on in a folder that hangs would fill every place, so a path that starts with one
- * being checked, or the other way round, waits for that check.
+ * Typing on in a folder that hangs would fill every place, so a path in the folder of one
+ * being checked, that folder itself, or one below it waits for that check. A folder further
+ * up does not wait.
  */
 export class LatestChecks<T> {
     readonly #check: (path: string) => Promise<T>;
@@ -42,8 +50,8 @@ export class LatestChecks<T> {
     #runWaiting(): void {
         const next = this.#waiting;
         if (next === null || this.#running.size >= CHECK_LIMIT) return;
-        for (const { path } of this.#running)
-            if (path.startsWith(next.path) || next.path.startsWith(path)) return;
+        const asked = `${next.path}/`;
+        for (const { path } of this.#running) if (asked.startsWith(`${heldBy(path)}/`)) return;
         this.#waiting = null;
         this.#run(next);
     }

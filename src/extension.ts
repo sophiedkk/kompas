@@ -269,7 +269,12 @@ export default class KompasExtension extends Extension {
             });
             return this.#popup?.openView(view) ?? false;
         };
-        const runner: ScriptRunner = new ScriptRunner(settings, askText);
+        // NOTE: docs/architecture.md section 10.13: the run asks after it read the file, and by
+        // then you may type in the popup, which the view would empty.
+        const runner: ScriptRunner = new ScriptRunner(settings, (script) => {
+            if (this.#popup?.holdsText === true) return 'typing';
+            return askText(script) ? 'opened' : 'failed';
+        });
         this.#undo.add('script runs', () => {
             runner.destroy();
         });

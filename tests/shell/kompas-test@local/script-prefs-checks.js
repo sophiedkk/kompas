@@ -231,6 +231,9 @@ async function scriptsPrefsStates() {
                     assert(JSON.stringify(subtitles(state)) === JSON.stringify(expected), `the rows are ${JSON.stringify(subtitles(state))}`);
                     const offered = state.rows.filter((row) => row.activatable || row.remove).map((row) => `${row.title} ${row.remove ? 'remove' : 'review'}`);
                     assert(offered.join() === 'zq-approved remove,zq-changed review', `the rows offer ${offered.join()}`);
+                    // Section 9.2: a button in a row is named after that row's item.
+                    const removeName = state.rows.find((row) => row.title === 'zq-approved').removeName;
+                    assert(removeName === 'Remove Approval of zq-approved', `the remove button is named ${removeName}`);
                     for (const words of ['already runs as you', 'not the programs it calls or the files it reads'])
                         assert(state.description.includes(words), `the description lacks "${words}"`);
                 }),
@@ -309,6 +312,8 @@ async function scriptsPrefsApproveAtEnd() {
                 assert(state.focus === 'kompas-script-cancel', `the focus is on ${state.focus}`);
                 assert(!dialog.approve && dialog.pending, 'Approve works before the end was in view');
                 assert(!dialog.editable && dialog.monospace && dialog.text === contents, 'the dialog does not show the text');
+                // Section 10.14: a screen reader follows the caret to read the text line by line.
+                assert(dialog.caret, 'the script text shows no caret');
                 assert(dialog.facts === '3002 lines\nAsks for no text and shows no output', `the facts are ${dialog.facts}`);
                 tapKey(keyboard, Clutter.KEY_Return);
                 state = await waitForClient(client, 'Enter to close the dialog', (next) => next.dialog === null);

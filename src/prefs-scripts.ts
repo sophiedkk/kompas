@@ -180,6 +180,9 @@ function createRow(context: Context): Row {
             row.activatable = shown.offers === 'review';
             next.visible = shown.offers === 'review';
             remove.visible = shown.offers === 'remove';
+            // A function, so a `$` in the name is not read as a replacement pattern.
+            const name = _('Remove Approval of %s').replace('%s', () => row.title);
+            remove.update_property([Gtk.AccessibleProperty.LABEL], [name]);
         },
     };
 }

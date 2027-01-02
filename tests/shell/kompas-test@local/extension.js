@@ -10,6 +10,7 @@ import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import { a11yChecks } from './a11y-checks.js';
 import { actionChecks } from './action-checks.js';
 import { actionsButtonChecks } from './actions-button-checks.js';
 import { answerChecks } from './answer-checks.js';
@@ -24,6 +25,7 @@ import { clipboardViewChecks } from './clipboard-view-checks.js';
 import { commandChecks } from './command-checks.js';
 import { entryChecks } from './entry-checks.js';
 import { fileIndexChecks } from './file-index-checks.js';
+import { fitChecks } from './fit-checks.js';
 import { startFakeCalculator } from './fake-calculator.js';
 import { startScreenSaver } from './fake-power.js';
 import { startTestProviders } from './fake-providers.js';
@@ -45,6 +47,7 @@ import { pageChecks } from './page-checks.js';
 import { overviewChecks } from './overview-checks.js';
 import { pasteChecks } from './paste-checks.js';
 import { powerChecks } from './power-checks.js';
+import { prefsA11yChecks } from './prefs-a11y-checks.js';
 import { describePrefsProcess, endPrefsProcess } from './prefs-process.js';
 import { prefsReopenChecks } from './prefs-reopen-checks.js';
 import { previewChecks } from './preview-checks.js';
@@ -117,6 +120,9 @@ const CHECKS = [
     ...cardChecks,
     ...tileChecks,
     ...layoutChecks,
+    ...fitChecks,
+    ...a11yChecks,
+    ...prefsA11yChecks,
     ...keyChecks,
     ...letterKeyChecks,
     ...inputMethodChecks,

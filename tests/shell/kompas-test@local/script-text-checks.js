@@ -8,6 +8,7 @@ import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { testProviders } from './fake-providers.js';
+import { compose, withStandIn } from './input-method-checks.js';
 import {
     APP_ID,
     HISTORY_PATH,
@@ -26,11 +27,13 @@ import {
     rowFor,
     searchFor,
     selectResult,
+    selectedRow,
     sendKey,
     settings,
     tapKey,
     waitFor,
     waitForState,
+    withAnnouncements,
     withKeyboard,
     withOpenPopup,
     withOsd,
@@ -45,6 +48,7 @@ const ROW = 'script-text';
 const ICON = 'utilities-terminal-symbolic';
 const NEEDS = 'This script needs approval in Kompas Preferences';
 const FAILED = 'The script failed';
+const TYPING = 'The script did not ask for text, because you are typing';
 const TOO_LONG = 'The text is longer than 4 KiB';
 // What a shell, systemd or systemd-run would read, and the marks a paste can carry.
 const HOSTILE = `-x \${HOME} %h 'a' "b" ;x --property=ExecStartPost=/usr/bin/true <b>${MARK}</b>`;
@@ -400,6 +404,94 @@ async function scriptTextClicks() {
     });
 }
 
+// Section 5.2: a view that opens in the open popup has its hint read out, and the line below it
+// once, however much you type after it appeared. The typed text is not read.
+async function scriptTextAnnounced() {
+    const name = `zqsay-${MARK}.sh`;
+    const hint = 'Zqhint what to add';
+    await withRunnable({ name, contents: asking(hint) }, async () => {
+        await withOpenPopup(async (target) => {
+            await withKeyboard(async (keyboard) => {
+                await searchFor(target, 'zqtitle', scriptId(name));
+                await withAnnouncements(async (said) => {
+                    tapKey(keyboard, Clutter.KEY_Return);
+                    await waitForView(target, hint);
+                    const texts = () => said.map(({ text }) => text).join('|');
+                    assert(texts() === hint, `said ${texts()}`);
+                    target.setQuery('a'.repeat(4097));
+                    target.setQuery('b'.repeat(4097));
+                    assert(texts() === `${hint}|${TOO_LONG}`, `said ${texts()}`);
+                    target.setQuery('short');
+                    target.setQuery('c'.repeat(4097));
+                    assert(texts() === `${hint}|${TOO_LONG}|${TOO_LONG}`, `said ${texts()}`);
+                });
+            });
+        });
+    });
+}
+
+// Section 5.14: while a word is composed in the view, its keys go to the input method: nothing
+// runs and the view stays. Afterwards Escape leaves.
+async function scriptTextComposing() {
+    await withStandIn((inputMethod) =>
+        withView(async ({ target, keyboard, standIn, hint }) => {
+            await compose(inputMethod, 'にほ');
+            for (const key of [Clutter.KEY_Return, Clutter.KEY_Tab, Clutter.KEY_BackSpace, Clutter.KEY_Escape]) {
+                const before = inputMethod.got.length;
+                tapKey(keyboard, key);
+                await waitFor(`the input method to get key ${key}`, () => inputMethod.got.slice(before).includes(key));
+            }
+            assert(inView(target, hint) && findActors('kompas-action-row').length === 0, listed(target));
+            assert(standIn.calls().length === 0, 'a key ran the script');
+            await compose(inputMethod, null);
+            tapKey(keyboard, Clutter.KEY_Escape);
+            await waitFor('Escape to leave the view', () => entry().hint_text !== hint);
+        }),
+    );
+}
+
+// Section 5.6: Ctrl+N and Ctrl+P in the view have one row to move over, and type nothing.
+async function scriptTextControlN() {
+    await withView(async ({ target, keyboard, standIn, hint }) => {
+        target.setQuery(`${MARK} keys`);
+        for (const key of [Clutter.KEY_n, Clutter.KEY_p]) {
+            sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
+            tapKey(keyboard, key);
+            sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
+        }
+        await afterKeys(keyboard);
+        assert(inView(target, hint) && selectedRow() === 0, `row ${selectedRow()}, ${listed(target)}`);
+        assert(entry().get_text() === `${MARK} keys`, `the entry holds "${entry().get_text()}"`);
+        assert(standIn.calls().length === 0, 'a key ran the script');
+    });
+}
+
+// Section 10.13: a hotkey's view does not replace a popup in which you opened and typed while
+// its script was read, and says so; an open popup with an empty entry switches.
+async function scriptTextHotkeyTyping() {
+    const name = `zqtyping-${MARK}.sh`;
+    const hint = 'Zqhint by hotkey';
+    for (const typed of [`${MARK} mine`, '']) {
+        await withRunnable({ name, contents: asking(hint), manager: { hold: true } }, async ({ standIn, fake }) => {
+            await withScriptHotkey(name, async (press) => {
+                press();
+                await waitFor('the run to ask for units', () => fake.lists.length === 1);
+                await withOpenPopup(async (target) => {
+                    target.setQuery(typed);
+                    if (typed === '') {
+                        fake.release();
+                        await waitForView(target, hint);
+                        return;
+                    }
+                    await withOsd(TYPING, ICON, () => fake.release());
+                    assert(target.isOpen && entry().get_text() === typed && entry().hint_text !== hint, 'the popup changed');
+                });
+                assert(standIn.calls().length === 0, 'the script ran');
+            });
+        });
+    }
+}
+
 export const scriptTextChecks = [
     ['script-text-view', scriptTextView],
     ['script-text-runs', scriptTextRuns],
@@ -410,4 +502,8 @@ export const scriptTextChecks = [
     ['script-text-hotkey', scriptTextHotkey],
     ['script-text-changed', scriptTextChanged],
     ['script-text-clicks', scriptTextClicks],
+    ['script-text-announced', scriptTextAnnounced],
+    ['script-text-composing', scriptTextComposing],
+    ['script-text-control-n', scriptTextControlN],
+    ['script-text-hotkey-typing', scriptTextHotkeyTyping],
 ];
