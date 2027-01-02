@@ -314,7 +314,7 @@ StButton.kompas-group-header:hover {
 }
 
 /* The preview pane beside the list (docs/architecture.md section 5.9): 20em wide with 1em to
-   the list, which PANE_EM in src/lib/preview.ts adds to the box. */
+   the list, which src/lib/preview.ts adds to the box. A small monitor makes it narrower. */
 .kompas-content {
     spacing: 1em;
 }

@@ -2,7 +2,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { boxWidthEm, isNarrow, tilesThatFit } from './lib/preview.js';
+import { boxWidthEm, columns, isNarrow, tilesThatFit } from './lib/preview.js';
 import { keptMonitor, keptMonitorIndex } from './monitor.js';
 import { listRoom, passesRoom, type PopupSize } from './lib/size.js';
 import { type PopupFrame, setBoxWidth } from './popup-frame.js';
@@ -27,8 +27,9 @@ export class PopupLayout {
     readonly #resized: (narrow: boolean, tiles: number) => void;
     // The popup's size as read on this opening (section 9.1).
     #size: PopupSize | null = null;
-    // The size of an em as the last sizing found it.
+    // The size of an em and the pane's width in em, as the last sizing found them.
     #emPx = 0;
+    #paneEm = 0;
 
     /**
      * `resized` runs on each sizing with whether the list is narrow (section 5.10) and how
@@ -58,12 +59,14 @@ export class PopupLayout {
         const size = this.#size;
         const monitor = keptMonitor();
         if (size === null || monitor === null) return;
-        const width = boxWidthEm(size.widthEm, this.#preview.isOpen);
-        const { contentPx, emPx } = setBoxWidth(this.#frame.box, width, monitor.width);
-        this.#emPx = emPx;
-        this.fitHeight();
         const open = this.#preview.isOpen;
-        this.#resized(isNarrow(contentPx, emPx, open), tilesThatFit(contentPx, emPx, open));
+        const width = boxWidthEm(size.widthEm, open);
+        const { contentPx, emPx } = setBoxWidth(this.#frame.box, width, monitor.width);
+        const { listEm, paneEm } = columns(contentPx / emPx, open);
+        this.#emPx = emPx;
+        this.#paneEm = paneEm;
+        this.fitHeight();
+        this.#resized(isNarrow(listEm), tilesThatFit(listEm));
     }
 
     // NOTE: docs/architecture.md section 5.10: computed before the allocation, from the
@@ -88,7 +91,7 @@ export class PopupLayout {
                 ? `max-height: ${String(room / scale)}px;`
                 : size.list,
         );
-        this.#preview.fit(room, emPx, scale);
+        this.#preview.fit({ room, paneEm: this.#paneEm, emPx, scale });
     }
 
     // What the box holds besides the list: its insets, and each line above it with its gap.

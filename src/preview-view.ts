@@ -7,9 +7,20 @@ import type { Size } from './lib/preview.js';
 import type { Thumbnail } from './preview-file.js';
 import { descriptionOpacity } from './rows.js';
 
-// The heights of the visual and the size of its icon in stylesheet.css, and the share of a
-// low pane the visual may take.
+/** What the popup has for the pane. */
+export interface PaneRoom {
+    /** The most height, in pixels. */
+    readonly room: number;
+    readonly paneEm: number;
+    /** An em in pixels. */
+    readonly emPx: number;
+    readonly scale: number;
+}
+
+// The sizes of the visual, a thumbnail and the icon in stylesheet.css, and the share of a low
+// pane the visual may take.
 const VISUAL_EM = 13;
+const THUMBNAIL_EM = 18;
 const SHORT_EM = 7;
 const ICON_EM = 6;
 const VISUAL_SHARE = 0.45;
@@ -28,8 +39,8 @@ export class PreviewView {
     readonly #details: St.Label;
     readonly #contents: St.Label;
     #image: Clutter.Actor | null = null;
-    // The most pixels the visual may take, and an em, as the last sizing found them.
-    #low: { readonly limit: number; readonly emPx: number; readonly scale: number } | null = null;
+    // As the last sizing found it.
+    #room: PaneRoom | null = null;
 
     constructor() {
         this.actor = new St.BoxLayout({
@@ -39,7 +50,7 @@ export class PreviewView {
             y_align: Clutter.ActorAlign.START,
             x_align: Clutter.ActorAlign.END,
             visible: false,
-            // On a low monitor the lines that don't fit are cut off.
+            // On a small monitor what doesn't fit is cut off.
             clip_to_allocation: true,
         });
         this.#visual = new St.Widget({
@@ -87,11 +98,12 @@ export class PreviewView {
 
     // NOTE: docs/architecture.md section 5.9: the stylesheet's height is the visual's minimum
     // too, which max-height leaves alone, so a low pane sets the height itself. A thumbnail
-    // is decoded to fit the height it gets.
-    /** Keeps the pane within `room` pixels of height, with an em of `emPx` pixels. */
-    fit(room: number, emPx: number, scale: number): void {
-        this.actor.set_style(`max-height: ${String(room / scale)}px;`);
-        this.#low = { limit: Math.floor(room * VISUAL_SHARE), emPx, scale };
+    // is decoded to fit the room it gets.
+    /** Gives the pane its width and holds it to the height there is. */
+    fit(room: PaneRoom): void {
+        const height = room.room / room.scale;
+        this.actor.set_style(`width: ${String(room.paneEm)}em; max-height: ${String(height)}px;`);
+        this.#room = room;
         this.#sizeVisual();
     }
 
@@ -103,16 +115,18 @@ export class PreviewView {
     }
 
     #sizeVisual(): void {
-        const low = this.#low;
-        if (low === null) return;
-        const { limit, emPx, scale } = low;
+        if (this.#room === null) return;
+        const { room, paneEm, emPx, scale } = this.#room;
+        const limit = Math.floor(room * VISUAL_SHARE);
         const short = this.#visual.has_style_class_name('kompas-preview-short');
         const px = (pixels: number): string => `${String(pixels / scale)}px`;
-        const tooTall = limit < (short ? SHORT_EM : VISUAL_EM) * emPx;
-        this.#visual.set_style(
-            tooTall ? `height: ${px(limit)}; -kompas-thumbnail-height: ${px(limit)};` : null,
-        );
-        this.#icon.set_style(limit < ICON_EM * emPx ? `icon-size: ${px(limit)};` : null);
+        const styles: string[] = [];
+        if (limit < (short ? SHORT_EM : VISUAL_EM) * emPx)
+            styles.push(`height: ${px(limit)}; -kompas-thumbnail-height: ${px(limit)};`);
+        if (paneEm < THUMBNAIL_EM) styles.push(`-kompas-thumbnail-width: ${String(paneEm)}em;`);
+        this.#visual.set_style(styles.join(' '));
+        const icon = Math.min(limit, Math.floor(paneEm * emPx));
+        this.#icon.set_style(icon < ICON_EM * emPx ? `icon-size: ${px(icon)};` : null);
     }
 
     set name(text: string) {

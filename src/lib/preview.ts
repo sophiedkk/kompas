@@ -1,8 +1,12 @@
 import { FILES_DESKTOP_ID } from './actions.js';
 import { providerResultId } from './result-id.js';
 
-/** The pane's width and its distance to the list, in em (docs/architecture.md section 5.9). */
-const PANE_EM = 20 + 1;
+// The pane's width and its distance to the list, in em (docs/architecture.md section 5.9).
+const PANE_EM = 20;
+const GAP_EM = 1;
+// The list keeps its first width, room for a few letters of a name, until the pane has its least.
+const LIST_FIRST_EM = 14;
+const PANE_LEAST_EM = 6;
 // NOTE: docs/architecture.md section 5.9: the box never passes this part of the monitor.
 const MONITOR_SHARE = 0.9;
 // NOTE: THUMBNAIL_CREATION_DELAY_SECS in src/nautilus-thumbnails.c (Nautilus 51.2): a file
@@ -44,12 +48,24 @@ export function detailsText(facts: FileFacts): string {
 // NOTE: docs/architecture.md section 5.10: below this width a heading stands above its rows.
 const NARROW_LIST_EM = 35;
 
-/**
- * Whether the list is too narrow for the headings' names: the box's content width in pixels,
- * in em of `emPx` each, less the pane when it is open.
- */
-export function isNarrow(contentPx: number, emPx: number, paneOpen: boolean): boolean {
-    return contentPx / emPx - (paneOpen ? PANE_EM : 0) < NARROW_LIST_EM;
+/** The widths of the list and of the open pane, in em. */
+export interface Columns {
+    readonly listEm: number;
+    readonly paneEm: number;
+}
+
+// NOTE: docs/architecture.md section 5.9: the list gives way first, and below 14em the pane.
+/** Shares out `contentEm`, the width of the box's content. */
+export function columns(contentEm: number, paneOpen: boolean): Columns {
+    if (!paneOpen) return { listEm: contentEm, paneEm: PANE_EM };
+    const beside = contentEm - GAP_EM - LIST_FIRST_EM;
+    const paneEm = Math.min(PANE_EM, Math.max(PANE_LEAST_EM, beside));
+    return { listEm: contentEm - GAP_EM - paneEm, paneEm };
+}
+
+/** Whether a list of this width is too narrow for the headings' names. */
+export function isNarrow(listEm: number): boolean {
+    return listEm < NARROW_LIST_EM;
 }
 
 /** A tile's width in em, which stylesheet.css gives the icon row too. */
@@ -59,16 +75,15 @@ export const MAX_TILES = 6;
 
 // NOTE: docs/architecture.md section 5.12: as many tiles as fit the list width, 6 at most
 // (`AppSearchProvider` in js/ui/appDisplay.js, tag 51.2). One shrinks rather than none show.
-/** How many icons one line of the row holds, for the widths `isNarrow` takes. */
-export function tilesThatFit(contentPx: number, emPx: number, paneOpen: boolean): number {
-    const listEm = contentPx / emPx - (paneOpen ? PANE_EM : 0);
+/** How many icons one line of the row holds in a list of this width. */
+export function tilesThatFit(listEm: number): number {
     // An exact multiple of a tile can come out a hair short in floating point.
     return Math.min(MAX_TILES, Math.max(1, Math.floor(listEm / TILE_EM + 1e-6)));
 }
 
 /** The box's width in em: the popup-width setting, and the pane when it is open. */
 export function boxWidthEm(widthEm: number, paneOpen: boolean): number {
-    return paneOpen ? widthEm + PANE_EM : widthEm;
+    return paneOpen ? widthEm + GAP_EM + PANE_EM : widthEm;
 }
 
 /**

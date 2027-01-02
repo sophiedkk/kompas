@@ -28,18 +28,34 @@ import { snippetId, withSnippets } from './snippet-checks.js';
 const COUNT = 20;
 // The room the popup leaves below itself: at least an em of the text at its normal size.
 const MARGIN = 16;
+// Room for about six letters of a name at twice the normal size, in pixels.
+const MIN_NAME = 100;
 const LONG = 'Invented harbour minutes, line after line of them. '.repeat(40);
 const SNIPPETS = Array.from({ length: COUNT }, (_, n) => [`fit-${n}`, `Zqfit ${String(n).padStart(2, '0')}`, LONG]);
 
 function extents(actor) {
     const rect = actor.get_transformed_extents();
-    return { y: rect.get_y(), bottom: rect.get_y() + rect.get_height() };
+    const [x, y] = [rect.get_x(), rect.get_y()];
+    return { x, y, right: x + rect.get_width(), bottom: y + rect.get_height() };
 }
 
 function assertWithin(name, bottom) {
     const actor = findActor(name);
     const got = extents(actor).bottom;
     assert(got <= bottom - MARGIN, `${name} ends at ${got}, the monitor's work area at ${bottom}`);
+}
+
+// Section 5.9: beside the pane each row has room for the start of its name, and the pane and
+// every line in it stay inside the popup.
+function assertSharedWidth() {
+    const name = childNamed(findActors('kompas-row')[0], 'kompas-row-name');
+    const wide = extents(name);
+    assert(wide.right - wide.x >= MIN_NAME, `a row's name has ${wide.right - wide.x} px`);
+    const box = extents(findActor('kompas-box'));
+    for (const part of ['kompas-preview', 'kompas-preview-visual', 'kompas-preview-name', 'kompas-preview-details']) {
+        const own = extents(findActor(part));
+        assert(own.x >= box.x && own.right <= box.right, `${part}, ${own.x} to ${own.right}, passes the popup, ${box.x} to ${box.right}`);
+    }
 }
 
 // Runs `body` in an open popup with the text `scale` times its size and the longest list
@@ -76,6 +92,7 @@ export async function assertPopupFits(scale, monitorIndex) {
                 assertWithin('kompas-preview', bottom);
                 assertWithin('kompas-box', bottom);
                 if (GLib.getenv('KOMPAS_TEST_SCREENSHOTS')) await saveScreenshot(findActor('kompas-box'), `fit-monitor-${monitorIndex}`);
+                assertSharedWidth();
                 for (let row = 1; row < COUNT; row++) {
                     tapKey(keyboard, Clutter.KEY_Down);
                     await waitFor(`row ${row}`, () => selectedRow() === row);

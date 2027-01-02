@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     boxWidthEm,
+    columns,
     detailsText,
     isNarrow,
     fittedSize,
@@ -54,6 +55,21 @@ describe('boxWidthEm', () => {
     });
 });
 
+describe('columns', () => {
+    it('gives the list all the width while the pane is closed', () => {
+        expect(columns(48, false).listEm).toBe(48);
+    });
+
+    it.each([
+        ['keeps the pane at 20em on the default width', 69, 48, 20],
+        ['lets the list give way first', 35, 14, 20],
+        ['then makes the pane narrower', 25, 14, 10],
+        ['keeps the pane at 6em at least', 18, 11, 6],
+    ])('%s', (_name, contentEm, listEm, paneEm) => {
+        expect(columns(contentEm, true)).toEqual({ listEm, paneEm });
+    });
+});
+
 describe('limitedWidth', () => {
     it('keeps a width within 90% of the monitor, padding included', () => {
         expect(limitedWidth(860, 1000, 40)).toBeNull();
@@ -83,32 +99,32 @@ describe('fittedSize', () => {
 // Section 5.10: below 35em of list width the headings show their icon alone.
 describe('isNarrow', () => {
     it.each([
-        ['the default width', 48 * 16, false, false],
-        ['35em', 35 * 16, false, false],
-        ['below 35em', 34 * 16, false, true],
-        ['35em of list beside the pane', 56 * 16, true, false],
-        ['less than 35em of list beside the pane', 55 * 16, true, true],
-    ])('judges %s', (_name, contentPx, paneOpen, narrow) => {
-        expect(isNarrow(contentPx, 16, paneOpen)).toBe(narrow);
+        ['the default width', 48, false, false],
+        ['35em', 35, false, false],
+        ['below 35em', 34, false, true],
+        ['35em of list beside the pane', 56, true, false],
+        ['less than 35em of list beside the pane', 55, true, true],
+    ])('judges %s', (_name, contentEm, paneOpen, narrow) => {
+        expect(isNarrow(columns(contentEm, paneOpen).listEm)).toBe(narrow);
     });
 });
 
 describe('tilesThatFit', () => {
     it.each([
-        ['six on the default width', 48 * 16, false, 6],
-        ['no more than six on a wide popup', 80 * 16, false, 6],
-        ['six on exactly six tiles', 46.5 * 16, false, 6],
-        ['five just below six tiles', 46.4 * 16, false, 5],
-        ['three on the narrowest width', 30 * 16, false, 3],
-        ['the list beside the pane', 52 * 16, true, 4],
-        ['one when not even one fits', 5 * 16, false, 1],
-    ])('gives %s', (_name, contentPx, paneOpen, tiles) => {
-        expect(tilesThatFit(contentPx, 16, paneOpen)).toBe(tiles);
+        ['six on the default width', 48, false, 6],
+        ['no more than six on a wide popup', 80, false, 6],
+        ['six on exactly six tiles', 46.5, false, 6],
+        ['five just below six tiles', 46.4, false, 5],
+        ['three on the narrowest width', 30, false, 3],
+        ['the list beside the pane', 52, true, 4],
+        ['one when not even one fits', 5, false, 1],
+    ])('gives %s', (_name, contentEm, paneOpen, tiles) => {
+        expect(tilesThatFit(columns(contentEm, paneOpen).listEm)).toBe(tiles);
     });
 
     // An em that is no whole number of pixels must not cost a tile.
     it('counts an exact multiple of a tile despite floating point', () => {
-        expect(tilesThatFit(46.5 * 14.666666666666666, 14.666666666666666, false)).toBe(6);
+        expect(tilesThatFit((46.5 * 14.666666666666666) / 14.666666666666666)).toBe(6);
     });
 });
 

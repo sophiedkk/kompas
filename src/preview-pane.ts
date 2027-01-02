@@ -12,7 +12,7 @@ import { shownTitles } from './lib/preview-content.js';
 import { detailsText, previewFileUri } from './lib/preview.js';
 import { showContent } from './preview-content.js';
 import { decodePicture, readFileDetails } from './preview-file.js';
-import { PreviewView } from './preview-view.js';
+import { type PaneRoom, PreviewView } from './preview-view.js';
 import type { Picture, ResultItem } from './result.js';
 import { SignalTracker } from './signal-tracker.js';
 import { appWindowTitles } from './sources/windows.js';
@@ -95,9 +95,8 @@ export class PreviewPane {
         this.#view.applyContrast();
     }
 
-    /** Keeps the pane within `room` pixels of height. */
-    fit(room: number, emPx: number, scale: number): void {
-        this.#view.fit(room, emPx, scale);
+    fit(room: PaneRoom): void {
+        this.#view.fit(room);
     }
 
     /**
