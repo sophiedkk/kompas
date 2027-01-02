@@ -14,6 +14,10 @@ const HYPHENATED_NAME = /(\d)-(?=\p{L}{2})/gu;
 const OPERATOR = /[\d)\]}%!⁰¹²³⁴-⁹] ?[-+−*×/÷^]/u;
 const FUNCTION = /\d!|√|\p{L}{2,}\(/u;
 
+// NOTE: docs/architecture.md section 10.6: the shapes take quadratic time on a long run of
+// letters, and a calculation is short. No specification governs this: our own design.
+const LONGEST_QUESTION = 256;
+
 const NUMBER = String.raw`(?:\d+(?:[.,]\d+)*|[.,]\d+)`;
 const UNIT = String.raw`[\p{L}°µ\p{Sc}][\p{L}\p{M}\p{N}°µ\p{Sc}/^·]*`;
 const CONVERSION = new RegExp(String.raw`^[-+−]?${NUMBER} ?${UNIT} \p{L}{2,} ${UNIT}$`, 'u');
@@ -33,6 +37,7 @@ function percentage(ofWords: readonly string[]): RegExp {
  * apps. `ofWords` are the words of "15% of 80": the English one and the translated one.
  */
 export function asksForAnswer(query: string, ofWords: readonly string[]): boolean {
+    if (query.length > LONGEST_QUESTION) return false;
     const text = collapse(query);
     // NOTE: docs/architecture.md sections 10.7 and 10.9: text behind `!` or `;` asks no provider.
     if (/^[!;]/u.test(text) || DATE.test(text) || ZERO_HYPHEN.test(text)) return false;
