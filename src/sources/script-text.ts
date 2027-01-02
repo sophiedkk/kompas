@@ -4,6 +4,7 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 
 import { TEXT_BYTES, typedText } from '../lib/script-text.js';
 import { SETTLED } from '../lib/search-status.js';
+import { shownTyped } from '../lib/shown-text.js';
 import type { Engine, ResultItem, SearchResults } from '../result.js';
 import { SCRIPT_ICON } from '../script-messages.js';
 import type { OwnView } from './views.js';
@@ -29,7 +30,7 @@ function textRow(title: string, typed: string, run: (text: string) => void): Res
         // A function, so a `$` in the title is not read as a replacement pattern.
         name: _('Run %s').replace('%s', () => title),
         highlights: [],
-        description: text === '' ? null : text,
+        description: text === '' ? null : shownTyped(text),
         badge: null,
         gicon: Gio.ThemedIcon.new(SCRIPT_ICON),
         actions: text === '' || tooLong ? [] : ['run-script'],

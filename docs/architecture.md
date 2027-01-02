@@ -180,6 +180,36 @@ Kompas decides once the read of the pick history ends (section 8.2), because tha
 
 Ground: `Source`, `Notification` and `MessageTray.add` in `js/ui/messageTray.js`, and `activate` in `js/ui/notificationDaemon.js` (tag 51.2); `g_settings_get_user_value` in `gio/gsettings.c` (GLib 2.90.2). No default in the schema files of GNOME Shell and Mutter 51.2, gnome-settings-daemon 51.1 and gsettings-desktop-schemas 51.0 uses Super+K. No specification governs the text or who counts as new: our own design.
 
+### 4.9 What Kompas protects
+
+**What it protects.**
+
+- Kompas runs a command or a script, opens a result and pastes only after you press Enter, click or press a hotkey. Typing only searches, which can start a search provider's service, as in the overview.
+- A script runs only while its bytes are the ones you approved, from a private copy of them (sections 10.14 and 10.15).
+- Kompas writes no typed or copied text, script name or script output to the log. The pick history keeps on disk what you typed to pick a result (section 8.2).
+- The clipboard history is off by default. It stays in memory, except an item that you save as a snippet.
+- A script runs in a service of its own with a task limit, so one that runs wild harms itself before your session. One that shows output also has a time limit and an output limit.
+
+**Whom it trusts.**
+
+- The system.
+- Programs that already run as you.
+- Installed apps and their search providers, which get what you search for, as in the overview.
+- You, when you approve a script.
+
+**What it does not protect against.**
+
+- A program that runs as you, or that may write to your home folder or your settings. It can change an approval or Kompas itself.
+- What an approved script does, with the programs it calls and the files it reads.
+- Other users of the computer, who can read a script's text while it runs, because it is a process argument (section 10.15).
+- The app that opens an address or a file.
+- Invisible characters in text that you paste with Kompas.
+- Somebody at your unlocked computer.
+
+**At the lock screen.** GNOME turns Kompas off while the screen is locked, so no hotkey of Kompas works there. The clipboard history stays in memory (section 10.11). A script whose output Kompas waits for is stopped, and any other script goes on.
+
+Ground: `metadata.json` names no session mode, so the extension system disables Kompas in `unlock-dialog` (`js/ui/extensionSystem.js`, tag 51.2). No specification governs what Kompas protects: our own design.
+
 ## 5. Popup and keyboard
 
 ### 5.1 Own widgets, no overview actors
@@ -1061,9 +1091,9 @@ A title, a description and a hint pass through `displayName`, which also drops i
 
 **Running one.** Enter or a click runs an approved script, and for one that needs approval it opens the approval dialog. A script that asks for text first replaces the results with a view of its own, as the clipboard view does (section 10.12): the entry is empty and shows the hint, and the one row says what Enter will do, with the title and the typed text. Enter on empty text does nothing. Escape goes back to the results. Kompas never fills it in, from the clipboard or from your query. The actions of an approved script are Run, Set Alias… and Set Hotkey…, and those of one that needs approval only Approve…. Neither offers Show Preview.
 
-**The text** is one line of at most 4 KiB in UTF-8. A line break or another control character becomes a space, a Windows line break one, and the marks that change direction (`Bidi_Control`) go, so the row shows what the script gets. In this view the entry holds 4,097 characters (section 5.6), so a paste that it cuts is still over the limit. The status line then says that the text is too long, and Enter does nothing. A script whose hint is empty gets "Type the text". The popup runs the script row's Run itself and stays open, as for the clipboard view. A hotkey resolves while the popup is closed, so its run reads the file, and opens the view when the file asks for text.
+**The text** is one line of at most 4 KiB in UTF-8. A line break or another control character becomes a space, a Windows line break one, and the marks that change direction (`Bidi_Control`) go. The row shows that text with each other format character (`\p{Cf}`) as its code point, such as ⟨U+200B⟩, except the two zero-width joiners. The script gets the text without these code points. The row cuts a text that is wider than it at the end, so of a long text you see the start only. In this view the entry holds 4,097 characters (section 5.6), so a paste that it cuts is still over the limit. The status line then says that the text is too long, and Enter does nothing. A script whose hint is empty gets "Type the text". The popup runs the script row's Run itself and stays open, as for the clipboard view. A hotkey resolves while the popup is closed, so its run reads the file, and opens the view when the file asks for text.
 
-Nothing else runs a script: no search, no typing and no language mode (section 11). A script can have an alias and a hotkey (section 10.10), and its result id is `script:` and the file name. `resolve` (section 10.10) answers for each name in the `scripts` setting, with the title once the folder is read, so a hotkey works before the popup was ever open. The run itself reads and checks the file. A hotkey of a script that asks for text opens the popup in that view. The file is read first, and if by then you have opened the popup and typed or started composing a word, the view does not open and a message says "The script did not ask for text, because you are typing". An open popup with an empty entry switches to the view. A hotkey of a script that needs approval shows the message "This script needs approval in Kompas Preferences" and runs nothing.
+Nothing else runs a script: no search, no typing and no language mode (section 11). A script can have an alias and a hotkey (section 10.10), and its result id is `script:` and the file name. `resolve` (section 10.10) answers for each name in the `scripts` setting, with the title once the folder is read, so a hotkey works before the popup was ever open. The run itself reads and checks the file. A hotkey of a script that asks for text opens the popup in that view. The file is read first, and if by then you have opened the popup and typed or started composing a word, the view does not open and a message says "The script did not ask for text, because you are typing". An open popup with an empty entry switches to the view. A hotkey of a script that needs approval shows the message "This script needs approval in Kompas Preferences" and runs nothing, and one of a script that you may no longer execute shows "This script is not executable".
 
 **Privacy.** A run is not recorded: the history keys a pick by what you typed, which could be the script's text, and an unrecorded result also stays out of the recent list. The log never gets a script's title, file name, text or output. `loggableId` shortens a script's id to `script`.
 
@@ -1077,11 +1107,14 @@ Kompas runs a script only after you have seen its text and approved it, and asks
 
 **The setting.** `scripts` is an array of `(file name, SHA-256)`, type `a(ss)`, empty by default, with one entry for each file name. A script is approved when the checksum of its bytes equals the entry. Going back to an older version therefore asks again.
 
-**The window.** The preferences have a Scripts group with a button that makes and opens the folder, and a row for each file with its state: approved, new, changed since you approved it, or the reason why it cannot run. The dialog of a file shows:
+**The window.** The preferences have a Scripts group with a button that makes and opens the folder, and a row for each file with its state: approved, new, changed since you approved it, or the reason why it cannot run. An approval whose file is missing or not executable has a row too, which says so and offers Remove Approval, because no other place shows it. The dialog of a file shows:
 
 - its text, in a read-only monospace `Gtk.TextView`, wrapped, with the number of lines and a caret, so a screen reader can read it line by line;
+- the number of each stored line, in a gutter outside the text (`Gtk.TextView.set_gutter`), so nothing in the script can look like one. Only the first visual line of a stored line has a number, and the lines it wraps into stand in from it, so the rest of a long comment does not pass for a command;
 - each character of `\p{Cc}` (line feed and tab excepted), `\p{Cf}`, `\p{Zl}`, `\p{Zp}` or `\p{Default_Ignorable_Code_Point}` as its code point in a visible mark, so none hides or reorders text;
+- the fifth and each later combining mark (`\p{M}`) of a run as its code point too, also in a file name, because a long run draws over the lines above it;
 - a warning when it holds right-to-left letters, which can show in another order than they are stored (UAX #9);
+- a warning when one word mixes Latin letters with Cyrillic or Greek ones, which can look like another word (<https://www.unicode.org/reports/tr39/>);
 - what it asks for and shows, from its settings;
 - Cancel, which has the focus, and Approve, which works once the view's visible area has held the last character.
 
@@ -1096,11 +1129,11 @@ The shell cannot look into the preferences process, so the headless harness buil
 - its name has a control or direction character or is not UTF-8;
 - another user owns it, or any user may write to it or to the folder.
 
-Ground: <https://docs.gtk.org/glib/struct.Checksum.html>; execve(2) for `#!`; <https://docs.flatpak.org/en/latest/sandbox-permissions.html> for home access. No specification governs approval: our own design.
+Ground: <https://docs.gtk.org/glib/struct.Checksum.html>; `gtk_text_view_set_gutter` and `gtk_text_view_value_changed` in `gtk/gtktextview.c` (GTK 4.24.2), which draws the view again on a scroll but not the gutter; `pango_layout_set_indent` for the negative indent; execve(2) for `#!`; <https://docs.flatpak.org/en/latest/sandbox-permissions.html> for home access. No specification governs approval: our own design.
 
 ### 10.15 Running a script
 
-**The copy.** A file can change between a check and a run. Kompas therefore reads the script once, compares the checksum of those bytes with the approval, writes them to a new folder `kompas/<random id>` under `$XDG_RUNTIME_DIR` that only you can open, closes the file with mode 0700, and runs that copy. It is called `script`, with the original's extension when that is 1 to 10 ASCII letters or digits. A script's own path (`$0`) is that of the copy, so it finds files next to the original only by their full path (owner decision 2027-01-02).
+**The copy.** A file can change between a check and a run, and you can take its execute permission away. A file that you may not execute does not run. Kompas reads the script once, compares the checksum of those bytes with the approval, writes them to a new folder `kompas/<random id>` under `$XDG_RUNTIME_DIR` that only you can open, closes the file with mode 0700, and runs that copy. It is called `script`, with the original's extension when that is 1 to 10 ASCII letters or digits. A script's own path (`$0`) is that of the copy, so it finds files next to the original only by their full path (owner decision 2027-01-02).
 
 **A service of its own.** A plain child process would stay in GNOME Shell's control group. The shell's unit has `OOMPolicy=stop` by default, so one script that the kernel kills for its memory could end the session. Kompas starts each run with `systemd-run --user --quiet`, as a transient service in `app.slice`, and runs nothing when that fails. The unit is named `kompas-script-<16 hexadecimal digits of the file name's SHA-256>-<the folder's random id>`, with the fixed description "Kompas script", because names and descriptions reach the journal. Its properties:
 
@@ -1121,17 +1154,19 @@ The service gets the environment of the user manager, and your home folder as it
 
 **A script that only runs** has `StandardOutput=null`, `StandardError=null`, `KillMode=process`, so an app that it starts stays open, and `RuntimeMaxSec=` of 24 hours as a backstop. What it leaves running is outside both limits, as if you had started it yourself.
 
-**A script that shows output** runs with `--wait --pipe`, `KillMode=control-group` and `RuntimeMaxSec=30`. Kompas reads its output in parts and stops the unit past 64 KiB; `communicate_async` would keep all of it in the shell's memory. Error output is thrown away. The first line with content, cleaned as in section 10.13 and cut at 200 characters, shows as a notification with the script's title. The shell's OSD goes away after 1.5 s, too soon to read a line. The notification comes from a source named Kompas, so output that imitates a system message shows where it is from. You asked for it, so it shows also over a full screen app (`forFeedback`) and in Do Not Disturb. The default policy would hold it back there and keep it in the list, so the source has a policy of its own, a subclass of the abstract `NotificationPolicy`, whose `showBanners` is true. It is transient, so it is not kept. Markup shows as text, and the shell makes a web address in it a link, which opens only when you click it. A nonzero exit, a passed limit and a failed start show "The script failed" without output, and a script without output shows nothing.
+A script that only runs keeps the user manager's time between the stop signal and the kill (`DefaultTimeoutStopSec=`). It is stopped at logout or after 24 hours, when it may have a file to finish writing, and your other services get the same time.
+
+**A script that shows output** runs with `--wait --pipe`, `KillMode=control-group`, `RuntimeMaxSec=30` and `TimeoutStopSec=5`, so one that ignores the stop signal is killed 5 seconds after it. Kompas reads its output in parts and stops the unit past 64 KiB; `communicate_async` would keep all of it in the shell's memory. Error output is thrown away. The first line with content, cleaned as in section 10.13 and cut at 200 characters, shows as a notification with the script's title. The shell's OSD goes away after 1.5 s, too soon to read a line. The notification comes from a source named Kompas, so output that imitates a system message shows where it is from. You asked for it, so it shows also over a full screen app (`forFeedback`) and in Do Not Disturb. The default policy would hold it back there and keep it in the list, so the source has a policy of its own, a subclass of the abstract `NotificationPolicy`, whose `showBanners` is true. It is transient, so it is not kept. Markup shows as text, and the shell makes a web address in it a link, which opens only when you click it. A nonzero exit, a passed limit and a failed start show "The script failed" without output, and a script without output shows nothing.
 
 **One at a time.** Kompas marks a script as starting before its first `await`, asks systemd for units of it that are active, activating, reloading or deactivating (`ListUnitsByPatterns`), and shows "This script is still running" when it finds a mark or a unit. That also holds after a screen lock. The mark goes when `systemd-run` returns. At most four scripts that show output run at once, marks included.
 
-**`disable()`** cancels the one `Gio.Cancellable` that covers a run from the first read to the start. Kompas checks it after every `await` and right before it starts `systemd-run`, so nothing starts after it. It stops the units whose output Kompas waits for (`StopUnit`, sent without that cancellable), ends their `systemd-run` and destroys the notification source. A script that only runs goes on, also past a screen lock (owner decision 2027-01-01). It is a program of yours in a service of its own, and nothing of Kompas waits for it. A unit that systemd had not started yet when the stop came ends after 30 s at most. Kompas removes a copy itself when no unit was made for it. `enable()` removes copies more than a minute old that have no running unit.
+**`disable()`** cancels the one `Gio.Cancellable` that covers a run from the first read to the start. Kompas checks it after every `await` and right before it starts `systemd-run`, so nothing starts after it. It stops the units whose output Kompas waits for (`StopUnit`, sent without that cancellable), ends their `systemd-run` and destroys the notification source. A script that only runs goes on, also past a screen lock (owner decision 2027-01-01). It is a program of yours in a service of its own, and nothing of Kompas waits for it. A unit that systemd had not started yet when the stop came ends after 35 s at most. Kompas removes a copy itself when no unit was made for it. `enable()` removes copies more than a minute old that have no running unit.
 
-Ground: systemd-run(1), systemd.exec(5), systemd.service(5) and systemd.kill(5); `org.freedesktop.systemd1(5)` for the two D-Bus calls; `gio/gsubprocess.c` (GLib 2.90.2) for `communicate_async`; `js/ui/osdWindow.js` and `js/ui/messageTray.js` (tag 51.2). The shell's unit and these properties were tried on systemd 262, and section 13.4 tries the properties again. No specification governs the limits: our own design.
+Ground: systemd-run(1), systemd.exec(5), systemd.service(5), systemd.kill(5) and systemd-user.conf(5); `org.freedesktop.systemd1(5)` for the two D-Bus calls; `gio/gsubprocess.c` (GLib 2.90.2) for `communicate_async`; `js/ui/osdWindow.js` and `js/ui/messageTray.js` (tag 51.2). The shell's unit and these properties were tried on systemd 262, and section 13.4 tries the properties again. No specification governs the limits: our own design.
 
 ### 10.16 Typed addresses and paths
 
-An address or a path that you type opens with Enter, in your browser or in the app for the file (issue #310). Kompas connects to nothing itself. `TypedSource` (`src/sources/typed.ts`) is a source of its own, and the rules for the text are in `src/lib/typed.ts`. The text is trimmed. Text with a control or formatting character (`\p{Cc}`, `\p{Cf}`), and an address with white space or a backslash, gives no row. A path may hold the two zero-width joiners, which Persian words and emoji use in file names.
+An address or a path that you type opens with Enter, in your browser or in the app for the file (issue #310). Kompas connects to nothing itself. Checking a path under an automounted folder, such as `/net`, can mount it, and that can make the kernel contact the host that the path names (<https://docs.kernel.org/filesystems/autofs.html>). `TypedSource` (`src/sources/typed.ts`) is a source of its own, and the rules for the text are in `src/lib/typed.ts`. The text is trimmed. Text with a control or formatting character (`\p{Cc}`, `\p{Cf}`), and an address with white space or a backslash, gives no row. A path may hold the two zero-width joiners, which Persian words and emoji use in file names.
 
 | You type | It opens | Position (section 6.4) |
 | --- | --- | --- |
@@ -1274,7 +1309,7 @@ Ground: the `needs` context and its `result` values in <https://docs.github.com/
 
 ### 13.4 Scripts on a real systemd
 
-`scripts/test-systemd.fish` starts a Podman container with systemd as its init and runs the copy and argument builder of `dist/` against the user manager of a user in it (`scripts/systemd-test/`). It checks the text, the service's properties, the removal of the copy, what a script leaves running, the 30 s limit, the end of the graphical session, a fork bomb, a memory hog and `loginctl terminate-user`. The fork bomb and the memory hog run only under the container's own memory and process limits, which the script tries with something harmless first. CI does not run it. Run it after `make build` when section 10.15 changes.
+`scripts/test-systemd.fish` starts a Podman container with systemd as its init and runs the copy and argument builder of `dist/` against the user manager of a user in it (`scripts/systemd-test/`). It checks the text, the service's properties, the removal of the copy, what a script leaves running, the 30 s limit, a script that ignores the stop signal, the end of the graphical session, a fork bomb, a memory hog and `loginctl terminate-user`. The fork bomb and the memory hog run only under the container's own memory and process limits, which the script tries with something harmless first. CI does not run it. Run it after `make build` when section 10.15 changes.
 
 A user's slice may take 33 % of the tasks (`user-.slice.d/10-defaults.conf`). Under the container's limit that is less than a script's 4096, so the container's slice gets no limit of its own. The test does not run the extension, so no check covers a logout of a real GNOME session.
 

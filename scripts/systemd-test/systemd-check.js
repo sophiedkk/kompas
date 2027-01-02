@@ -175,6 +175,16 @@ async function timeLimit() {
     await gone(run);
 }
 
+// Section 10.15: a script that ignores the stop signal is killed 5 s after its limit.
+async function ignoresStop() {
+    const started = GLib.get_monotonic_time();
+    const run = start('trap "" TERM; sleep 120 & wait; sleep 120', { output: true });
+    const { status } = await run.done;
+    const seconds = (GLib.get_monotonic_time() - started) / 1e6;
+    assert(status !== 0 && seconds >= 34 && seconds < 50, `status ${status} after ${seconds} s`);
+    await gone(run);
+}
+
 // Section 10.15: the units that run are found by their pattern, and logout of the graphical
 // session stops a script that still runs.
 async function sessionEnd() {
@@ -290,6 +300,7 @@ const checks = {
     copyGoes,
     whatItStarts,
     timeLimit,
+    ignoresStop,
     sessionEnd,
     forkBomb,
     memoryHog,

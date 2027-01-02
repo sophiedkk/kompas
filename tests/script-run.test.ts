@@ -64,6 +64,7 @@ describe('runArguments', () => {
             '--pipe',
             '--property=KillMode=control-group',
             '--property=RuntimeMaxSec=30',
+            '--property=TimeoutStopSec=5',
             '--',
             `${FOLDER}/script`,
         ]);

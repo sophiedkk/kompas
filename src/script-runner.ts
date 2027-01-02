@@ -171,6 +171,10 @@ export class ScriptRunner {
         }
         const script = await readScriptToRun(this.#folder, fileName, cancellable);
         if (cancellable.is_cancelled()) return;
+        if (script === 'not-executable') {
+            tellScriptProblem('not-executable');
+            return;
+        }
         if (script === null || this.#approval(fileName) !== script.checksum) {
             tellScriptProblem('needs-approval');
             return;

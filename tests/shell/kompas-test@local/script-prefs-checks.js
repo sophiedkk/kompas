@@ -27,6 +27,7 @@ import {
     withOpenPopup,
     withSetting,
 } from './helpers.js';
+import { saveScreenshot } from './screenshot-checks.js';
 import { pathOf, run, scriptId, scriptsPath, setMode, text, withScriptFolder, writeScript } from './script-checks.js';
 
 const CLIENT_APP = 'local.kompas.Scripts';
@@ -227,10 +228,11 @@ async function scriptsPrefsStates() {
                         ['zq-open', 'Cannot run: any user can change it'],
                         ['zq-program', 'Cannot run: it does not start with #!'],
                         ['zq-⟨U+202E⟩name', 'Cannot run: its name has a control or direction character, or is not UTF-8'],
+                        ['zq-gone', 'The file is missing'],
                     ];
                     assert(JSON.stringify(subtitles(state)) === JSON.stringify(expected), `the rows are ${JSON.stringify(subtitles(state))}`);
                     const offered = state.rows.filter((row) => row.activatable || row.remove).map((row) => `${row.title} ${row.remove ? 'remove' : 'review'}`);
-                    assert(offered.join() === 'zq-approved remove,zq-changed review', `the rows offer ${offered.join()}`);
+                    assert(offered.join() === 'zq-approved remove,zq-changed review,zq-gone remove', `the rows offer ${offered.join()}`);
                     // Section 9.2: a button in a row is named after that row's item.
                     const removeName = state.rows.find((row) => row.title === 'zq-approved').removeName;
                     assert(removeName === 'Remove Approval of zq-approved', `the remove button is named ${removeName}`);
@@ -239,6 +241,113 @@ async function scriptsPrefsStates() {
                 }),
         );
     });
+}
+
+// Section 10.14: an approval whose file is missing, no file or not executable is listed with
+// what is wrong, and can be taken back.
+async function scriptsPrefsLost() {
+    const contents = text('echo zq');
+    const names = ['zq-dir', 'zq-gone', 'zq-plain'];
+    await withScriptFolder((folder) =>
+        withRecord(names.map((name) => [name, checksum(contents)]), () =>
+            writeFirst(() => {
+                writeScript('zq-plain', contents, 0o644);
+                run(`mkdir -- ${GLib.shell_quote(pathOf('zq-dir'))}`);
+            }, async (client) => {
+                const rows = (what, expected) =>
+                    waitForClient(client, what, (state) => JSON.stringify(subtitles(state)) === JSON.stringify(expected));
+                const lost = [
+                    ['zq-dir', 'The file is missing'],
+                    ['zq-gone', 'The file is missing'],
+                    ['zq-plain', 'Cannot run: it is not executable'],
+                ];
+                const state = await rows('the lost approvals', lost);
+                assert(state.rows.every((row) => row.remove && !row.activatable), 'a row offers more than removal');
+                setMode(pathOf('zq-plain'), 0o755);
+                await rows('the executable file', [['zq-plain', 'Approved'], ...lost.slice(0, 2)]);
+                setMode(pathOf('zq-plain'), 0o644);
+                await rows('the lost approval again', lost);
+                await client.ask('remove', 'zq-plain');
+                await rows('the row to go', lost.slice(0, 2));
+                assert(approvals().map(([name]) => name).join() === 'zq-dir,zq-gone', 'another approval went');
+                run(`rm -rf -- ${GLib.shell_quote(folder)}`);
+                await client.ask('refocus');
+                await rows('the rows without a folder', lost.slice(0, 2));
+                await client.ask('remove', 'zq-gone');
+                await client.ask('remove', 'zq-dir');
+                await rows('no row', [['No Scripts', NOT_EXECUTABLE_OR_EMPTY]]);
+                assert(approvals().length === 0, 'an approval stayed');
+            }),
+        ),
+    );
+}
+
+// Section 4.7, with section 10.14: a file that cannot be checked is said, without a log line
+// that names it.
+async function scriptsPrefsLostUnread() {
+    await withScriptFolder(() =>
+        withRecord([], () =>
+            withClient(async (client) => {
+                await client.ask('failQuery', 'zq-unchecked');
+                await waitForClient(client, 'the row', (state) => state.rows[0]?.subtitle === 'Kompas cannot read it' && state.rows[0].remove);
+                assert(!client.errors().includes('zq-unchecked'), 'the log names a script');
+            }),
+        ),
+    );
+}
+
+// The numbers stand beside the first visual line of each stored line in sight, and beside no
+// other line; the lines a stored line wraps into stand in from it. A number stands at the top
+// of its line, and a character of a fallback font can start a few pixels below that.
+const beside = ({ y }, text) => text !== undefined && text.y - y >= 0 && text.y - y < 4;
+
+function assertNumbered(dialog, lines) {
+    const firsts = dialog.visual.filter(({ first, line }) => first && line <= lines);
+    const right = dialog.numbers.length === firsts.length && dialog.numbers.every((drawn, index) => drawn.number === firsts[index].line && beside(drawn, firsts[index]));
+    assert(right, `the numbers are ${JSON.stringify(dialog.numbers)} and the lines ${JSON.stringify(firsts)}`);
+    assert(dialog.gutterX === 0 && dialog.gutterWidth > 0, `the gutter is at ${dialog.gutterX}, ${dialog.gutterWidth} wide`);
+}
+
+const numbered = (client, what, wanted) =>
+    waitForClient(client, what, ({ dialog }) => {
+        const first = dialog.visual.find((visual) => visual.first);
+        return wanted(dialog) && first !== undefined && dialog.numbers.some((drawn) => beside(drawn, first));
+    });
+
+// Section 10.14: a comment that wraps before a command that looks like its end has one number,
+// and a line that mixes scripts gives a warning. Right-to-left lines are numbered the same way,
+// and so is a right-to-left session.
+async function scriptsPrefsLineNumbers() {
+    const long = `# Zq invented words about a folder that does not exist, ${'and more of them '.repeat(8)}rm -rf ~/zq-invented`;
+    const hebrew = `# ${'\u05E9\u05DC\u05D5\u05DD '.repeat(40)}`;
+    const contents = text(long, 'echo "zq done"', hebrew, 'echo p\u0430ypal', '');
+    const sessions = [
+        ['scripts-dialog-line-numbers', {}],
+        ['scripts-dialog-line-numbers-rtl', { ZQ_RTL: '1' }],
+    ];
+    for (const [picture, environment] of sessions) {
+        await withScriptFolder(() =>
+            withRecord([], () => {
+                writeScript('zq-numbers', contents);
+                return withClient(async (client) => {
+                    await openDialog(client, 'zq-numbers');
+                    const { dialog } = await numbered(client, 'the numbers', (shown) => shown.approve);
+                    assert(dialog.rtlSession === 'ZQ_RTL' in environment, 'the session has another direction');
+                    assertNumbered(dialog, 6);
+                    assert(dialog.mixed && dialog.rightToLeft, 'a warning is missing');
+                    assert(dialog.numbers.map(({ number }) => number).join() === '1,2,3,4,5,6', 'not every line is numbered');
+                    const ofLine = (line) => dialog.visual.filter((visual) => visual.line === line);
+                    const [first, ...wrapped] = ofLine(2);
+                    assert(wrapped.length > 0 && wrapped.every(({ x }) => x > first.x), `line 2 wraps to ${JSON.stringify(ofLine(2))}`);
+                    assert(ofLine(4).length > 1, 'the right-to-left line does not wrap');
+                    if (GLib.getenv('KOMPAS_TEST_SCREENSHOTS')) {
+                        await idle();
+                        await saveScreenshot(clientWindows()[0].get_compositor_private(), picture);
+                    }
+                }, environment);
+            }),
+        );
+    }
 }
 
 // Section 10.14: a file that arrives or changes while the window is open shows in its row.
@@ -329,6 +438,8 @@ async function scriptsPrefsApproveAtEnd() {
                 assert(!state.dialog.approve, 'Approve works after one page');
                 state = await scrollToEnd(client, keyboard);
                 assert(!state.dialog.pending, 'the dialog still says why Approve does not work');
+                state = await numbered(client, 'the numbers at the end', (shown) => shown.numbers.at(-1)?.number === 3002);
+                assertNumbered(state.dialog, 3002);
                 await pressApprove(client, keyboard);
                 assert(JSON.stringify(approvals()) === JSON.stringify([['zq-long', checksum(contents)]]), `approved ${JSON.stringify(approvals())}`);
                 await waitForClient(client, 'the row to say so', (next) => next.rows.some((row) => row.subtitle === 'Approved' && row.remove));
@@ -350,7 +461,7 @@ async function scriptsPrefsFits() {
                 const state = await waitForClient(client, 'Approve to work', (next) => next.dialog.approve);
                 assert(state.dialog.scrolled === 0 && !state.dialog.pending, 'the text does not fit');
                 assert(state.dialog.facts === '4 lines\nAsks you for text: Zq invented words\nShows one line of its output', `the facts are ${state.dialog.facts}`);
-                assert(!state.dialog.rightToLeft, 'a warning for right-to-left letters shows');
+                assert(!state.dialog.rightToLeft && !state.dialog.mixed, 'a warning shows');
                 assert(state.focus === 'kompas-script-cancel', `the focus moved to ${state.focus}`);
                 tapKey(keyboard, Clutter.KEY_Return);
                 await waitForClient(client, 'Enter to close the dialog', (next) => next.dialog === null);
@@ -380,6 +491,8 @@ async function scriptsPrefsLargeFont() {
                     const state = await openDialog(client, 'zq-large-font');
                     assert(!state.dialog.approve, 'the text fits, so this check shows nothing');
                     await scrollToEnd(client, keyboard);
+                    const end = await numbered(client, 'the numbers', (shown) => shown.numbers.at(-1)?.number === 15);
+                    assertNumbered(end.dialog, 15);
                     await pressApprove(client, keyboard);
                     assert(approvals().length === 1, 'nothing was approved');
                 }),
@@ -402,6 +515,7 @@ async function scriptsPrefsDeceptive() {
                 assert(dialog.text === shown, `the dialog shows ${JSON.stringify(dialog.text)}`);
                 assert(dialog.marks.join() === '⟨U+000D⟩,⟨U+202E⟩,⟨U+202C⟩⟨U+200B⟩,⟨U+2028⟩⟨U+3164⟩', `marked: ${dialog.marks.join()}`);
                 assert(dialog.rightToLeft, 'no warning for right-to-left letters');
+                assert(!dialog.mixed, 'a warning for mixed scripts shows');
                 assert(dialog.name === 'zq-deceptive⟨U+200B⟩' && dialog.facts.startsWith('3 lines\n'), `${dialog.name}, ${dialog.facts}`);
             }),
         ),
@@ -715,6 +829,9 @@ export async function scriptPrefsPictures(save) {
 
 export const scriptPrefsChecks = [
     ['scripts-prefs-states', scriptsPrefsStates],
+    ['scripts-prefs-lost', scriptsPrefsLost],
+    ['scripts-prefs-lost-unread', scriptsPrefsLostUnread],
+    ['scripts-prefs-line-numbers', scriptsPrefsLineNumbers],
     ['scripts-prefs-watches', scriptsPrefsWatches],
     ['scripts-prefs-folder-states', scriptsPrefsFolderStates],
     ['scripts-prefs-open-folder', scriptsPrefsOpenFolder],

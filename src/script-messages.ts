@@ -11,12 +11,20 @@ import { showOsd } from './osd.js';
 export const SCRIPT_ICON = 'utilities-terminal-symbolic';
 
 export type ScriptProblem =
-    'needs-approval' | 'still-running' | 'too-many' | 'no-manager' | 'typing' | 'failed';
+    | 'needs-approval'
+    | 'not-executable'
+    | 'still-running'
+    | 'too-many'
+    | 'no-manager'
+    | 'typing'
+    | 'failed';
 
 function label(problem: ScriptProblem): string {
     switch (problem) {
         case 'needs-approval':
             return _('This script needs approval in Kompas Preferences');
+        case 'not-executable':
+            return _('This script is not executable');
         case 'still-running':
             return _('This script is still running');
         case 'too-many':
