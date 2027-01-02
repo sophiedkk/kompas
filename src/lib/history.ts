@@ -219,24 +219,27 @@ export class HistoryStore {
         return this.#history;
     }
 
-    /** Reads the file. Never rejects: every failure is logged and handled here. */
-    async load(): Promise<void> {
+    /**
+     * Reads the file, and resolves to false only when there is none. Never rejects: every
+     * failure is logged and handled here.
+     */
+    async load(): Promise<boolean> {
         let text: string | null;
         try {
             text = await this.#file.load();
         } catch (error: unknown) {
-            if (this.#state === 'closed') return;
+            if (this.#state === 'closed') return true;
             this.#state = 'read-only';
             this.#log.warn(
                 `pick history: cannot read the file (${reason(error)}); picks are not saved`,
             );
-            return;
+            return true;
         }
-        if (this.#state === 'closed') return;
+        if (this.#state === 'closed') return true;
         const loaded = text === null ? new History() : History.parse(text);
         if (loaded === null) {
             await this.#setAside();
-            return;
+            return true;
         }
         // NOTE: docs/architecture.md section 8.5: before the merge, so a later pick stays.
         for (const id of this.#forgotten) loaded.forget(id);
@@ -244,6 +247,7 @@ export class HistoryStore {
         this.#history = loaded;
         this.#state = 'writable';
         if (this.#dirty) this.#save();
+        return text !== null;
     }
 
     /** Records a pick and saves the file when it may be written. */

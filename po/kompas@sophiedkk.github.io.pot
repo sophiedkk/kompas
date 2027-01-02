@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 01:10+0100\n"
+"POT-Creation-Date: 2027-01-02 01:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -991,4 +991,26 @@ msgstr ""
 
 #: src/sources/windows.ts
 msgid "Windows"
+msgstr ""
+
+#: src/welcome.ts
+#, javascript-format
+msgid "Press %s to open it"
+msgstr ""
+
+#: src/welcome.ts
+#, javascript-format
+msgid "Another shortcut also uses %s. Choose a different one in the settings"
+msgstr ""
+
+#: src/welcome.ts
+msgid "Choose a shortcut in the settings to open it"
+msgstr ""
+
+#: src/welcome.ts
+msgid "Kompas Is Ready"
+msgstr ""
+
+#: src/welcome.ts
+msgid "Settings"
 msgstr ""

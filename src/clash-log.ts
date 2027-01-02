@@ -48,6 +48,12 @@ export class ClashLog {
         }
     }
 
+    /** Whether another shortcut holds the keystroke of Kompas's `key`. */
+    shared(key: string): boolean {
+        const bindings = this.#watchers.flatMap((watcher) => watcher.bindings());
+        return findClashes(this.#settings.get_strv(key), bindings).length > 0;
+    }
+
     destroy(): void {
         this.#destroyed = true;
         this.#undo.runAll();

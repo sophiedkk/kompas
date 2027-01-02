@@ -46,6 +46,7 @@ import { ViewSwitch } from './sources/views.js';
 import { WebSearchSource } from './sources/web-search.js';
 import { WindowSource } from './sources/windows.js';
 import { glibWaitHost } from './wait-host.js';
+import { Welcome } from './welcome.js';
 
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
@@ -94,7 +95,7 @@ export default class KompasExtension extends Extension {
         undo.add('answer', () => {
             answer.destroy();
         });
-        const history = this.#openHistory();
+        const { history, hadFile } = this.#openHistory();
         const paster = new PasteBack();
         undo.add('paste back', () => {
             paster.destroy();
@@ -121,10 +122,32 @@ export default class KompasExtension extends Extension {
         });
         this.#addPopup(this.#views(engine, settings), paster, settings);
         this.#addHotkeys({ settings, engine, paster });
-        this.#addShortcut(settings);
+        const bound = this.#addShortcut(settings);
+        this.#addWelcome(settings, bound, hadFile);
+    }
+
+    // Added last, so it goes first, before the popup it opens and the clash log it reads.
+    #addWelcome(settings: Gio.Settings, bound: boolean, hadFile: Promise<boolean>): void {
         const clashes = new ClashLog(settings, this.uuid);
-        undo.add('clash log', () => {
+        this.#undo.add('clash log', () => {
             clashes.destroy();
+        });
+        const welcome = new Welcome(
+            {
+                settings,
+                bound,
+                shared: () => clashes.shared(TOGGLE_KEY),
+                open: () => {
+                    this.#popup?.open();
+                },
+                preferences: () => {
+                    this.#showPreferences();
+                },
+            },
+            hadFile,
+        );
+        this.#undo.add('welcome', () => {
+            welcome.destroy();
         });
     }
 
@@ -209,7 +232,7 @@ export default class KompasExtension extends Extension {
         return commands;
     }
 
-    #openHistory(): HistoryStore {
+    #openHistory(): { history: HistoryStore; hadFile: Promise<boolean> } {
         const history = new HistoryStore(new GioHistoryFile(), { warn, error });
         // NOTE: docs/architecture.md section 8.2: closing cancels a pending write, which
         // leaves the old file in place.
@@ -217,10 +240,11 @@ export default class KompasExtension extends Extension {
             history.close();
         });
         // load() handles its own failures; this catch only keeps the promise handled.
-        history.load().catch(() => {
+        const hadFile = history.load().catch(() => {
             error('pick history: loading failed');
+            return true;
         });
-        return history;
+        return { history, hadFile };
     }
 
     #addPreferences(): void {
@@ -243,7 +267,8 @@ export default class KompasExtension extends Extension {
         });
     }
 
-    #addShortcut(settings: Gio.Settings): void {
+    /** Returns false when Mutter refused the binding. */
+    #addShortcut(settings: Gio.Settings): boolean {
         // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
         // close the open popup (js/ui/windowManager.js, tag 51.2).
         const action = Main.wm.addKeybinding(
@@ -261,11 +286,12 @@ export default class KompasExtension extends Extension {
         // A name Kompas failed to register belongs to someone else, so it stays.
         if (action === none) {
             warn(`${TOGGLE_KEY} is already registered; running without a shortcut`);
-            return;
+            return false;
         }
         this.#undo.add('shortcut', () => {
             Main.wm.removeKeybinding(TOGGLE_KEY);
         });
+        return true;
     }
 
     override disable(): void {

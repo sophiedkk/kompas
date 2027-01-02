@@ -164,6 +164,10 @@ function run_inner --argument-names tree
     # Kompas comes first, so disabling it re-enables the test extension afterwards.
     gsettings set org.gnome.shell enabled-extensions "['$uuid', '$test_uuid']"; or return 1
     disable_host_providers; or return 1
+    # The throwaway home is a first install, so Kompas would show its notification over the
+    # checks. The welcome checks reset the key (docs/architecture.md section 4.8).
+    gsettings --schemadir $tree/data/gnome-shell/extensions/$uuid/schemas \
+        set org.gnome.shell.extensions.kompas welcome-shown true; or return 1
     # In the foreground, because fish's `wait` returns 0 for a job a signal killed.
     fish --no-config -c 'echo $fish_pid >$argv[1]
         exec gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800' $tree/shell.pid

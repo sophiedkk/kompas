@@ -53,6 +53,7 @@ import { switchChecks } from './switch-checks.js';
 import { tileChecks } from './tile-checks.js';
 import { systemBusThrowaway, wifiChecks } from './wifi-checks.js';
 import { webChecks } from './web-checks.js';
+import { welcomeChecks } from './welcome-checks.js';
 import { windowChecks } from './window-checks.js';
 
 const CHECKS = [
@@ -94,6 +95,7 @@ const CHECKS = [
     ...aliasChecks,
     ...hotkeyChecks,
     ...previewContentChecks,
+    ...welcomeChecks,
     ...screenshotChecks,
 ];
 

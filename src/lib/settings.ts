@@ -29,6 +29,9 @@ export const HOTKEY_SLOTS: readonly string[] = Array.from(
     (_, index) => `kompas-hotkey-${String(index + 1)}`,
 );
 
+/** Whether the notification of the first run was dealt with (section 4.8). */
+export const WELCOME_SHOWN_KEY = 'welcome-shown';
+
 /** Whether Kompas keeps a clipboard history (docs/architecture.md section 10.11). */
 export const CLIPBOARD_HISTORY_KEY = 'clipboard-history';
 

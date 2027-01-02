@@ -315,6 +315,21 @@ describe('HistoryStore', () => {
         expect(history.history.score('te', 'org.example.Tea.desktop', NOW)).toBe(3);
     });
 
+    it('says that there is no file yet', async () => {
+        await expect(store(new FakeFile(null)).load()).resolves.toBe(false);
+    });
+
+    it('says that there was a file, also a corrupt one', async () => {
+        await expect(store(new FakeFile(historyFile([]))).load()).resolves.toBe(true);
+        await expect(store(new FakeFile('not json'), new FakeLog()).load()).resolves.toBe(true);
+    });
+
+    it('takes a file that cannot be read for one that is there', async () => {
+        const file = new FakeFile(null);
+        file.loadError = new Error('g-io-error-quark 14');
+        await expect(store(file, new FakeLog()).load()).resolves.toBe(true);
+    });
+
     it('saves a pick when there was no file yet', async () => {
         const file = new FakeFile(null);
         const history = store(file);

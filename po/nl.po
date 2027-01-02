@@ -1007,3 +1007,25 @@ msgstr "Op het web zoeken naar “%s”"
 #: src/sources/windows.ts
 msgid "Windows"
 msgstr "Vensters"
+
+#: src/welcome.ts
+#, javascript-format
+msgid "Press %s to open it"
+msgstr "Druk op %s om Kompas te openen"
+
+#: src/welcome.ts
+#, javascript-format
+msgid "Another shortcut also uses %s. Choose a different one in the settings"
+msgstr "Een andere sneltoets gebruikt ook %s. Kies een andere in de instellingen"
+
+#: src/welcome.ts
+msgid "Choose a shortcut in the settings to open it"
+msgstr "Kies in de instellingen een sneltoets om Kompas te openen"
+
+#: src/welcome.ts
+msgid "Kompas Is Ready"
+msgstr "Kompas is klaar voor gebruik"
+
+#: src/welcome.ts
+msgid "Settings"
+msgstr "Instellingen"

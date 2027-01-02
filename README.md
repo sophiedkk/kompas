@@ -36,8 +36,8 @@ install yourself, or you build it from source.
    gnome-extensions enable kompas@sophiedkk.github.io
    ```
 
-4. Press Super+/ to open the popup. You can change the shortcut in the
-   [settings](#settings).
+4. Press Super+/ to open the popup. The first time, a notification names the
+   shortcut and offers the settings, where you can change it.
 
 To update, repeat steps 1 and 2. To remove Kompas, run
 `gnome-extensions uninstall kompas@sophiedkk.github.io`.

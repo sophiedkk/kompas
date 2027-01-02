@@ -102,6 +102,10 @@
       <summary>Apps whose copies the clipboard history skips</summary>
       <description>Desktop file ids. Kompas skips a copy made while one of these apps has the focus.</description>
     </key>
+    <key name="welcome-shown" type="b">
+      <default>false</default>
+      <summary>Whether the notification of the first run was shown</summary>
+    </key>
     <key name="prefs-request" type="(sssx)">
       <default>('', '', '', 0)</default>
       <summary>What Kompas asks its preferences to open</summary>
