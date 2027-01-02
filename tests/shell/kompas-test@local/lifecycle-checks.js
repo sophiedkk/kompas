@@ -20,13 +20,11 @@ import {
     popup,
     pressShortcut,
     requirePopup,
-    setFixtureState,
     waitFor,
     waitForState,
     withKeyboard,
     withOpenPopup,
 } from './helpers.js';
-import { PORTAL_DESCRIPTION, portalShortcuts, withCustomShortcut, withPortalShortcuts } from './shortcut-helpers.js';
 
 const TOGGLE_COUNT = 20;
 
@@ -221,74 +219,6 @@ async function enableFailure() {
     assert(popup(), 'popup missing after re-enable');
 }
 
-const CUSTOM_PATH = '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/kompas-test/';
-
-// Section 5.4. Sets an invented custom shortcut on Kompas's key in the throwaway settings.
-async function gnomeShortcutClash() {
-    const source = 'custom shortcut kompas-test';
-    const before = kompasLogLines(source);
-    await withCustomShortcut(CUSTOM_PATH, 'Invented test shortcut', '<Mod4>k', async () => {
-        await waitFor(`a Kompas log line that names the ${source}`, () => kompasLogLines(source) > before);
-        assert(kompasLogLines('Invented test shortcut') === 0, 'the log line carries the custom shortcut name');
-    });
-}
-
-// scripts/test-shell.fish installs both fixtures disabled. kompas-clash@local holds Kompas's
-// keystroke in an `as` and an `s` key; kompas-unreadable@local has an uncompiled schema.
-const CLASH_UUID = 'kompas-clash@local';
-const UNREADABLE_UUID = 'kompas-unreadable@local';
-
-// Section 5.4: each extension is logged once, and Kompas's own setting never.
-async function extensionShortcutClash() {
-    const clashBefore = kompasLogLines(CLASH_UUID);
-    const unreadableBefore = kompasLogLines(UNREADABLE_UUID);
-    try {
-        await setFixtureState(UNREADABLE_UUID, true);
-        await setFixtureState(CLASH_UUID, true);
-        await waitFor(`a Kompas log line that names ${CLASH_UUID}`, () => kompasLogLines(CLASH_UUID) > clashBefore);
-        await waitFor(`a Kompas log line that names ${UNREADABLE_UUID}`, () => kompasLogLines(UNREADABLE_UUID) > unreadableBefore);
-        // Each state change scans again; the uuids stay logged once.
-        await setFixtureState(CLASH_UUID, false);
-        await setFixtureState(CLASH_UUID, true);
-        await idle();
-        const clashLines = kompasLogLines(CLASH_UUID) - clashBefore;
-        assert(clashLines === 1, `Kompas logged ${CLASH_UUID} ${clashLines} times, expected once`);
-        const unreadableLines = kompasLogLines(UNREADABLE_UUID) - unreadableBefore;
-        assert(unreadableLines === 1, `Kompas logged ${UNREADABLE_UUID} ${unreadableLines} times, expected once`);
-        assert(kompasLogLines(`extension ${KOMPAS_UUID}`) === 0, 'Kompas logged a clash with its own setting');
-        assert(kompasLogLines('Invented label') === 0, 'the log line carries a setting value');
-    } finally {
-        for (const uuid of [CLASH_UUID, UNREADABLE_UUID]) {
-            if (Main.extensionManager.lookup(uuid)?.state === ExtensionState.ACTIVE) await setFixtureState(uuid, false);
-        }
-    }
-}
-
-const PORTAL_APP = 'local.kompas.PortalApp';
-
-// Section 5.4: a portal shortcut is logged once, also after the app's shortcuts change.
-async function portalShortcutClash() {
-    const first = `app ${PORTAL_APP} shortcut kompas-first`;
-    const second = `app ${PORTAL_APP} shortcut kompas-second`;
-    const firstBefore = kompasLogLines(first);
-    const secondBefore = kompasLogLines(second);
-    await withPortalShortcuts(PORTAL_APP, [['kompas-first', '<Super>k']], async (app) => {
-        await waitFor(`a Kompas log line that names ${first}`, () => kompasLogLines(first) > firstBefore);
-        // A second shortcut on the keystroke proves the check ran again on changed::shortcuts.
-        app.set_value(
-            'shortcuts',
-            portalShortcuts([
-                ['kompas-first', '<Super>k'],
-                ['kompas-second', '<Mod4>k'],
-            ]),
-        );
-        await waitFor(`a Kompas log line that names ${second}`, () => kompasLogLines(second) > secondBefore);
-        const firstLines = kompasLogLines(first) - firstBefore;
-        assert(firstLines === 1, `Kompas logged ${first} ${firstLines} times, expected once`);
-        assert(kompasLogLines(PORTAL_DESCRIPTION) === 0, 'the log line carries the shortcut description');
-    });
-}
-
 export const lifecycleChecks = [
     ['rapid-toggles', rapidToggles],
     ['show-hide-same-tick', showHideSameTick],
@@ -298,7 +228,4 @@ export const lifecycleChecks = [
     ['monitors-changed', monitorsChanged],
     ['shortcut-taken', shortcutTaken],
     ['enable-failure', enableFailure],
-    ['gnome-shortcut-clash', gnomeShortcutClash],
-    ['extension-shortcut-clash', extensionShortcutClash],
-    ['portal-shortcut-clash', portalShortcutClash],
 ];

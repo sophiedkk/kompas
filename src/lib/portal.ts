@@ -16,7 +16,7 @@ export function portalAppPath(appId: string): string | null {
     return appId === '' || path.includes('//') ? null : path;
 }
 
-/** Names an app's portal shortcut as the holder of a binding in the clash log. */
+/** Names an app's portal shortcut as the holder of a binding. */
 export function portalSource(appId: string, shortcutId: string): string {
     return `app ${appId} shortcut ${shortcutId}`;
 }

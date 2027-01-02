@@ -29,8 +29,8 @@ function gnomeBindings(): Binding[] {
     const mediaKeys = schemas.find((opened) => opened.name === MEDIA_KEYS)?.settings;
     const custom = mediaKeys === undefined ? [] : openCustomShortcuts(mediaKeys);
     const found = [
-        ...schemas.flatMap((opened) => schemaBindings(opened, true)),
-        ...custom.map((opened) => customBinding(opened, true)),
+        ...schemas.flatMap((opened) => schemaBindings(opened)),
+        ...custom.map((opened) => customBinding(opened)),
     ];
     releaseOpened([...schemas, ...custom]);
     return found;
@@ -40,7 +40,7 @@ function portalBindings(): Binding[] {
     const list = openSchema(PORTAL_SCHEMA);
     if (list === null) return [];
     const apps = openPortalApps(list);
-    const found = apps.flatMap((opened) => portalAppBindings(opened, true));
+    const found = apps.flatMap((opened) => portalAppBindings(opened));
     releaseOpened(apps);
     releaseSettings(list);
     return found;
@@ -89,10 +89,10 @@ async function extensionBindings(
 }
 
 /**
- * The bindings of section 9.2 as the preferences window reads them: GSettings and the
- * shell's D-Bus only, each read fresh, each binding with a label to show.
+ * The bindings of section 9.2, which the preferences window and the first run compare with:
+ * GSettings and the shell's D-Bus only, each read fresh, each binding with a label to show.
  */
-export function prefsBindingSets(ownUuid: string, cancellable: Gio.Cancellable): BindingSets {
+export function bindingSets(ownUuid: string, cancellable: Gio.Cancellable): BindingSets {
     return {
         gnome: gnomeBindings,
         extensions: () => extensionBindings(ownUuid, cancellable),

@@ -69,11 +69,8 @@ export function openGnomeSchemas(): Opened[] {
     return opened;
 }
 
-/**
- * One binding per key of a GNOME schema. With `labels`, each binding carries its key's
- * summary for the preferences window.
- */
-export function schemaBindings({ name, settings }: Opened, labels: boolean): Binding[] {
+/** One binding per key of a GNOME schema, labelled with the key's summary. */
+export function schemaBindings({ name, settings }: Opened): Binding[] {
     const schema = settings.settings_schema;
     const found: Binding[] = [];
     for (const key of schema.list_keys()) {
@@ -82,7 +79,7 @@ export function schemaBindings({ name, settings }: Opened, labels: boolean): Bin
             source: `${name} ${key}`,
             accelerators: accelerators(settings.get_value(key)),
         };
-        const summary = labels ? schema.get_key(key).get_summary() : null;
+        const summary = schema.get_key(key).get_summary();
         found.push(summary === null || summary === '' ? binding : { ...binding, label: summary });
     }
     return found;
@@ -105,15 +102,15 @@ export function openCustomShortcuts(mediaKeys: Gio.Settings): Opened[] {
 }
 
 /**
- * The binding of a custom shortcut, named by its path. With `labels`, it carries the name
- * the user gave the shortcut, which only the preferences window shows.
+ * The binding of a custom shortcut, named by its path. Its label is the name the user gave
+ * the shortcut, which only the preferences window shows.
  */
-export function customBinding({ name, settings }: Opened, labels: boolean): Binding {
+export function customBinding({ name, settings }: Opened): Binding {
     const binding = {
         source: `custom shortcut ${name}`,
         accelerators: [settings.get_string('binding')],
     };
-    const label = labels ? settings.get_string('name') : '';
+    const label = settings.get_string('name');
     return label === '' ? binding : { ...binding, label };
 }
 
@@ -129,13 +126,12 @@ export function openPortalApps(list: Gio.Settings): Opened[] {
 }
 
 /**
- * One binding per portal shortcut of an app. With `labels`, each carries the app id; the
- * shortcut's description is app-written text and stays out (docs/architecture.md section 5.4).
+ * One binding per portal shortcut of an app, labelled with the app id; the shortcut's
+ * description is app-written text and stays out (docs/architecture.md section 9.2).
  */
-export function portalAppBindings({ name, settings }: Opened, labels: boolean): Binding[] {
+export function portalAppBindings({ name, settings }: Opened): Binding[] {
     const shortcuts: unknown = settings.get_value('shortcuts').recursiveUnpack();
-    const found = portalBindings(name, shortcuts);
-    return labels ? found.map((binding) => ({ ...binding, label: name })) : found;
+    return portalBindings(name, shortcuts).map((binding) => ({ ...binding, label: name }));
 }
 
 // NOTE: getSettings() in js/extensions/sharedInternals.js (GNOME Shell tag 51.2) reads a
@@ -153,16 +149,13 @@ export function openExtensionSettings(dir: Gio.File, id: string): Gio.Settings |
     return schema === null ? null : new Gio.Settings({ settings_schema: schema });
 }
 
-/**
- * One binding for another extension, holding the values of all its `as` and `s` keys. With
- * a `label`, the preferences window shows the extension's name.
- */
-export function extensionBinding(uuid: string, settings: Gio.Settings, label?: string): Binding {
-    const binding = {
+/** One binding for another extension, holding the values of all its `as` and `s` keys. */
+export function extensionBinding(uuid: string, settings: Gio.Settings, label: string): Binding {
+    return {
+        label,
         source: extensionSource(uuid),
         accelerators: settings.settings_schema
             .list_keys()
             .flatMap((key) => accelerators(settings.get_value(key))),
     };
-    return label === undefined ? binding : { ...binding, label };
 }

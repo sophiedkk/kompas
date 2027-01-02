@@ -31,7 +31,7 @@ export function schemasToScan(ownUuid: string, entries: readonly ExtensionEntry[
     return found;
 }
 
-/** Names an extension as the holder of a binding in the clash log. */
+/** Names an extension as the holder of a binding. */
 export function extensionSource(uuid: string): string {
     return `extension ${uuid}`;
 }
