@@ -370,3 +370,29 @@ describe('the actions of a clipboard item', () => {
         },
     );
 });
+
+describe("an app's own actions", () => {
+    it('lists them between New Window and Quit, before the rest', () => {
+        expect(
+            actionsFor({
+                kind: 'app',
+                running: true,
+                described: false,
+                ownActions: ['private', 'profile'],
+            }),
+        ).toEqual([
+            'open',
+            'new-window',
+            'app-action:private',
+            'app-action:profile',
+            'quit',
+            'set-alias',
+            'set-hotkey',
+            'toggle-preview',
+        ]);
+    });
+
+    it('records running one as a pick', () => {
+        expect(recordsPick('app-action:private')).toBe(true);
+    });
+});

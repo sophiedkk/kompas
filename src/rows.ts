@@ -8,7 +8,7 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 
 import { arrowIcon } from './arrow-icon.js';
 import { type ActionKey, actionKey } from './lib/action-list.js';
-import { type ActionId, hasOtherActions } from './lib/actions.js';
+import { type ActionId, hasOtherActions, isOwnAppAction } from './lib/actions.js';
 import { splitRanges, type TextRange } from './lib/match.js';
 import type { ResultItem, RowBadge } from './result.js';
 import { TextLineLayout } from './text-line.js';
@@ -155,6 +155,8 @@ function describeRow(row: St.Widget, labels: readonly St.Label[]): void {
  */
 // eslint-disable-next-line complexity -- one case per action, each with its own label
 function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean): string {
+    // The desktop file words it (section 7.5).
+    if (isOwnAppAction(action)) return item.actionNames?.get(action) ?? '';
     switch (action) {
         case 'show-block':
             return item.blockLabel ?? '';

@@ -23,6 +23,8 @@ export enum Tier {
     NameWordStarts,
     NameWords,
     FieldWords,
+    // An app's action, found by typing (section 7.5), after every match of an app or command.
+    AppAction,
 }
 
 interface Ranked {

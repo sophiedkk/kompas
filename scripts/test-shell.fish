@@ -36,6 +36,7 @@ function install_into_tree --argument-names tree
     write_desktop $tree/data/applications/kompas-launch-app.desktop 'Kompas Launch App' \
         "Exec=touch $tree/home/kompas-launched"
     install_apps_by_use $tree; or return 1
+    install_action_app $tree; or return 1
     install_web_handler $tree; or return 1
     # The window app runs a Gtk 4 client from the tree; cairo rendering needs no GPU.
     # SingleMainWindow=false lets the shell open a new window of the running client.
@@ -100,6 +101,21 @@ function install_apps_by_use --argument-names tree
         '<application id="quillfern-birch.desktop" score="6000" last-seen="0"/>' \
         '<application id="quillfern-cedar.desktop" score="9000" last-seen="0"/>' \
         '</context>' '</application-state>' >$tree/data/gnome-shell/application_state
+end
+
+# An invented app with actions of its own (docs/architecture.md section 7.5): New Window, a
+# private window and nine more. Each action that a check runs creates a file in the home.
+function install_action_app --argument-names tree
+    set -l ids new-window private-window ledger-1 ledger-2 ledger-3 ledger-4 ledger-5 ledger-6 ledger-7 ledger-8 ledger-9
+    set -l groups
+    for id in $ids
+        set -l name "Open Ledger "(string replace ledger- '' $id)
+        test $id = new-window; and set name 'New Window'
+        test $id = private-window; and set name 'New Private Window'
+        set -a groups "[Desktop Action $id]" "Name=$name" "Exec=touch $tree/home/kompas-action-$id"
+    end
+    write_desktop $tree/data/applications/vellichor-browser.desktop 'Vellichor Browser' Exec=true \
+        'Actions='(string join ';' $ids)';' $groups
 end
 
 # The invented app the web search opens (docs/architecture.md section 13.2). It adds each

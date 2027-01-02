@@ -5,6 +5,7 @@
 const PROVIDER_PREFIX = 'provider:';
 const WINDOW_PREFIX = 'window:';
 const COMMAND_PREFIX = 'command:';
+const ACTION_PREFIX = 'app-action:';
 
 /** The id of the web search row: fixed, so no query reaches a log (section 10.3). */
 export const WEB_SEARCH_ID = 'web-search';
@@ -41,6 +42,23 @@ export function windowResultId(windowId: number): string {
 /** The id of a command result: `command:<name>`, with the command's fixed name. */
 export function commandResultId(name: string): string {
     return `${COMMAND_PREFIX}${name}`;
+}
+
+/**
+ * The id of an app's action found by typing: `app-action:<desktop id>:<action id>` (section
+ * 7.5). An action id holds no colon (Desktop Entry Specification, section 11).
+ */
+export function appActionResultId(appId: string, actionId: string): string {
+    return `${ACTION_PREFIX}${appId}:${actionId}`;
+}
+
+/** The app and the action an id of `appActionResultId` names, or null for any other id. */
+export function parseAppActionResultId(id: string): { appId: string; actionId: string } | null {
+    if (!id.startsWith(ACTION_PREFIX)) return null;
+    const named = id.slice(ACTION_PREFIX.length);
+    const end = named.lastIndexOf(':');
+    if (end === -1) return null;
+    return { appId: named.slice(0, end), actionId: named.slice(end + 1) };
 }
 
 export function isWindowResultId(id: string): boolean {

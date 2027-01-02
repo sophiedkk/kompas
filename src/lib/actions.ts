@@ -7,8 +7,28 @@ export type EngineAction = 'set-alias' | 'set-hotkey';
 /** Show or Hide Preview, which the popup runs itself (docs/architecture.md section 7.4). */
 export type PreviewAction = 'toggle-preview';
 
+/** An action of the app's own desktop file, by its id there (docs/architecture.md section 7.5). */
+export type OwnAppAction = `app-action:${string}`;
+
+const OWN_PREFIX = 'app-action:';
+
+/** The action that runs the desktop action `id`. */
+export function ownAppAction(id: string): OwnAppAction {
+    return `${OWN_PREFIX}${id}`;
+}
+
+export function isOwnAppAction(action: string): action is OwnAppAction {
+    return action.startsWith(OWN_PREFIX);
+}
+
+/** The id the desktop file gives the action. */
+export function desktopActionId(action: OwnAppAction): string {
+    return action.slice(OWN_PREFIX.length);
+}
+
 /** The actions of an app result (docs/architecture.md section 7.1). */
-export type AppAction = 'open' | 'new-window' | 'quit' | EngineAction | PreviewAction;
+export type AppAction =
+    'open' | 'new-window' | 'quit' | OwnAppAction | EngineAction | PreviewAction;
 
 /** The actions of a window result. */
 export type WindowAction = 'switch' | 'close';
@@ -101,6 +121,8 @@ interface AppFacts {
     readonly running: boolean;
     /** True for an app with a description, which its tile does not show (section 5.12). */
     readonly described: boolean;
+    /** The ids of the app's own actions that the list shows (section 7.5). */
+    readonly ownActions?: readonly string[];
 }
 
 interface WindowFacts {
@@ -153,6 +175,7 @@ export const FILES_DESKTOP_ID = 'org.gnome.Nautilus.desktop';
 // than the row or tile does. Our own design.
 function appActions(facts: AppFacts): readonly AppAction[] {
     const actions: AppAction[] = ['open', 'new-window'];
+    actions.push(...(facts.ownActions ?? []).map(ownAppAction));
     if (facts.running) actions.push('quit');
     actions.push('set-alias', 'set-hotkey');
     // A running app has windows to list.
@@ -279,6 +302,8 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
  */
 // eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
+    // An app's own action is a pick of the app (section 7.5).
+    if (isOwnAppAction(action)) return true;
     switch (action) {
         case 'quit':
         case 'close':

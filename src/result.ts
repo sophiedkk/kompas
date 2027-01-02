@@ -2,6 +2,7 @@ import type Gio from 'gi://Gio';
 
 import type { Alias } from './lib/aliases.js';
 import type {
+    ActionId,
     AnswerAction,
     AppAction,
     ClipAction,
@@ -67,6 +68,8 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     readonly actions: readonly ActionsByKind[K][];
     /** The label of `show-block`, for a command that a hardware switch can block (section 10.1). */
     readonly blockLabel?: string;
+    /** The names of an app's own actions, which their rows show (section 7.5). */
+    readonly actionNames?: ReadonlyMap<ActionId, string>;
     /** The app `launch-search` opens, which its label names (section 5.11). */
     readonly appName?: string;
     /** The label of `open-calculator`, as Calculator words it (section 10.6). */

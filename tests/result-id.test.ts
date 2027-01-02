@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+    appActionResultId,
     commandResultId,
     isProviderResultId,
     isWindowResultId,
     linkResultId,
+    parseAppActionResultId,
     providerPart,
     providerResultId,
     snippetResultId,
@@ -99,5 +101,21 @@ describe('linkResultId', () => {
 describe('snippetResultId', () => {
     it('puts the prefix before the snippet id', () => {
         expect(snippetResultId('0b9d1a52-invented')).toBe('snippet:0b9d1a52-invented');
+    });
+});
+
+describe('appActionResultId', () => {
+    it('names the app and the action, and reads them back', () => {
+        const id = appActionResultId('org.invented.Notes.desktop', 'new-note');
+        expect(id).toBe('app-action:org.invented.Notes.desktop:new-note');
+        expect(parseAppActionResultId(id)).toEqual({
+            appId: 'org.invented.Notes.desktop',
+            actionId: 'new-note',
+        });
+    });
+
+    it('reads nothing from another id, or from one without an action', () => {
+        expect(parseAppActionResultId('org.invented.Notes.desktop')).toBeNull();
+        expect(parseAppActionResultId('app-action:org.invented.Notes.desktop')).toBeNull();
     });
 });
