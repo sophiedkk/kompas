@@ -15,7 +15,7 @@ function provider(
         desktopId: string;
         scheme: string | null;
         hasPath: boolean;
-        hasClipboardText: boolean;
+        clipboardText: string | null;
     }>,
 ) {
     return {
@@ -23,7 +23,7 @@ function provider(
         desktopId: 'local.invented.Provider.desktop',
         scheme: null,
         hasPath: false,
-        hasClipboardText: false,
+        clipboardText: null,
         ...overrides,
     };
 }
@@ -94,9 +94,16 @@ describe('actionsFor', () => {
     });
 
     it('makes Paste back the default of a result with clipboard text', () => {
-        const facts = provider({ hasClipboardText: true });
+        const facts = provider({ clipboardText: '−12.75 €' });
         expect(actionsFor(facts)).toEqual(['paste', 'copy', 'launch-search']);
     });
+
+    it.each(['ls\n', 'ls\r', 'a\tb', '\u001b[A', 'a\u2028b', 'a\u2029b', 'a\u0085b'])(
+        'offers only Copy for the clipboard text %j',
+        (clipboardText) => {
+            expect(actionsFor(provider({ clipboardText }))).toEqual(['copy', 'launch-search']);
+        },
+    );
 
     it('offers Open and Search in for any other provider result', () => {
         expect(actionsFor(provider({}))).toEqual(['open', 'launch-search']);
@@ -130,8 +137,18 @@ describe('chosenAction', () => {
         expect(chosenAction(['switch', 'close'], true)).toBe('switch');
     });
 
+    it('never runs Forget Picks as the default', () => {
+        expect(chosenAction(['forget-picks'], false)).toBeNull();
+    });
+
     it('runs nothing for a result without actions', () => {
         expect(chosenAction([], false)).toBeNull();
+    });
+});
+
+describe('recordsPick for Forget Picks', () => {
+    it('records nothing', () => {
+        expect(recordsPick('forget-picks')).toBe(false);
     });
 });
 
@@ -395,4 +412,29 @@ describe("an app's own actions", () => {
     it('records running one as a pick', () => {
         expect(recordsPick('app-action:private')).toBe(true);
     });
+});
+
+// Section 10.16: an address has Open and Copy; a path also Show in Files, first for a program.
+describe('the actions of a typed address or path', () => {
+    const typed = (target: 'address' | 'path', showsFirst: boolean) =>
+        actionsFor({ kind: 'typed', target, showsFirst });
+
+    it('opens or copies an address', () => {
+        expect(typed('address', false)).toEqual(['open-typed', 'copy-typed']);
+    });
+
+    it('opens a path first', () => {
+        expect(typed('path', false)).toEqual(['open-typed', 'show-typed', 'copy-typed']);
+    });
+
+    it('shows a program in Files first, and opens it second', () => {
+        expect(typed('path', true)).toEqual(['show-typed', 'open-typed', 'copy-typed']);
+    });
+
+    it.each(['open-typed', 'show-typed', 'copy-typed'] as const)(
+        'records no pick: %s',
+        (action) => {
+            expect(recordsPick(action)).toBe(false);
+        },
+    );
 });

@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+
+import { FirstRun, type FirstRunHost, welcomeText } from '../src/lib/welcome.js';
+
+class FakeHost implements FirstRunHost {
+    isShown = false;
+    isChanged = false;
+    writable = true;
+    failing = false;
+    readonly calls: string[] = [];
+
+    shown(): boolean {
+        return this.isShown;
+    }
+
+    changed(): boolean {
+        // A written welcome-shown is a value of its own.
+        return this.isChanged || this.calls.includes('remember');
+    }
+
+    remember(): boolean {
+        this.calls.push('remember');
+        return this.writable;
+    }
+
+    show(): void {
+        if (this.failing) throw new RangeError('invented failure');
+        this.calls.push('show');
+    }
+}
+
+async function decide(host: FakeHost, hadFile: Promise<boolean> = Promise.resolve(false)) {
+    const reports: string[] = [];
+    await new FirstRun().decide(hadFile, host, (message) => reports.push(message));
+    return reports;
+}
+
+describe('welcomeText', () => {
+    it('asks for a shortcut when none works', () => {
+        expect(welcomeText(null, false)).toBe('choose');
+    });
+
+    it('says that the keys are shared', () => {
+        expect(welcomeText('Super+/', true)).toBe('shared');
+    });
+
+    it('names the shortcut otherwise', () => {
+        expect(welcomeText('Super+/', false)).toBe('open');
+    });
+});
+
+describe('FirstRun', () => {
+    it('records the first run before it shows the notification', async () => {
+        const host = new FakeHost();
+        await decide(host);
+        expect(host.calls).toEqual(['remember', 'show']);
+    });
+
+    it('does nothing once it was shown', async () => {
+        const host = new FakeHost();
+        host.isShown = true;
+        await decide(host);
+        expect(host.calls).toEqual([]);
+    });
+
+    it('only records it when there was a pick history', async () => {
+        const host = new FakeHost();
+        await decide(host, Promise.resolve(true));
+        expect(host.calls).toEqual(['remember']);
+    });
+
+    it('only records it when a setting has a value of its own', async () => {
+        const host = new FakeHost();
+        host.isChanged = true;
+        await decide(host);
+        expect(host.calls).toEqual(['remember']);
+    });
+
+    it('does nothing when cancelled before the history read ends', async () => {
+        const host = new FakeHost();
+        let end: (hadFile: boolean) => void = () => undefined;
+        const read = new Promise<boolean>((resolve) => {
+            end = resolve;
+        });
+        const firstRun = new FirstRun();
+        const decided = firstRun.decide(read, host, () => undefined);
+        firstRun.cancel();
+        end(false);
+        await decided;
+        expect(host.calls).toEqual([]);
+    });
+
+    it('shows nothing and reports it when the key cannot be written', async () => {
+        const host = new FakeHost();
+        host.writable = false;
+        const reports = await decide(host);
+        expect(host.calls).toEqual(['remember']);
+        expect(reports).toEqual(['first run: cannot record it, so no notification']);
+    });
+
+    it('reports a notification that fails, without its message', async () => {
+        const host = new FakeHost();
+        host.failing = true;
+        const reports = await decide(host);
+        expect(reports).toHaveLength(1);
+        expect(reports[0]).toMatch(/^first run failed: RangeError/);
+        expect(reports[0]).not.toContain('invented');
+    });
+
+    it('reports a history read that rejects', async () => {
+        const host = new FakeHost();
+        const reports = await decide(host, Promise.reject(new TypeError('invented')));
+        expect(host.calls).toEqual([]);
+        expect(reports[0]).toMatch(/^first run failed: TypeError/);
+    });
+});

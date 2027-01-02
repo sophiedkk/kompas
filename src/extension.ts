@@ -16,6 +16,8 @@ import { Caffeine } from './commands/caffeine.js';
 import { clipboardCommands } from './commands/clipboard.js';
 import type { CommandModule } from './commands/command.js';
 import { DarkStyle } from './commands/dark-style.js';
+import { DoNotDisturb } from './commands/do-not-disturb.js';
+import { NightLight } from './commands/night-light.js';
 import { powerCommands } from './commands/power.js';
 import { Preferences } from './commands/preferences.js';
 import { Wifi } from './commands/wifi.js';
@@ -23,13 +25,13 @@ import { GioHistoryFile } from './history-file.js';
 import { type HotkeyParts, Hotkeys } from './hotkeys.js';
 import { History, HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
-import { LIST_ROWS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
+import { LIST_ROWS_KEY, POPUP_WIDTH_KEY, PREFS_REQUEST_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { popupSize } from './lib/size.js';
 import { SwitchReports } from './lib/switch-report.js';
 import { UndoList } from './lib/undo.js';
 import { showOsd } from './osd.js';
 import { PasteBack } from './paste-back.js';
-import { PreferencesWindow } from './preferences-window.js';
+import { PreferencesWindow, writeRequest } from './preferences-window.js';
 import { Popup } from './popup.js';
 import { Rfkill } from './rfkill.js';
 import { AnswerSource } from './sources/answer.js';
@@ -40,10 +42,12 @@ import { CommandSource } from './sources/commands.js';
 import { ProviderSource } from './sources/providers.js';
 import { QuickLinkSource } from './sources/quick-links.js';
 import { SnippetSource } from './sources/snippets.js';
+import { TypedSource } from './sources/typed.js';
 import { ViewSwitch } from './sources/views.js';
 import { WebSearchSource } from './sources/web-search.js';
 import { WindowSource } from './sources/windows.js';
 import { glibWaitHost } from './wait-host.js';
+import { Welcome } from './welcome.js';
 
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
@@ -92,7 +96,7 @@ export default class KompasExtension extends Extension {
         undo.add('answer', () => {
             answer.destroy();
         });
-        const history = this.#openHistory();
+        const { history, hadFile } = this.#openHistory();
         const paster = new PasteBack();
         undo.add('paste back', () => {
             paster.destroy();
@@ -107,29 +111,63 @@ export default class KompasExtension extends Extension {
             links.destroy();
         });
         const snippets = new SnippetSource(settings);
+        const typed = this.#addTypedSource();
         const emptyState = new EmptyStateList(settings, history);
         // NOTE: docs/architecture.md section 10.9: on a tie apps win, then commands, quick links, snippets.
         const engine = new CombinedSource({
-            sources: [apps, commands, links, snippets, windows, answer, providers, web],
+            sources: [apps, commands, links, snippets, windows, answer, typed, providers, web],
             picks: history,
             emptyState: () => emptyState.list(),
             aliases: aliasHost(settings, () => {
                 this.#showPreferences();
             }),
         });
-        const popup = new Popup(this.#views(engine, settings), paster, () =>
-            popupSize(settings.get_uint(POPUP_WIDTH_KEY), settings.get_uint(LIST_ROWS_KEY)),
+        this.#addPopup(this.#views(engine, settings), paster, settings);
+        this.#addHotkeys({ settings, engine, paster });
+        const bound = this.#addShortcut(settings);
+        this.#addWelcome(settings, bound, hadFile);
+    }
+
+    // Added last, so it goes first, before the popup it opens and the clash log it reads.
+    #addWelcome(settings: Gio.Settings, bound: boolean, hadFile: Promise<boolean>): void {
+        const clashes = new ClashLog(settings, this.uuid);
+        this.#undo.add('clash log', () => {
+            clashes.destroy();
+        });
+        const welcome = new Welcome(
+            {
+                settings,
+                bound,
+                shared: () => clashes.shared(TOGGLE_KEY),
+                open: () => {
+                    this.#popup?.open();
+                },
+                preferences: () => {
+                    this.#showPlainPreferences(settings);
+                },
+            },
+            hadFile,
         );
+        this.#undo.add('welcome', () => {
+            welcome.destroy();
+        });
+    }
+
+    #addPopup(views: ViewSwitch, paster: PasteBack, settings: Gio.Settings): void {
+        const popup = new Popup(views, paster, {
+            size: () =>
+                popupSize(settings.get_uint(POPUP_WIDTH_KEY), settings.get_uint(LIST_ROWS_KEY)),
+            preferences: (keys) => {
+                if (keys) {
+                    writeRequest(settings, 'keys', { id: '', name: '' });
+                    this.#showPreferences();
+                } else this.#showPlainPreferences(settings);
+            },
+        });
         this.#popup = popup;
-        undo.add('popup', () => {
+        this.#undo.add('popup', () => {
             this.#popup = null;
             popup.destroy();
-        });
-        this.#addHotkeys({ settings, engine, paster });
-        this.#addShortcut(settings);
-        const clashes = new ClashLog(settings, this.uuid);
-        undo.add('clash log', () => {
-            clashes.destroy();
         });
     }
 
@@ -139,7 +177,7 @@ export default class KompasExtension extends Extension {
         const { history } = this.#clipboard;
         const clipboard = new CombinedSource({
             sources: [new ClipboardSource({ settings, history })],
-            picks: { history: new History(), record: () => undefined },
+            picks: { history: new History(), record: () => undefined, forget: () => undefined },
             emptyState: () => ({ ids: [], limit: 0 }),
         });
         return new ViewSwitch(results, clipboard, () => history.items.length === 0);
@@ -161,7 +199,7 @@ export default class KompasExtension extends Extension {
             },
         );
         const preferences = new Preferences(() => {
-            this.#showPreferences();
+            this.#showPlainPreferences(settings);
         });
         // NOTE: docs/architecture.md section 10.5: registered before the commands that share
         // it, so it goes after them.
@@ -172,6 +210,8 @@ export default class KompasExtension extends Extension {
         const commands = new CommandSource(
             [
                 new DarkStyle(),
+                new DoNotDisturb(),
+                new NightLight(),
                 new Caffeine(this.uuid),
                 new Wifi(),
                 new Bluetooth(rfkill),
@@ -196,7 +236,15 @@ export default class KompasExtension extends Extension {
         return commands;
     }
 
-    #openHistory(): HistoryStore {
+    #addTypedSource(): TypedSource {
+        const typed = new TypedSource();
+        this.#undo.add('typed address', () => {
+            typed.destroy();
+        });
+        return typed;
+    }
+
+    #openHistory(): { history: HistoryStore; hadFile: Promise<boolean> } {
         const history = new HistoryStore(new GioHistoryFile(), { warn, error });
         // NOTE: docs/architecture.md section 8.2: closing cancels a pending write, which
         // leaves the old file in place.
@@ -204,10 +252,11 @@ export default class KompasExtension extends Extension {
             history.close();
         });
         // load() handles its own failures; this catch only keeps the promise handled.
-        history.load().catch(() => {
+        const hadFile = history.load().catch(() => {
             error('pick history: loading failed');
+            return true;
         });
-        return history;
+        return { history, hadFile };
     }
 
     #addPreferences(): void {
@@ -217,6 +266,13 @@ export default class KompasExtension extends Extension {
             this.#preferences = null;
             preferences.destroy();
         });
+    }
+
+    // NOTE: docs/architecture.md section 10.10: a request from a call that opened no window
+    // would else open its dialog now.
+    #showPlainPreferences(settings: Gio.Settings): void {
+        settings.reset(PREFS_REQUEST_KEY);
+        this.#showPreferences();
     }
 
     #showPreferences(): void {
@@ -230,7 +286,8 @@ export default class KompasExtension extends Extension {
         });
     }
 
-    #addShortcut(settings: Gio.Settings): void {
+    /** Returns false when Mutter refused the binding. */
+    #addShortcut(settings: Gio.Settings): boolean {
         // NOTE: docs/architecture.md section 5.4: POPUP in the modes lets the shortcut
         // close the open popup (js/ui/windowManager.js, tag 51.2).
         const action = Main.wm.addKeybinding(
@@ -248,11 +305,12 @@ export default class KompasExtension extends Extension {
         // A name Kompas failed to register belongs to someone else, so it stays.
         if (action === none) {
             warn(`${TOGGLE_KEY} is already registered; running without a shortcut`);
-            return;
+            return false;
         }
         this.#undo.add('shortcut', () => {
             Main.wm.removeKeybinding(TOGGLE_KEY);
         });
+        return true;
     }
 
     override disable(): void {

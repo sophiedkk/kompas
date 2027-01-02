@@ -47,7 +47,7 @@ function restored(undo: LinkUndo): Restored<QuickLink> {
             return { items: undo.links, notice };
         }
         case 'address-taken':
-            return { items: null, notice: _('Another quick link has this address.') };
+            return { items: null, notice: _('Another quick link has this address') };
     }
 }
 
@@ -70,7 +70,7 @@ function linkStore(settings: Gio.Settings): ListStore<QuickLink> {
 function nameSentence(problem: LinkProblems['name']): string | null {
     switch (problem) {
         case 'empty':
-            return _('Enter a name.');
+            return _('Enter a name');
         case null:
             return null;
     }
@@ -79,9 +79,9 @@ function nameSentence(problem: LinkProblems['name']): string | null {
 function keywordSentence(problem: LinkProblems['keyword']): string | null {
     switch (problem) {
         case 'word':
-            return _('A keyword is one word, without spaces or “!”.');
+            return _('A keyword is one word, without spaces or “!”');
         case 'taken':
-            return _('Another quick link has this keyword.');
+            return _('Another quick link has this keyword');
         case null:
             return null;
     }
@@ -90,13 +90,13 @@ function keywordSentence(problem: LinkProblems['keyword']): string | null {
 function addressSentence(problem: LinkProblems['address']): string | null {
     switch (problem) {
         case 'placeholder-twice':
-            return _('Use %s at most once in the address.');
+            return _('Use %s at most once in the address');
         case 'not-web':
-            return _('An address with %s must be an http or https address.');
+            return _('An address with %s must be an http or https address');
         case 'invalid':
             return _('Enter a complete address. A web address starts with https.');
         case 'taken':
-            return _('Another quick link has this address.');
+            return _('Another quick link has this address');
         case null:
             return null;
     }
@@ -123,7 +123,7 @@ function buildForm(link: QuickLink | null): Form {
     const keyword = entry(_('Keyword (optional)'), link?.keyword ?? '', Gtk.InputPurpose.FREE_FORM);
     const address = entry(_('Address'), link?.address ?? '', Gtk.InputPurpose.URL);
     const group = new Adw.PreferencesGroup({
-        description: _('In the address, %s stands for the text you type after the keyword.'),
+        description: _('In the address, %s stands for the text you type after the keyword'),
     });
     for (const row of [name, keyword, address]) group.add(row);
     const problem = problemLabel();
@@ -217,8 +217,8 @@ export function quickLinksGroup(
 ): Adw.PreferencesGroup {
     const context = { window, settings, store: linkStore(settings) };
     return listGroup({
-        title: _('Quick links'),
-        description: _('Find a link by its name, or type “!”, its keyword and what to search for.'),
+        title: _('Quick Links'),
+        description: _('Find a link by its name, or type “!”, its keyword and what to search for'),
         settings,
         keys: [QUICK_LINKS_KEY],
         handlers,

@@ -7,9 +7,11 @@ import type {
     AppAction,
     ClipAction,
     CommandAction,
+    ForgetAction,
     LinkAction,
     ProviderAction,
     SnippetAction,
+    TypedAction,
     WebAction,
     WindowAction,
 } from './lib/actions.js';
@@ -28,7 +30,16 @@ export interface ActionContext {
 
 /** What a result stands for, which the rows and the preview pane read. */
 export type ResultKind =
-    'app' | 'window' | 'provider' | 'command' | 'web' | 'link' | 'snippet' | 'answer' | 'clip';
+    | 'app'
+    | 'window'
+    | 'provider'
+    | 'command'
+    | 'web'
+    | 'link'
+    | 'snippet'
+    | 'answer'
+    | 'clip'
+    | 'typed';
 
 /** The actions each kind of result offers; a result of kind `K` takes only these. */
 interface ActionsByKind {
@@ -41,6 +52,7 @@ interface ActionsByKind {
     readonly snippet: SnippetAction;
     readonly answer: AnswerAction;
     readonly clip: ClipAction;
+    readonly typed: TypedAction;
 }
 
 /**
@@ -65,7 +77,7 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     readonly badge: RowBadge | null;
     readonly gicon: Gio.Icon | null;
     /** The actions the result offers, the default first (docs/architecture.md section 7.1). */
-    readonly actions: readonly ActionsByKind[K][];
+    readonly actions: readonly (ActionsByKind[K] | ForgetAction)[];
     /** The label of `show-block`, for a command that a hardware switch can block (section 10.1). */
     readonly blockLabel?: string;
     /** The names of an app's own actions, which their rows show (section 7.5). */
@@ -127,6 +139,8 @@ export interface SearchResults {
     readonly parts: readonly ResultPart[];
     /** How many leading items are results of the query; the rest are only offered (section 10.3). */
     readonly matched: number;
+    /** How many leading items Kompas may select itself (sections 10.3 and 10.16). */
+    readonly selectable: number;
     readonly progress: ProviderProgress;
     /** By card id, for the cards whose heading opens an app (section 5.11). */
     readonly searches: ReadonlyMap<string, CardSearch>;
@@ -137,6 +151,7 @@ export const NOTHING_FOUND: SearchResults = {
     items: [],
     parts: [],
     matched: 0,
+    selectable: 0,
     progress: SETTLED,
     searches: new Map(),
 };
@@ -202,6 +217,11 @@ export interface Engine {
      * when the limit changed and a query is listed, else null. It searches nothing.
      */
     setRowLimit(limit: number): SearchResults | null;
+    /**
+     * Forgets the picks of the result `id` and returns the list anew, or null when no query is
+     * listed. It searches nothing (section 8.5).
+     */
+    forget(id: string): SearchResults | null;
     /** The popup closed: drop pending work. */
     close(): void;
 }

@@ -17,34 +17,40 @@ interface Section {
     readonly keys: readonly Key[];
 }
 
-// NOTE: docs/architecture.md section 9.3: the keys of `listKey`, `arrowKey`, `ctrlHeld` and the
-// popup's Backspace (src/keys.ts, src/popup.ts). Our own design.
+// NOTE: docs/architecture.md section 9.3: the keys of `listKey`, `arrowKey`, `pressedSymbol`,
+// `ctrlHeld` and the popup's Backspace (src/keys.ts, src/popup.ts). Our own design.
 function sections(_: Translate): readonly Section[] {
     return [
         {
             title: _('Results'),
             keys: [
-                { title: _('Select the previous or next result'), accelerator: 'Up Down' },
                 {
-                    title: _('Move along the icons'),
+                    title: _('Select the Previous or Next Result'),
+                    accelerator: 'Up Down <Control>p <Control>n',
+                },
+                { title: _('Move a Page Up or Down'), accelerator: 'Page_Up Page_Down' },
+                {
+                    title: _('Move Along the Icons'),
                     accelerator: 'Left Right',
                     subtitle: _('While the text cursor is at the end'),
                 },
-                { title: _('Run the selected result or action'), accelerator: 'Return' },
-                { title: _('Open a new window of an app'), accelerator: '<Control>Return' },
+                { title: _('Run the Selected Result or Action'), accelerator: 'Return' },
+                { title: _('Open a New Window of an App'), accelerator: '<Control>Return' },
             ],
         },
         {
             title: _('Popup'),
             keys: [
-                { title: _('Show or hide the actions'), accelerator: 'Tab Menu <Shift>F10' },
-                { title: _('Show or hide the preview'), accelerator: 'F9' },
-                { title: _('Go back or close Kompas'), accelerator: 'Escape' },
+                { title: _('Show or Hide the Actions'), accelerator: 'Tab Menu <Shift>F10' },
+                { title: _('Show or Hide the Preview'), accelerator: 'F9' },
+                { title: _('Go Back or Close Kompas'), accelerator: 'Escape' },
                 {
-                    title: _('Leave the clipboard history'),
+                    title: _('Leave the Clipboard History'),
                     accelerator: 'BackSpace',
                     subtitle: _('While the search is empty'),
                 },
+                { title: _('Open the Preferences'), accelerator: '<Control>comma' },
+                { title: _('Show the Keyboard Shortcuts'), accelerator: '<Control>question' },
             ],
         },
     ];
@@ -63,9 +69,12 @@ export function keyboardDialog(_: Translate): Adw.ShortcutsDialog {
 
 /**
  * The Keyboard group, whose row opens the keys, as Ctrl+? does
- * (docs/architecture.md section 9.3).
+ * (docs/architecture.md section 9.3). `show` opens them too.
  */
-export function keyboardGroup(window: Gtk.Window, _: Translate): Adw.PreferencesGroup {
+export function keyboardGroup(
+    window: Gtk.Window,
+    _: Translate,
+): { readonly group: Adw.PreferencesGroup; readonly show: () => void } {
     // NOTE: adw-dialog.c (libadwaita 1.10.0) limits events to the dialog once it has them, but
     // two presses can both reach the window first, so the open dialog is remembered.
     let shown: Adw.ShortcutsDialog | null = null;
@@ -101,5 +110,5 @@ export function keyboardGroup(window: Gtk.Window, _: Translate): Adw.Preferences
         }),
     );
     window.add_controller(controller);
-    return group;
+    return { group, show };
 }

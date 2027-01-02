@@ -62,6 +62,10 @@ export class ViewSwitch implements Engine {
         return shown;
     }
 
+    forget(id: string): SearchResults | null {
+        return this.#current.forget(id);
+    }
+
     /** Closing returns to the normal view. */
     close(): void {
         const current = this.#current;

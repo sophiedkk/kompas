@@ -4,6 +4,12 @@
  */
 export type EngineAction = 'set-alias' | 'set-hotkey';
 
+/**
+ * Forget Picks, which the engine adds to a result the pick history knows and the popup runs
+ * itself (docs/architecture.md section 8.5), so no result's `activate` takes it.
+ */
+export type ForgetAction = 'forget-picks';
+
 /** Show or Hide Preview, which the popup runs itself (docs/architecture.md section 7.4). */
 export type PreviewAction = 'toggle-preview';
 
@@ -97,6 +103,12 @@ export type SnippetAction = 'paste' | 'copy' | EngineAction | PreviewAction;
  */
 export type AnswerAction = 'paste-answer' | 'copy-answer' | 'open-calculator';
 
+/**
+ * The actions of a typed address or path (docs/architecture.md section 10.16), which their own
+ * names keep out of the history.
+ */
+export type TypedAction = 'open-typed' | 'copy-typed' | 'show-typed';
+
 /** An action any result offers, for code that handles every kind. */
 export type ActionId =
     | AppAction
@@ -107,7 +119,9 @@ export type ActionId =
     | LinkAction
     | SnippetAction
     | AnswerAction
-    | ClipAction;
+    | ClipAction
+    | TypedAction
+    | ForgetAction;
 
 /**
  * What a command is now: a switch that is `on` or `off`, `blocked` when a hardware switch
@@ -137,7 +151,8 @@ interface ProviderFacts {
     readonly scheme: string | null;
     /** True when `Gio.File.new_for_uri(id).get_path()` gives a path. */
     readonly hasPath: boolean;
-    readonly hasClipboardText: boolean;
+    /** The text the provider gives for the clipboard; null when there is none. */
+    readonly clipboardText: string | null;
 }
 
 interface CommandFacts {
@@ -163,13 +178,31 @@ interface ClipFacts {
     readonly savable: boolean;
 }
 
+interface TypedFacts {
+    readonly kind: 'typed';
+    readonly target: 'address' | 'path';
+    /** True for a path that Enter shows in Files and does not open (section 10.16). */
+    readonly showsFirst: boolean;
+}
+
 /** What decides the actions of a result; the adapters read each fact from the shell. */
 export type ResultFacts =
-    AppFacts | WindowFacts | ProviderFacts | CommandFacts | SnippetFacts | AnswerFacts | ClipFacts;
+    | AppFacts
+    | WindowFacts
+    | ProviderFacts
+    | CommandFacts
+    | SnippetFacts
+    | AnswerFacts
+    | ClipFacts
+    | TypedFacts;
 
 // NOTE: docs/architecture.md section 7.1: Nautilus 51.2 uses the hit's URI as the result id
 // (src/nautilus-shell-search-provider.c), and Files results are this provider's.
 export const FILES_DESKTOP_ID = 'org.gnome.Nautilus.desktop';
+
+// NOTE: docs/architecture.md section 7.3: a line break or control character in a provider's text
+// can run a command in a terminal, and the row does not show the text. Our own design.
+const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;
 
 // NOTE: docs/architecture.md section 7.4: Show Preview is offered where the pane shows more
 // than the row or tile does. Our own design.
@@ -200,7 +233,8 @@ function providerActions(facts: ProviderFacts): readonly ProviderAction[] {
 
 function ownProviderActions(facts: ProviderFacts): readonly ProviderAction[] {
     if (facts.desktopId === FILES_DESKTOP_ID && facts.scheme !== null) return filesActions(facts);
-    return facts.hasClipboardText ? ['paste', 'copy'] : ['open'];
+    if (facts.clipboardText === null) return ['open'];
+    return CONTROL.test(facts.clipboardText) ? ['copy'] : ['paste', 'copy'];
 }
 
 function ownActions(facts: CommandFacts): readonly CommandAction[] {
@@ -235,6 +269,13 @@ function clipActions(facts: ClipFacts): readonly ClipAction[] {
     return actions;
 }
 
+function typedActions({ target, showsFirst }: TypedFacts): readonly TypedAction[] {
+    if (target === 'address') return ['open-typed', 'copy-typed'];
+    return showsFirst
+        ? ['show-typed', 'open-typed', 'copy-typed']
+        : ['open-typed', 'show-typed', 'copy-typed'];
+}
+
 /**
  * The actions of a result, the default first. An app offers Quit only while it runs, as the
  * dash's menu shows it, and a window offers Close only when it can be closed. A command that
@@ -249,6 +290,7 @@ export function actionsFor(facts: CommandFacts): readonly CommandAction[];
 export function actionsFor(facts: SnippetFacts): readonly SnippetAction[];
 export function actionsFor(facts: AnswerFacts): readonly AnswerAction[];
 export function actionsFor(facts: ClipFacts): readonly ClipAction[];
+export function actionsFor(facts: TypedFacts): readonly TypedAction[];
 export function actionsFor(facts: ResultFacts): readonly ActionId[] {
     switch (facts.kind) {
         case 'app':
@@ -265,16 +307,23 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
             return answerActions(facts);
         case 'clip':
             return clipActions(facts);
+        case 'typed':
+            return typedActions(facts);
     }
 }
 
 /**
- * The action Enter or a click runs. With Ctrl held it is New Window where the result offers
- * one, and the default otherwise (docs/architecture.md section 7.1).
+ * The action Enter, a click or a hotkey runs. With Ctrl held it is New Window where the result
+ * offers one, and the default otherwise (docs/architecture.md section 7.1). Forget Picks is
+ * never a default (section 8.5).
  */
-export function chosenAction(actions: readonly ActionId[], ctrl: boolean): ActionId | null {
+export function chosenAction(
+    actions: readonly ActionId[],
+    ctrl: boolean,
+): Exclude<ActionId, ForgetAction> | null {
     if (ctrl && actions.includes('new-window')) return 'new-window';
-    return actions[0] ?? null;
+    const first = actions[0];
+    return first === undefined || first === 'forget-picks' ? null : first;
 }
 
 /**
@@ -298,7 +347,8 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
  * search through a quick link and an answer are never recorded, and nor are a power command and
  * Clear Clipboard History, which the recent list would then run on Enter (sections 10.8 and
  * 10.12). Nothing of the clipboard view is recorded, and nor is opening it (section 10.12).
- * Search in opens an app on the terms and picks no result (section 5.11).
+ * Search in opens an app on the terms and picks no result (section 5.11). A typed address or path
+ * is never recorded (section 10.16).
  */
 // eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
@@ -324,6 +374,10 @@ export function recordsPick(action: ActionId): boolean {
         case 'launch-search':
         case 'set-alias':
         case 'set-hotkey':
+        case 'open-typed':
+        case 'copy-typed':
+        case 'show-typed':
+        case 'forget-picks':
             return false;
         case 'open':
         case 'new-window':

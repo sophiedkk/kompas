@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { keepSelection, moveSelection, QueryChoice, selectionIn } from '../src/lib/selection.js';
+import {
+    keepSelection,
+    moveSelection,
+    pageSelection,
+    QueryChoice,
+    selectionIn,
+} from '../src/lib/selection.js';
 
 describe('moveSelection', () => {
     it('moves down one row', () => {
@@ -82,6 +88,19 @@ describe('selectionIn', () => {
     });
 });
 
+// Section 10.16: a typed host that waits for Down is a result that Kompas does not select.
+describe('selectionIn with selectable', () => {
+    const listed = { items: [{ id: 'host' }, { id: 'web' }], matched: 1, selectable: 0 };
+
+    it('selects nothing by itself', () => {
+        expect(selectionIn(null, listed)).toBe(-1);
+    });
+
+    it('keeps the waiting row you selected', () => {
+        expect(selectionIn('host', listed)).toBe(0);
+    });
+});
+
 // Section 8.1: what a list change selects, before and after you move the selection.
 describe('QueryChoice', () => {
     const found = (...ids: string[]) => ({
@@ -153,5 +172,66 @@ describe('QueryChoice', () => {
 
     it('keeps the web search row you chose', () => {
         expect(chosen().afterChange('web', 0, found('late', 'web')).selected).toBe(1);
+    });
+});
+
+// Rows of 10 high under each other; a view of 35 holds three of them.
+const ROWS = Array.from({ length: 8 }, (_item, index) => ({ y1: index * 10, y2: index * 10 + 10 }));
+// A line of three icons, two lines of icons in all, then three rows.
+const GRID = [0, 0, 0, 20, 20, 40, 50, 60].map((y1, index) => ({
+    y1,
+    y2: y1 + (index < 5 ? 20 : 10),
+}));
+
+describe('pageSelection', () => {
+    it('moves down to the farthest row that shows with the selected one', () => {
+        expect(pageSelection(ROWS, 1, 35, 1)).toBe(3);
+    });
+
+    it('moves up to the farthest row that shows with the selected one', () => {
+        expect(pageSelection(ROWS, 6, 35, -1)).toBe(4);
+    });
+
+    it('stops at the last row', () => {
+        expect(pageSelection(ROWS, 6, 35, 1)).toBe(7);
+        expect(pageSelection(ROWS, 7, 35, 1)).toBe(7);
+    });
+
+    it('stops at the first row', () => {
+        expect(pageSelection(ROWS, 1, 35, -1)).toBe(0);
+        expect(pageSelection(ROWS, 0, 35, -1)).toBe(0);
+    });
+
+    it('moves one line when the view holds less than two', () => {
+        expect(pageSelection(ROWS, 3, 15, 1)).toBe(4);
+        expect(pageSelection(ROWS, 3, 15, -1)).toBe(2);
+    });
+
+    it('keeps the column from one line of icons to another', () => {
+        expect(pageSelection(GRID, 1, 40, 1)).toBe(4);
+        expect(pageSelection(GRID, 4, 40, -1)).toBe(1);
+    });
+
+    it('takes the last icon of a shorter line', () => {
+        expect(pageSelection(GRID, 2, 40, 1)).toBe(4);
+    });
+
+    it('moves from an icon to a row and back to the first icon', () => {
+        expect(pageSelection(GRID, 1, 60, 1)).toBe(6);
+        expect(pageSelection(GRID, 6, 60, -1)).toBe(0);
+    });
+
+    it('goes to the first or last icon from the only line', () => {
+        const line = GRID.slice(0, 3);
+        expect(pageSelection(line, 1, 100, 1)).toBe(2);
+        expect(pageSelection(line, 1, 100, -1)).toBe(0);
+    });
+
+    it.each([1, -1] as const)('selects the first row without a selection (%i)', (step) => {
+        expect(pageSelection(ROWS, -1, 35, step)).toBe(0);
+    });
+
+    it('selects nothing without rows', () => {
+        expect(pageSelection([], -1, 35, 1)).toBe(-1);
     });
 });

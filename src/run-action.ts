@@ -1,6 +1,6 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import type { ActionId } from './lib/actions.js';
+import type { ActionId, ForgetAction } from './lib/actions.js';
 import { contained, loggableId } from './lib/contain.js';
 import { error } from './lib/log.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
@@ -14,7 +14,11 @@ export interface Activation {
 }
 
 /** Closes the popup and runs `action` of `item` (docs/architecture.md sections 5.5 and 7.2). */
-export function runAction(item: ResultItem, action: ActionId, activation: Activation): void {
+export function runAction(
+    item: ResultItem,
+    action: Exclude<ActionId, ForgetAction>,
+    activation: Activation,
+): void {
     const { paster, session, close } = activation;
     // NOTE: docs/architecture.md section 5.5: closing first lets the activated
     // window keep the focus that popModal would otherwise restore.
@@ -40,6 +44,26 @@ export function runAction(item: ResultItem, action: ActionId, activation: Activa
     paster.end(unused);
     // NOTE: docs/architecture.md section 7.1: activateWindow in js/ui/main.js (tag 51.2)
     // hides the overview too; hide() returns at once when it is not shown.
+    Main.overview.hide();
+}
+
+// NOTE: docs/architecture.md section 5.6: Ctrl+, and Ctrl+? go the way the preferences
+// command goes: the popup closes, the window is asked for and the overview hides.
+/** Closes `popup` and opens Kompas's preferences with `show`, on the list of keys when `keys`. */
+export function openPreferences(
+    popup: { close(): void },
+    show: (keys: boolean) => void,
+    keys: boolean,
+): void {
+    popup.close();
+    contained(
+        'opening the preferences',
+        () => {
+            show(keys);
+        },
+        undefined,
+        error,
+    );
     Main.overview.hide();
 }
 

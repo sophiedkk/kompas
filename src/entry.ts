@@ -4,6 +4,10 @@ import St from 'gi://St';
 
 import * as ShellEntry from 'resource:///org/gnome/shell/ui/shellEntry.js';
 
+// NOTE: docs/architecture.md section 5.6: every keystroke matches the whole text in the shell's
+// own thread, so a pasted page is cut. No specification governs this: our own design.
+const MAX_LENGTH = 4096;
+
 /**
  * The popup's text entry with the overview's find and clear icons and the shell's Copy and
  * Paste menu (docs/architecture.md sections 5.2 and 5.5).
@@ -23,6 +27,7 @@ export class PopupEntry {
             can_focus: true,
             x_expand: true,
         });
+        this.actor.clutter_text.max_length = MAX_LENGTH;
         // NOTE: the icons of the overview's entry (js/ui/searchController.js, tag 51.2), styled
         // in stylesheet.css because .search-entry-icon applies only under .search-entry.
         this.actor.set_primary_icon(
@@ -73,6 +78,20 @@ export class PopupEntry {
     /** Closes the menu at once, which pops its modal grab (PopupMenuManager, js/ui/popupMenu.js). */
     closeMenu(): void {
         if (this.#menu?.isOpen === true) this.#menu.close({ animate: false });
+    }
+
+    // NOTE: ClutterText's input focus grabs the key focus when a reset clears the composed word,
+    // also during its own focus-out (clutter-text.c, clutter-key-focus.c, Mutter 51.2).
+    /**
+     * Takes back the focus flag that closing while composing leaves on the text, without which
+     * its next grab_key_focus does nothing and typing stays dead (section 5.14).
+     */
+    releaseFocus(): void {
+        const text = this.actor.clutter_text;
+        const focus = global.stage.key_focus;
+        if (focus === text || !text.has_key_focus()) return;
+        global.stage.set_key_focus(text);
+        global.stage.set_key_focus(focus);
     }
 
     /** Destroys the clear icon, which the entry does not hold while it is empty. */

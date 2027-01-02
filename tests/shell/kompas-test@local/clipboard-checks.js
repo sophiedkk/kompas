@@ -35,8 +35,8 @@ import {
     withOpenPopup,
     withOsd,
     withSetting,
+    historyEntries,
 } from './helpers.js';
-import { historyEntries } from './history-checks.js';
 import { J, pressHotkey, withHotkeys } from './hotkey-checks.js';
 import { withPrefsWindow } from './settings-checks.js';
 import { snippetId, withSnippets } from './snippet-checks.js';

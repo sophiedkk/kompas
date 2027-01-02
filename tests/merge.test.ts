@@ -187,6 +187,25 @@ describe('list', () => {
     });
 });
 
+// Section 10.16: a typed host stands in the card headed Web, above the web search.
+describe('list an offered result', () => {
+    const web = [placed('web', { kind: 'last' })];
+    const host = (waits: boolean) => [placed('host', { kind: 'offered', waits })];
+
+    it.each([false, true])('puts it above the web search, waiting %s', (waits) => {
+        expect(listed([web, host(waits), [inRow('app')]])).toEqual([
+            ['row', ['app']],
+            ['last', ['host', 'web']],
+        ]);
+    });
+
+    it('never promotes it, and keeps it without a web search row', () => {
+        expect(listed([host(false)], { scores: { host: 9 }, limit: 0 })).toEqual([
+            ['last', ['host']],
+        ]);
+    });
+});
+
 describe('list an aliased result', () => {
     const answer = placed('answer', { kind: 'first' });
     const answers = [[inRow('app'), inCard('link', 'links')], [answer]];

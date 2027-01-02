@@ -17,7 +17,7 @@ export function namedResultsGroup(
 ): Adw.PreferencesGroup {
     const { window, settings } = context;
     return listGroup({
-        title: _('Aliases and hotkeys'),
+        title: _('Aliases and Hotkeys'),
         description: _(
             'Short names and keyboard shortcuts for your results. To add one, open a result’s actions in Kompas and choose Set Alias… or Set Hotkey…',
         ),

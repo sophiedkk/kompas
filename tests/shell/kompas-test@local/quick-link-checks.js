@@ -24,8 +24,8 @@ import {
     withKeyboard,
     withOpenPopup,
     withSetting,
+    historyEntries,
 } from './helpers.js';
-import { historyEntries } from './history-checks.js';
 import { assertInventedHandler, forgetOpened, opened } from './web-checks.js';
 
 const LINKS_KEY = 'quick-links';

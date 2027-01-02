@@ -4,7 +4,8 @@ import GLib from 'gi://GLib';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { setClipboard } from '../clipboard.js';
-import { dbusCall, dbusErrorName } from '../dbus.js';
+import { dbusErrorName } from '../dbus.js';
+import { showItems } from '../file-manager.js';
 import { actionsFor, FILES_DESKTOP_ID, type ProviderAction } from '../lib/actions.js';
 import { loggableId } from '../lib/contain.js';
 import { error, warn } from '../lib/log.js';
@@ -52,21 +53,6 @@ interface ResultSet {
     readonly ids: readonly string[];
 }
 
-// NOTE: docs/architecture.md section 7.1: ShowItems(uris, startup id) of
-// org.freedesktop.FileManager1 opens each URI's folder with the item selected
-// (data/freedesktop-dbus-interfaces.xml, Nautilus tag 51.2).
-function showItems(uri: string, cancellable: Gio.Cancellable): Promise<GLib.Variant> {
-    return dbusCall({
-        name: 'org.freedesktop.FileManager1',
-        path: '/org/freedesktop/FileManager1',
-        interfaceName: 'org.freedesktop.FileManager1',
-        method: 'ShowItems',
-        parameters: new GLib.Variant('(ass)', [[uri], '']),
-        replyType: '()',
-        cancellable,
-    });
-}
-
 function chooseActions(
     provider: Provider,
     meta: ResultMeta,
@@ -80,7 +66,7 @@ function chooseActions(
         // NOTE: docs/architecture.md section 7.1: Copy Path needs a local path; get_path()
         // returns null for trash:/// and most remote URIs.
         hasPath: scheme !== null && localPath(Gio.File.new_for_uri(meta.id)) !== null,
-        hasClipboardText: clipboardText !== null,
+        clipboardText,
     });
 }
 

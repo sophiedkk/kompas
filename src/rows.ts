@@ -6,9 +6,10 @@ import St from 'gi://St';
 
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import { actionLabel } from './action-label.js';
 import { arrowIcon } from './arrow-icon.js';
 import { type ActionKey, actionKey } from './lib/action-list.js';
-import { type ActionId, hasOtherActions, isOwnAppAction } from './lib/actions.js';
+import { type ActionId, hasOtherActions } from './lib/actions.js';
 import { splitRanges, type TextRange } from './lib/match.js';
 import type { ResultItem, RowBadge } from './result.js';
 import { TextLineLayout } from './text-line.js';
@@ -144,69 +145,6 @@ function describeRow(row: St.Widget, labels: readonly St.Label[]): void {
             Atk.RelationType.DESCRIBED_BY,
             label.get_accessible(),
         );
-    }
-}
-
-/**
- * The label of an action in the action list. A blocked command's label, which its second line
- * shows too, and the answer row's "Open in Calculator" come from the result, and the action of a
- * power command, Clear Clipboard History or Clipboard History has its name
- * (docs/architecture.md section 10).
- */
-// eslint-disable-next-line complexity -- one case per action, each with its own label
-function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean): string {
-    // The desktop file words it (section 7.5).
-    if (isOwnAppAction(action)) return item.actionNames?.get(action) ?? '';
-    switch (action) {
-        case 'show-block':
-            return item.blockLabel ?? '';
-        case 'open-calculator':
-            return item.calculatorLabel ?? '';
-        case 'run-power':
-        case 'clear-clips':
-        case 'show-history':
-            return item.name;
-        case 'open':
-        case 'search-web':
-        case 'search-link':
-            return _('Open');
-        case 'new-window':
-            return _('New Window');
-        case 'quit':
-            return _('Quit');
-        case 'switch':
-            return _('Switch');
-        case 'close':
-            return _('Close');
-        case 'show-in-files':
-            return _('Show in Files');
-        case 'copy-path':
-            return _('Copy Path');
-        case 'paste':
-        case 'paste-answer':
-        case 'paste-clip':
-            return _('Paste');
-        case 'copy':
-        case 'copy-answer':
-        case 'copy-clip':
-            return _('Copy');
-        case 'save-snippet':
-            return _('Save as Snippet');
-        case 'remove-clip':
-            return _('Remove');
-        case 'turn-on':
-            return _('Turn On');
-        case 'turn-off':
-            return _('Turn Off');
-        case 'set-alias':
-            return _('Set Alias…');
-        case 'set-hotkey':
-            return _('Set Hotkey…');
-        case 'launch-search':
-            // A function, so a `$` in the app's name is not read as a replacement pattern.
-            return _('Search in %s').replace('%s', () => item.appName ?? '');
-        case 'toggle-preview':
-            return previewShown ? _('Hide Preview') : _('Show Preview');
     }
 }
 

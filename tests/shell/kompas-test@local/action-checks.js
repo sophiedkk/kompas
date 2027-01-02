@@ -17,6 +17,9 @@ import {
     FILES_TRASH_URI,
     FILES_URI,
     fileManager,
+    LINES_ID,
+    LINES_TERM,
+    LINES_TEXT,
     providerResultId,
     testProviders,
     withProviderQuery,
@@ -55,6 +58,7 @@ import {
     withOpenPopup,
     withPointer,
     withoutOsd,
+    actionsBeforeForget,
 } from './helpers.js';
 
 function actionHeaderName() {
@@ -103,7 +107,7 @@ async function actionListTab() {
             const index = await selectResult(keyboard, target, APP_ID);
             const results = target.resultIds.length;
             await showActions(keyboard, 'Kompas Test App');
-            const labels = actionLabels().join(', ');
+            const labels = actionsBeforeForget(actionLabels(), APP_ID, 'Kompas').join(', ');
             assert(labels === 'Open, New Window, Set Alias…, Set Hotkey…, Show Preview', `the action list shows [${labels}]`);
             assert(selectedAction() === 0, `action ${selectedAction()} is selected, expected the default`);
             assert(findActors('kompas-row').length === 0, 'result rows show beside the action list');
@@ -136,9 +140,9 @@ async function actionListAccessibleNames() {
             const comment = 'Invented application for the headless shell test';
             assert(header.describedBy === `Kompas Test App, ${comment}`, `action header described by [${header.describedBy}]`);
             const rows = findActors('kompas-action-row').map((row) => accessibleParts(row));
-            const labels = rows.map((row) => row.labelledBy).join('; ');
+            const labels = actionsBeforeForget(rows.map((row) => row.labelledBy), APP_ID, 'Kompas').join('; ');
             assert(labels === 'Open; New Window; Set Alias…; Set Hotkey…; Show Preview', `action rows labelled by [${labels}]`);
-            const keys = rows.map((row) => row.describedBy).join('; ');
+            const keys = rows.slice(0, labels.split('; ').length).map((row) => row.describedBy).join('; ');
             assert(keys === '; Ctrl+Enter; ; ; F9', `action rows described by [${keys}]`);
         });
     });
@@ -242,7 +246,7 @@ async function actionAppNewWindow() {
     try {
         await withOpenPopup((target) =>
             withActionList(target, 'Kompas Window App', WINDOW_APP_ID, 'Kompas Window App', async (keyboard) => {
-                const labels = actionLabels().join(', ');
+                const labels = actionsBeforeForget(actionLabels(), WINDOW_APP_ID, 'Kompas Window App').join(', ');
                 assert(labels === 'Open, New Window, Quit, Set Alias…, Set Hotkey…, Show Preview', `the running app's action list shows [${labels}]`);
                 await runAction(keyboard, 'New Window');
                 await waitFor('New Window to close the popup', () => !target.isOpen);
@@ -297,12 +301,27 @@ async function providerCopy() {
     }));
 }
 
+// Section 7.3: Enter on a result whose clipboard text has a line break copies and never pastes.
+async function providerLinesCopy() {
+    setClipboard('kompas-test placeholder');
+    await withProviderQuery(LINES_TERM, async (target) => {
+        const id = providerResultId(FAST_PROVIDER, LINES_ID);
+        await withActionList(target, LINES_TERM, id, `Probe ${LINES_ID}`, async (keyboard) => {
+            const labels = actionLabels().join(', ');
+            assert(labels === 'Copy, Search in Kompas Test App', `the action list shows [${labels}]`);
+            await runAction(keyboard, 'Copy');
+            await waitFor('Copy to close the popup', () => !target.isOpen);
+        });
+        await clipboardHolds(LINES_TEXT);
+    });
+}
+
 // Shows the action list of a Files result, checks its labels and runs `label`, then `after`
 // while the fakes still hold what the action did.
 async function runFilesAction(uri, expectedLabels, label, after) {
     await withProviderQuery(FILES_TERM, async (target) => {
         await withActionList(target, FILES_TERM, providerResultId(FILES_PROVIDER, uri), `Probe ${uri}`, async (keyboard) => {
-            const labels = actionLabels().join(', ');
+            const labels = actionsBeforeForget(actionLabels(), providerResultId(FILES_PROVIDER, uri), FILES_TERM).join(', ');
             assert(labels === expectedLabels, `the action list of ${uri} shows [${labels}]`);
             await runAction(keyboard, label);
             await waitFor(`${label} to close the popup`, () => !target.isOpen);
@@ -362,6 +381,7 @@ export const actionChecks = [
     ['action-app-quit', actionAppQuit],
     ['action-window-close', actionWindowClose],
     ['provider-copy', providerCopy],
+    ['provider-lines-copy', providerLinesCopy],
     ['files-show-in-files', filesShowInFiles],
     ['files-show-fallback', filesShowFallback],
     ['files-copy-path', filesCopyPath],

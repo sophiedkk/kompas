@@ -38,6 +38,7 @@ function install_into_tree --argument-names tree
     install_apps_by_use $tree; or return 1
     install_action_app $tree; or return 1
     install_web_handler $tree; or return 1
+    install_file_handler $tree; or return 1
     # The window app runs a Gtk 4 client from the tree; cairo rendering needs no GPU.
     # SingleMainWindow=false lets the shell open a new window of the running client.
     cp $root/tests/shell/kompas-test-window.js $tree/data/; or return 1
@@ -74,7 +75,7 @@ function install_into_tree --argument-names tree
     # in for Nautilus, and the provider takes the host's object path for Nautilus, so the first
     # data directory wins and the host's Nautilus never starts (docs/architecture.md section 6.3).
     write_desktop $tree/data/applications/$files_id 'Kompas Files' Exec=true
-    write_provider $providers/kompas-files-provider.ini $files_id $files_object_path
+    write_provider $providers/kompas-files-provider.ini $files_id $files_object_path org.gnome.Nautilus
     # The fake file index (docs/architecture.md section 6.5) and an invented copy of
     # LocalSearch's settings schema, which shadows the host's.
     cp $root/tests/shell/kompas-fake-index.js $tree/data/; or return 1
@@ -131,6 +132,21 @@ function install_web_handler --argument-names tree
     mkdir -p $tree/config; or return 1
     printf '%s\n' '[Default Applications]' x-scheme-handler/http=kompas-web-handler.desktop \
         x-scheme-handler/https=kompas-web-handler.desktop >$tree/config/mimeapps.list
+end
+
+# The invented app that opens files and folders, as the web handler opens addresses: a typed path
+# opens with it (docs/architecture.md section 10.16), so no check starts a real app. It is the
+# default for each type a check opens.
+function install_file_handler --argument-names tree
+    set -l handler $tree/data/kompas-file-handler.sh
+    printf '%s\n' '#!/bin/sh' "printf '%s\\n' \"\$@\" >>$tree/home/kompas-file-opened" >$handler
+    chmod +x $handler; or return 1
+    set -l types inode/directory text/plain application/x-shellscript
+    write_desktop $tree/data/applications/kompas-file-handler.desktop 'Kompas File Handler' NoDisplay=true \
+        'MimeType='(string join ';' $types)';' "Exec=$handler %u"
+    for type in $types
+        echo $type=kompas-file-handler.desktop >>$tree/config/mimeapps.list
+    end
 end
 
 set -g files_id org.gnome.Nautilus.desktop
@@ -201,6 +217,10 @@ function run_inner --argument-names tree
         # overview (docs/architecture.md section 13.2).
         gsettings set org.gnome.desktop.interface enable-hot-corners false; or return 1
     end
+    # The throwaway home is a first install, so Kompas would show its notification over the
+    # checks. The welcome checks reset the key (docs/architecture.md section 4.8).
+    gsettings --schemadir $tree/data/gnome-shell/extensions/$uuid/schemas \
+        set org.gnome.shell.extensions.kompas welcome-shown true; or return 1
     # In the foreground, because fish's `wait` returns 0 for a job a signal killed.
     # NOTE: add_virtual_monitor_cb in src/core/meta-context-main.c (Mutter tag 51.2) adds one
     # monitor for each --virtual-monitor, to the right of the one before.

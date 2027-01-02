@@ -315,6 +315,21 @@ describe('HistoryStore', () => {
         expect(history.history.score('te', 'org.example.Tea.desktop', NOW)).toBe(3);
     });
 
+    it('says that there is no file yet', async () => {
+        await expect(store(new FakeFile(null)).load()).resolves.toBe(false);
+    });
+
+    it('says that there was a file, also a corrupt one', async () => {
+        await expect(store(new FakeFile(historyFile([]))).load()).resolves.toBe(true);
+        await expect(store(new FakeFile('not json'), new FakeLog()).load()).resolves.toBe(true);
+    });
+
+    it('takes a file that cannot be read for one that is there', async () => {
+        const file = new FakeFile(null);
+        file.loadError = new Error('g-io-error-quark 14');
+        await expect(store(file, new FakeLog()).load()).resolves.toBe(true);
+    });
+
     it('saves a pick when there was no file yet', async () => {
         const file = new FakeFile(null);
         const history = store(file);
@@ -473,5 +488,106 @@ describe('HistoryStore', () => {
         release();
         await loading;
         expect(log.warnings).toEqual([]);
+    });
+});
+
+describe('History.forget', () => {
+    it('removes the result under every prefix and keeps the others', () => {
+        const history = new History();
+        history.record('te', 'org.example.Tea.desktop', NOW);
+        history.record('tea', 'org.example.Tea.desktop', NOW);
+        history.record('te', 'org.example.Text.desktop', NOW);
+        history.forget('org.example.Tea.desktop');
+        expect(history.recent()).toEqual(['org.example.Text.desktop']);
+        expect(history.size).toBe(1);
+    });
+});
+
+describe('HistoryStore.forget', () => {
+    const TEA = { prefix: 'te', id: 'org.example.Tea.desktop', count: 3, lastPick: NOW };
+    const CAKE = { prefix: 'ca', id: 'org.example.Cake.desktop', count: 1, lastPick: NOW };
+
+    it('writes the file without the result at once', async () => {
+        const file = new FakeFile(historyFile([TEA, CAKE]));
+        const history = store(file);
+        await history.load();
+        history.forget(TEA.id);
+        await history.settled();
+        expect(savedEntries(file)).toEqual([CAKE]);
+    });
+
+    it('drops a pick made before the file was read, and the entries of the file', async () => {
+        const file = new FakeFile(historyFile([TEA, CAKE]));
+        const release = file.holdLoad();
+        const history = store(file);
+        const loading = history.load();
+        history.record('te', TEA.id);
+        history.forget(TEA.id);
+        release();
+        await loading;
+        await history.settled();
+        expect(history.history.score('', TEA.id, NOW)).toBe(0);
+        expect(savedEntries(file)).toEqual([CAKE]);
+    });
+
+    it('keeps a pick made after the forget and before the file was read', async () => {
+        const file = new FakeFile(historyFile([TEA]));
+        const release = file.holdLoad();
+        const history = store(file);
+        const loading = history.load();
+        history.record('te', TEA.id);
+        history.forget(TEA.id);
+        history.record('te', TEA.id);
+        release();
+        await loading;
+        await history.settled();
+        expect(savedEntries(file)).toEqual([{ ...TEA, count: 1 }]);
+    });
+
+    it('is written by one more write when it comes during a write', async () => {
+        const file = new FakeFile(historyFile([TEA]));
+        const history = store(file);
+        await history.load();
+        file.holdSave();
+        history.record('ca', CAKE.id);
+        history.forget(TEA.id);
+        file.releaseSave();
+        await history.settled();
+        expect(file.saves).toHaveLength(2);
+        expect(savedEntries(file)).toEqual([CAKE]);
+    });
+
+    it('forgets in memory and writes nothing when the file cannot be read', async () => {
+        const file = new FakeFile(historyFile([TEA]));
+        file.loadError = new Error('g-io-error-quark 14');
+        const history = store(file);
+        await history.load();
+        history.record('te', TEA.id);
+        history.forget(TEA.id);
+        await history.settled();
+        expect(history.history.score('', TEA.id, NOW)).toBe(0);
+        expect(file.saves).toHaveLength(0);
+    });
+
+    it('logs a failed write and leaves the result forgotten', async () => {
+        const file = new FakeFile(historyFile([TEA]));
+        const log = new FakeLog();
+        const history = store(file, log);
+        await history.load();
+        file.saveError = new Error('g-io-error-quark 14');
+        history.forget(TEA.id);
+        await history.settled();
+        expect(log.warnings).toEqual(['pick history: cannot save the file (g-io-error-quark 14)']);
+        expect(history.history.score('', TEA.id, NOW)).toBe(0);
+    });
+
+    it('writes nothing after close', async () => {
+        const file = new FakeFile(historyFile([TEA]));
+        const history = store(file);
+        await history.load();
+        history.close();
+        history.forget(TEA.id);
+        await history.settled();
+        expect(file.saves).toHaveLength(0);
     });
 });

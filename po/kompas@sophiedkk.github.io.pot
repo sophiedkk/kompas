@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 21:33+0100\n"
+"POT-Creation-Date: 2027-01-02 01:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,83 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/action-label.ts src/sources/commands.ts
+msgid "Open"
+msgstr ""
+
+#: src/action-label.ts
+msgid "New Window"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Quit"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Switch"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Close"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Show in Files"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Copy Path"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Paste"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Copy"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Save as Snippet"
+msgstr ""
+
+#: src/action-label.ts src/prefs-list.ts
+msgid "Remove"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Turn On"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Turn Off"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Set Alias…"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Set Hotkey…"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Forget Picks"
+msgstr ""
+
+#: src/action-label.ts
+#, javascript-format
+msgid "Search in %s"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Hide Preview"
+msgstr ""
+
+#: src/action-label.ts
+msgid "Show Preview"
+msgstr ""
 
 #: src/cards.ts
 msgid "More"
@@ -165,7 +242,7 @@ msgstr ""
 msgid "Could not resume Clipboard History"
 msgstr ""
 
-#: src/commands/clipboard.ts
+#: src/commands/clipboard.ts src/prefs-clipboard.ts
 msgid "Clipboard History"
 msgstr ""
 
@@ -183,6 +260,54 @@ msgstr ""
 
 #: src/commands/dark-style.ts
 msgid "dark mode;night;theme;appearance;color scheme;light mode;"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Do Not Disturb"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "notifications;banners;silence;mute;focus;dnd;"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Do Not Disturb on"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Do Not Disturb off"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Could not turn on Do Not Disturb"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Could not turn off Do Not Disturb"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Night Light"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "blue light;warm colors;color temperature;eyes;"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Night Light on"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Night Light off"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Could not turn on Night Light"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Could not turn off Night Light"
 msgstr ""
 
 #: src/commands/power.ts
@@ -294,6 +419,10 @@ msgid "Search clipboard history"
 msgstr ""
 
 #: src/popup-view.ts
+msgid "Search"
+msgstr ""
+
+#: src/popup-view.ts
 msgid "Clipboard history is empty"
 msgstr ""
 
@@ -303,23 +432,23 @@ msgstr ""
 
 #: src/prefs-aliases.ts
 #, javascript-format
-msgid "This is already the alias of %s."
+msgid "This is already the alias of %s"
 msgstr ""
 
 #: src/prefs-aliases.ts
-msgid "Enter an alias."
+msgid "Enter an alias"
 msgstr ""
 
 #: src/prefs-aliases.ts
-msgid "An alias has at most 32 characters."
+msgid "An alias has at most 32 characters"
 msgstr ""
 
 #: src/prefs-aliases.ts
-msgid "An alias has no space at the start or the end."
+msgid "An alias has no space at the start or the end"
 msgstr ""
 
 #: src/prefs-aliases.ts
-msgid "An alias starts with a letter."
+msgid "An alias starts with a letter"
 msgstr ""
 
 #: src/prefs-aliases.ts
@@ -327,7 +456,7 @@ msgid "Alias"
 msgstr ""
 
 #: src/prefs-aliases.ts
-msgid "Type the alias in Kompas to list this result first."
+msgid "Type the alias in Kompas to list this result first"
 msgstr ""
 
 #: src/prefs-aliases.ts src/prefs-hotkeys.ts
@@ -361,11 +490,11 @@ msgid "Alias: %s"
 msgstr ""
 
 #: src/prefs-capture.ts
-msgid "This key cannot be a shortcut."
+msgid "This key cannot be a shortcut"
 msgstr ""
 
 #: src/prefs-capture.ts
-msgid "Add Super, Ctrl or Alt to this key."
+msgid "Add Super, Ctrl or Alt to this key"
 msgstr ""
 
 #: src/prefs-capture.ts
@@ -373,12 +502,12 @@ msgid "Press the new shortcut. Escape cancels; Backspace removes the shortcut."
 msgstr ""
 
 #: src/prefs-capture.ts
-msgid "Set shortcut"
+msgid "Set Shortcut"
 msgstr ""
 
 #: src/prefs-capture.ts src/prefs-hotkeys.ts
 #, javascript-format
-msgid "These keys are already the hotkey of %s."
+msgid "These keys are already the hotkey of %s"
 msgstr ""
 
 #: src/prefs-clipboard.ts
@@ -386,7 +515,7 @@ msgid "Search apps"
 msgstr ""
 
 #: src/prefs-clipboard.ts
-msgid "No apps found"
+msgid "No Apps Found"
 msgstr ""
 
 #: src/prefs-clipboard.ts
@@ -402,28 +531,23 @@ msgid "App removed"
 msgstr ""
 
 #: src/prefs-clipboard.ts
-msgid "Keep a clipboard history"
+msgid "Keep a Clipboard History"
 msgstr ""
 
 #: src/prefs-clipboard.ts
 msgid ""
 "An app that does not mark a password as secret gives Kompas no way to tell, "
-"so the history keeps it."
+"so the history keeps it"
 msgstr ""
 
 #: src/prefs-clipboard.ts
-msgid ""
-"The last 50 texts and images you copy, kept in memory until you log out."
+msgid "The last 50 texts and images you copy, kept in memory until you log out"
 msgstr ""
 
 #: src/prefs-clipboard.ts
 msgid ""
 "Kompas skips what you copy while an app below has the focus. This is a best "
 "guess, because the clipboard does not say which app a copy comes from."
-msgstr ""
-
-#: src/prefs-clipboard.ts
-msgid "Clipboard history"
 msgstr ""
 
 #: src/prefs-hotkeys.ts
@@ -443,7 +567,7 @@ msgid "All ten hotkeys are in use. Remove one first."
 msgstr ""
 
 #: src/prefs-hotkeys.ts
-msgid "These keys open Kompas."
+msgid "These keys open Kompas"
 msgstr ""
 
 #: src/prefs-hotkeys.ts
@@ -492,11 +616,15 @@ msgid "Results"
 msgstr ""
 
 #: src/prefs-keyboard.ts
-msgid "Select the previous or next result"
+msgid "Select the Previous or Next Result"
 msgstr ""
 
 #: src/prefs-keyboard.ts
-msgid "Move along the icons"
+msgid "Move a Page Up or Down"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Move Along the Icons"
 msgstr ""
 
 #: src/prefs-keyboard.ts
@@ -504,11 +632,11 @@ msgid "While the text cursor is at the end"
 msgstr ""
 
 #: src/prefs-keyboard.ts
-msgid "Run the selected result or action"
+msgid "Run the Selected Result or Action"
 msgstr ""
 
 #: src/prefs-keyboard.ts
-msgid "Open a new window of an app"
+msgid "Open a New Window of an App"
 msgstr ""
 
 #: src/prefs-keyboard.ts
@@ -516,23 +644,31 @@ msgid "Popup"
 msgstr ""
 
 #: src/prefs-keyboard.ts
-msgid "Show or hide the actions"
+msgid "Show or Hide the Actions"
 msgstr ""
 
 #: src/prefs-keyboard.ts
-msgid "Show or hide the preview"
+msgid "Show or Hide the Preview"
 msgstr ""
 
 #: src/prefs-keyboard.ts
-msgid "Go back or close Kompas"
+msgid "Go Back or Close Kompas"
 msgstr ""
 
 #: src/prefs-keyboard.ts
-msgid "Leave the clipboard history"
+msgid "Leave the Clipboard History"
 msgstr ""
 
 #: src/prefs-keyboard.ts
 msgid "While the search is empty"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Open the Preferences"
+msgstr ""
+
+#: src/prefs-keyboard.ts
+msgid "Show the Keyboard Shortcuts"
 msgstr ""
 
 #: src/prefs-keyboard.ts
@@ -551,16 +687,12 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: src/prefs-list.ts src/rows.ts
-msgid "Remove"
-msgstr ""
-
 #: src/prefs-list.ts src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Add"
 msgstr ""
 
 #: src/prefs-named-results.ts
-msgid "Aliases and hotkeys"
+msgid "Aliases and Hotkeys"
 msgstr ""
 
 #: src/prefs-named-results.ts
@@ -574,29 +706,29 @@ msgid "The keyword is in use now, so the quick link has none"
 msgstr ""
 
 #: src/prefs-quick-links.ts
-msgid "Another quick link has this address."
+msgid "Another quick link has this address"
 msgstr ""
 
 #: src/prefs-quick-links.ts src/prefs-snippets.ts
-msgid "Enter a name."
+msgid "Enter a name"
 msgstr ""
 
 #: src/prefs-quick-links.ts
-msgid "A keyword is one word, without spaces or “!”."
+msgid "A keyword is one word, without spaces or “!”"
 msgstr ""
 
 #: src/prefs-quick-links.ts
-msgid "Another quick link has this keyword."
-msgstr ""
-
-#: src/prefs-quick-links.ts
-#, javascript-format
-msgid "Use %s at most once in the address."
+msgid "Another quick link has this keyword"
 msgstr ""
 
 #: src/prefs-quick-links.ts
 #, javascript-format
-msgid "An address with %s must be an http or https address."
+msgid "Use %s at most once in the address"
+msgstr ""
+
+#: src/prefs-quick-links.ts
+#, javascript-format
+msgid "An address with %s must be an http or https address"
 msgstr ""
 
 #: src/prefs-quick-links.ts
@@ -617,7 +749,7 @@ msgstr ""
 
 #: src/prefs-quick-links.ts
 #, javascript-format
-msgid "In the address, %s stands for the text you type after the keyword."
+msgid "In the address, %s stands for the text you type after the keyword"
 msgstr ""
 
 #: src/prefs-quick-links.ts
@@ -636,21 +768,21 @@ msgstr ""
 msgid "Quick link removed"
 msgstr ""
 
-#: src/prefs-quick-links.ts
-msgid "Quick links"
+#: src/prefs-quick-links.ts src/sources/quick-links.ts
+msgid "Quick Links"
 msgstr ""
 
 #: src/prefs-quick-links.ts
 msgid ""
-"Find a link by its name, or type “!”, its keyword and what to search for."
+"Find a link by its name, or type “!”, its keyword and what to search for"
 msgstr ""
 
 #: src/prefs-snippets.ts
-msgid "A name is one line."
+msgid "A name is one line"
 msgstr ""
 
 #: src/prefs-snippets.ts
-msgid "Enter a text."
+msgid "Enter a text"
 msgstr ""
 
 #: src/prefs-snippets.ts
@@ -668,7 +800,7 @@ msgstr ""
 #: src/prefs-snippets.ts
 msgid ""
 "A text that ends with a line break can run a command when you paste it in a "
-"terminal."
+"terminal"
 msgstr ""
 
 #: src/prefs-snippets.ts
@@ -697,11 +829,11 @@ msgstr ""
 
 #: src/prefs-web-search.ts
 #, javascript-format
-msgid "Where the “Search the web for” row looks, with %s for what you type"
+msgid "Where the “Search the Web for” row looks, with %s for what you type"
 msgstr ""
 
 #: src/prefs-web-search.ts
-msgid "Web search"
+msgid "Web Search"
 msgstr ""
 
 #: src/prefs-web-search.ts
@@ -710,7 +842,7 @@ msgid "Not saved: use an http or https address that holds %s once"
 msgstr ""
 
 #: src/prefs.ts
-msgid "Recent results"
+msgid "Recent Results"
 msgstr ""
 
 #: src/prefs.ts
@@ -718,7 +850,7 @@ msgid "Nothing"
 msgstr ""
 
 #: src/prefs.ts
-msgid "Favourite apps"
+msgid "Favorite Apps"
 msgstr ""
 
 #: src/prefs.ts
@@ -738,7 +870,7 @@ msgid "Open Kompas"
 msgstr ""
 
 #: src/prefs.ts
-msgid "Before you type"
+msgid "Before You Type"
 msgstr ""
 
 #: src/prefs.ts
@@ -746,7 +878,7 @@ msgid "What Kompas lists while the search is empty"
 msgstr ""
 
 #: src/prefs.ts
-msgid "Popup width"
+msgid "Popup Width"
 msgstr ""
 
 #: src/prefs.ts
@@ -754,7 +886,7 @@ msgid "In units of the text size"
 msgstr ""
 
 #: src/prefs.ts
-msgid "Height of the list"
+msgid "Height of the List"
 msgstr ""
 
 #: src/prefs.ts
@@ -785,75 +917,6 @@ msgstr ""
 
 #: src/rows.ts
 msgid "No results"
-msgstr ""
-
-#: src/rows.ts src/sources/commands.ts
-msgid "Open"
-msgstr ""
-
-#: src/rows.ts
-msgid "New Window"
-msgstr ""
-
-#: src/rows.ts
-msgid "Quit"
-msgstr ""
-
-#: src/rows.ts
-msgid "Switch"
-msgstr ""
-
-#: src/rows.ts
-msgid "Close"
-msgstr ""
-
-#: src/rows.ts
-msgid "Show in Files"
-msgstr ""
-
-#: src/rows.ts
-msgid "Copy Path"
-msgstr ""
-
-#: src/rows.ts
-msgid "Paste"
-msgstr ""
-
-#: src/rows.ts
-msgid "Copy"
-msgstr ""
-
-#: src/rows.ts
-msgid "Save as Snippet"
-msgstr ""
-
-#: src/rows.ts
-msgid "Turn On"
-msgstr ""
-
-#: src/rows.ts
-msgid "Turn Off"
-msgstr ""
-
-#: src/rows.ts
-msgid "Set Alias…"
-msgstr ""
-
-#: src/rows.ts
-msgid "Set Hotkey…"
-msgstr ""
-
-#: src/rows.ts
-#, javascript-format
-msgid "Search in %s"
-msgstr ""
-
-#: src/rows.ts
-msgid "Hide Preview"
-msgstr ""
-
-#: src/rows.ts
-msgid "Show Preview"
 msgstr ""
 
 #: src/rows.ts
@@ -917,19 +980,41 @@ msgid "Could not open %s"
 msgstr ""
 
 #: src/sources/quick-links.ts
-msgid "Quick Links"
-msgstr ""
-
-#: src/sources/quick-links.ts
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
 msgstr ""
 
+#: src/sources/typed.ts
+msgid "Could not open"
+msgstr ""
+
 #: src/sources/web-search.ts
 #, javascript-format
-msgid "Search the web for “%s”"
+msgid "Search the Web for “%s”"
 msgstr ""
 
 #: src/sources/windows.ts
 msgid "Windows"
+msgstr ""
+
+#: src/welcome.ts
+#, javascript-format
+msgid "Press %s to open it"
+msgstr ""
+
+#: src/welcome.ts
+#, javascript-format
+msgid "Another shortcut also uses %s. Choose a different one in the settings"
+msgstr ""
+
+#: src/welcome.ts
+msgid "Choose a shortcut in the settings to open it"
+msgstr ""
+
+#: src/welcome.ts
+msgid "Kompas Is Ready"
+msgstr ""
+
+#: src/welcome.ts
+msgid "Settings"
 msgstr ""
