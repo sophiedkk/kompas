@@ -91,6 +91,12 @@ export const SLOW_ONLY_ID = 'late-only';
 export const TALL_TERM = 'kompastall';
 export const TALL_IDS = ['tall-one', 'tall-two', 'tall-three', 'tall-four', 'tall-five'];
 
+// Section 6.7: typos of the invented app "Darkroom Photos". The slow provider holds its empty
+// answer for the first and finds one result for the second.
+export const NEAR_HELD_TERM = 'darkrom';
+export const NEAR_FOUND_TERM = 'darkroon';
+export const NEAR_FOUND_ID = 'near-late';
+
 export const BROKEN_TERM = 'kompasbroken';
 export const BROKEN_ERROR = 'local.kompas.Error.Broken';
 
@@ -215,6 +221,8 @@ export const testProviders = {
             [QUIET_TERM, []],
             [SLOW_ONLY_TERM, [SLOW_ONLY_ID]],
             [TALL_TERM, ['slow-one']],
+            [NEAR_HELD_TERM, []],
+            [NEAR_FOUND_TERM, [NEAR_FOUND_ID]],
         ],
         true,
     ),

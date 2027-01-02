@@ -14,7 +14,7 @@ import type {
 } from '../src/result.js';
 import { CombinedSource } from '../src/sources/combined.js';
 
-type Call = 'open' | 'search' | 'answer' | 'resolve' | 'close';
+type Call = 'open' | 'search' | 'answer' | 'near' | 'resolve' | 'close';
 
 const CONTEXT: ActionContext = { pasteBack: () => undefined };
 
@@ -50,6 +50,7 @@ function byMatch(id: string, tier: Tier = Tier.NamePrefix): PlacedResult {
 /** A source that records its calls and answers what a test sets. */
 class Fake implements Source {
     results: PlacedResult[] = [];
+    progress = SETTLED;
     resolvable = new Map<string, ResultItem>();
     // Where the results this fake resolves stand.
     home: ResultPosition = IN_ROW;
@@ -69,7 +70,7 @@ class Fake implements Source {
         return this.calls.filter((made) => made === call).length;
     }
 
-    #enter(call: Call): void {
+    enter(call: Call): void {
         this.calls.push(call);
         this.inside.get(call)?.();
         if (this.throws.has(call)) throw new TypeError(`invented failure in ${call}`);
@@ -77,26 +78,36 @@ class Fake implements Source {
 
     open(changed: () => void): void {
         this.changed = changed;
-        this.#enter('open');
+        this.enter('open');
     }
 
     search(): void {
-        this.#enter('search');
+        this.enter('search');
     }
 
     answer(): Answer {
-        this.#enter('answer');
-        return { results: this.results, progress: SETTLED };
+        this.enter('answer');
+        return { results: this.results, progress: this.progress };
     }
 
     resolve(id: string): PlacedResult | null {
-        this.#enter('resolve');
+        this.enter('resolve');
         const found = this.resolvable.get(id);
         return found === undefined ? null : { item: found, at: this.home };
     }
 
     close(): void {
-        this.#enter('close');
+        this.enter('close');
+    }
+}
+
+/** A source with near matches, as apps and commands have (section 6.7). */
+class Nearby extends Fake {
+    nearby: PlacedResult[] = [];
+
+    near(): PlacedResult[] {
+        this.enter('near');
+        return this.nearby;
     }
 }
 
@@ -1002,5 +1013,106 @@ describe('engine forget picks', () => {
         expect(engine.forget('text')).toBeNull();
         engine.close();
         expect(engine.forget('text')).toBeNull();
+    });
+});
+
+const WAITING: Answer['progress'] = { starting: false, outcomes: ['pending'] };
+const WEB: PlacedResult = at({ kind: 'last' }, 'web');
+
+describe('engine near matches', () => {
+    function opened(...sources: Fake[]): Wiring {
+        const wiring = wire(sources);
+        wiring.engine.open();
+        return wiring;
+    }
+
+    function withNear(name: string, ...nearby: string[]): Nearby {
+        const source = new Nearby(name);
+        source.nearby = nearby.map((id) => byMatch(id));
+        return source;
+    }
+
+    it('lists them above the web row when a settled search found nothing', () => {
+        const apps = withNear('apps', 'a1');
+        const commands = withNear('commands', 'c1');
+        const web = new Fake('web');
+        web.results = [WEB];
+        const { engine, update } = opened(apps, commands, web);
+        const found = engine.search('q', update);
+        expect([ids(found), found.matched, found.selectable]).toEqual([['a1', 'c1', 'web'], 2, 2]);
+    });
+
+    it.each<[string, PlacedResult]>([
+        ['an app', byMatch('found')],
+        ['a card result', at(IN_CARD, 'found')],
+        ['an answer', at({ kind: 'first' }, 'found')],
+        ['an offered address', at({ kind: 'offered', waits: true }, 'found')],
+    ])('asks for none beside %s', (_what, placed) => {
+        const apps = withNear('apps', 'a1');
+        const other = new Fake('other');
+        other.results = [placed];
+        const { engine, update } = opened(apps, other);
+        expect(ids(engine.search('q', update))).toEqual(['found']);
+        expect(apps.count('near')).toBe(0);
+    });
+
+    it('waits until every source settled, and then asks once', () => {
+        const apps = withNear('apps', 'a1');
+        const slow = new Fake('providers');
+        slow.progress = WAITING;
+        const { engine, update, updates } = opened(apps, slow);
+        expect(ids(engine.search('q', update))).toEqual([]);
+        expect(apps.count('near')).toBe(0);
+        slow.progress = SETTLED;
+        slow.changed();
+        slow.changed();
+        expect(updates.map((results) => ids(results))).toEqual([['a1'], ['a1']]);
+        expect(apps.count('near')).toBe(1);
+    });
+
+    it('drops them when a result arrives, and asks again when their source changed', () => {
+        const apps = withNear('apps', 'a1');
+        const late = new Fake('late');
+        const { engine, update, updates } = opened(apps, late);
+        engine.search('q', update);
+        apps.nearby = [byMatch('a2')];
+        apps.changed();
+        late.results = [byMatch('found')];
+        late.changed();
+        expect(updates.map((results) => ids(results))).toEqual([['a2'], ['found']]);
+    });
+
+    it('starts anew for the next query', () => {
+        const apps = withNear('apps', 'a1');
+        const { engine, update } = opened(apps);
+        engine.search('q', update);
+        apps.nearby = [];
+        expect(ids(engine.search('r', update))).toEqual([]);
+    });
+
+    it('asks for none for an empty query', () => {
+        const apps = withNear('apps', 'a1');
+        const { engine, update } = opened(apps);
+        engine.search('  ', update);
+        expect(apps.count('near')).toBe(0);
+    });
+
+    it('ranks them by the pick history and records a pick', () => {
+        const apps = withNear('apps', 'a1', 'a2');
+        const { engine, update, history, recorded } = opened(apps);
+        history.record('q', 'a2', Date.now());
+        const found = engine.search('q', update);
+        expect(ids(found)).toEqual(['a2', 'a1']);
+        found.items[0]?.activate('open', CONTEXT);
+        expect(recorded).toEqual([['q', 'a2']]);
+    });
+
+    it('lists the others when one source throws, and logs it by name', () => {
+        const apps = withNear('apps', 'a1');
+        const commands = withNear('commands', 'c1');
+        apps.throws.add('near');
+        const { engine, update } = opened(apps, commands);
+        expect(ids(engine.search('q', update))).toEqual(['c1']);
+        expect(logged()).toEqual([expect.stringContaining('[Kompas] apps near failed: TypeError')]);
     });
 });

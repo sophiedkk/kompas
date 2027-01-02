@@ -8,7 +8,7 @@ import {
     type OwnAction,
 } from '../lib/actions.js';
 import type { ModuleCalls } from '../lib/command-modules.js';
-import { badgeOf, rankCommands, secondLineOf } from '../lib/commands.js';
+import { badgeOf, rankCommands, rankNearCommands, secondLineOf } from '../lib/commands.js';
 import { openModules, readState, releaseModules } from '../lib/command-modules.js';
 import { error } from '../lib/log.js';
 import { matchRanges, parseQuery, type TextRange, Tier } from '../lib/match.js';
@@ -105,6 +105,13 @@ export class CommandSource implements Source {
         return this.#answered;
     }
 
+    near(): PlacedResult[] {
+        if (this.#query === null) return [];
+        return rankNearCommands(this.#query, this.#listed()).flatMap(({ command, tier }) =>
+            this.#placed(command, tier, []),
+        );
+    }
+
     resolve(id: string): PlacedResult | null {
         const module = this.#modules.find((candidate) => commandResultId(candidate.id) === id);
         if (module === undefined) return null;
@@ -143,15 +150,22 @@ export class CommandSource implements Source {
     }
 
     #compute(query: string): Answer {
-        const listed = this.#modules.filter((module) => this.#read(module) !== null);
         const parsed = parseQuery(query);
-        const results = rankCommands(query, listed, Infinity).flatMap(({ command, tier }) => {
-            const state = this.#states.get(command.id) ?? null;
-            if (state === null) return [];
-            const item = this.#item(command, state, matchRanges(command.name, parsed));
-            return [{ item, at: { kind: 'row' as const, tier } }];
-        });
+        const results = rankCommands(query, this.#listed(), Infinity).flatMap(({ command, tier }) =>
+            this.#placed(command, tier, matchRanges(command.name, parsed)),
+        );
         return { results, progress: SETTLED };
+    }
+
+    #listed(): CommandModule[] {
+        return this.#modules.filter((module) => this.#read(module) !== null);
+    }
+
+    // Nothing for a module whose state went since it was listed.
+    #placed(module: CommandModule, tier: Tier, highlights: readonly TextRange[]): PlacedResult[] {
+        const state = this.#states.get(module.id) ?? null;
+        if (state === null) return [];
+        return [{ item: this.#item(module, state, highlights), at: { kind: 'row', tier } }];
     }
 
     #item(

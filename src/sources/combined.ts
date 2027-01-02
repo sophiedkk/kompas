@@ -4,9 +4,9 @@ import { contained } from '../lib/contain.js';
 import { type EmptyList, resolveIds } from '../lib/empty-state.js';
 import { foldQuery, type History } from '../lib/history.js';
 import { error } from '../lib/log.js';
-import { arrange, list } from '../lib/merge.js';
+import { type Arranged, arrange, list } from '../lib/merge.js';
 import { MAX_TILES } from '../lib/preview.js';
-import { SETTLED } from '../lib/search-status.js';
+import { SETTLED, showsNoResults } from '../lib/search-status.js';
 import {
     type ActionContext,
     type AliasHost,
@@ -14,6 +14,7 @@ import {
     type Engine,
     NOTHING_FOUND,
     type PlacedResult,
+    type ResultCard,
     type ResultItem,
     type SearchResults,
     type Source,
@@ -76,6 +77,8 @@ export class CombinedSource implements Engine {
     #limit = MAX_TILES;
     #update: ((results: SearchResults) => void) | null = null;
     #answers: Answer[] = [];
+    // The near matches of each source asked for them, until the query or its answer changes.
+    #near = new Map<number, readonly PlacedResult[]>();
     // The empty state's results while it shows, else null.
     #fixed: Resolved[] | null = null;
     // Each result is wrapped once per search, so the popup finds an unchanged row by identity.
@@ -174,6 +177,7 @@ export class CombinedSource implements Engine {
         this.#query = null;
         this.#update = null;
         this.#answers = [];
+        this.#near.clear();
         this.#fixed = null;
         this.#wrapped = new Map();
     }
@@ -212,6 +216,7 @@ export class CombinedSource implements Engine {
         const query = this.#query;
         if (!this.#isCurrent(generation) || query === null || this.#busy.has(index)) return;
         this.#answers[index] = this.#ask(index);
+        this.#near.delete(index);
         // NOTE: docs/architecture.md section 6.4: while the empty state shows, the ids it
         // lists resolve again, so a recent command shows its new state.
         if (this.#fixed !== null)
@@ -285,7 +290,8 @@ export class CombinedSource implements Engine {
         // NOTE: docs/architecture.md section 10.10: the aliased result goes above every other
         // one, an answer included, and leaves its normal place before the list is cut.
         const aliased = this.#aliased(query);
-        const arranged = arrange(this.#placed(aliased));
+        const progress = this.#progress();
+        const arranged = this.#arrange(query, aliased, progress);
         // NOTE: docs/architecture.md section 8.4: a pick from the empty state is recorded under
         // the empty prefix, which moves it up the recent picks and applies to no typed query.
         const recorded = this.#fixed === null ? query : '';
@@ -306,7 +312,6 @@ export class CombinedSource implements Engine {
         const matched = items.length - arranged.last.length;
         const selectable = matched - arranged.waiting.length;
         const searches = new Map(this.#answers.flatMap((answer) => [...(answer.searches ?? [])]));
-        const progress = this.#progress();
         return { items, parts, matched, selectable, progress, searches };
     }
 
@@ -315,6 +320,30 @@ export class CombinedSource implements Engine {
             starting: this.#answers.some((answer) => answer.progress.starting),
             outcomes: this.#answers.flatMap((answer) => answer.progress.outcomes),
         };
+    }
+
+    // NOTE: docs/architecture.md section 6.7: near matches stand where "No results" would, so
+    // only a settled search that found nothing asks for them, and the web search row is no find.
+    #arrange(
+        query: string,
+        aliased: PlacedResult | null,
+        progress: SearchResults['progress'],
+    ): Arranged<ResultItem, ResultCard> {
+        const answers = this.#placed(aliased);
+        const arranged = arrange(answers);
+        const { first, row, cards, offered, waiting } = arranged;
+        const parts = [first, row, cards, offered, waiting];
+        const found = aliased !== null || parts.some((part) => part.length > 0);
+        if (found || !showsNoResults(query, 0, progress)) return arranged;
+        return arrange([...answers, ...this.#sources.map((_, index) => this.#nearOf(index))]);
+    }
+
+    #nearOf(index: number): readonly PlacedResult[] {
+        const known = this.#near.get(index);
+        if (known !== undefined) return known;
+        const near = this.#call(index, 'near', () => this.#at(index).near?.() ?? [], []) ?? [];
+        this.#near.set(index, near);
+        return near;
     }
 
     // Wraps activate so a pick is recorded under the query that listed the result, runs Set
