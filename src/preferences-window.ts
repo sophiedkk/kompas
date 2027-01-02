@@ -5,6 +5,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { dbusCall, dbusErrorName } from './dbus.js';
 import { error } from './lib/log.js';
+import { type RequestKind, toRequestEntry } from './lib/prefs-request.js';
+import { PREFS_REQUEST_KEY } from './lib/settings.js';
 import { Waits } from './lib/wait.js';
 import { glibWaitHost } from './wait-host.js';
 
@@ -21,6 +23,17 @@ function isLost(thrown: unknown): boolean {
         (thrown.matches(Gio.DBusError, Gio.DBusError.NO_REPLY) ||
             thrown.matches(Gio.DBusError, Gio.DBusError.UNKNOWN_METHOD))
     );
+}
+
+// NOTE: docs/architecture.md section 10.10: the call that opens the window carries no
+// request, so the window reads what to open from this key.
+export function writeRequest(
+    settings: Gio.Settings,
+    kind: RequestKind,
+    { id, name }: { readonly id: string; readonly name: string },
+): void {
+    const entry = toRequestEntry({ kind, id, name, time: Date.now() });
+    settings.set_value(PREFS_REQUEST_KEY, new GLib.Variant('(sssx)', entry));
 }
 
 /** Kompas's preferences window, as the shell reaches it (docs/architecture.md section 10.2). */

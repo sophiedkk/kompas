@@ -53,12 +53,26 @@ export class PopupIcons {
             }),
         });
         if (outcome.kind === 'entry') return false;
-        const id = found.items[selected]?.id;
-        if (id !== undefined && isIcon(icons, selected) && !isIcon(icons, outcome.selected))
-            this.#choice.leaveIcon(id);
-        this.#choice.make();
-        this.#view.select(outcome.selected);
+        this.#moveTo(outcome.selected, found);
         return true;
+    }
+
+    /** Runs Page Up (-1) or Page Down (1); `found` is null in the action list. */
+    page(step: -1 | 1, found: SearchResults | null): void {
+        this.#moveTo(this.#view.pageTarget(step), found);
+    }
+
+    // A key that leaves the icons remembers which one, for Up to return to.
+    #moveTo(next: number, found: SearchResults | null): void {
+        const selected = this.#view.selected;
+        if (found !== null) {
+            const icons = iconRow(found.parts, this.#columns);
+            const id = found.items[selected]?.id;
+            if (id !== undefined && isIcon(icons, selected) && !isIcon(icons, next))
+                this.#choice.leaveIcon(id);
+        }
+        this.#choice.make();
+        this.#view.select(next);
     }
 
     /** A motion over the list, which selects the result under the pointer (section 5.6). */

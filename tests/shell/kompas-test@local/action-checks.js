@@ -17,6 +17,9 @@ import {
     FILES_TRASH_URI,
     FILES_URI,
     fileManager,
+    LINES_ID,
+    LINES_TERM,
+    LINES_TEXT,
     providerResultId,
     testProviders,
     withProviderQuery,
@@ -297,6 +300,21 @@ async function providerCopy() {
     }));
 }
 
+// Section 7.3: Enter on a result whose clipboard text has a line break copies and never pastes.
+async function providerLinesCopy() {
+    setClipboard('kompas-test placeholder');
+    await withProviderQuery(LINES_TERM, async (target) => {
+        const id = providerResultId(FAST_PROVIDER, LINES_ID);
+        await withActionList(target, LINES_TERM, id, `Probe ${LINES_ID}`, async (keyboard) => {
+            const labels = actionLabels().join(', ');
+            assert(labels === 'Copy, Search in Kompas Test App', `the action list shows [${labels}]`);
+            await runAction(keyboard, 'Copy');
+            await waitFor('Copy to close the popup', () => !target.isOpen);
+        });
+        await clipboardHolds(LINES_TEXT);
+    });
+}
+
 // Shows the action list of a Files result, checks its labels and runs `label`, then `after`
 // while the fakes still hold what the action did.
 async function runFilesAction(uri, expectedLabels, label, after) {
@@ -362,6 +380,7 @@ export const actionChecks = [
     ['action-app-quit', actionAppQuit],
     ['action-window-close', actionWindowClose],
     ['provider-copy', providerCopy],
+    ['provider-lines-copy', providerLinesCopy],
     ['files-show-in-files', filesShowInFiles],
     ['files-show-fallback', filesShowFallback],
     ['files-copy-path', filesCopyPath],

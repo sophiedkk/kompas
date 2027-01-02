@@ -45,7 +45,7 @@ function restored(undo: AliasUndo): Restored<Alias> {
             return { items: null, notice: _('This result has a new alias, which stays') };
         case 'taken': {
             const name = undo.holder.name || undo.holder.id;
-            const notice = _('This is already the alias of %s.').replace('%s', () => name);
+            const notice = _('This is already the alias of %s').replace('%s', () => name);
             return { items: null, notice };
         }
     }
@@ -76,15 +76,15 @@ function holder(typed: Alias, others: readonly Alias[]): string {
 function aliasSentence(problem: AliasProblems['alias'], takenBy: string): string | null {
     switch (problem) {
         case 'empty':
-            return _('Enter an alias.');
+            return _('Enter an alias');
         case 'too-long':
-            return _('An alias has at most 32 characters.');
+            return _('An alias has at most 32 characters');
         case 'spaces':
-            return _('An alias has no space at the start or the end.');
+            return _('An alias has no space at the start or the end');
         case 'letter':
-            return _('An alias starts with a letter.');
+            return _('An alias starts with a letter');
         case 'taken':
-            return _('This is already the alias of %s.').replace('%s', () => takenBy);
+            return _('This is already the alias of %s').replace('%s', () => takenBy);
         case null:
             return null;
     }
@@ -101,7 +101,7 @@ function buildForm(name: string, alias: string): Form {
     const result = new Adw.ActionRow({ title: name, use_markup: false });
     const entry = new Adw.EntryRow({ title: _('Alias'), text: alias, activates_default: true });
     const group = new Adw.PreferencesGroup({
-        description: _('Type the alias in Kompas to list this result first.'),
+        description: _('Type the alias in Kompas to list this result first'),
     });
     group.add(result);
     group.add(entry);

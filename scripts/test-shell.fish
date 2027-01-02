@@ -71,7 +71,7 @@ function install_into_tree --argument-names tree
     # in for Nautilus, and the provider takes the host's object path for Nautilus, so the first
     # data directory wins and the host's Nautilus never starts (docs/architecture.md section 6.3).
     write_desktop $tree/data/applications/$files_id 'Kompas Files' Exec=true
-    write_provider $providers/kompas-files-provider.ini $files_id $files_object_path
+    write_provider $providers/kompas-files-provider.ini $files_id $files_object_path org.gnome.Nautilus
     # The fake file index (docs/architecture.md section 6.5) and an invented copy of
     # LocalSearch's settings schema, which shadows the host's.
     cp $root/tests/shell/kompas-fake-index.js $tree/data/; or return 1
