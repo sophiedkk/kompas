@@ -16,6 +16,7 @@ import {
     isScriptName,
     isWorldWritable,
     parseScriptSettings,
+    type Refusal,
     SCRIPT_BYTES,
     type ScriptFile,
 } from './lib/scripts.js';
@@ -31,6 +32,7 @@ const STAMP_ATTRIBUTES = [
 ];
 const ENTRY_ATTRIBUTES = [
     'standard::name',
+    'standard::display-name',
     'standard::type',
     'access::can-execute',
     ...STAMP_ATTRIBUTES,
@@ -51,9 +53,16 @@ export interface ReadScript {
 export type ReadScripts = Map<string, ReadScript>;
 
 interface Candidate {
+    /** For a name that is not UTF-8, the name as it can be shown. */
     readonly name: string;
     readonly stamp: string;
+    /** False for a name that is not UTF-8, which nothing can open. */
+    readonly utf8: boolean;
 }
+
+/** Why a file cannot be approved, or the text that its checksum is made of. */
+export type Inspected =
+    { readonly refusal: Refusal } | { readonly text: string; readonly checksum: string };
 
 /** What a read of the folder found, and how many of its files could not be read. */
 export interface FolderRead {
@@ -78,21 +87,29 @@ function nameOf(info: Gio.FileInfo): string | null {
 // NOTE: docs/architecture.md section 10.13: a link counts as the file it points to, so the
 // enumerator follows it, and only a regular file is ever opened.
 function candidateOf(info: Gio.FileInfo): Candidate | null {
-    const name = nameOf(info);
-    if (name === null || !isScriptName(name)) return null;
+    const utf8Name = nameOf(info);
+    const name = utf8Name ?? info.get_display_name();
+    if (!isScriptName(name)) return null;
     if (info.get_file_type() !== Gio.FileType.REGULAR) return null;
     if (!info.get_attribute_boolean('access::can-execute')) return null;
-    return { name, stamp: stampOf(info) };
+    return { name, stamp: stampOf(info), utf8: utf8Name !== null };
 }
 
-async function candidates(folder: Gio.File, cancellable: Gio.Cancellable): Promise<Candidate[]> {
+async function candidates(
+    folder: Gio.File,
+    cancellable: Gio.Cancellable,
+    keep: (candidate: Candidate) => boolean,
+): Promise<Candidate[]> {
     const enumerator = await enumerate(folder, ENTRY_ATTRIBUTES, cancellable);
     try {
         let found: Candidate[] = [];
         for (;;) {
             const infos = await nextFiles(enumerator, ENTRY_BATCH, cancellable);
             if (infos.length === 0) return found;
-            const more = infos.map(candidateOf).filter((candidate) => candidate !== null);
+            const more = infos
+                .map(candidateOf)
+                .filter((candidate) => candidate !== null)
+                .filter(keep);
             // Only the first by name stay, so a folder of any size takes little memory.
             found = firstByName([...found, ...more]);
         }
@@ -101,7 +118,7 @@ async function candidates(folder: Gio.File, cancellable: Gio.Cancellable): Promi
     }
 }
 
-function scriptOf(fileName: string, info: Gio.FileInfo, bytes: Uint8Array): ScriptFile | null {
+function inspected(fileName: string, info: Gio.FileInfo, bytes: Uint8Array): Inspected {
     // NOTE: g_credentials_new (gio/gcredentials.c, GLib 2.90.2) holds the user of this process.
     const you = new Gio.Credentials().get_unix_user();
     const checked = checkScriptFile({
@@ -110,47 +127,67 @@ function scriptOf(fileName: string, info: Gio.FileInfo, bytes: Uint8Array): Scri
         ownedByYou: info.get_attribute_uint32('unix::uid') === you,
         mode: info.get_attribute_uint32('unix::mode'),
     });
-    if ('refusal' in checked) return null;
+    if ('refusal' in checked) return checked;
     const checksum = GLib.compute_checksum_for_data(GLib.ChecksumType.SHA256, bytes);
     if (checksum === null) throw new CodedError('no checksum');
-    return { fileName, checksum, settings: parseScriptSettings(checked.text) };
+    return { text: checked.text, checksum };
 }
 
-/**
- * Reads the script at `file`. Its type and size are those of the open stream, so a file that
- * is swapped or grows after the folder was listed is still held to the limits.
- */
-export async function readScript(
+// Reads the file at `file` once. Its type and size are those of the open stream, so a file that
+// is swapped or grows after the folder was listed is still held to the limits. `found` is null
+// for what is no longer a regular file.
+async function inspect(
     file: Gio.File,
     fileName: string,
     cancellable: Gio.Cancellable,
-): Promise<ReadScript> {
+): Promise<{ readonly stamp: string; readonly found: Inspected | null }> {
     const stream = await openStream(file, cancellable);
     try {
         const info = await queryStreamInfo(stream, STREAM_ATTRIBUTES, cancellable);
         const stamp = stampOf(info);
-        if (info.get_file_type() !== Gio.FileType.REGULAR || info.get_size() > SCRIPT_BYTES)
-            return { stamp, script: null };
+        if (info.get_file_type() !== Gio.FileType.REGULAR) return { stamp, found: null };
+        if (info.get_size() > SCRIPT_BYTES) return { stamp, found: { refusal: 'too-large' } };
         // One byte past the limit tells that the file grew over it.
         const bytes = await readUpTo(stream, SCRIPT_BYTES + 1, cancellable);
-        return { stamp, script: scriptOf(fileName, info, bytes) };
+        return { stamp, found: inspected(fileName, info, bytes) };
     } finally {
         stream.close_async(GLib.PRIORITY_DEFAULT, null, null);
     }
 }
 
-// False when the folder is missing, is no folder or is open to every user.
-async function isSafeFolder(folder: Gio.File, cancellable: Gio.Cancellable): Promise<boolean> {
+/** Reads the script at `file`, as `inspect` does. */
+export async function readScript(
+    file: Gio.File,
+    fileName: string,
+    cancellable: Gio.Cancellable,
+): Promise<ReadScript> {
+    const { stamp, found } = await inspect(file, fileName, cancellable);
+    if (found === null || 'refusal' in found) return { stamp, script: null };
+    const { text, checksum } = found;
+    return { stamp, script: { fileName, checksum, settings: parseScriptSettings(text) } };
+}
+
+/** `missing` also stands for a file in the folder's place, and `open` for one any user may write. */
+export type FolderState = 'ok' | 'missing' | 'open';
+
+/** The folder of your scripts (docs/architecture.md section 10.13). */
+export function scriptsFolder(): Gio.File {
+    return Gio.File.new_for_path(
+        GLib.build_filenamev([GLib.get_user_config_dir(), 'kompas', 'scripts']),
+    );
+}
+
+async function folderState(folder: Gio.File, cancellable: Gio.Cancellable): Promise<FolderState> {
     let info: Gio.FileInfo;
     try {
         info = await queryInfo(folder, 'standard::type,unix::mode', cancellable);
     } catch (error: unknown) {
         const missing = `${GLib.quark_to_string(Gio.io_error_quark())} ${String(Gio.IOErrorEnum.NOT_FOUND)}`;
-        if (error instanceof CodedError && error.code === missing) return false;
+        if (error instanceof CodedError && error.code === missing) return 'missing';
         throw error;
     }
-    if (info.get_file_type() !== Gio.FileType.DIRECTORY) return false;
-    return !isWorldWritable(info.get_attribute_uint32('unix::mode'));
+    if (info.get_file_type() !== Gio.FileType.DIRECTORY) return 'missing';
+    return isWorldWritable(info.get_attribute_uint32('unix::mode')) ? 'open' : 'ok';
 }
 
 // The file as `known` holds it, or else as read now and added to `known`.
@@ -179,8 +216,8 @@ export async function readScripts(
 ): Promise<FolderRead> {
     const files: ReadScripts = new Map();
     let failed = 0;
-    if (!(await isSafeFolder(folder, cancellable))) return { files, failed };
-    for (const candidate of await candidates(folder, cancellable)) {
+    if ((await folderState(folder, cancellable)) !== 'ok') return { files, failed };
+    for (const candidate of await candidates(folder, cancellable, ({ utf8 }) => utf8)) {
         try {
             files.set(candidate.name, await readOnce(folder, candidate, known, cancellable));
         } catch (error: unknown) {
@@ -189,4 +226,52 @@ export async function readScripts(
         }
     }
     return { files, failed };
+}
+
+/** A file as the preferences list it; `unread` for one that could not be read. */
+export interface FoundScript {
+    readonly fileName: string;
+    readonly found: Inspected | 'unread';
+}
+
+export interface InspectedFolder {
+    readonly state: FolderState;
+    readonly scripts: readonly FoundScript[];
+}
+
+// A name that is not UTF-8 is refused without a read.
+async function foundScript(
+    folder: Gio.File,
+    { name: fileName, utf8 }: Candidate,
+    cancellable: Gio.Cancellable,
+): Promise<FoundScript | null> {
+    if (!utf8) return { fileName, found: { refusal: 'unsafe-name' } };
+    try {
+        const { found } = await inspect(folder.get_child(fileName), fileName, cancellable);
+        return found === null ? null : { fileName, found };
+    } catch (error: unknown) {
+        if (cancellable.is_cancelled()) throw error;
+        return { fileName, found: 'unread' };
+    }
+}
+
+/**
+ * Reads the scripts of `folder` for the preferences (docs/architecture.md section 10.14), or
+ * the one named `only`. A name is only ever matched against the folder's listing, so a name
+ * with a path in it finds nothing.
+ */
+export async function inspectScripts(
+    folder: Gio.File,
+    cancellable: Gio.Cancellable,
+    only?: string,
+): Promise<InspectedFolder> {
+    const scripts: FoundScript[] = [];
+    const state = await folderState(folder, cancellable);
+    if (state !== 'ok') return { state, scripts };
+    const wanted = ({ name }: Candidate): boolean => only === undefined || name === only;
+    for (const candidate of await candidates(folder, cancellable, wanted)) {
+        const script = await foundScript(folder, candidate, cancellable);
+        if (script !== null) scripts.push(script);
+    }
+    return { state, scripts };
 }

@@ -4,6 +4,7 @@ import Gtk from 'gi://Gtk';
 
 import {
     gettext as _,
+    ngettext,
     ExtensionPreferences,
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
@@ -14,6 +15,7 @@ import {
     parseEmptyState,
 } from './lib/empty-state.js';
 import { error, warn } from './lib/log.js';
+import { isScriptResultId, scriptFileName } from './lib/result-id.js';
 import { integerRange, LIST_ROWS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { findClashLabels } from './lib/shortcut-check.js';
 import { aliasDialog } from './prefs-aliases.js';
@@ -25,8 +27,10 @@ import { keyboardGroup } from './prefs-keyboard.js';
 import { namedResultsGroup } from './prefs-named-results.js';
 import { quickLinksGroup } from './prefs-quick-links.js';
 import { handleRequests } from './prefs-requests.js';
+import { scriptsPrefs } from './prefs-scripts.js';
 import { snippetsGroup } from './prefs-snippets.js';
 import { webSearchGroup } from './prefs-web-search.js';
+import { scriptsFolder } from './script-files.js';
 
 function emptyStateLabel(state: EmptyState): string {
     switch (state) {
@@ -157,6 +161,9 @@ export default class KompasPreferences extends ExtensionPreferences {
         page.add(webSearchGroup(settings, handlers));
         page.add(quickLinksGroup(window, settings, handlers));
         page.add(snippetsGroup(window, settings, handlers));
+        const texts = { gettext: _, ngettext };
+        const scripts = scriptsPrefs({ window, settings, folder: scriptsFolder(), texts });
+        page.add(scripts.group);
         page.add(clipboardGroup(window, settings, handlers));
         const hotkeys = { window, settings, sets, cancellable };
         page.add(namedResultsGroup(hotkeys, handlers));
@@ -168,10 +175,14 @@ export default class KompasPreferences extends ExtensionPreferences {
         handleRequests(window, settings, handlers, {
             alias: aliasDialog(window, settings),
             hotkey: hotkeyDialog(hotkeys),
+            script: ({ id }) => {
+                if (isScriptResultId(id)) scripts.review(scriptFileName(id));
+            },
         });
 
         window.connect('close-request', () => {
             cancellable.cancel();
+            scripts.destroy();
             for (const id of handlers) settings.disconnect(id);
             for (const row of spinRows) Gio.Settings.unbind(row, 'value');
             return false;

@@ -44,6 +44,8 @@ function install_into_tree --argument-names tree
     # a file in the throwaway home. `stty raw` hands every byte to cat as it arrives.
     # The keys check builds the preferences' Keyboard group in a Gtk client of its own.
     cp $root/tests/shell/kompas-keys-client.js $tree/data/; or return 1
+    # The script preferences checks drive the Scripts group in a Gtk client of its own.
+    cp $root/tests/shell/kompas-scripts-client.js $tree/data/; or return 1
     cp $root/tests/shell/kompas-paste-entry.js $tree/data/; or return 1
     write_desktop $tree/data/applications/local.kompas.PasteEntry.desktop 'Kompas Paste Entry' \
         "Exec=env GSK_RENDERER=cairo GTK_A11Y=none gjs -m $tree/data/kompas-paste-entry.js $tree/home/kompas-paste-entry"
@@ -96,9 +98,16 @@ function install_web_handler --argument-names tree
     chmod +x $handler; or return 1
     write_desktop $tree/data/applications/kompas-web-handler.desktop 'Kompas Web Handler' NoDisplay=true \
         'MimeType=x-scheme-handler/http;x-scheme-handler/https;' "Exec=$handler %u"
+    # The same for a folder, so opening one never starts the host's file manager.
+    set -l folders $tree/data/kompas-folder-handler.sh
+    printf '%s\n' '#!/bin/sh' "printf '%s\\n' \"\$@\" >>$tree/home/kompas-folder-opened" >$folders
+    chmod +x $folders; or return 1
+    write_desktop $tree/data/applications/kompas-folder-handler.desktop 'Kompas Folder Handler' NoDisplay=true \
+        'MimeType=inode/directory;' "Exec=$folders %u"
     mkdir -p $tree/config; or return 1
     printf '%s\n' '[Default Applications]' x-scheme-handler/http=kompas-web-handler.desktop \
-        x-scheme-handler/https=kompas-web-handler.desktop >$tree/config/mimeapps.list
+        x-scheme-handler/https=kompas-web-handler.desktop inode/directory=kompas-folder-handler.desktop \
+        >$tree/config/mimeapps.list
 end
 
 set -g files_id org.gnome.Nautilus.desktop

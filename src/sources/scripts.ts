@@ -1,5 +1,4 @@
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
@@ -18,38 +17,26 @@ import {
 } from '../lib/scripts.js';
 import { SETTLED } from '../lib/search-status.js';
 import { SCRIPTS_KEY } from '../lib/settings.js';
-import { showOsd } from '../osd.js';
 import type { Answer, PlacedResult, ResultCard, ResultItem, Source } from '../result.js';
-import { type ReadScripts, readScripts } from '../script-files.js';
+import { type ReadScripts, readScripts, scriptsFolder } from '../script-files.js';
 
 const NOTHING: Answer = { results: [], progress: SETTLED };
 // NOTE: docs/architecture.md section 10.13: every script row has this icon, which no setting
 // changes.
 const ICON = 'utilities-terminal-symbolic';
 
-function runScript(action: ScriptAction): void {
-    switch (action) {
-        case 'run-script':
-            // TODO(#321): run a copy of the approved bytes.
-            return;
-        case 'approve-script':
-            // TODO(#320): open the approval dialog.
-            showOsd(
-                Gio.ThemedIcon.new(ICON),
-                _('This script needs approval in Kompas Preferences'),
-            );
-            return;
-        case 'set-alias':
-        case 'set-hotkey':
-            // The engine runs these (section 10.10).
-            return;
-    }
-}
+/** Asks the preferences for the approval dialog of a script (section 10.14). */
+export type AskApproval = (item: { readonly id: string; readonly name: string }) => void;
 
-function createItem(script: ListedScript, highlights: readonly TextRange[]): ResultItem<'script'> {
+function createItem(
+    script: ListedScript,
+    highlights: readonly TextRange[],
+    askApproval: AskApproval,
+): ResultItem<'script'> {
     const { fileName, approved, name, description } = script;
+    const id = scriptResultId(fileName);
     return {
-        id: scriptResultId(fileName),
+        id,
         kind: 'script',
         name,
         highlights,
@@ -57,7 +44,20 @@ function createItem(script: ListedScript, highlights: readonly TextRange[]): Res
         badge: null,
         gicon: Gio.ThemedIcon.new(ICON),
         actions: actionsFor({ kind: 'script', approved }),
-        activate: runScript,
+        activate(action: ScriptAction): void {
+            switch (action) {
+                case 'run-script':
+                    // TODO(#321): run a copy of the approved bytes.
+                    return;
+                case 'approve-script':
+                    askApproval({ id, name });
+                    return;
+                case 'set-alias':
+                case 'set-hotkey':
+                    // The engine runs these (section 10.10).
+                    return;
+            }
+        },
     };
 }
 
@@ -78,9 +78,8 @@ function sameFiles(a: ReadScripts, b: ReadScripts): boolean {
 export class ScriptSource implements Source {
     readonly name = 'scripts';
     readonly #settings: Gio.Settings;
-    readonly #folder = Gio.File.new_for_path(
-        GLib.build_filenamev([GLib.get_user_config_dir(), 'kompas', 'scripts']),
-    );
+    readonly #askApproval: AskApproval;
+    readonly #folder = scriptsFolder();
     #files: ReadScripts = new Map();
     // The approvals as read on this opening, or null while the popup is closed.
     #approvals: ReadonlyMap<string, string> | null = null;
@@ -92,8 +91,9 @@ export class ScriptSource implements Source {
     // A result is the same object while what it shows stays the same (section 6.4).
     readonly #items = new Map<string, { readonly key: string; readonly item: ResultItem }>();
 
-    constructor(settings: Gio.Settings) {
+    constructor(settings: Gio.Settings, askApproval: AskApproval) {
         this.#settings = settings;
+        this.#askApproval = askApproval;
     }
 
     /** Test hook: settles when the last read of the folder has ended. */
@@ -195,7 +195,7 @@ export class ScriptSource implements Source {
         const key = JSON.stringify([approved, name, description, highlights]);
         const known = this.#items.get(fileName);
         if (known?.key === key) return known.item;
-        const item = createItem(script, highlights);
+        const item = createItem(script, highlights, this.#askApproval);
         this.#items.set(fileName, { key, item });
         return item;
     }

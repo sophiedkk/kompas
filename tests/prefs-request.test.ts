@@ -40,6 +40,7 @@ describe('readRequest', () => {
 
     it('reads a request for a hotkey', () => {
         expect(readRequest(entry(NOW, 'hotkey'), NOW)?.kind).toBe('hotkey');
+        expect(readRequest(entry(NOW, 'script'), NOW)?.kind).toBe('script');
     });
 
     it('ignores an unknown kind', () => {

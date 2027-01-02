@@ -183,6 +183,28 @@ export function parseApprovals(value: unknown): Map<string, string> {
     return approvals;
 }
 
+/** Whether the approval covers a file with this checksum (docs/architecture.md section 10.14). */
+export type ApprovalState = 'approved' | 'new' | 'changed';
+
+export function approvalState(
+    { fileName, checksum }: { readonly fileName: string; readonly checksum: string },
+    approvals: ReadonlyMap<string, string>,
+): ApprovalState {
+    const approved = approvals.get(fileName);
+    if (approved === undefined) return 'new';
+    return approved === checksum ? 'approved' : 'changed';
+}
+
+/** `approvals` with `checksum` for `fileName`, or with no entry for it when `checksum` is null. */
+export function withApproval(
+    approvals: ReadonlyMap<string, string>,
+    fileName: string,
+    checksum: string | null,
+): [string, string][] {
+    const others = [...approvals].filter(([name]) => name !== fileName);
+    return checksum === null ? others : [...others, [fileName, checksum]];
+}
+
 // The titles that more than one approved script has.
 function sharedTitles(scripts: readonly ListedScript[]): Set<string> {
     const seen = new Set<string>();

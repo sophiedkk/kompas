@@ -673,7 +673,7 @@ Ground: `getSettings()` reads the schema id from `settings-schema` in `metadata.
 
 ### 9.2 Preferences window
 
-`prefs.js` (`src/prefs.ts`) fills the `Adw.PreferencesWindow` of GNOME Shell's preferences host, which calls `fillPreferencesWindow(window)` on the extension's `ExtensionPreferences` subclass and then shows the window. One page holds a group each for the shortcut, results, web search address, quick links, snippets, clipboard history (section 10.11), aliases with hotkeys, and the keyboard (section 9.3). The results group has the empty state as an `Adw.ComboRow`, and the popup width (30 to 80 in steps of 5) and the list's height (4 to 20) as `Adw.SpinRow`s. `Gio.Settings.bind()` binds each spin row; the combo row writes the enum nick and follows `changed::empty-state`. The search address is an `Adw.EntryRow` with an apply button. An address that section 10.3 refuses is not saved: the row gets the `error` style and the group's description says why. The shortcut row's subtitle names a clash.
+`prefs.js` (`src/prefs.ts`) fills the `Adw.PreferencesWindow` of GNOME Shell's preferences host, which calls `fillPreferencesWindow(window)` on the extension's `ExtensionPreferences` subclass and then shows the window. One page has groups for the shortcut, results, web search address, quick links, snippets, scripts, clipboard history (section 10.11), aliases with hotkeys, and the keyboard (section 9.3). The results group has the empty state as an `Adw.ComboRow`, and the popup width (30 to 80 in steps of 5) and the list's height (4 to 20) as `Adw.SpinRow`s. `Gio.Settings.bind()` binds each spin row; the combo row writes the enum nick and follows `changed::empty-state`. The search address is an `Adw.EntryRow` with an apply button. An address that section 10.3 refuses is not saved: the row gets the `error` style and the group's description says why. The shortcut row's subtitle names a clash.
 
 Preferences run in a separate process without the shell's code and must not import Clutter, Meta, St or Shell, so the conflict check reads GSettings and D-Bus only. `src/dbus.ts` is the one D-Bus call helper, shared with the shell's search providers (section 6.3); it connects no signals, because the preferences process has no `connectObject` (section 4.3).
 
@@ -983,6 +983,8 @@ Kompas runs a script only after you have seen its text and approved it, and asks
 - Cancel, which has the focus, and Approve, which works once the view's visible area has held the last character.
 
 The checksum is that of the bytes the dialog shows, read once. There is no "approve all". Approving needs a press of the button: neither Enter as the dialog opens nor a hotkey approves anything. An approved script's row can take the approval back. Approving again shows the whole new text and not what changed, because Kompas keeps only the checksum. From the popup, the dialog opens through `prefs-request` with the kind `script` (section 10.10).
+
+The shell cannot look into the preferences process, so the headless harness builds this group in a Gtk client of its own (`tests/shell/kompas-scripts-client.js`), which the checks drive with real keys.
 
 **What cannot be approved.** A file is refused, with the reason, when:
 

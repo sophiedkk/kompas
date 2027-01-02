@@ -17,6 +17,8 @@ import {
     SCRIPT_BYTES,
     SCRIPT_LIMIT,
     type ScriptFile,
+    approvalState,
+    withApproval,
 } from '../src/lib/scripts.js';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -310,5 +312,46 @@ describe('a script result', () => {
 
     it('records no pick', () => {
         expect([recordsPick('run-script'), recordsPick('approve-script')]).toEqual([false, false]);
+    });
+});
+
+describe('approvalState', () => {
+    const file = { fileName: 'zq.sh', checksum: 'aaa' };
+
+    it.each([
+        ['new', new Map<string, string>()],
+        ['new', new Map([['other.sh', 'aaa']])],
+        ['approved', new Map([['zq.sh', 'aaa']])],
+        ['changed', new Map([['zq.sh', 'bbb']])],
+        ['changed', new Map([['zq.sh', '']])],
+    ])('is %s for %j', (state, approvals) => {
+        expect(approvalState(file, approvals)).toBe(state);
+    });
+
+    it('asks again for an older version', () => {
+        const approvals = new Map(withApproval(new Map([['zq.sh', 'aaa']]), 'zq.sh', 'bbb'));
+        expect(approvalState(file, approvals)).toBe('changed');
+    });
+});
+
+describe('withApproval', () => {
+    const approvals = new Map([
+        ['one.sh', 'aaa'],
+        ['two.sh', 'bbb'],
+    ]);
+
+    it('puts the checksum in place of the entry of the name', () => {
+        expect(withApproval(approvals, 'one.sh', 'ccc')).toEqual([
+            ['two.sh', 'bbb'],
+            ['one.sh', 'ccc'],
+        ]);
+    });
+
+    it('removes the entry for null', () => {
+        expect(withApproval(approvals, 'one.sh', null)).toEqual([['two.sh', 'bbb']]);
+    });
+
+    it('leaves the others for a name without an entry', () => {
+        expect(withApproval(approvals, 'gone.sh', null)).toEqual([...approvals]);
     });
 });

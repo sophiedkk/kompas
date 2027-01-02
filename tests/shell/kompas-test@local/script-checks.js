@@ -8,16 +8,20 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
     KOMPAS_UUID,
+    PREFS_LIMIT_MS,
     WEB_ID,
     assert,
     childNamed,
+    closePrefsWindows,
     findActors,
     idle,
     kompas,
     kompasLogLines,
     listed,
     logLines,
+    passDisplay,
     popup,
+    prefsWindows,
     requirePopup,
     rowFor,
     searchFor,
@@ -30,6 +34,7 @@ import {
     withOsd,
     withSetting,
 } from './helpers.js';
+import { J, pressHotkey, withHotkeys } from './hotkey-checks.js';
 import { snippetId, withSnippets } from './snippet-checks.js';
 
 const LIMIT_BYTES = 64 * 1024;
@@ -42,22 +47,22 @@ export function scriptId(fileName) {
     return `script:${fileName}`;
 }
 
-function scriptsPath() {
+export function scriptsPath() {
     const config = GLib.get_user_config_dir();
     // The harness's throwaway folder; a check deletes what is in it.
     assert(config.includes('kompas-test.'), 'XDG_CONFIG_HOME is not the throwaway folder');
     return GLib.build_filenamev([config, 'kompas', 'scripts']);
 }
 
-function pathOf(name) {
+export function pathOf(name) {
     return GLib.build_filenamev([scriptsPath(), name]);
 }
 
-function setMode(path, mode) {
+export function setMode(path, mode) {
     Gio.File.new_for_path(path).set_attribute_uint32('unix::mode', mode, Gio.FileQueryInfoFlags.NONE, null);
 }
 
-function text(...lines) {
+export function text(...lines) {
     return ['#!/bin/sh', ...lines, ''].join('\n');
 }
 
@@ -66,7 +71,7 @@ export function writeScript(name, contents = text(), mode = 0o755) {
     setMode(pathOf(name), mode);
 }
 
-function run(command) {
+export function run(command) {
     const [, , errors, status] = GLib.spawn_command_line_sync(command);
     assert(status === 0, `${command} failed: ${new TextDecoder().decode(errors)}`);
 }
@@ -91,7 +96,7 @@ export async function withScriptFolder(body) {
     }
 }
 
-// The approval record of section 10.14, which #320 writes, from `{ name: contents }`.
+// The approval record of section 10.14, from `{ name: contents }`.
 export function withApproved(approved, body) {
     const record = Object.entries(approved).map(([name, contents]) => [name, GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, contents, -1)]);
     return withSetting(settings(), 'scripts', new GLib.Variant('a(ss)', record), body);
@@ -112,7 +117,7 @@ function module(name) {
 // A source of its own, opened and read to the end; `body` gets it and the number of changes.
 async function withOwnSource(body) {
     const { ScriptSource } = await module('sources/scripts');
-    const source = new ScriptSource(settings());
+    const source = new ScriptSource(settings(), () => {});
     let changes = 0;
     try {
         source.open(() => changes++);
@@ -243,7 +248,7 @@ async function scriptsReadAgain() {
         withApproved({ [name]: first }, async () => {
             writeScript(name, first);
             const { ScriptSource } = await module('sources/scripts');
-            const source = new ScriptSource(settings());
+            const source = new ScriptSource(settings(), () => {});
             const opened = async () => {
                 source.open(() => {});
                 await source.reading;
@@ -334,39 +339,78 @@ function actionLabels() {
     return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label').text);
 }
 
-// Section 10.13, with section 10.14: no script runs yet; Enter on one that needs approval says so, and
-// an approved one offers Run, Set Alias and Set Hotkey.
+// Section 10.13, with section 10.14: no script runs yet. Enter on one that needs approval asks
+// the preferences for its dialog, and an approved one offers Run, Set Alias and Set Hotkey.
 async function scriptsRunNothing() {
     const ran = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-script-ran']);
     const contents = text(`touch ${GLib.shell_quote(ran)}`);
-    await withScriptFolder(() =>
-        withApproved({ 'zqrun-yes': contents }, async () => {
-            writeScript('zqrun-yes', contents);
-            writeScript('zqrun-no', contents);
-            await withKeyboard(async (keyboard) => {
-                await withOpenPopup(async (target) => {
-                    await searchFor(target, 'zqrun-no', scriptId('zqrun-no'));
-                    await selectResult(keyboard, target, scriptId('zqrun-no'));
-                    assert(childNamed(rowFor(target, scriptId('zqrun-no')), 'kompas-row-actions') === null, 'an unapproved script has an actions button');
-                    await withOsd(NEEDS_MESSAGE, ICON, () => {
+    await passDisplay(Gio.DBus.session);
+    const watched = settings();
+    const written = [];
+    const id = watched.connect('changed::prefs-request', () => written.push(watched.get_value('prefs-request').recursiveUnpack()));
+    // GSettings reports changes of a key only once it was read.
+    watched.get_value('prefs-request');
+    try {
+        await withScriptFolder(() =>
+            withApproved({ 'zqrun-yes': contents }, async () => {
+                writeScript('zqrun-yes', contents);
+                writeScript('zqrun-no', contents);
+                await withKeyboard(async (keyboard) => {
+                    await withOpenPopup(async (target) => {
+                        await searchFor(target, 'zqrun-no', scriptId('zqrun-no'));
+                        await selectResult(keyboard, target, scriptId('zqrun-no'));
+                        assert(childNamed(rowFor(target, scriptId('zqrun-no')), 'kompas-row-actions') === null, 'an unapproved script has an actions button');
                         tapKey(keyboard, Clutter.KEY_Return);
+                        await waitFor('the popup to close', () => !target.isOpen);
+                        const [kind, result, name] = written[0] ?? [];
+                        assert(kind === 'script' && result === scriptId('zqrun-no') && name === 'zqrun-no', `the request is ${written[0]}`);
+                        await waitFor('the preferences window', () => prefsWindows().length > 0, PREFS_LIMIT_MS);
+                        await closePrefsWindows();
                     });
-                    await waitFor('the popup to close', () => !target.isOpen);
+                    await withOpenPopup(async (target) => {
+                        await searchFor(target, 'zqrun-yes', scriptId('zqrun-yes'));
+                        await selectResult(keyboard, target, scriptId('zqrun-yes'));
+                        tapKey(keyboard, Clutter.KEY_Tab);
+                        await waitFor('the action list', () => actionLabels().length > 0);
+                        assert(actionLabels().join() === 'Run,Set Alias…,Set Hotkey…', actionLabels().join());
+                        tapKey(keyboard, Clutter.KEY_Return);
+                        await waitFor('the popup to close', () => !target.isOpen);
+                    });
                 });
-                await withOpenPopup(async (target) => {
-                    await searchFor(target, 'zqrun-yes', scriptId('zqrun-yes'));
-                    await selectResult(keyboard, target, scriptId('zqrun-yes'));
-                    tapKey(keyboard, Clutter.KEY_Tab);
-                    await waitFor('the action list', () => actionLabels().length > 0);
-                    assert(actionLabels().join() === 'Run,Set Alias…,Set Hotkey…', actionLabels().join());
-                    tapKey(keyboard, Clutter.KEY_Return);
-                    await waitFor('the popup to close', () => !target.isOpen);
-                });
+                await idle();
+                assert(!GLib.file_test(ran, GLib.FileTest.EXISTS), 'a script ran');
+            }),
+        );
+    } finally {
+        watched.disconnect(id);
+        await closePrefsWindows();
+    }
+}
+
+// Section 10.14, with section 10.10: a hotkey of a script that needs approval says so. It asks
+// the preferences for nothing, so no key press opens what can approve.
+async function scriptsHotkeyUnapproved() {
+    const name = 'zqhot-no';
+    await withScriptFolder(async () => {
+        writeScript(name);
+        // A stale entry: the name is known, and the file has changed since.
+        await withSetting(settings(), 'scripts', new GLib.Variant('a(ss)', [[name, '0'.repeat(64)]]), async () => {
+            await withOpenPopup(async (target) => {
+                await searchFor(target, name, scriptId(name));
             });
-            await idle();
-            assert(!GLib.file_test(ran, GLib.FileTest.EXISTS), 'a script ran');
-        }),
-    );
+            await withHotkeys([[1, scriptId(name), name, J]], async () => {
+                const before = settings().get_value('prefs-request').print(true);
+                await withKeyboard(async (keyboard) => {
+                    await withOsd(NEEDS_MESSAGE, ICON, () => {
+                        pressHotkey(keyboard, J);
+                    });
+                });
+                await idle();
+                assert(settings().get_value('prefs-request').print(true) === before, 'the hotkey asked the preferences');
+                assert(prefsWindows().length === 0, 'the hotkey opened a preferences window');
+            });
+        });
+    });
 }
 
 // Section 10.13, with section 10.10: a name in the setting resolves with the popup closed, with
@@ -379,7 +423,7 @@ async function scriptsResolveClosed() {
             writeScript(name, contents);
             writeScript('zqresolve-no', contents);
             const { ScriptSource } = await module('sources/scripts');
-            const source = new ScriptSource(settings());
+            const source = new ScriptSource(settings(), () => {});
             try {
                 assert(source.resolve(scriptId('zqresolve-no')) === null, 'an unapproved script resolved');
                 assert(source.resolve(snippetId(name)) === null, 'another kind of id resolved');
@@ -403,7 +447,7 @@ async function scriptsCloseDuringRead() {
     await withScriptFolder(async () => {
         for (const number of [1, 2, 3]) writeScript(`zqclose-${number}`);
         const { ScriptSource } = await module('sources/scripts');
-        const source = new ScriptSource(settings());
+        const source = new ScriptSource(settings(), () => {});
         let changes = 0;
         try {
             const close = (call) => {
@@ -476,6 +520,7 @@ export const scriptChecks = [
     ['scripts-approved', scriptsApproved],
     ['scripts-card', scriptsCard],
     ['scripts-run-nothing', scriptsRunNothing],
+    ['scripts-hotkey-unapproved', scriptsHotkeyUnapproved],
     ['scripts-resolve-closed', scriptsResolveClosed],
     ['scripts-close-during-read', scriptsCloseDuringRead],
     ['scripts-disable-during-read', scriptsDisableDuringRead],

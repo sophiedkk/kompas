@@ -6,7 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type Gio from 'gi://Gio';
 
-import { aliasHost } from './aliases.js';
+import { aliasHost, prefsAsk } from './aliases.js';
 import { ClashLog } from './clash-log.js';
 import { ClipboardKeeper } from './clipboard-keeper.js';
 import { EmptyStateList } from './empty-state-list.js';
@@ -200,7 +200,12 @@ export default class KompasExtension extends Extension {
 
     // NOTE: docs/architecture.md section 4.2: destroying cancels a read of the folder.
     #addScripts(settings: Gio.Settings): ScriptSource {
-        const scripts = new ScriptSource(settings);
+        const ask = prefsAsk(settings, () => {
+            this.#showPreferences();
+        });
+        const scripts = new ScriptSource(settings, (item) => {
+            ask('script', item);
+        });
         this.#undo.add('scripts', () => {
             scripts.destroy();
         });

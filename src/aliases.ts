@@ -7,15 +7,23 @@ import { type RequestKind, toRequestEntry } from './lib/prefs-request.js';
 import { ALIASES_KEY, PREFS_REQUEST_KEY } from './lib/settings.js';
 import type { AliasHost } from './result.js';
 
-/** The aliases of the settings, Set Alias and Set Hotkey (docs/architecture.md section 10.10). */
-export function aliasHost(settings: Gio.Settings, showPreferences: () => void): AliasHost {
-    const ask = (kind: RequestKind, { id, name }: { id: string; name: string }): void => {
+/** Asks the preferences to open something for one result (docs/architecture.md section 10.10). */
+export function prefsAsk(
+    settings: Gio.Settings,
+    showPreferences: () => void,
+): (kind: RequestKind, item: { readonly id: string; readonly name: string }) => void {
+    return (kind, { id, name }) => {
         // NOTE: docs/architecture.md section 10.10: the call that opens the window carries no
         // request, so the window reads what to open from this key.
         const entry = toRequestEntry({ kind, id, name, time: Date.now() });
         settings.set_value(PREFS_REQUEST_KEY, new GLib.Variant('(sssx)', entry));
         showPreferences();
     };
+}
+
+/** The aliases of the settings, Set Alias and Set Hotkey (docs/architecture.md section 10.10). */
+export function aliasHost(settings: Gio.Settings, showPreferences: () => void): AliasHost {
+    const ask = prefsAsk(settings, showPreferences);
     return {
         read(): readonly Alias[] {
             const value: unknown = settings.get_value(ALIASES_KEY).deepUnpack();

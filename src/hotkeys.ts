@@ -99,6 +99,14 @@ export class Hotkeys {
             );
             return;
         }
+        // NOTE: docs/architecture.md section 10.14: a hotkey never opens what can approve.
+        if (action === 'approve-script') {
+            showOsd(
+                item.gicon ?? new Gio.ThemedIcon({ name: 'utilities-terminal-symbolic' }),
+                _('This script needs approval in Kompas Preferences'),
+            );
+            return;
+        }
         this.#activate(item, action);
     }
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 23:30+0100\n"
+"POT-Creation-Date: 2027-01-02 00:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -281,6 +281,10 @@ msgstr ""
 msgid "This shortcut's result is no longer available"
 msgstr ""
 
+#: src/hotkeys.ts
+msgid "This script needs approval in Kompas Preferences"
+msgstr ""
+
 #: src/paste-back.ts
 msgid "Copied to clipboard"
 msgstr ""
@@ -478,7 +482,7 @@ msgstr ""
 msgid "Hotkey removed"
 msgstr ""
 
-#: src/prefs-hotkeys.ts src/prefs-list.ts
+#: src/prefs-hotkeys.ts src/prefs-list.ts src/prefs-scripts.ts
 msgid "Undo"
 msgstr ""
 
@@ -547,7 +551,7 @@ msgstr ""
 msgid "Keyboard"
 msgstr ""
 
-#: src/prefs-list.ts
+#: src/prefs-list.ts src/prefs-script-dialog.ts
 msgid "Cancel"
 msgstr ""
 
@@ -643,6 +647,148 @@ msgstr ""
 #: src/prefs-quick-links.ts
 msgid ""
 "Find a link by its name, or type “!”, its keyword and what to search for."
+msgstr ""
+
+#: src/prefs-script-dialog.ts
+msgid "Asks you for text"
+msgstr ""
+
+#: src/prefs-script-dialog.ts
+#, javascript-format
+msgid "Asks you for text: %s"
+msgstr ""
+
+#: src/prefs-script-dialog.ts
+msgid "Shows one line of its output"
+msgstr ""
+
+#: src/prefs-script-dialog.ts
+msgid "Asks for no text and shows no output"
+msgstr ""
+
+#: src/prefs-script-dialog.ts
+#, javascript-format
+msgid "%d line"
+msgid_plural "%d lines"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/prefs-script-dialog.ts
+msgid "Scroll to the end of the script to approve it"
+msgstr ""
+
+#: src/prefs-script-dialog.ts
+msgid "Approve"
+msgstr ""
+
+#: src/prefs-script-dialog.ts
+msgid "Text of the script"
+msgstr ""
+
+#: src/prefs-script-dialog.ts
+msgid ""
+"This script has right-to-left letters. They can show in another order than "
+"they run in"
+msgstr ""
+
+#: src/prefs-script-dialog.ts
+msgid "Approve Script"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it is larger than 64 KiB"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it is not UTF-8 text"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it holds a NUL character"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it does not start with #!"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid ""
+"Cannot run: its name has a control or direction character, or is not UTF-8"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: another user owns it"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: any user can change it"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Approval removed"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "This script is not in the folder"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Kompas cannot read this script"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Kompas cannot read it"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Approved"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "New, needs approval"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Changed since you approved it"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Remove Approval"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Any user can change the folder"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Kompas Runs Nothing From This Folder"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Add a script to the folder and make it executable"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "No Scripts"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Open Folder"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "The folder cannot be opened"
+msgstr ""
+
+#: src/prefs-scripts.ts src/sources/scripts.ts
+msgid "Scripts"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid ""
+"Kompas runs a script only after you approve it, and asks again when the file "
+"changes. Approval does not stop a program that already runs as you. It "
+"covers the script file, not the programs it calls or the files it reads."
 msgstr ""
 
 #: src/prefs-snippets.ts
@@ -934,15 +1080,7 @@ msgid "Search %1$s for “%2$s”"
 msgstr ""
 
 #: src/sources/scripts.ts
-msgid "This script needs approval in Kompas Preferences"
-msgstr ""
-
-#: src/sources/scripts.ts
 msgid "Needs approval"
-msgstr ""
-
-#: src/sources/scripts.ts
-msgid "Scripts"
 msgstr ""
 
 #: src/sources/web-search.ts
