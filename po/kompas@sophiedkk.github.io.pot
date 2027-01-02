@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 21:33+0100\n"
+"POT-Creation-Date: 2027-01-01 23:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -183,6 +183,54 @@ msgstr ""
 
 #: src/commands/dark-style.ts
 msgid "dark mode;night;theme;appearance;color scheme;light mode;"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Do Not Disturb"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "notifications;banners;silence;mute;focus;dnd;"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Do Not Disturb on"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Do Not Disturb off"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Could not turn on Do Not Disturb"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Could not turn off Do Not Disturb"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Night Light"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "blue light;warm colors;color temperature;eyes;"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Night Light on"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Night Light off"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Could not turn on Night Light"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Could not turn off Night Light"
 msgstr ""
 
 #: src/commands/power.ts

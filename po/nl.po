@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 20:52+0100\n"
+"POT-Creation-Date: 2027-01-01 23:30+0100\n"
 "PO-Revision-Date: 2026-12-24 17:00+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
@@ -182,6 +182,54 @@ msgid "dark mode;night;theme;appearance;color scheme;light mode;"
 msgstr ""
 "donkere modus;donkere stijl;nacht;thema;weergave;kleurenschema;lichte modus;"
 
+#: src/commands/do-not-disturb.ts
+msgid "Do Not Disturb"
+msgstr "Niet storen"
+
+#: src/commands/do-not-disturb.ts
+msgid "notifications;banners;silence;mute;focus;dnd;"
+msgstr "meldingen;banners;stil;dempen;concentreren;rust;"
+
+#: src/commands/do-not-disturb.ts
+msgid "Do Not Disturb on"
+msgstr "Niet storen aan"
+
+#: src/commands/do-not-disturb.ts
+msgid "Do Not Disturb off"
+msgstr "Niet storen uit"
+
+#: src/commands/do-not-disturb.ts
+msgid "Could not turn on Do Not Disturb"
+msgstr "Niet storen aanzetten is niet gelukt"
+
+#: src/commands/do-not-disturb.ts
+msgid "Could not turn off Do Not Disturb"
+msgstr "Niet storen uitzetten is niet gelukt"
+
+#: src/commands/night-light.ts
+msgid "Night Light"
+msgstr "Nachtlicht"
+
+#: src/commands/night-light.ts
+msgid "blue light;warm colors;color temperature;eyes;"
+msgstr "blauw licht;warme kleuren;kleurtemperatuur;ogen;"
+
+#: src/commands/night-light.ts
+msgid "Night Light on"
+msgstr "Nachtlicht aan"
+
+#: src/commands/night-light.ts
+msgid "Night Light off"
+msgstr "Nachtlicht uit"
+
+#: src/commands/night-light.ts
+msgid "Could not turn on Night Light"
+msgstr "Nachtlicht aanzetten is niet gelukt"
+
+#: src/commands/night-light.ts
+msgid "Could not turn off Night Light"
+msgstr "Nachtlicht uitzetten is niet gelukt"
+
 #: src/commands/power.ts
 msgid "Lock Screen"
 msgstr "Scherm vergrendelen"
@@ -300,6 +348,11 @@ msgid "This result has a new alias, which stays"
 msgstr "Dit resultaat heeft al een nieuwe alias. Die blijft staan."
 
 #: src/prefs-aliases.ts
+#, javascript-format
+msgid "This is already the alias of %s."
+msgstr "Dit is al de alias van %s."
+
+#: src/prefs-aliases.ts
 msgid "Enter an alias."
 msgstr "Voer een alias in."
 
@@ -314,11 +367,6 @@ msgstr "Een alias begint en eindigt niet met een spatie."
 #: src/prefs-aliases.ts
 msgid "An alias starts with a letter."
 msgstr "Een alias begint met een letter."
-
-#: src/prefs-aliases.ts
-#, javascript-format
-msgid "This is already the alias of %s."
-msgstr "Dit is al de alias van %s."
 
 #: src/prefs-aliases.ts
 msgid "Alias"
@@ -583,6 +631,10 @@ msgstr ""
 msgid "The keyword is in use now, so the quick link has none"
 msgstr "Het trefwoord is nu in gebruik, dus de snelkoppeling heeft er geen"
 
+#: src/prefs-quick-links.ts
+msgid "Another quick link has this address."
+msgstr "Een andere snelkoppeling heeft dit adres al."
+
 #: src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Enter a name."
 msgstr "Voer een naam in."
@@ -608,10 +660,6 @@ msgstr "Een adres met %s moet een http- of https-adres zijn."
 #: src/prefs-quick-links.ts
 msgid "Enter a complete address. A web address starts with https."
 msgstr "Voer een volledig adres in. Een webadres begint met https."
-
-#: src/prefs-quick-links.ts
-msgid "Another quick link has this address."
-msgstr "Een andere snelkoppeling heeft dit adres al."
 
 #: src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Name"

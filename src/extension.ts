@@ -16,6 +16,8 @@ import { Caffeine } from './commands/caffeine.js';
 import { clipboardCommands } from './commands/clipboard.js';
 import type { CommandModule } from './commands/command.js';
 import { DarkStyle } from './commands/dark-style.js';
+import { DoNotDisturb } from './commands/do-not-disturb.js';
+import { NightLight } from './commands/night-light.js';
 import { powerCommands } from './commands/power.js';
 import { Preferences } from './commands/preferences.js';
 import { Wifi } from './commands/wifi.js';
@@ -172,6 +174,8 @@ export default class KompasExtension extends Extension {
         const commands = new CommandSource(
             [
                 new DarkStyle(),
+                new DoNotDisturb(),
+                new NightLight(),
                 new Caffeine(this.uuid),
                 new Wifi(),
                 new Bluetooth(rfkill),

@@ -1098,7 +1098,9 @@ Two commands with a state (section 10.1), each the twin of a tile in the quick s
 
 Kompas writes that one key, as the tiles do, and shows the OSD of section 10.1. Night Light can be on without a warmer screen: by day, or while Settings shows it as disabled until tomorrow. The badge then says On, as the tile does. A key that an administrator locked (`is_writable()` is false) leaves the command out, and so does a schema that is not installed: `Gio.SettingsSchemaSource` is asked first, because opening a missing schema throws.
 
-Ground: `js/ui/status/doNotDisturb.js` and `js/ui/status/nightLight.js` (tag 51.2); `src/backends/meta-monitor-manager.c` (Mutter 51.2). Leaving out a locked key is our own design.
+The names are those of the tiles. Do Not Disturb has the keywords "notifications", "banners", "silence", "mute", "focus" and "dnd", and Night Light "blue light", "warm colors", "color temperature" and "eyes". The open list follows both keys, their locks and `night-light-supported`.
+
+Ground: `js/ui/status/doNotDisturb.js` and `js/ui/status/nightLight.js` (tag 51.2); `src/backends/meta-monitor-manager.c` (Mutter 51.2). Leaving out a locked key is our own design. No specification governs the keywords: our own design.
 
 ## 11. Language mode
 
