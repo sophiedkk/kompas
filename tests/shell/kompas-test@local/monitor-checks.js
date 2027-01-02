@@ -28,7 +28,10 @@ import {
     withPointer,
     withSetting,
 } from './helpers.js';
+import { assertPopupFits } from './fit-checks.js';
 import { J, pressHotkey, withHotkeys } from './hotkey-checks.js';
+import { text } from './script-checks.js';
+import { withRunnable, withScriptHotkey } from './script-run-checks.js';
 import { snippetId, withSnippets } from './snippet-checks.js';
 
 const SECOND = 1;
@@ -276,11 +279,40 @@ async function monitorGoneMessage() {
     });
 }
 
+// Section 5.3, and section 10.13: a hotkey that asks for a script's text opens the view on the
+// monitor you work on.
+async function monitorScriptText() {
+    await noFocusedWindow();
+    await pointerOn(SECOND);
+    const name = 'zzmonitor-ask.sh';
+    const contents = text('# kompas.title: Zqmonitor Invented', '# kompas.text: Zqhint monitor', 'true');
+    await withRunnable({ name, contents }, async ({ standIn }) => {
+        await withScriptHotkey(name, async (press) => {
+            press();
+            const target = requirePopup();
+            await waitFor('the view', () => target.isOpen && findActor('kompas-entry').hint_text === 'Zqhint monitor');
+            assertOnMonitor(SECOND);
+            assert(standIn.calls().length === 0, 'the hotkey ran the script');
+            target.close();
+        });
+    });
+}
+
+// Section 5.10: on a monitor 800 by 600 with text twice the size, the popup, its list and the
+// preview pane fit, and the selected row stays in view.
+async function monitorListFits() {
+    await noFocusedWindow();
+    await pointerOn(SECOND);
+    await assertPopupFits(2, SECOND);
+}
+
 export const monitorChecks = [
     ['monitor-focused-window', monitorFocusedWindow],
     ['monitor-pointer', monitorPointer],
     ['monitor-overview', monitorOverview],
     ['monitor-overview-closes', monitorOverviewCloses],
+    ['monitor-script-text', monitorScriptText],
+    ['monitor-list-fits', monitorListFits],
     ['monitor-popup-message', monitorPopupMessage],
     ['monitor-hotkey-message', monitorHotkeyMessage],
     ['monitor-unplugged', monitorUnplugged],

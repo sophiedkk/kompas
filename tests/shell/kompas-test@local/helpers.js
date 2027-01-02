@@ -728,6 +728,18 @@ export const PREFS_APP = 'org.gnome.Shell.Extensions';
 // The preferences process starts gjs, Gtk and libadwaita, like the window client.
 export const PREFS_LIMIT_MS = 30000;
 
+// Runs `body` with `said`, the texts and politeness the popup asks a screen reader to read.
+export async function withAnnouncements(body) {
+    const accessible = findActor('kompas-box').get_accessible();
+    const said = [];
+    const watch = accessible.connect('notification', (_accessible, text, politeness) => said.push({ text, politeness }));
+    try {
+        await body(said);
+    } finally {
+        accessible.disconnect(watch);
+    }
+}
+
 // Calls `seen` before each OpenExtensionPrefs call of the shell process, which still goes out.
 // Returns the function that ends it.
 export function onPrefsCall(seen) {

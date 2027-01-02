@@ -78,6 +78,13 @@ describe('LatestChecks', () => {
         expect(answers).toEqual(['4']);
     });
 
+    it('waits for a running check in the same folder', () => {
+        const { ask, asked } = fakeChecks();
+        ask('/net/a');
+        ask('/net/other');
+        expect(asked()).toEqual(['/net/a']);
+    });
+
     it('keeps a place free while you type on in a folder that hangs', async () => {
         const { ask, call, asked, answers } = fakeChecks();
         for (const path of ['/net/a', '/net/ab', '/net/abc', '/net/']) ask(path);
@@ -88,14 +95,37 @@ describe('LatestChecks', () => {
         expect(answers).toEqual(['ETC']);
     });
 
+    it('keeps the folders above a hanging folder checkable', async () => {
+        for (const above of ['/', '/mnt', '/home/invented/']) {
+            const { ask, asked } = fakeChecks();
+            ask('/mnt/nas/x');
+            ask(above);
+            await settled();
+            expect(asked()).toEqual(['/mnt/nas/x', above]);
+        }
+    });
+
+    it('holds back only itself and what is in it for a mount directly in the root', () => {
+        const { ask, asked } = fakeChecks();
+        for (const path of ['/nas', '/nas/a', '/home/invented/b']) ask(path);
+        expect(asked()).toEqual(['/nas', '/home/invented/b']);
+    });
+
+    it('takes one place while you delete letters or go deeper in a hanging folder', () => {
+        const { ask, asked } = fakeChecks();
+        for (const path of ['/mnt/nas/abc', '/mnt/nas/ab', '/mnt/nas/', '/mnt/nas', '/mnt/nas/a/b'])
+            ask(path);
+        expect(asked()).toEqual(['/mnt/nas/abc']);
+    });
+
     it('checks the longer path once the shorter one is done', async () => {
         const { ask, call, asked, answers } = fakeChecks();
         ask('/other');
-        ask('/a');
-        ask('/ab');
+        ask('/d/a');
+        ask('/d/ab');
         call(0).resolve('OTHER');
         await settled();
-        expect(asked()).toEqual(['/other', '/a']);
+        expect(asked()).toEqual(['/other', '/d/a']);
         call(1).resolve('A');
         await settled();
         call(2).resolve('AB');

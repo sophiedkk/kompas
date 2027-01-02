@@ -28,6 +28,9 @@ import { runningUnits, stopUnit, stopUnitAndForget } from './script-units.js';
 // How many folders of copies one call to the enumerator asks for.
 const FOLDER_BATCH = 100;
 
+/** What came of asking for a script's text: the view opened, you type there, or it can't. */
+export type AskOutcome = 'opened' | 'typing' | 'failed';
+
 /** A script whose output Kompas waits for. */
 interface Shown {
     readonly unit: string;
@@ -99,7 +102,7 @@ async function removeOldCopies(cancellable: Gio.Cancellable): Promise<void> {
  */
 export class ScriptRunner {
     readonly #settings: Gio.Settings;
-    readonly #askText: (script: AskingScript) => boolean;
+    readonly #askText: (script: AskingScript) => AskOutcome;
     readonly #folder = scriptsFolder();
     // One for every run, from the first read to the start.
     readonly #cancellable = new Gio.Cancellable();
@@ -108,8 +111,8 @@ export class ScriptRunner {
     readonly #shown = new Set<Shown>();
     readonly #notifications = new ScriptNotifications();
 
-    /** `askText` opens the view that asks for a script's text, and is false when it can't. */
-    constructor(settings: Gio.Settings, askText: (script: AskingScript) => boolean) {
+    /** `askText` opens the view that asks for a script's text, unless you type in the popup. */
+    constructor(settings: Gio.Settings, askText: (script: AskingScript) => AskOutcome) {
         this.#settings = settings;
         this.#askText = askText;
         removeOldCopies(this.#cancellable).catch((error: unknown) => {
@@ -183,7 +186,8 @@ export class ScriptRunner {
 
     #ask({ fileName, settings }: ScriptToRun, hint: string): void {
         const title = settings.title ?? cleanText(fileName);
-        if (!this.#askText({ fileName, title, hint })) tellScriptProblem('failed');
+        const outcome = this.#askText({ fileName, title, hint });
+        if (outcome !== 'opened') tellScriptProblem(outcome);
     }
 
     // The running units of a script, or null after saying that no user manager answers.

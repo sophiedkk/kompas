@@ -11,7 +11,7 @@ import { showOsd } from './osd.js';
 export const SCRIPT_ICON = 'utilities-terminal-symbolic';
 
 export type ScriptProblem =
-    'needs-approval' | 'still-running' | 'too-many' | 'no-manager' | 'failed';
+    'needs-approval' | 'still-running' | 'too-many' | 'no-manager' | 'typing' | 'failed';
 
 function label(problem: ScriptProblem): string {
     switch (problem) {
@@ -23,6 +23,8 @@ function label(problem: ScriptProblem): string {
             return _('Wait for another script to finish');
         case 'no-manager':
             return _('Running a script needs the systemd user manager');
+        case 'typing':
+            return _('The script did not ask for text, because you are typing');
         case 'failed':
             return _('The script failed');
     }

@@ -64,6 +64,7 @@ export class HeadingView {
     readonly #text: St.BoxLayout;
     readonly #name: St.Label;
     readonly #more: St.Label;
+    readonly #title: string;
     #search: CardSearch | null = null;
 
     // NOTE: docs/architecture.md section 5.2: ATK_ROLE_HEADING is "a heading for content which
@@ -85,6 +86,7 @@ export class HeadingView {
                 ? new St.Button({ ...params, can_focus: false, track_hover: true })
                 : null;
         this.actor = this.button ?? new St.Bin(params);
+        this.#title = name;
         this.#icon = new St.Icon({
             name: 'kompas-group-icon',
             style_class: 'kompas-group-icon',
@@ -114,6 +116,8 @@ export class HeadingView {
         const text = moreText(search?.more ?? 0);
         this.#more.text = text ?? '';
         this.#more.visible = text !== null;
+        // A screen reader reads the heading's name, not the labels in it.
+        this.actor.accessible_name = text === null ? this.#title : `${this.#title}, ${text}`;
         // The stylesheet then keeps room for the third line.
         if (text === null) this.actor.remove_style_class_name('kompas-has-more');
         else this.actor.add_style_class_name('kompas-has-more');
@@ -185,6 +189,10 @@ export function makePartView(part: ResultPart, direction: Clutter.TextDirection)
     });
     const shown = headingOf(part);
     const heading = shown === null ? null : new HeadingView(shown, direction);
+    // NOTE: docs/architecture.md section 5.15: Orca speaks a named grouping as the selection
+    // enters it, and skips one without a name (ax_utilities.py and speech_generator.py, Orca 51.2).
+    if (shown !== null)
+        actor.set({ accessible_name: shown.name, accessible_role: Atk.Role.GROUPING });
     const grid = kind === 'row' ? makeTileGrid() : null;
     const rows = grid?.actor ?? rowBox();
     if (heading !== null) actor.add_child(heading.actor);

@@ -45,7 +45,7 @@ function sections(_: Translate): readonly Section[] {
                 { title: _('Show or Hide the Preview'), accelerator: 'F9' },
                 { title: _('Go Back or Close Kompas'), accelerator: 'Escape' },
                 {
-                    title: _('Leave the Clipboard History'),
+                    title: _('Leave the Clipboard History or a Script’s Text'),
                     accelerator: 'BackSpace',
                     subtitle: _('While the search is empty'),
                 },

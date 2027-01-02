@@ -578,8 +578,8 @@ msgid "Go Back or Close Kompas"
 msgstr "Teruggaan of Kompas sluiten"
 
 #: src/prefs-keyboard.ts
-msgid "Leave the Clipboard History"
-msgstr "De klembordgeschiedenis verlaten"
+msgid "Leave the Clipboard History or a Script’s Text"
+msgstr "De klembordgeschiedenis of de tekst voor een script verlaten"
 
 #: src/prefs-keyboard.ts
 msgid "While the search is empty"
@@ -612,6 +612,11 @@ msgstr "Annuleren"
 #: src/prefs-list.ts src/rows.ts
 msgid "Remove"
 msgstr "Verwijderen"
+
+#: src/prefs-list.ts
+#, javascript-format
+msgid "Remove %s"
+msgstr "%s verwijderen"
 
 #: src/prefs-list.ts src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Add"
@@ -817,6 +822,11 @@ msgstr "Gewijzigd sinds je het goedkeurde"
 #: src/prefs-scripts.ts
 msgid "Remove Approval"
 msgstr "Goedkeuring intrekken"
+
+#: src/prefs-scripts.ts
+#, javascript-format
+msgid "Remove Approval of %s"
+msgstr "Goedkeuring van %s intrekken"
 
 #: src/prefs-scripts.ts
 msgid "Any user can change the folder"
@@ -1115,6 +1125,10 @@ msgstr "Voor een script is de gebruikersbeheerder van systemd nodig"
 #: src/script-messages.ts src/script-runner.ts
 msgid "The script failed"
 msgstr "Het script is mislukt"
+
+#: src/script-messages.ts
+msgid "The script did not ask for text, because you are typing"
+msgstr "Het script heeft niet om tekst gevraagd, omdat je aan het typen bent"
 
 #: src/sources/calculator.ts
 msgctxt "percentage of a number"

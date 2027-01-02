@@ -31,6 +31,9 @@ export function makeFrame(): PopupFrame {
     const box = new St.BoxLayout({
         name: 'kompas-box',
         style_class: 'popup-menu-content kompas-box',
+        // NOTE: docs/architecture.md section 5.15: a panel, Clutter's default role. In a dialog,
+        // Orca 51.2 speaks every label that changes (scripts/apps/gnome-shell/script.py).
+        accessible_name: 'Kompas',
         orientation: Clutter.Orientation.VERTICAL,
         // NOTE: Clutter.BinLayout reads a child's alignment only when it expands, and
         // starts a child with a fixed position there (clutter-bin-layout.c, Mutter 51.2).

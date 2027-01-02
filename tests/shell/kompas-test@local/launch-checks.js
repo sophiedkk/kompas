@@ -1,6 +1,7 @@
 // Checks for the headings that open their app (docs/architecture.md section 5.11), served by
 // the fakes in fake-providers.js.
 
+import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -171,6 +172,11 @@ async function launchCount() {
         const heading = headingNamed(FAST_NAME);
         const more = childNamed(heading, 'kompas-group-more');
         assert(more.visible && more.text === '12 more', `the heading reads ${more.text}`);
+        // Section 5.10: a screen reader reads the count with the heading, and the card's name.
+        const named = heading.get_accessible().get_name();
+        assert(named === `${FAST_NAME}, 12 more`, `the heading is named ${named}`);
+        const card = heading.get_parent().get_accessible();
+        assert(card.get_name() === FAST_NAME && card.get_role() === Atk.Role.GROUPING, `the card is ${card.get_name()} (${card.get_role()})`);
         await waitFor('the heading to be laid out', () => heading.has_allocation() && more.has_allocation());
         const bottom = (actor) => actor.get_transformed_extents().get_y() + actor.get_transformed_extents().get_height();
         assert(bottom(more) <= bottom(heading) + 0.5, `the count ends at ${bottom(more)}, the heading at ${bottom(heading)}`);

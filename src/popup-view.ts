@@ -1,3 +1,4 @@
+import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -5,14 +6,23 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 import { ClipThumbnails } from './clip-thumbnails.js';
 import { keyRepeated } from './keys.js';
 import type { ListMode } from './lib/action-list.js';
-import { showsNoResults } from './lib/search-status.js';
+import { heardLine, showsNoResults } from './lib/search-status.js';
 import type { PopupFrame } from './popup-frame.js';
 import type { SearchResults } from './result.js';
 import type { OwnView, ViewSwitch } from './sources/views.js';
 
+/** What the view asks of the popup. */
+export interface ViewHooks {
+    /** Runs the query of an entry that is empty already. */
+    readonly search: () => void;
+    /** Runs after the status line changed. */
+    readonly resized: () => void;
+}
+
 /**
  * What the popup shows differently in a view of its own (docs/architecture.md sections 10.12
- * and 10.13): the entry's hint and length, the status line and the thumbnails.
+ * and 10.13): the entry's hint and length, the status line and the thumbnails. It tells a
+ * screen reader the status line and a new view's hint (section 5.15).
  */
 export class PopupView {
     readonly thumbnails: ClipThumbnails;
@@ -20,11 +30,13 @@ export class PopupView {
     readonly #frame: PopupFrame;
     readonly #hint: string;
     readonly #noResults: string;
-    readonly #search: () => void;
+    readonly #hooks: ViewHooks;
+    // The status line a screen reader has heard, and a view's hint it has yet to hear.
+    #heard: string | null = null;
+    #hintDue: string | null = null;
 
-    /** `search` runs the query of an entry that is empty already. */
-    constructor(views: ViewSwitch, frame: PopupFrame, search: () => void) {
-        this.#search = search;
+    constructor(views: ViewSwitch, frame: PopupFrame, hooks: ViewHooks) {
+        this.#hooks = hooks;
         this.#views = views;
         this.#frame = frame;
         this.#hint = frame.entry.actor.hint_text ?? '';
@@ -55,14 +67,35 @@ export class PopupView {
     // text typed in a view never reaches the normal search.
     enter(view: OwnView | null): void {
         this.show(view);
+        this.#hintDue = view?.hint ?? null;
         this.empty();
+    }
+
+    // NOTE: docs/architecture.md section 5.15: nothing is said before the entry has the focus,
+    // because Orca reads the focus change over it.
+    /** Tells a screen reader the status line and the hint it has not heard yet. */
+    speak(found: SearchResults): void {
+        const { box, entry, noResults } = this.#frame;
+        if (global.stage.key_focus !== entry.actor.clutter_text) return;
+        const line = noResults.visible ? noResults.text : null;
+        const due = [this.#hintDue, line === this.#heard ? null : line].filter(
+            (text) => text !== null,
+        );
+        this.#heard = heardLine(this.#heard, line, found.progress);
+        this.#hintDue = null;
+        // Both in one, because Orca drops a second event that follows at once. The text is
+        // never logged: a view's hint is a script's.
+        if (due.length > 0)
+            box.get_accessible().emit('notification', due.join('\n'), Atk.Live.POLITE);
     }
 
     /** Empties the entry, which searches, and words it for the view shown. */
     empty(): void {
         const { entry } = this.#frame;
+        // A fresh list: a screen reader hears its status line, whatever it heard before.
+        this.#heard = null;
         // set_text('') emits text-changed, which searches, only when the text changes.
-        if (entry.text === '') this.#search();
+        if (entry.text === '') this.#hooks.search();
         else entry.actor.set_text('');
         this.label();
     }
@@ -94,6 +127,8 @@ export class PopupView {
         noResults.visible =
             mode === 'results' &&
             (message !== null || showsNoResults(query, found.matched, found.progress));
+        this.#hooks.resized();
+        this.speak(found);
     }
 
     destroy(): void {

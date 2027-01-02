@@ -196,7 +196,7 @@ Apps and commands are tiles in the row of icons (section 5.12). Any other result
 
 **Card headings.** A card's heading (section 5.10) is `kompas-group-header`: a 1.65em `St.Icon` and a bold `St.Label`. A provider's heading shows the app's `get_icon()`, or `application-x-executable`, and its name, as in the overview (`ProviderInfo`, `js/ui/search.js`).
 
-A heading's role is `Atk.Role.HEADING`, "a heading for content which follows it" (`atk/atkobject.h`, at-spi2-core 2.62.2), set as `accessible-role` (Mutter 51.2); its `accessible-name` is the group's name. The card's rows get no relation to it, because ATK has none from an item to its heading (`atk/atkrelationtype.h`). The shell's menu section header uses `Atk.Role.SEPARATOR` (`js/ui/popupMenu.js`, tag 51.2), which only divides and names nothing.
+A heading's role is `Atk.Role.HEADING`, "a heading for content which follows it" (`atk/atkobject.h`, at-spi2-core 2.62.2), set as `accessible-role` (Mutter 51.2); section 5.15 names it. The card's rows get no relation to it, because ATK has none from an item to its heading (`atk/atkrelationtype.h`). The shell's menu section header uses `Atk.Role.SEPARATOR` (`js/ui/popupMenu.js`, tag 51.2), which only divides and names nothing.
 
 **Accessible names.** Every element a screen reader reaches has a short name (HIG, <https://developer.gnome.org/hig/guidelines/accessibility.html>). The entry's text is named "Search", and in the clipboard view by its hint: St only relates a hint as a description (`update_hint_relation`, `src/st/st-entry.c`) as for the overview's entry. Section 5.12 names a tile. A result row, and the header of the action list, sets `label_actor` to its name label and a `DESCRIBED_BY` relation to its description label and its badge, as `ListSearchResult` does (`js/ui/search.js`); an action row sets `label_actor` to its action label, which St turns into a `LABELLED_BY` relation (`src/st/st-widget.c`). The row's own accessible name stays empty (`st_button_accessible_get_name`, `src/st/st-button.c`), so the relation is read.
 
@@ -225,6 +225,8 @@ The popup sits horizontally centred in the upper third of the monitor you work o
 Every size that depends on a monitor (sections 5.9 and 5.10) uses this one. The OSD of an action (sections 7.2 and 10.1) shows on the monitor the popup was on, and after a hotkey on the one the rule gives. Kompas keeps the index when the popup closes, and one that is gone by then gives the primary monitor. The top edge of the box with the entry sits at one sixth of the monitor height, set as a fixed position because St resets margins from the theme. The entry keeps its position and the results grow downward.
 
 Ground: `_monitorsChanged` in `js/ui/layout.js` and `OsdWindowManager.showOne` in `js/ui/osdWindow.js` (tag 51.2); `meta_display_get_current_monitor` in `src/core/display.c` and `meta_window_get_monitor` in `src/core/window.c` (Mutter 51.2). The shell's own dialogs open on the pointer's monitor (`js/ui/modalDialog.js`). Following the focused window first is our own design, because you open Kompas from the keyboard.
+
+**Height.** The popup ends above the bottom of the monitor's work area, with 1em to spare, whatever `list-rows` asks for. `fitHeight` in `src/popup-layout.ts` takes the room below the entry, less the box's padding and any status line, and `listRoom` in `src/lib/size.ts` gives the list at least one unit of 3.75em. A longer list gets that room as its `max-height` and scrolls, with the selected row in view (section 8.1). The height is computed from what the entry and the status line want, before the allocation, so the first frame fits. The room is computed anew with the width and with each change of the status line. The preview pane ends where that room does. Where it is low, the picture takes at most 45% of it, so the name and details keep theirs, and lines that still do not fit are cut off. The stylesheet's `height` is a minimum too (`st_theme_node_adjust_preferred_height`, `src/st/st-theme-node.c`, tag 51.2), so Kompas sets the height itself. No specification governs the margin, the minimum or the share: our own design.
 
 ### 5.4 Shortcut
 
@@ -314,7 +316,7 @@ Section 5.13 has how the pane gets thumbnails, text, folder contents and window 
 
 **Nothing to show.** With no row selected, such as under "No results" or in an empty clipboard view, or with the web search row selected, the pane takes no room, so the popup is no taller than without it. While a provider is still searching, a pane that shows keeps its room, empty, so it does not flicker as you type. The box keeps the pane's width, so the entry stays put.
 
-**Height.** A file and a copied image have 13em above the name, for a thumbnail or a text. Any other result shows an icon alone, in 7em.
+**Height.** A file and a copied image have 13em above the name, for a thumbnail or a text. Any other result shows an icon alone, in 7em. Section 5.3 limits both.
 
 **Size.** The list and the pane share a horizontal box below the entry, so a right-to-left layout mirrors them. The pane is 20em wide with 1em between it and the list. The box and the entry grow by those 21em, so the list keeps its width. The box is never wider than 90% of the popup's monitor, padding included, with the pane open or closed. St has no percentage widths, so Kompas compares the wanted width in pixels with that limit when the popup opens, on F9 and on `monitors-changed`, and sets the smaller one. When the limit applies, with Large Text for example, the pane keeps its width and the list gives way. The pane is at least as tall as its content. The name wraps to at most three lines, the folder is shortened in the middle, and high contrast applies to the pane as to the rows (section 5.2).
 
@@ -350,13 +352,13 @@ Results follow the layout of the overview's search (owner decision 2026-12-24, i
 
 **Windows** have a card of their own. Enter on a running app switches to one window of that app: one on the active workspace before others, then the one you used last (`shell_app_compare_windows`, `src/shell-app.c`). A window found by its title is in the Windows card, and is selected at the start when nothing stands above it.
 
-**Size.** The default of `popup-width` is 48em, to make room for the headings. `list-rows` counts units of 3.75em, and the preferences call it the height of the list. The *list width* below is the box's width after the limit of 90% of the monitor, without the padding and the pane (section 5.9). It is computed from the settings, never read from an allocation, when the popup opens, on F9 and on `monitors-changed`, and it decides how many icons fit a line (section 5.12). Below 35em of list width a card is a vertical box: the heading is one small bold line with the name and the count, above rows that take the whole width. Its name stays its accessible name.
+**Size.** The default of `popup-width` is 48em, to make room for the headings. `list-rows` counts units of 3.75em, and the preferences call it the height of the list (section 5.3 limits it). The *list width* below is the box's width after the limit of 90% of the monitor, without the padding and the pane (section 5.9). It is computed from the settings, never read from an allocation, when the popup opens, on F9 and on `monitors-changed`, and it decides how many icons fit a line (section 5.12). Below 35em of list width a card is a vertical box: the heading is one small bold line with the name and the count, above rows that take the whole width. Its accessible name stays (section 5.15).
 
 **The Web card** holds the web search row under the heading "Web", with `web-browser-symbolic`. No app stands behind it, so the heading is no button and has no arrow or count. The row thus starts where the results of the other cards do, also while no other card is listed (owner decision 2027-01-01, issue #299).
 
 **Late results.** A card is added, changed or removed in place, and a row whose result object did not change keeps its actor (section 6.4). The rules of section 8.1 for the selection and the scroll position hold. When you select the first row of a card, its card's top edge scrolls into view, and an icon in the first line scrolls to the top. A late result, a new width from F9 or `monitors-changed`, and any other selection scroll just enough to show the selected row. Positions are measured against the list, because a row's allocation is relative to its card, after the list is laid out, because a row that keeps its place in a card does not say that its card moved.
 
-**Screen readers.** The heading keeps the role `Atk.Role.HEADING` and the group's name (section 5.2). A row's name and description keep their relations.
+**Screen readers.** The heading keeps the role `Atk.Role.HEADING` (section 5.2). A row's name and description keep their relations. Section 5.15 names the card.
 
 Ground: `ListSearchResults`, `ListSearchResult` and `ProviderInfo` in `js/ui/search.js` and `_search-results.scss` (tag 51.2). No specification governs the order of the cards, the sizes, the limits or the narrow heading: our own design.
 
@@ -438,6 +440,18 @@ An input method shows the word you compose in the entry before the entry holds i
 Closing the popup while you compose needs one step more. As the entry loses the focus, its reset of the word grabs the focus back (`clutter_text_input_focus_set_preedit_text` in `clutter-text.c`, Mutter 51.2). That leaves the text marked as focused, so the next opening cannot focus it and typing does nothing. `close()` therefore focuses the text once more and then moves the focus back. The overview taking the focus (section 5.5) does the same to a word, so Kompas takes the focus back with `global.stage.set_key_focus` on the text, which ignores the mark.
 
 Ground: Mutter 51.2 and GNOME Shell 51.2 as cited above. No specification governs what the popup does with the keys: our own design.
+
+### 5.15 Screen readers
+
+Orca reads the popup through ATK. What follows adds to the names of section 5.2.
+
+**The popup** is named "Kompas" and keeps the role of a panel. Orca's script for GNOME Shell speaks every label that changes inside a dialog (`scripts/apps/gnome-shell/script.py`, Orca 51.2), and the list changes as you type.
+
+**Announcements.** The status line (section 8.1) is read when it appears or its text changes, and not again for the same text on the next key press. It is hidden while a new query's providers are searched, which does not count as a change. The hint of a view (sections 10.12 and 10.13) is read when the view opens. The box emits Atk's `notification` signal with `Atk.Live.POLITE`, which the bridge sends as `object:announcement` (`atk-adaptor/event.c`, at-spi2-core 2.62.2) and Orca reads out (`_on_announcement` in `scripts/default.py`). A hint and a status line that are due together go in one announcement, because Orca drops an event of the same kind that follows within a tenth of a second (`event_manager.py`). Nothing is said before the entry has the key focus, so reading the focus does not cut it off. The text is never logged: a hint is a script's.
+
+**Cards.** A card with a heading has the role `Atk.Role.GROUPING` and the heading's name, so Orca says it when the selection enters the card (`speech_generator.py`). It passes over a grouping without a name. The heading's accessible name adds the count of what the card leaves out, such as "Snippets, 3 more", because the labels inside a heading are not read for it.
+
+Orca's behaviour was read in its source. What you hear needs a person with Orca to confirm. No specification governs the names or when Kompas announces: our own design.
 
 ## 6. Query engine and result sources
 
@@ -761,7 +775,11 @@ Ground: <https://gjs.guide/extensions/development/preferences.html>; <https://gj
 
 ### 9.3 The popup's keys in the window
 
-The Keyboard group, the last on the page, has one row, Keyboard Shortcuts, which opens an `Adw.ShortcutsDialog` with the popup's keys, as Ctrl+? does, in the window and in the popup (section 5.6). The keys include Page Up and Page Down, Ctrl+, and Ctrl+?. One dialog shows at a time. The HIG gives an app that dialog and that shortcut (<https://developer.gnome.org/hig/reference/keyboard.html>), and libadwaita has the dialog from 1.8 (`src/adw-shortcuts-dialog.c`, tag 1.10.0). The list follows `src/keys.ts` and the popup's Backspace in the clipboard view; no specification governs its wording: our own design. `src/prefs-keyboard.ts` takes gettext as an argument, so the headless harness can build the dialog in a Gtk client of its own.
+The Keyboard group, the last on the page, has one row, Keyboard Shortcuts, which opens an `Adw.ShortcutsDialog` with the popup's keys, as Ctrl+? does, in the window and in the popup (section 5.6). The keys include Page Up and Page Down, Ctrl+, and Ctrl+?. One dialog shows at a time. The HIG gives an app that dialog and that shortcut (<https://developer.gnome.org/hig/reference/keyboard.html>), and libadwaita has the dialog from 1.8 (`src/adw-shortcuts-dialog.c`, tag 1.10.0). The list follows `src/keys.ts` and the popup's Backspace in the clipboard view and in a script's view; no specification governs its wording: our own design. `src/prefs-keyboard.ts` takes gettext as an argument, so the headless harness can build the dialog in a Gtk client of its own.
+
+### 9.4 What the preferences tell a screen reader
+
+A form's error, a refused shortcut and the web search's "Not saved" are read out with `gtk_accessible_announce()`, a form's error only when its text changes and a refused press each time. The text field that holds what can't be saved gets the accessible invalid state, and in a quick link's or snippet's dialog an error message relation to the label that says why (<https://docs.gtk.org/gtk4/iface.Accessible.html>, GTK 4.24). A remove button in a list is named after its row, such as "Remove Approval of backup.sh", because each row has one. The headless harness reads all this in a Gtk client of its own (`tests/shell/kompas-a11y-client.js`). No specification governs when Kompas announces: our own design.
 
 ## 10. Commands
 
@@ -1030,7 +1048,7 @@ A title, a description and a hint pass through `displayName`, which also drops i
 
 **The text** is one line of at most 4 KiB in UTF-8. A line break or another control character becomes a space, a Windows line break one, and the marks that change direction (`Bidi_Control`) go, so the row shows what the script gets. In this view the entry holds 4,097 characters (section 5.6), so a paste that it cuts is still over the limit. The status line then says that the text is too long, and Enter does nothing. A script whose hint is empty gets "Type the text". The popup runs the script row's Run itself and stays open, as for the clipboard view. A hotkey resolves while the popup is closed, so its run reads the file, and opens the view when the file asks for text.
 
-Nothing else runs a script: no search, no typing and no language mode (section 11). A script can have an alias and a hotkey (section 10.10), and its result id is `script:` and the file name. `resolve` (section 10.10) answers for each name in the `scripts` setting, with the title once the folder is read, so a hotkey works before the popup was ever open. The run itself reads and checks the file. A hotkey of a script that asks for text opens the popup in that view. A hotkey of a script that needs approval shows the message "This script needs approval in Kompas Preferences" and runs nothing.
+Nothing else runs a script: no search, no typing and no language mode (section 11). A script can have an alias and a hotkey (section 10.10), and its result id is `script:` and the file name. `resolve` (section 10.10) answers for each name in the `scripts` setting, with the title once the folder is read, so a hotkey works before the popup was ever open. The run itself reads and checks the file. A hotkey of a script that asks for text opens the popup in that view. The file is read first, and if by then you have opened the popup and typed or started composing a word, the view does not open and a message says "The script did not ask for text, because you are typing". An open popup with an empty entry switches to the view. A hotkey of a script that needs approval shows the message "This script needs approval in Kompas Preferences" and runs nothing.
 
 **Privacy.** A run is not recorded: the history keys a pick by what you typed, which could be the script's text, and an unrecorded result also stays out of the recent list. The log never gets a script's title, file name, text or output. `loggableId` shortens a script's id to `script`.
 
@@ -1046,7 +1064,7 @@ Kompas runs a script only after you have seen its text and approved it, and asks
 
 **The window.** The preferences have a Scripts group with a button that makes and opens the folder, and a row for each file with its state: approved, new, changed since you approved it, or the reason why it cannot run. The dialog of a file shows:
 
-- its text, in a read-only monospace `Gtk.TextView`, wrapped, with the number of lines;
+- its text, in a read-only monospace `Gtk.TextView`, wrapped, with the number of lines and a caret, so a screen reader can read it line by line;
 - each character of `\p{Cc}` (line feed and tab excepted), `\p{Cf}`, `\p{Zl}`, `\p{Zp}` or `\p{Default_Ignorable_Code_Point}` as its code point in a visible mark, so none hides or reorders text;
 - a warning when it holds right-to-left letters, which can show in another order than they are stored (UAX #9);
 - what it asks for and shows, from its settings;
@@ -1111,7 +1129,7 @@ An address or a path that you type opens with Enter, in your browser or in the a
 
 **In the Web card** the row stands above the web search (section 10.3), so no app or file loses its place to it. It is selected for you when nothing stands above it. Endings that files have too (`md`, `sh`, `py`, `rs`, `pl`, `so`, `cc`, `app`, `run`, `zip`, `mov`, `ml`, `mk`, `ps` and `pm`) wait for Down: `notes.md` is more often a file.
 
-**A path** is checked with `query_info_async`, never with a blocking call, because it can lie on a network folder that does not answer. Cancelling does not free the thread of such a call, so at most two checks run at once. A path that starts with one being checked, or the other way round, waits for that check, so typing on in a folder that hangs takes one place and the other stays free. A newer text takes the place of one that waits, and an answer for an older text is dropped. The row comes when the answer is there, and a path that does not exist gives none. Its name is the path as typed and its icon that of the file's type.
+**A path** is checked with `query_info_async`, never with a blocking call, because it can lie on a network folder that does not answer. Cancelling does not free the thread of such a call, so at most two checks run at once. A path in the folder of one being checked, that folder itself, or one below it waits for that check, so typing on or deleting letters in a folder that hangs takes one place and the other stays free. A folder further up does not wait: a hung `/mnt/nas/x` holds back neither `/`, `/mnt` nor `~/`. A hung entry directly in `/` holds back itself and the paths in it. A newer text takes the place of one that waits, and an answer for an older text is dropped. The row comes when the answer is there, and a path that does not exist gives none. Its name is the path as typed and its icon that of the file's type.
 
 **Opening a path.** Enter opens a folder in Files and a file in the default app for its type. Kompas starts no file itself, but the default app can: Wine runs an `.exe`, and a software center installs from a `.flatpakref`. So for a file that is a program, a script, a library of Java classes, a disk image, a package or a desktop file, Enter runs Show in Files, and Open stands second. `src/lib/program-types.ts` lists the types by name, because the shared MIME database makes harmless types such as JSON a subclass of a program. A file without a default app counts as one of them. When Show in Files fails for such a file, Kompas opens its folder, where section 7.1 would open the file.
 

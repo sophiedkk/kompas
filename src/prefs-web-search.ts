@@ -7,6 +7,7 @@ import { gettext as _ } from 'resource:///org/gnome/Shell/Extensions/js/extensio
 import { addressParts } from './address-parts.js';
 import { WEB_SEARCH_URL_KEY } from './lib/settings.js';
 import { isSearchTemplate } from './lib/web-search.js';
+import { announce, setInvalid } from './prefs-list.js';
 
 /**
  * The web search address (docs/architecture.md section 9.2). The handler on `settings` is added
@@ -24,7 +25,7 @@ export function webSearchGroup(settings: Gio.Settings, handlers: number[]): Adw.
         input_purpose: Gtk.InputPurpose.URL,
     });
     const accept = (): void => {
-        row.remove_css_class('error');
+        setInvalid(row, false);
         group.description = hint;
     };
     // Setting the same text again would count as an edit and bring the apply button back.
@@ -36,8 +37,11 @@ export function webSearchGroup(settings: Gio.Settings, handlers: number[]): Adw.
     row.connect('apply', () => {
         const value = row.text.trim();
         if (!isSearchTemplate(value, addressParts)) {
-            row.add_css_class('error');
-            group.description = _('Not saved: use an http or https address that holds %s once');
+            const why = _('Not saved: use an http or https address that holds %s once');
+            group.description = why;
+            // The group draws its description itself, so no relation can name its label.
+            setInvalid(row, true);
+            announce(row, why);
             return;
         }
         show(value);

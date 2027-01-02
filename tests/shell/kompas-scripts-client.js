@@ -36,6 +36,14 @@ function shows(widget, top) {
     return true;
 }
 
+// The accessible name each button was given.
+const names = new WeakMap();
+const { update_property: updateProperty } = Gtk.Accessible.prototype;
+Gtk.Button.prototype.update_property = function (properties, values) {
+    names.set(this, values[properties.indexOf(Gtk.AccessibleProperty.LABEL)]);
+    updateProperty.call(this, properties, values);
+};
+
 const app = new Adw.Application({ application_id: 'local.kompas.Scripts', flags: Gio.ApplicationFlags.NON_UNIQUE });
 
 app.connect('activate', () => {
@@ -109,6 +117,7 @@ app.connect('activate', () => {
             pending: named('kompas-script-pending').opacity > 0,
             approve: named('kompas-script-approve').sensitive,
             editable: view.editable,
+            caret: view.cursor_visible,
             monospace: view.monospace,
             scrolled: view.vadjustment.value,
             height: view.vadjustment.page_size,
@@ -122,6 +131,7 @@ app.connect('activate', () => {
             subtitle: row.subtitle,
             activatable: row.activatable,
             remove: buttonIn(row) !== undefined,
+            removeName: names.get(buttonIn(row)) ?? null,
         })),
         description: prefs.group.description,
         dialog: dialogState(),

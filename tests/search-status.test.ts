@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { SETTLED, searching, showsNoResults } from '../src/lib/search-status.js';
+import { heardLine, SETTLED, searching, showsNoResults } from '../src/lib/search-status.js';
 
 describe('searching', () => {
     it('is true while the provider delay runs', () => {
@@ -67,5 +67,21 @@ describe('showsNoResults', () => {
 
     it('hides the label for the empty state with no rows, as with empty-state nothing', () => {
         expect(showsNoResults('', 0, { starting: false, outcomes: ['answered'] })).toBe(false);
+    });
+});
+
+describe('heardLine', () => {
+    const pending = { starting: true, outcomes: [] };
+
+    it('is the line that shows', () => {
+        expect(heardLine(null, 'No results', SETTLED)).toBe('No results');
+    });
+
+    it('keeps the line while the providers of a new query are searched', () => {
+        expect(heardLine('No results', null, pending)).toBe('No results');
+    });
+
+    it('forgets a line that went once the search settled', () => {
+        expect(heardLine('No results', null, SETTLED)).toBe(null);
     });
 });

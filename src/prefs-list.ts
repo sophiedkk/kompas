@@ -90,24 +90,59 @@ export interface FieldCheck {
     readonly sentence: string | null;
 }
 
+// The widget that takes the focus: an entry row's accessible is not the text you type in.
+function focusTarget(widget: Gtk.Widget): Gtk.Widget {
+    const delegate = widget instanceof Gtk.Editable ? widget.get_delegate() : null;
+    return delegate instanceof Gtk.Widget ? delegate : widget;
+}
+
+// NOTE: GTK's accessible invalid state and its error message relation
+// (https://docs.gtk.org/gtk4/iface.Accessible.html, GTK 4.24).
+/** Marks `widget` as holding what can't be saved, or not, with the label that says why. */
+export function setInvalid(widget: Gtk.Widget, invalid: boolean, problem?: Gtk.Label): void {
+    const target = focusTarget(widget);
+    if (!invalid) {
+        widget.remove_css_class('error');
+        target.reset_state(Gtk.AccessibleState.INVALID);
+        target.reset_relation(Gtk.AccessibleRelation.ERROR_MESSAGE);
+        return;
+    }
+    widget.add_css_class('error');
+    target.update_state([Gtk.AccessibleState.INVALID], [Gtk.AccessibleInvalidState.TRUE]);
+    if (problem !== undefined)
+        target.update_relation(
+            [Gtk.AccessibleRelation.ERROR_MESSAGE],
+            [Gtk.AccessibleList.new_from_list([problem])],
+        );
+}
+
+/** Has a screen reader read `text`, which `widget` shows. */
+export function announce(widget: Gtk.Widget, text: string): void {
+    widget.announce(text, Gtk.AccessibleAnnouncementPriority.MEDIUM);
+}
+
+/** Shows `text` in `label`, or hides it for none, and reads a new one to a screen reader. */
+export function showProblem(label: Gtk.Label, text: string): void {
+    const isNew = text !== '' && (!label.visible || label.label !== text);
+    label.label = text;
+    label.visible = text !== '';
+    if (isNew) announce(label, text);
+}
+
 /** The label that says why a form cannot be saved. */
 export function problemLabel(): Gtk.Label {
-    return new Gtk.Label({ wrap: true, xalign: 0, css_classes: ['error'] });
+    const css_classes = ['error'];
+    return new Gtk.Label({ wrap: true, xalign: 0, css_classes, visible: false });
 }
 
 /** Marks the invalid fields and says why. */
 export function showSentences(problem: Gtk.Label, checks: readonly FieldCheck[]): void {
     const shown: string[] = [];
     for (const { widget, sentence } of checks) {
-        if (sentence === null) {
-            widget.remove_css_class('error');
-        } else {
-            widget.add_css_class('error');
-            shown.push(sentence);
-        }
+        setInvalid(widget, sentence !== null, problem);
+        if (sentence !== null) shown.push(sentence);
     }
-    problem.label = shown.join('\n');
-    problem.visible = shown.length > 0;
+    showProblem(problem, shown.join('\n'));
 }
 
 /** The dialog with Cancel and the button that saves in its header bar. */
@@ -148,6 +183,13 @@ interface ListRow {
     show(entry: ListEntry): void;
 }
 
+/** Names a button that stands in each row of a list after that row's item. */
+export function nameAfter(button: Gtk.Button, sentence: string, item: string): void {
+    // A function, so a `$` in your text is not read as a replacement pattern.
+    const name = sentence.replace('%s', () => item);
+    button.update_property([Gtk.AccessibleProperty.LABEL], [name]);
+}
+
 function removeButton(remove: () => void): Gtk.Button {
     const button = new Gtk.Button({
         icon_name: 'user-trash-symbolic',
@@ -167,12 +209,12 @@ function createRow(first: ListEntry): ListRow {
         use_markup: false,
         subtitle_lines: 1,
     });
+    let button: Gtk.Button | null = null;
     if ('remove' in first) {
-        row.add_suffix(
-            removeButton(() => {
-                if ('remove' in entry) entry.remove();
-            }),
-        );
+        button = removeButton(() => {
+            if ('remove' in entry) entry.remove();
+        });
+        row.add_suffix(button);
     } else {
         row.activatable = true;
         row.add_suffix(new Gtk.Image({ icon_name: 'go-next-symbolic' }));
@@ -184,6 +226,7 @@ function createRow(first: ListEntry): ListRow {
         entry = next;
         row.title = next.title;
         row.subtitle = next.subtitle;
+        if (button !== null) nameAfter(button, _('Remove %s'), next.title);
     };
     show(first);
     return { row, show };
