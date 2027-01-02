@@ -6,7 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type Gio from 'gi://Gio';
 
-import { aliasHost } from './aliases.js';
+import { aliasHost, prefsAsk } from './aliases.js';
 import { ClashLog } from './clash-log.js';
 import { ClipboardKeeper } from './clipboard-keeper.js';
 import { EmptyStateList } from './empty-state-list.js';
@@ -23,7 +23,7 @@ import { Preferences } from './commands/preferences.js';
 import { Wifi } from './commands/wifi.js';
 import { GioHistoryFile } from './history-file.js';
 import { type HotkeyParts, Hotkeys } from './hotkeys.js';
-import { History, HistoryStore } from './lib/history.js';
+import { HistoryStore } from './lib/history.js';
 import { error, warn } from './lib/log.js';
 import { LIST_ROWS_KEY, POPUP_WIDTH_KEY, PREFS_REQUEST_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { popupSize } from './lib/size.js';
@@ -34,16 +34,19 @@ import { PasteBack } from './paste-back.js';
 import { PreferencesWindow, writeRequest } from './preferences-window.js';
 import { Popup } from './popup.js';
 import { Rfkill } from './rfkill.js';
+import { ScriptRunner } from './script-runner.js';
 import { AnswerSource } from './sources/answer.js';
 import { AppSource } from './sources/apps.js';
-import { ClipboardSource } from './sources/clipboard.js';
+import { clipboardView } from './sources/clipboard.js';
 import { CombinedSource } from './sources/combined.js';
 import { CommandSource } from './sources/commands.js';
 import { ProviderSource } from './sources/providers.js';
 import { QuickLinkSource } from './sources/quick-links.js';
+import { type AskingScript, scriptTextView } from './sources/script-text.js';
+import { ScriptSource } from './sources/scripts.js';
 import { SnippetSource } from './sources/snippets.js';
 import { TypedSource } from './sources/typed.js';
-import { ViewSwitch } from './sources/views.js';
+import { type OwnView, ViewSwitch } from './sources/views.js';
 import { WebSearchSource } from './sources/web-search.js';
 import { WindowSource } from './sources/windows.js';
 import { glibWaitHost } from './wait-host.js';
@@ -52,6 +55,7 @@ import { Welcome } from './welcome.js';
 export default class KompasExtension extends Extension {
     #popup: Popup | null = null;
     #preferences: PreferencesWindow | null = null;
+    #clipboardView: OwnView | null = null;
     readonly #undo = new UndoList(error);
     // NOTE: docs/architecture.md section 10.11: the history outlives disable(), so it survives a
     // screen lock. It holds no GObject until enable().
@@ -65,6 +69,11 @@ export default class KompasExtension extends Extension {
     /** Test hook, as `popup` is. */
     get clipboard(): ClipboardKeeper {
         return this.#clipboard;
+    }
+
+    /** Opens the popup in the clipboard view; the headless harness calls it too. */
+    openClipboard(): void {
+        if (this.#clipboardView !== null) this.#popup?.openView(this.#clipboardView);
     }
 
     override enable(): void {
@@ -111,18 +120,30 @@ export default class KompasExtension extends Extension {
             links.destroy();
         });
         const snippets = new SnippetSource(settings);
+        const scripts = this.#addScripts(settings);
         const typed = this.#addTypedSource();
         const emptyState = new EmptyStateList(settings, history);
         // NOTE: docs/architecture.md section 10.9: on a tie apps win, then commands, quick links, snippets.
         const engine = new CombinedSource({
-            sources: [apps, commands, links, snippets, windows, answer, typed, providers, web],
+            sources: [
+                apps,
+                commands,
+                links,
+                snippets,
+                scripts,
+                windows,
+                answer,
+                typed,
+                providers,
+                web,
+            ],
             picks: history,
             emptyState: () => emptyState.list(),
             aliases: aliasHost(settings, () => {
                 this.#showPreferences();
             }),
         });
-        this.#addPopup(this.#views(engine, settings), paster, settings);
+        this.#addPopup(new ViewSwitch(engine), paster, settings);
         this.#addHotkeys({ settings, engine, paster });
         const bound = this.#addShortcut(settings);
         this.#addWelcome(settings, bound, hadFile);
@@ -171,18 +192,6 @@ export default class KompasExtension extends Extension {
         });
     }
 
-    // NOTE: docs/architecture.md section 10.12: the view's engine holds only the history, and
-    // records nothing, so what you type there goes nowhere else.
-    #views(results: CombinedSource, settings: Gio.Settings): ViewSwitch {
-        const { history } = this.#clipboard;
-        const clipboard = new CombinedSource({
-            sources: [new ClipboardSource({ settings, history })],
-            picks: { history: new History(), record: () => undefined, forget: () => undefined },
-            emptyState: () => ({ ids: [], limit: 0 }),
-        });
-        return new ViewSwitch(results, clipboard, () => history.items.length === 0);
-    }
-
     // Added early, so it goes after the popup and the commands that read the history.
     #addClipboard(settings: Gio.Settings): void {
         this.#undo.add('clipboard', () => {
@@ -207,6 +216,10 @@ export default class KompasExtension extends Extension {
         this.#undo.add('rfkill', () => {
             rfkill.destroy();
         });
+        this.#clipboardView = clipboardView({ settings, history: this.#clipboard.history });
+        this.#undo.add('clipboard view', () => {
+            this.#clipboardView = null;
+        });
         const commands = new CommandSource(
             [
                 new DarkStyle(),
@@ -219,7 +232,7 @@ export default class KompasExtension extends Extension {
                 preferences,
                 ...powerCommands(),
                 ...clipboardCommands(settings, this.#clipboard, () => {
-                    this.#popup?.openClipboard();
+                    this.openClipboard();
                 }),
             ],
             (module, action) => {
@@ -242,6 +255,37 @@ export default class KompasExtension extends Extension {
             typed.destroy();
         });
         return typed;
+    }
+
+    // NOTE: docs/architecture.md section 4.2: destroying cancels a read of the folder, and
+    // stops the services whose output Kompas waits for.
+    #addScripts(settings: Gio.Settings): ScriptSource {
+        const askText = (script: AskingScript): boolean => {
+            const view = scriptTextView(script, (text) => {
+                runner.run(script.fileName, text);
+            });
+            return this.#popup?.openView(view) ?? false;
+        };
+        const runner: ScriptRunner = new ScriptRunner(settings, askText);
+        this.#undo.add('script runs', () => {
+            runner.destroy();
+        });
+        const ask = prefsAsk(settings, () => {
+            this.#showPreferences();
+        });
+        const scripts = new ScriptSource(settings, {
+            run: (fileName) => {
+                runner.run(fileName, null);
+            },
+            askText,
+            askApproval: (item) => {
+                ask('script', item);
+            },
+        });
+        this.#undo.add('scripts', () => {
+            scripts.destroy();
+        });
+        return scripts;
     }
 
     #openHistory(): { history: HistoryStore; hadFile: Promise<boolean> } {

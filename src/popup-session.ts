@@ -3,7 +3,7 @@ import type Clutter from 'gi://Clutter';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type { ActionId, ForgetAction } from './lib/actions.js';
-import { contained } from './lib/contain.js';
+import { contained, loggableId } from './lib/contain.js';
 import { error } from './lib/log.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
 import type { ResultItem } from './result.js';
@@ -48,12 +48,12 @@ export class PopupSession {
     }
 }
 
-/** Removes a clipboard item, which the popup runs itself and stays open (section 10.12). */
-export function removeClip(item: ResultItem): void {
+/** Runs an action that the popup runs itself and stays open for (sections 10.12 and 10.13). */
+export function activateInPopup(item: ResultItem, action: Exclude<ActionId, ForgetAction>): void {
     contained(
-        'removing a clipboard item',
+        `activating ${loggableId(item.id)}`,
         () => {
-            item.activate('remove-clip', { pasteBack: () => undefined });
+            item.activate(action, { pasteBack: () => undefined });
         },
         undefined,
         error,

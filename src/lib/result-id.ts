@@ -5,6 +5,7 @@
 const PROVIDER_PREFIX = 'provider:';
 const WINDOW_PREFIX = 'window:';
 const COMMAND_PREFIX = 'command:';
+const SCRIPT_PREFIX = 'script:';
 const ACTION_PREFIX = 'app-action:';
 
 /** The id of the web search row: fixed, so no query reaches a log (section 10.3). */
@@ -31,6 +32,20 @@ export function linkResultId(addressChecksum: string): string {
 /** The id of a snippet: `snippet:` and the snippet's own id (section 10.9). */
 export function snippetResultId(id: string): string {
     return `snippet:${id}`;
+}
+
+/** The id of a script: `script:` and its file name (section 10.13). */
+export function scriptResultId(fileName: string): string {
+    return `${SCRIPT_PREFIX}${fileName}`;
+}
+
+export function isScriptResultId(id: string): boolean {
+    return id.startsWith(SCRIPT_PREFIX);
+}
+
+/** The file name in a script result id. */
+export function scriptFileName(id: string): string {
+    return id.slice(SCRIPT_PREFIX.length);
 }
 
 /** The id of a search provider result: `provider:<desktop id>:<result id>`. */

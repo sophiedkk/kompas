@@ -50,6 +50,12 @@ import { previewContentChecks } from './preview-content-checks.js';
 import { providerChecks } from './provider-checks.js';
 import { quickLinkChecks } from './quick-link-checks.js';
 import { rtlChecks } from './rtl-checks.js';
+import { scriptChecks } from './script-checks.js';
+import { scriptOutputChecks } from './script-output-checks.js';
+import { scriptRunChecks } from './script-run-checks.js';
+import { scriptTextChecks } from './script-text-checks.js';
+import { systemdThrowaway } from './fake-systemd.js';
+import { scriptPrefsChecks } from './script-prefs-checks.js';
 import { screenshotChecks } from './screenshot-checks.js';
 import { selectionChecks } from './selection-checks.js';
 import { settingsChecks } from './settings-checks.js';
@@ -96,6 +102,11 @@ const CHECKS = [
     ...quickLinkChecks,
     ...previewChecks,
     ...snippetChecks,
+    ...scriptChecks,
+    ...scriptRunChecks,
+    ...scriptTextChecks,
+    ...scriptOutputChecks,
+    ...scriptPrefsChecks,
     ...clipboardChecks,
     ...clipboardViewChecks,
     ...cardChecks,
@@ -125,15 +136,20 @@ function selectedChecks() {
     return selected;
 }
 
-// Runs before every other check, and alone when it fails: a check that switches Wi-Fi on the
-// host's system bus would switch the developer's own (docs/architecture.md section 10.5).
-async function systemBusIsSafe() {
+// Run before every other check, which none does when one fails: a check that switches Wi-Fi on
+// the host's system bus would switch the developer's own (docs/architecture.md section 10.5),
+// and one that runs a script must reach the stand-in alone (section 13.2).
+async function sessionIsSafe() {
+    return (await passes('system-bus-throwaway', systemBusThrowaway)) && (await passes('systemd-throwaway', systemdThrowaway));
+}
+
+async function passes(name, gate) {
     try {
-        await systemBusThrowaway();
-        say('PASS system-bus-throwaway');
+        await gate();
+        say(`PASS ${name}`);
         return true;
     } catch (error) {
-        say(`FAIL system-bus-throwaway: ${describe(error)}`);
+        say(`FAIL ${name}: ${describe(error)}`);
         return false;
     }
 }
@@ -174,7 +190,7 @@ async function runChecks() {
     Main.overview.hide();
     await waitFor('the overview to hide', () => !Main.overview.visible && !Main.overview.animationInProgress);
     await waitFor('Kompas to be active', () => kompas()?.state === ExtensionState.ACTIVE);
-    if (!(await systemBusIsSafe())) {
+    if (!(await sessionIsSafe())) {
         say('DONE');
         return;
     }

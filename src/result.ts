@@ -10,6 +10,7 @@ import type {
     ForgetAction,
     LinkAction,
     ProviderAction,
+    ScriptAction,
     SnippetAction,
     TypedAction,
     WebAction,
@@ -37,6 +38,7 @@ export type ResultKind =
     | 'web'
     | 'link'
     | 'snippet'
+    | 'script'
     | 'answer'
     | 'clip'
     | 'typed';
@@ -50,6 +52,7 @@ interface ActionsByKind {
     readonly web: WebAction;
     readonly link: LinkAction;
     readonly snippet: SnippetAction;
+    readonly script: ScriptAction;
     readonly answer: AnswerAction;
     readonly clip: ClipAction;
     readonly typed: TypedAction;

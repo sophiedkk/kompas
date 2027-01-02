@@ -98,6 +98,13 @@ export type LinkAction = 'open' | 'search-link' | EngineAction;
 export type SnippetAction = 'paste' | 'copy' | EngineAction | PreviewAction;
 
 /**
+ * The actions of a script (docs/architecture.md section 10.13): Run for an approved one, which
+ * its own name keeps out of the history, and only Approve for any other. `ask-script-text` is
+ * the Run of a script that asks for text, which the popup runs itself.
+ */
+export type ScriptAction = 'run-script' | 'ask-script-text' | 'approve-script' | EngineAction;
+
+/**
  * The actions of the answer row, which their own names keep out of the history
  * (docs/architecture.md section 10.6).
  */
@@ -118,6 +125,7 @@ export type ActionId =
     | WebAction
     | LinkAction
     | SnippetAction
+    | ScriptAction
     | AnswerAction
     | ClipAction
     | TypedAction
@@ -172,6 +180,13 @@ interface SnippetFacts {
     readonly kind: 'snippet';
 }
 
+interface ScriptFacts {
+    readonly kind: 'script';
+    readonly approved: boolean;
+    /** True for a script that asks for text before it runs. */
+    readonly asks: boolean;
+}
+
 interface ClipFacts {
     readonly kind: 'clip';
     /** True for a text that a snippet can hold. */
@@ -192,6 +207,7 @@ export type ResultFacts =
     | ProviderFacts
     | CommandFacts
     | SnippetFacts
+    | ScriptFacts
     | AnswerFacts
     | ClipFacts
     | TypedFacts;
@@ -261,6 +277,11 @@ function answerActions(facts: AnswerFacts): readonly AnswerAction[] {
         : ['paste-answer', 'copy-answer'];
 }
 
+function scriptActions(facts: ScriptFacts): readonly ScriptAction[] {
+    if (!facts.approved) return ['approve-script'];
+    return [facts.asks ? 'ask-script-text' : 'run-script', 'set-alias', 'set-hotkey'];
+}
+
 function clipActions(facts: ClipFacts): readonly ClipAction[] {
     const actions: ClipAction[] = ['paste-clip', 'copy-clip'];
     if (facts.savable) actions.push('save-snippet');
@@ -288,6 +309,7 @@ export function actionsFor(facts: WindowFacts): readonly WindowAction[];
 export function actionsFor(facts: ProviderFacts): readonly ProviderAction[];
 export function actionsFor(facts: CommandFacts): readonly CommandAction[];
 export function actionsFor(facts: SnippetFacts): readonly SnippetAction[];
+export function actionsFor(facts: ScriptFacts): readonly ScriptAction[];
 export function actionsFor(facts: AnswerFacts): readonly AnswerAction[];
 export function actionsFor(facts: ClipFacts): readonly ClipAction[];
 export function actionsFor(facts: TypedFacts): readonly TypedAction[];
@@ -303,6 +325,8 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
             return commandActions(facts);
         case 'snippet':
             return ['paste', 'copy', 'set-alias', 'set-hotkey', 'toggle-preview'];
+        case 'script':
+            return scriptActions(facts);
         case 'answer':
             return answerActions(facts);
         case 'clip':
@@ -310,6 +334,11 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
         case 'typed':
             return typedActions(facts);
     }
+}
+
+/** True for an action that opens a view of its own, so the popup stays open (section 10.12). */
+export function opensView(action: ActionId): boolean {
+    return action === 'show-history' || action === 'ask-script-text';
 }
 
 /**
@@ -347,6 +376,7 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
  * search through a quick link and an answer are never recorded, and nor are a power command and
  * Clear Clipboard History, which the recent list would then run on Enter (sections 10.8 and
  * 10.12). Nothing of the clipboard view is recorded, and nor is opening it (section 10.12).
+ * A script run is not recorded, because its query could be the script's text (section 10.13).
  * Search in opens an app on the terms and picks no result (section 5.11). A typed address or path
  * is never recorded (section 10.16).
  */
@@ -366,6 +396,9 @@ export function recordsPick(action: ActionId): boolean {
         case 'run-power':
         case 'clear-clips':
         case 'show-history':
+        case 'run-script':
+        case 'ask-script-text':
+        case 'approve-script':
         case 'paste-clip':
         case 'copy-clip':
         case 'save-snippet':

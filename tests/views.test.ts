@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type Engine, NOTHING_FOUND, type ResultItem } from '../src/result.js';
-import { ViewSwitch } from '../src/sources/views.js';
+import { type OwnView, ViewSwitch } from '../src/sources/views.js';
 
 function fake(name: string, calls: string[]): Engine {
     const item = { id: name } as ResultItem;
@@ -28,10 +28,14 @@ function fake(name: string, calls: string[]): Engine {
     };
 }
 
-function switched(empty = false) {
+function view(name: string, calls: string[]): OwnView {
+    return { engine: fake(name, calls), hint: name, status: () => null };
+}
+
+function switched() {
     const calls: string[] = [];
-    const views = new ViewSwitch(fake('results', calls), fake('clipboard', calls), () => empty);
-    return { views, calls };
+    const views = new ViewSwitch(fake('results', calls));
+    return { views, calls, clipboard: view('clipboard', calls), text: view('text', calls) };
 }
 
 const UPDATE = () => undefined;
@@ -44,10 +48,10 @@ describe('ViewSwitch', () => {
         expect(calls).toEqual(['results open', 'results search a']);
     });
 
-    it('sends what is typed in the clipboard view to that engine only', () => {
-        const { views, calls } = switched();
+    it('sends what is typed in a view to that engine only', () => {
+        const { views, calls, clipboard } = switched();
         views.open();
-        views.show('clipboard');
+        views.show(clipboard);
         views.search('invented', UPDATE);
         expect(calls).toEqual([
             'results open',
@@ -57,9 +61,18 @@ describe('ViewSwitch', () => {
         ]);
     });
 
+    it('closes one view before it opens the next', () => {
+        const { views, calls, clipboard, text } = switched();
+        views.show(clipboard);
+        views.open();
+        calls.length = 0;
+        views.show(text);
+        expect(calls).toEqual(['clipboard close', 'text open']);
+    });
+
     it('opens the view asked for before the popup opened', () => {
-        const { views, calls } = switched();
-        views.show('clipboard');
+        const { views, calls, clipboard } = switched();
+        views.show(clipboard);
         views.open();
         expect(calls).toEqual(['clipboard open']);
     });
@@ -67,52 +80,40 @@ describe('ViewSwitch', () => {
     it('does nothing for the view it shows', () => {
         const { views, calls } = switched();
         views.open();
-        views.show('results');
+        views.show(null);
         expect(calls).toEqual(['results open']);
     });
 
     it('closes the engine of the view and returns to the normal one', () => {
-        const { views, calls } = switched();
+        const { views, calls, clipboard } = switched();
         views.open();
-        views.show('clipboard');
+        views.show(clipboard);
         calls.length = 0;
         views.close();
-        expect([calls, views.view]).toEqual([['clipboard close'], 'results']);
+        expect([calls, views.view]).toEqual([['clipboard close'], null]);
     });
 
-    it('gives the row limit to both engines and returns what the shown one lists', () => {
-        const { views, calls } = switched();
+    it('gives the row limit to the normal engine, which has the row of icons', () => {
+        const { views, calls, clipboard } = switched();
         expect(views.setRowLimit(4)).toBe(NOTHING_FOUND);
-        views.show('clipboard');
-        expect(views.setRowLimit(5)).toBeNull();
-        expect(calls).toEqual([
-            'results limit 4',
-            'clipboard limit 4',
-            'clipboard limit 5',
-            'results limit 5',
-        ]);
+        views.show(clipboard);
+        views.setRowLimit(5);
+        expect(calls).toEqual(['results limit 4', 'results limit 5']);
     });
 
-    it('resolves in the normal engine also in the clipboard view', () => {
-        const { views } = switched();
-        views.show('clipboard');
+    it('resolves in the normal engine also in a view', () => {
+        const { views, clipboard } = switched();
+        views.show(clipboard);
         expect(views.resolve('x')?.id).toBe('results');
-    });
-
-    it('says whether the history is empty', () => {
-        expect([switched(true), switched()].map(({ views }) => views.historyEmpty)).toEqual([
-            true,
-            false,
-        ]);
     });
 });
 
 describe('ViewSwitch forget', () => {
     it('forgets in the engine of the view shown', () => {
-        const { views, calls } = switched();
+        const { views, calls, clipboard } = switched();
         views.open();
         expect(views.forget('invented')).toBe(NOTHING_FOUND);
-        views.show('clipboard');
+        views.show(clipboard);
         expect(views.forget('invented')).toBeNull();
         expect(calls.filter((call) => call.includes('forget'))).toEqual([
             'results forget invented',

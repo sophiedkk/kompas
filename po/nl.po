@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 23:30+0100\n"
+"POT-Creation-Date: 2027-01-02 01:44+0100\n"
 "PO-Revision-Date: 2026-12-24 17:00+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
@@ -336,16 +336,8 @@ msgid "Type to search"
 msgstr "Typ om te zoeken"
 
 #: src/popup-view.ts
-msgid "Search clipboard history"
-msgstr "Zoek in de klembordgeschiedenis"
-
-#: src/popup-view.ts
 msgid "Search"
 msgstr "Zoeken"
-
-#: src/popup-view.ts
-msgid "Clipboard history is empty"
-msgstr "De klembordgeschiedenis is leeg"
 
 #: src/prefs-aliases.ts
 msgid "This result has a new alias, which stays"
@@ -532,7 +524,7 @@ msgstr "De toetsen zijn nu in gebruik, dus de sneltoets heeft er geen"
 msgid "Hotkey removed"
 msgstr "Sneltoets verwijderd"
 
-#: src/prefs-hotkeys.ts src/prefs-list.ts
+#: src/prefs-hotkeys.ts src/prefs-list.ts src/prefs-scripts.ts
 msgid "Undo"
 msgstr "Ongedaan maken"
 
@@ -613,7 +605,7 @@ msgstr "De toetsen van de pop-up"
 msgid "Keyboard"
 msgstr "Toetsenbord"
 
-#: src/prefs-list.ts
+#: src/prefs-list.ts src/prefs-script-dialog.ts
 msgid "Cancel"
 msgstr "Annuleren"
 
@@ -714,6 +706,156 @@ msgid ""
 "Find a link by its name, or type “!”, its keyword and what to search for"
 msgstr ""
 "Vind een snelkoppeling op naam, of typ “!”, het trefwoord en wat je zoekt"
+
+#: src/prefs-script-dialog.ts
+msgid "Asks you for text"
+msgstr "Vraagt je om tekst"
+
+#: src/prefs-script-dialog.ts
+#, javascript-format
+msgid "Asks you for text: %s"
+msgstr "Vraagt je om tekst: %s"
+
+#: src/prefs-script-dialog.ts
+msgid "Shows one line of its output"
+msgstr "Toont één regel van de uitvoer"
+
+#: src/prefs-script-dialog.ts
+msgid "Asks for no text and shows no output"
+msgstr "Vraagt geen tekst en toont geen uitvoer"
+
+#: src/prefs-script-dialog.ts
+#, javascript-format
+msgid "%d line"
+msgid_plural "%d lines"
+msgstr[0] "%d regel"
+msgstr[1] "%d regels"
+
+#: src/prefs-script-dialog.ts
+msgid "Scroll to the end of the script to approve it"
+msgstr "Scrol naar het einde van het script om het goed te keuren"
+
+#: src/prefs-script-dialog.ts
+msgid "Approve"
+msgstr "Goedkeuren"
+
+#: src/prefs-script-dialog.ts
+msgid "Text of the script"
+msgstr "Tekst van het script"
+
+#: src/prefs-script-dialog.ts
+msgid ""
+"This script has right-to-left letters. They can show in another order than "
+"they run in"
+msgstr ""
+"Dit script heeft letters die van rechts naar links lopen. Ze kunnen in een "
+"andere volgorde staan dan waarin ze draaien"
+
+#: src/prefs-script-dialog.ts
+msgid "Approve Script"
+msgstr "Script goedkeuren"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it is larger than 64 KiB"
+msgstr "Kan niet draaien: het is groter dan 64 KiB"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it is not UTF-8 text"
+msgstr "Kan niet draaien: het is geen UTF-8-tekst"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it holds a NUL character"
+msgstr "Kan niet draaien: er staat een NUL-teken in"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it does not start with #!"
+msgstr "Kan niet draaien: het begint niet met #!"
+
+#: src/prefs-scripts.ts
+msgid ""
+"Cannot run: its name has a control or direction character, or is not UTF-8"
+msgstr ""
+"Kan niet draaien: de naam heeft een stuur- of richtingsteken, of is geen "
+"UTF-8"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: another user owns it"
+msgstr "Kan niet draaien: het is van een andere gebruiker"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: any user can change it"
+msgstr "Kan niet draaien: elke gebruiker kan het wijzigen"
+
+#: src/prefs-scripts.ts
+msgid "Approval removed"
+msgstr "Goedkeuring ingetrokken"
+
+#: src/prefs-scripts.ts
+msgid "This script is not in the folder"
+msgstr "Dit script staat niet in de map"
+
+#: src/prefs-scripts.ts
+msgid "Kompas cannot read this script"
+msgstr "Kompas kan dit script niet lezen"
+
+#: src/prefs-scripts.ts
+msgid "Kompas cannot read it"
+msgstr "Kompas kan het niet lezen"
+
+#: src/prefs-scripts.ts
+msgid "Approved"
+msgstr "Goedgekeurd"
+
+#: src/prefs-scripts.ts
+msgid "New, needs approval"
+msgstr "Nieuw, goedkeuring nodig"
+
+#: src/prefs-scripts.ts
+msgid "Changed since you approved it"
+msgstr "Gewijzigd sinds je het goedkeurde"
+
+#: src/prefs-scripts.ts
+msgid "Remove Approval"
+msgstr "Goedkeuring intrekken"
+
+#: src/prefs-scripts.ts
+msgid "Any user can change the folder"
+msgstr "Elke gebruiker kan de map wijzigen"
+
+#: src/prefs-scripts.ts
+msgid "Kompas Runs Nothing From This Folder"
+msgstr "Kompas draait niets uit deze map"
+
+#: src/prefs-scripts.ts
+msgid "Add a script to the folder and make it executable"
+msgstr "Zet een script in de map en maak het uitvoerbaar"
+
+#: src/prefs-scripts.ts
+msgid "No Scripts"
+msgstr "Geen scripts"
+
+#: src/prefs-scripts.ts
+msgid "Open Folder"
+msgstr "Map openen"
+
+#: src/prefs-scripts.ts
+msgid "The folder cannot be opened"
+msgstr "De map kan niet worden geopend"
+
+#: src/prefs-scripts.ts src/sources/scripts.ts
+msgid "Scripts"
+msgstr "Scripts"
+
+#: src/prefs-scripts.ts
+msgid ""
+"Kompas runs a script only after you approve it, and asks again when the file "
+"changes. Approval does not stop a program that already runs as you. It "
+"covers the script file, not the programs it calls or the files it reads."
+msgstr ""
+"Kompas draait een script pas na je goedkeuring en vraagt opnieuw als het "
+"bestand wijzigt. Goedkeuring houdt geen programma tegen dat al onder jouw "
+"account draait. Ze geldt voor het scriptbestand, niet voor de programma’s "
+"die het aanroept of de bestanden die het leest."
 
 #: src/prefs-snippets.ts
 msgid "A name is one line"
@@ -910,6 +1052,14 @@ msgid "Turn Off"
 msgstr "Uitschakelen"
 
 #: src/rows.ts
+msgid "Run"
+msgstr "Uitvoeren"
+
+#: src/rows.ts
+msgid "Approve…"
+msgstr "Goedkeuren…"
+
+#: src/rows.ts
 msgid "Set Alias…"
 msgstr "Alias instellen…"
 
@@ -946,6 +1096,26 @@ msgstr "Terug"
 msgid "Ctrl+Enter"
 msgstr "Ctrl+Enter"
 
+#: src/script-messages.ts
+msgid "This script needs approval in Kompas Preferences"
+msgstr "Keur dit script eerst goed in Kompas-voorkeuren"
+
+#: src/script-messages.ts
+msgid "This script is still running"
+msgstr "Dit script draait nog"
+
+#: src/script-messages.ts
+msgid "Wait for another script to finish"
+msgstr "Wacht tot een ander script klaar is"
+
+#: src/script-messages.ts
+msgid "Running a script needs the systemd user manager"
+msgstr "Voor een script is de gebruikersbeheerder van systemd nodig"
+
+#: src/script-messages.ts src/script-runner.ts
+msgid "The script failed"
+msgstr "Het script is mislukt"
+
 #: src/sources/calculator.ts
 msgctxt "percentage of a number"
 msgid "of"
@@ -968,6 +1138,14 @@ msgstr "Opgeslagen als tekstfragment, zonder opmaak"
 msgctxt "clipboard search word"
 msgid "image"
 msgstr "afbeelding"
+
+#: src/sources/clipboard.ts
+msgid "Search clipboard history"
+msgstr "Zoek in de klembordgeschiedenis"
+
+#: src/sources/clipboard.ts
+msgid "Clipboard history is empty"
+msgstr "De klembordgeschiedenis is leeg"
 
 #: src/sources/commands.ts
 msgid "Turn on"
@@ -998,6 +1176,23 @@ msgstr "Kan %s niet openen"
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
 msgstr "Op %1$s zoeken naar “%2$s”"
+
+#: src/sources/script-text.ts
+#, javascript-format
+msgid "Run %s"
+msgstr "%s uitvoeren"
+
+#: src/sources/script-text.ts
+msgid "Type the text"
+msgstr "Typ de tekst"
+
+#: src/sources/script-text.ts
+msgid "The text is longer than 4 KiB"
+msgstr "De tekst is langer dan 4 KiB"
+
+#: src/sources/scripts.ts
+msgid "Needs approval"
+msgstr "Goedkeuring nodig"
 
 #: src/sources/typed.ts
 msgid "Could not open"

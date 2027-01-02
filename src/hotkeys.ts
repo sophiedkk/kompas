@@ -13,6 +13,7 @@ import { HOTKEY_SLOTS, HOTKEYS_KEY } from './lib/settings.js';
 import { chooseMonitor } from './monitor.js';
 import { UndoList } from './lib/undo.js';
 import { showOsd } from './osd.js';
+import { tellScriptProblem } from './script-messages.js';
 import type { PasteBack } from './paste-back.js';
 import type { Engine, ResultItem } from './result.js';
 import { runAction } from './run-action.js';
@@ -101,6 +102,11 @@ export class Hotkeys {
                 new Gio.ThemedIcon({ name: 'input-keyboard-symbolic' }),
                 _("This shortcut's result is no longer available"),
             );
+            return;
+        }
+        // NOTE: docs/architecture.md section 10.14: a hotkey never opens what can approve.
+        if (action === 'approve-script') {
+            tellScriptProblem('needs-approval');
             return;
         }
         this.#activate(item, action);

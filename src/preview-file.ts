@@ -6,6 +6,7 @@ import St from 'gi://St';
 import type Clutter from 'gi://Clutter';
 
 import { CodedError, coded } from './error-code.js';
+import { enumerate, nextFiles, openStream, queryInfo, readUpTo } from './gio-files.js';
 import { shownFolder } from './lib/display-name.js';
 import {
     FOLDER_ENTRIES,
@@ -50,24 +51,6 @@ export interface Thumbnail {
     readonly height: number;
 }
 
-function queryInfo(file: Gio.File, cancellable: Gio.Cancellable): Promise<Gio.FileInfo> {
-    return new Promise((resolve, reject) => {
-        file.query_info_async(
-            ATTRIBUTES,
-            Gio.FileQueryInfoFlags.NONE,
-            GLib.PRIORITY_DEFAULT,
-            cancellable,
-            (source, result) => {
-                try {
-                    resolve((source ?? file).query_info_finish(result));
-                } catch (error: unknown) {
-                    reject(coded(error));
-                }
-            },
-        );
-    });
-}
-
 // NOTE: docs/architecture.md section 6.5: a missing time shows no date, and the index stores
 // one as 1970-01-01. GIO gives UTC, so to_local() comes first (section 5.9).
 function modifiedDate(info: Gio.FileInfo): string | null {
@@ -104,7 +87,7 @@ export async function readFileDetails(
     cancellable: Gio.Cancellable,
 ): Promise<FileRead> {
     const file = Gio.File.new_for_uri(uri);
-    const info = await queryInfo(file, cancellable);
+    const info = await queryInfo(file, ATTRIBUTES, cancellable);
     const kind = kindOf(info);
     const contentType = info.get_attribute_string('standard::fast-content-type');
     return {
@@ -122,34 +105,6 @@ export async function readFileDetails(
     };
 }
 
-function openStream(file: Gio.File, cancellable: Gio.Cancellable): Promise<Gio.FileInputStream> {
-    return new Promise((resolve, reject) => {
-        file.read_async(GLib.PRIORITY_DEFAULT, cancellable, (source, result) => {
-            try {
-                resolve((source ?? file).read_finish(result));
-            } catch (error: unknown) {
-                reject(coded(error));
-            }
-        });
-    });
-}
-
-function readBytes(
-    stream: Gio.InputStream,
-    count: number,
-    cancellable: Gio.Cancellable,
-): Promise<Uint8Array> {
-    return new Promise((resolve, reject) => {
-        stream.read_bytes_async(count, GLib.PRIORITY_DEFAULT, cancellable, (_source, result) => {
-            try {
-                resolve(stream.read_bytes_finish(result).toArray());
-            } catch (error: unknown) {
-                reject(coded(error));
-            }
-        });
-    });
-}
-
 /** The first lines of the text file at `uri`, or null when it holds no text to show. */
 export async function readTextSnippet(
     uri: string,
@@ -157,58 +112,10 @@ export async function readTextSnippet(
 ): Promise<string | null> {
     const stream = await openStream(Gio.File.new_for_uri(uri), cancellable);
     try {
-        const bytes = new Uint8Array(SNIPPET_BYTES);
-        let length = 0;
-        // A read may give fewer bytes than asked before the end of the file.
-        while (length < SNIPPET_BYTES) {
-            const part = await readBytes(stream, SNIPPET_BYTES - length, cancellable);
-            if (part.length === 0) break;
-            bytes.set(part, length);
-            length += part.length;
-        }
-        return textSnippet(bytes.subarray(0, length));
+        return textSnippet(await readUpTo(stream, SNIPPET_BYTES, cancellable));
     } finally {
         stream.close_async(GLib.PRIORITY_DEFAULT, null, null);
     }
-}
-
-function enumerate(folder: Gio.File, cancellable: Gio.Cancellable): Promise<Gio.FileEnumerator> {
-    return new Promise((resolve, reject) => {
-        folder.enumerate_children_async(
-            ENTRY_ATTRIBUTES,
-            Gio.FileQueryInfoFlags.NONE,
-            GLib.PRIORITY_DEFAULT,
-            cancellable,
-            (source, result) => {
-                try {
-                    resolve((source ?? folder).enumerate_children_finish(result));
-                } catch (error: unknown) {
-                    reject(coded(error));
-                }
-            },
-        );
-    });
-}
-
-function nextFiles(
-    enumerator: Gio.FileEnumerator,
-    count: number,
-    cancellable: Gio.Cancellable,
-): Promise<Gio.FileInfo[]> {
-    return new Promise((resolve, reject) => {
-        enumerator.next_files_async(
-            count,
-            GLib.PRIORITY_DEFAULT,
-            cancellable,
-            (_source, result) => {
-                try {
-                    resolve(enumerator.next_files_finish(result));
-                } catch (error: unknown) {
-                    reject(coded(error));
-                }
-            },
-        );
-    });
 }
 
 function folderEntry(info: Gio.FileInfo): FolderEntry {
@@ -224,7 +131,7 @@ export async function readFolder(
     uri: string,
     cancellable: Gio.Cancellable,
 ): Promise<FolderContents> {
-    const enumerator = await enumerate(Gio.File.new_for_uri(uri), cancellable);
+    const enumerator = await enumerate(Gio.File.new_for_uri(uri), ENTRY_ATTRIBUTES, cancellable);
     try {
         const entries: FolderEntry[] = [];
         // One entry past the limit tells that the folder holds more.

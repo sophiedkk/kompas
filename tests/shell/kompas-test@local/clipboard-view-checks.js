@@ -495,7 +495,7 @@ async function clipboardViewSaveFails() {
 // enterPastes() brings the one that presses Enter.
 function overWindowInView(body) {
     return withOpenPopup(async (target) => {
-        target.openClipboard();
+        kompas().stateObj.openClipboard();
         await body(target);
     });
 }
@@ -796,15 +796,15 @@ async function clipboardViewSameTick() {
     await withHistory(async () => {
         await copy(`${MARK} same tick`);
         const target = popup();
-        target.openClipboard();
+        kompas().stateObj.openClipboard();
         target.close();
         assert(!target.isOpen && !inView(), 'the popup is open or in the view');
         assertNothingLeft('after one tick');
-        target.openClipboard();
+        kompas().stateObj.openClipboard();
         target.close();
         await withOpenPopup(async () => {
             assert(!inView() && target.resultIds.every((id) => !id.startsWith('clip:')), listed(target));
-            target.openClipboard();
+            kompas().stateObj.openClipboard();
             assert(inView() && names().join() === `${MARK} same tick`, names().join());
         });
         assert(Main.modalCount === 0, `${Main.modalCount} grabs are left`);
