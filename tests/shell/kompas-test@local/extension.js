@@ -34,6 +34,7 @@ import { keyChecks } from './key-checks.js';
 import { layoutChecks } from './layout-checks.js';
 import { launchChecks } from './launch-checks.js';
 import { lifecycleChecks } from './lifecycle-checks.js';
+import { measurements } from './measure.js';
 import { pasteChecks } from './paste-checks.js';
 import { powerChecks } from './power-checks.js';
 import { describePrefsProcess, endPrefsProcess } from './prefs-process.js';
@@ -93,9 +94,14 @@ const CHECKS = [
     ...screenshotChecks,
 ];
 
+function checkList() {
+    if (GLib.getenv('KOMPAS_TEST_MEASURE')) return measurements;
+    return GLib.getenv('KOMPAS_TEST_RTL') ? rtlChecks : CHECKS;
+}
+
 // KOMPAS_TEST_ONLY=<name> runs that one check; a name no check has fails the run.
 function selectedChecks() {
-    const checks = GLib.getenv('KOMPAS_TEST_RTL') ? rtlChecks : CHECKS;
+    const checks = checkList();
     const only = GLib.getenv('KOMPAS_TEST_ONLY');
     if (!only) return checks;
     const selected = checks.filter(([name]) => name === only);

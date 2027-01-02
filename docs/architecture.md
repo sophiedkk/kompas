@@ -1021,6 +1021,16 @@ GitHub Actions runs every fish guard of `scripts/checks/` on the runner (job `gu
 
 Ground: the `needs` context and its `result` values in <https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#needs-context>. No specification governs the job layout: our own design.
 
+### 13.6 Speed
+
+`scripts/measure.fish` runs the harness of section 13.2 with the measurements of `tests/shell/kompas-test@local/measure.js` in place of the checks. It prints times and memory and judges none of them. CI and `make test` do not run it. All data is invented on each run (`measure-data.js`), in a typical and a large size.
+
+A time ends at the first `after-paint` of the stage that shows the expected state. Mutter emits it after the stage is painted and before the frame is displayed (`clutter/clutter/clutter-stage.c`, tag 51.2). The clock is `g_get_monotonic_time`. Each number comes from 55 runs, of which the first 5 are dropped. Before each run the shell is idle, and the start falls at a random point of a frame, so a time includes the wait for the next frame. A measured key press goes through the input method, which asks IBus and waits for the answer (`vfunc_filter_key_event` in `js/misc/inputMethod.js`, tag 51.2), so such a time can span two frames, as it does when you type. The times of `toggle()` and `setQuery()` are those of the calls alone, without a frame. `enable()` is timed without the first import of the modules, the reading of the history file and Mutter's rebuild of the keybindings. The fake provider runs inside the shell process and shares its main loop.
+
+A headless run shows the cost of Kompas's code, how it grows with the data, and what memory and actors do over many openings. It does not show the paint cost on your monitors and scale, the wait for the display, the delay of input hardware, a cold disk cache, the icons and providers of your apps, or the load of other extensions.
+
+No specification governs this: our own design.
+
 ## 14. Releases
 
 | Release | Results and features |

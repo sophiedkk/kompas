@@ -6,6 +6,8 @@
 # --screenshots saves popup-dark.png and popup-light.png in <dir> after the checks.
 # --rtl starts the session right to left and runs only the checks for that.
 # KOMPAS_TEST_ONLY=<name> runs only the check of that name.
+# KOMPAS_TEST_MEASURE=<size> takes the speed measurements in place of the checks
+# (scripts/measure.fish).
 #
 # The script calls itself twice: the outer run builds the tree and watches the
 # log, and `--inner` runs inside `dbus-run-session` with the clean environment.
@@ -306,6 +308,11 @@ set -g only_env
 if set -q KOMPAS_TEST_ONLY
     set only_env KOMPAS_TEST_ONLY=$KOMPAS_TEST_ONLY
 end
+set -g measure_env
+if set -q KOMPAS_TEST_MEASURE
+    # Cogl then logs the GL renderer, which the measurement reads from the log.
+    set measure_env KOMPAS_TEST_MEASURE=$KOMPAS_TEST_MEASURE COGL_DEBUG=winsys
+end
 
 build_zip; or begin
     echo "make zip failed" >&2
@@ -344,7 +351,7 @@ env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
     XDG_CACHE_HOME=$tree/cache XDG_RUNTIME_DIR=$tree/runtime \
     SHELL_DBUS_PERSIST=1 \
     XDG_DATA_DIRS=$tree/system:/usr/local/share:/usr/share \
-    PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env $direction_env $only_env \
+    PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env $direction_env $only_env $measure_env \
     dbus-run-session -- fish (status filename) --inner $tree >$log 2>&1 &
 set runner_pid $last_pid
 
