@@ -4,7 +4,7 @@ import type St from 'gi://St';
 import type { HeadingView } from './cards.js';
 import type { ClipThumbnails } from './clip-thumbnails.js';
 import type { Deferred } from './deferred.js';
-import { type ActionId, chosenAction } from './lib/actions.js';
+import { type ActionId, chosenAction, opensView } from './lib/actions.js';
 import { ctrlHeld } from './keys.js';
 import type { PreviewPane } from './preview-pane.js';
 import type { CardSearch, ResultItem } from './result.js';
@@ -32,8 +32,8 @@ export interface RowParts {
     readonly preview: PreviewPane;
     readonly thumbnails: ClipThumbnails;
     readonly deferred: Deferred;
-    /** True while the popup shows the clipboard view. */
-    readonly inClipboard: () => boolean;
+    /** True while the popup shows a view of its own. */
+    readonly inView: () => boolean;
 }
 
 /** Makes the popup's rows and connects their clicks (docs/architecture.md section 7.1). */
@@ -94,10 +94,10 @@ export class PopupRows {
         });
     }
 
-    // NOTE: docs/architecture.md section 10.12: closing the clipboard view destroys its rows,
-    // and opening it replaces the rows, so neither runs inside a row's own `clicked` handler.
+    // NOTE: docs/architecture.md section 10.12: closing a view destroys its rows, and opening
+    // one replaces the rows, so neither runs inside a row's own `clicked` handler.
     #afterClick(action: ActionId | undefined, run: () => void): void {
-        if (this.#parts.inClipboard() || action === 'show-history')
+        if (this.#parts.inView() || (action !== undefined && opensView(action)))
             this.#parts.deferred.run('running a clicked action', run);
         else run();
     }

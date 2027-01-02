@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 01:42+0100\n"
+"POT-Creation-Date: 2027-01-02 01:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -290,15 +290,7 @@ msgid "Type to search"
 msgstr ""
 
 #: src/popup-view.ts
-msgid "Search clipboard history"
-msgstr ""
-
-#: src/popup-view.ts
 msgid "Search"
-msgstr ""
-
-#: src/popup-view.ts
-msgid "Clipboard history is empty"
 msgstr ""
 
 #: src/prefs-aliases.ts
@@ -1072,6 +1064,14 @@ msgctxt "clipboard search word"
 msgid "image"
 msgstr ""
 
+#: src/sources/clipboard.ts
+msgid "Search clipboard history"
+msgstr ""
+
+#: src/sources/clipboard.ts
+msgid "Clipboard history is empty"
+msgstr ""
+
 #: src/sources/commands.ts
 msgid "Turn on"
 msgstr ""
@@ -1100,6 +1100,19 @@ msgstr ""
 #: src/sources/quick-links.ts
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
+msgstr ""
+
+#: src/sources/script-text.ts
+#, javascript-format
+msgid "Run %s"
+msgstr ""
+
+#: src/sources/script-text.ts
+msgid "Type the text"
+msgstr ""
+
+#: src/sources/script-text.ts
+msgid "The text is longer than 4 KiB"
 msgstr ""
 
 #: src/sources/scripts.ts

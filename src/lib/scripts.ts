@@ -38,6 +38,8 @@ export interface ListedScript {
     /** The row's second line, or null; an unapproved script has none of its own. */
     readonly description: string | null;
     readonly keywords: readonly string[];
+    /** The hint of an approved script that asks for text, or null. */
+    readonly hint: string | null;
 }
 
 /** Why a file cannot be approved (docs/architecture.md section 10.14). */
@@ -221,13 +223,21 @@ function listed(file: ScriptFile, approved: boolean): ListedScript {
     const { fileName, settings } = file;
     const shownFileName = cleanText(fileName);
     if (!approved)
-        return { fileName, approved, name: shownFileName, description: null, keywords: [] };
+        return {
+            fileName,
+            approved,
+            name: shownFileName,
+            description: null,
+            keywords: [],
+            hint: null,
+        };
     return {
         fileName,
         approved,
         name: settings.title ?? shownFileName,
         description: settings.description,
         keywords: settings.keywords,
+        hint: settings.hint,
     };
 }
 

@@ -73,9 +73,10 @@ export type SnippetAction = 'paste' | 'copy' | EngineAction | PreviewAction;
 
 /**
  * The actions of a script (docs/architecture.md section 10.13): Run for an approved one, which
- * its own name keeps out of the history, and only Approve for any other.
+ * its own name keeps out of the history, and only Approve for any other. `ask-script-text` is
+ * the Run of a script that asks for text, which the popup runs itself.
  */
-export type ScriptAction = 'run-script' | 'approve-script' | EngineAction;
+export type ScriptAction = 'run-script' | 'ask-script-text' | 'approve-script' | EngineAction;
 
 /**
  * The actions of the answer row, which their own names keep out of the history
@@ -146,6 +147,8 @@ interface SnippetFacts {
 interface ScriptFacts {
     readonly kind: 'script';
     readonly approved: boolean;
+    /** True for a script that asks for text before it runs. */
+    readonly asks: boolean;
 }
 
 interface ClipFacts {
@@ -229,6 +232,11 @@ function answerActions(facts: AnswerFacts): readonly AnswerAction[] {
         : ['paste-answer', 'copy-answer'];
 }
 
+function scriptActions(facts: ScriptFacts): readonly ScriptAction[] {
+    if (!facts.approved) return ['approve-script'];
+    return [facts.asks ? 'ask-script-text' : 'run-script', 'set-alias', 'set-hotkey'];
+}
+
 function clipActions(facts: ClipFacts): readonly ClipAction[] {
     const actions: ClipAction[] = ['paste-clip', 'copy-clip'];
     if (facts.savable) actions.push('save-snippet');
@@ -265,12 +273,17 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
         case 'snippet':
             return ['paste', 'copy', 'set-alias', 'set-hotkey', 'toggle-preview'];
         case 'script':
-            return facts.approved ? ['run-script', 'set-alias', 'set-hotkey'] : ['approve-script'];
+            return scriptActions(facts);
         case 'answer':
             return answerActions(facts);
         case 'clip':
             return clipActions(facts);
     }
+}
+
+/** True for an action that opens a view of its own, so the popup stays open (section 10.12). */
+export function opensView(action: ActionId): boolean {
+    return action === 'show-history' || action === 'ask-script-text';
 }
 
 /**
@@ -321,6 +334,7 @@ export function recordsPick(action: ActionId): boolean {
         case 'clear-clips':
         case 'show-history':
         case 'run-script':
+        case 'ask-script-text':
         case 'approve-script':
         case 'paste-clip':
         case 'copy-clip':

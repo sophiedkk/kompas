@@ -27,7 +27,7 @@ export class PopupEntry {
             can_focus: true,
             x_expand: true,
         });
-        this.actor.clutter_text.max_length = MAX_LENGTH;
+        this.limit();
         // NOTE: the icons of the overview's entry (js/ui/searchController.js, tag 51.2), styled
         // in stylesheet.css because .search-entry-icon applies only under .search-entry.
         this.actor.set_primary_icon(
@@ -54,6 +54,11 @@ export class PopupEntry {
     // (js/ui/shellEntry.js, tag 51.2); St.Entry's own type has no such field.
     static #menuOf(entry: St.Entry): ShellEntry.EntryMenu | null {
         return (entry as St.Entry & { menu?: ShellEntry.EntryMenu | null }).menu ?? null;
+    }
+
+    /** Holds the entry to `length` characters, or to the usual limit. */
+    limit(length = MAX_LENGTH): void {
+        this.actor.clutter_text.max_length = length;
     }
 
     get text(): string {

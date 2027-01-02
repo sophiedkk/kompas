@@ -20,6 +20,7 @@ import { SCRIPTS_KEY } from '../lib/settings.js';
 import type { Answer, PlacedResult, ResultCard, ResultItem, Source } from '../result.js';
 import { type ReadScripts, readScripts, scriptsFolder } from '../script-files.js';
 import { SCRIPT_ICON } from '../script-messages.js';
+import type { AskingScript } from './script-text.js';
 
 const NOTHING: Answer = { results: [], progress: SETTLED };
 
@@ -27,6 +28,8 @@ const NOTHING: Answer = { results: [], progress: SETTLED };
 export interface ScriptHost {
     /** Runs the approved script of a file name (section 10.15). */
     run(fileName: string): void;
+    /** Opens the view that asks for a script's text (section 10.13). */
+    askText(script: AskingScript): void;
     /** Asks the preferences for the approval dialog of a script (section 10.14). */
     askApproval(item: { readonly id: string; readonly name: string }): void;
 }
@@ -36,7 +39,7 @@ function createItem(
     highlights: readonly TextRange[],
     host: ScriptHost,
 ): ResultItem<'script'> {
-    const { fileName, approved, name, description } = script;
+    const { fileName, approved, name, description, hint } = script;
     const id = scriptResultId(fileName);
     return {
         id,
@@ -48,11 +51,14 @@ function createItem(
         // NOTE: docs/architecture.md section 10.13: every script row has this icon, which no
         // setting changes.
         gicon: Gio.ThemedIcon.new(SCRIPT_ICON),
-        actions: actionsFor({ kind: 'script', approved }),
+        actions: actionsFor({ kind: 'script', approved, asks: hint !== null }),
         activate(action: ScriptAction): void {
             switch (action) {
                 case 'run-script':
                     host.run(fileName);
+                    return;
+                case 'ask-script-text':
+                    host.askText({ fileName, title: name, hint: hint ?? '' });
                     return;
                 case 'approve-script':
                     host.askApproval({ id, name });
@@ -149,7 +155,7 @@ export class ScriptSource implements Source {
         // can be older than the approval, and the run decides on the file as it is now.
         const closed = this.#approvals === null;
         const listed = closed ? this.#list(approvals) : this.#scripts;
-        const script = listed.find(
+        const found = listed.find(
             (candidate) => candidate.fileName === fileName && (!closed || candidate.approved),
         ) ?? {
             fileName,
@@ -157,7 +163,11 @@ export class ScriptSource implements Source {
             name: cleanText(fileName),
             description: null,
             keywords: [],
+            hint: null,
         };
+        // NOTE: docs/architecture.md section 10.13: a hotkey resolves while the popup is
+        // closed, so its run reads the file and asks for the text the file asks for now.
+        const script = closed ? { ...found, hint: null } : found;
         const at = { kind: 'card' as const, card: scriptsCard() };
         return { item: this.#item(script, []), at };
     }
@@ -204,8 +214,8 @@ export class ScriptSource implements Source {
     }
 
     #item(script: ListedScript, highlights: readonly TextRange[]): ResultItem {
-        const { fileName, approved, name, description } = script;
-        const key = JSON.stringify([approved, name, description, highlights]);
+        const { fileName, approved, name, description, hint } = script;
+        const key = JSON.stringify([approved, name, description, hint, highlights]);
         const known = this.#items.get(fileName);
         if (known?.key === key) return known.item;
         const item = createItem(script, highlights, this.#host);

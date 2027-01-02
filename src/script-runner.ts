@@ -22,6 +22,7 @@ import { copiesFolder, makeCopy, removeCopy, type ScriptCopy } from './script-co
 import { readScriptToRun, scriptsFolder, type ScriptToRun } from './script-files.js';
 import { tellScriptProblem } from './script-messages.js';
 import { ScriptNotifications } from './script-notification.js';
+import type { AskingScript } from './sources/script-text.js';
 import { runningUnits, stopUnit, stopUnitAndForget } from './script-units.js';
 
 // How many folders of copies one call to the enumerator asks for.
@@ -98,6 +99,7 @@ async function removeOldCopies(cancellable: Gio.Cancellable): Promise<void> {
  */
 export class ScriptRunner {
     readonly #settings: Gio.Settings;
+    readonly #askText: (script: AskingScript) => boolean;
     readonly #folder = scriptsFolder();
     // One for every run, from the first read to the start.
     readonly #cancellable = new Gio.Cancellable();
@@ -106,8 +108,10 @@ export class ScriptRunner {
     readonly #shown = new Set<Shown>();
     readonly #notifications = new ScriptNotifications();
 
-    constructor(settings: Gio.Settings) {
+    /** `askText` opens the view that asks for a script's text, and is false when it can't. */
+    constructor(settings: Gio.Settings, askText: (script: AskingScript) => boolean) {
         this.#settings = settings;
+        this.#askText = askText;
         removeOldCopies(this.#cancellable).catch((error: unknown) => {
             if (!this.#cancellable.is_cancelled())
                 warn(`scripts: removing old copies failed: ${errorCode(error)}`);
@@ -116,7 +120,8 @@ export class ScriptRunner {
 
     /**
      * Runs the script `fileName` when the bytes it has now are approved, with `text` as its
-     * first argument, and says so when it does not run.
+     * first argument, and says so when it does not run. A script that asks for text and gets
+     * null is not run: the view that asks opens instead.
      */
     run(fileName: string, text: string | null): void {
         // NOTE: docs/architecture.md section 10.15: the mark is set before the first await, so
@@ -167,12 +172,18 @@ export class ScriptRunner {
             tellScriptProblem('needs-approval');
             return;
         }
-        // TODO(#323): the view that asks for the text. A script that asks never runs without.
+        // NOTE: docs/architecture.md section 10.13: a script that asks never runs without its
+        // text, so this is the last guard before a start.
         if (script.settings.hint !== null && text === null) {
-            tellScriptProblem('failed');
+            this.#ask(script, script.settings.hint);
             return;
         }
         await this.#launch(digest, script, text);
+    }
+
+    #ask({ fileName, settings }: ScriptToRun, hint: string): void {
+        const title = settings.title ?? cleanText(fileName);
+        if (!this.#askText({ fileName, title, hint })) tellScriptProblem('failed');
     }
 
     // The running units of a script, or null after saying that no user manager answers.

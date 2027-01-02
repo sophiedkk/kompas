@@ -16,6 +16,7 @@ import {
     kompas,
     kompasLogLines,
     logLines,
+    popup,
     searchFor,
     selectResult,
     settings,
@@ -295,15 +296,21 @@ async function scriptRunRefused() {
     });
 }
 
-// Section 10.13: a script that asks for text never runs without it; #323 adds the view that
-// asks.
+// Section 10.13: a script that asks for text never runs without it, also when the view that
+// asks cannot open.
 async function scriptRunAsksText() {
     const name = `zqasks-${MARK}.sh`;
     await withRunnable({ name, contents: text('# kompas.text: Zqhint', 'true') }, async ({ standIn }) => {
-        await withScriptHotkey(name, async (press) => {
-            await withOsd(FAILED, ICON, press);
-        });
-        assert(standIn.calls().length === 0, 'the script ran without its text');
+        const target = popup();
+        target.openView = () => false;
+        try {
+            await withScriptHotkey(name, async (press) => {
+                await withOsd(FAILED, ICON, press);
+            });
+        } finally {
+            delete target.openView;
+        }
+        assert(standIn.calls().length === 0 && copyFolders().length === 0, 'the script ran without its text');
     });
 }
 

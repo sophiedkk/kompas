@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 23:30+0100\n"
+"POT-Creation-Date: 2027-01-02 01:44+0100\n"
 "PO-Revision-Date: 2026-12-24 17:00+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
@@ -279,10 +279,6 @@ msgstr "Wi-Fi is uitgezet met een hardwareschakelaar"
 msgid "This shortcut's result is no longer available"
 msgstr "Het resultaat van deze sneltoets is er niet meer"
 
-#: src/hotkeys.ts
-msgid "This script needs approval in Kompas Preferences"
-msgstr "Keur dit script eerst goed in Kompas-voorkeuren"
-
 #: src/paste-back.ts
 msgid "Copied to clipboard"
 msgstr "Gekopieerd naar klembord"
@@ -292,16 +288,8 @@ msgid "Type to search"
 msgstr "Typ om te zoeken"
 
 #: src/popup-view.ts
-msgid "Search clipboard history"
-msgstr "Zoek in de klembordgeschiedenis"
-
-#: src/popup-view.ts
 msgid "Search"
 msgstr "Zoeken"
-
-#: src/popup-view.ts
-msgid "Clipboard history is empty"
-msgstr "De klembordgeschiedenis is leeg"
 
 #: src/prefs-aliases.ts
 msgid "This result has a new alias, which stays"
@@ -711,7 +699,9 @@ msgstr "Tekst van het script"
 msgid ""
 "This script has right-to-left letters. They can show in another order than "
 "they run in"
-msgstr "Dit script heeft letters die van rechts naar links lopen. Ze kunnen in een andere volgorde staan dan waarin ze draaien"
+msgstr ""
+"Dit script heeft letters die van rechts naar links lopen. Ze kunnen in een "
+"andere volgorde staan dan waarin ze draaien"
 
 #: src/prefs-script-dialog.ts
 msgid "Approve Script"
@@ -736,7 +726,9 @@ msgstr "Kan niet draaien: het begint niet met #!"
 #: src/prefs-scripts.ts
 msgid ""
 "Cannot run: its name has a control or direction character, or is not UTF-8"
-msgstr "Kan niet draaien: de naam heeft een stuur- of richtingsteken, of is geen UTF-8"
+msgstr ""
+"Kan niet draaien: de naam heeft een stuur- of richtingsteken, of is geen "
+"UTF-8"
 
 #: src/prefs-scripts.ts
 msgid "Cannot run: another user owns it"
@@ -811,7 +803,11 @@ msgid ""
 "Kompas runs a script only after you approve it, and asks again when the file "
 "changes. Approval does not stop a program that already runs as you. It "
 "covers the script file, not the programs it calls or the files it reads."
-msgstr "Kompas draait een script pas na je goedkeuring en vraagt opnieuw als het bestand wijzigt. Goedkeuring houdt geen programma tegen dat al onder jouw account draait. Ze geldt voor het scriptbestand, niet voor de programma’s die het aanroept of de bestanden die het leest."
+msgstr ""
+"Kompas draait een script pas na je goedkeuring en vraagt opnieuw als het "
+"bestand wijzigt. Goedkeuring houdt geen programma tegen dat al onder jouw "
+"account draait. Ze geldt voor het scriptbestand, niet voor de programma’s "
+"die het aanroept of de bestanden die het leest."
 
 #: src/prefs-snippets.ts
 msgid "A name is one line"
@@ -1049,6 +1045,10 @@ msgid "Ctrl+Enter"
 msgstr "Ctrl+Enter"
 
 #: src/script-messages.ts
+msgid "This script needs approval in Kompas Preferences"
+msgstr "Keur dit script eerst goed in Kompas-voorkeuren"
+
+#: src/script-messages.ts
 msgid "This script is still running"
 msgstr "Dit script draait nog"
 
@@ -1087,6 +1087,14 @@ msgctxt "clipboard search word"
 msgid "image"
 msgstr "afbeelding"
 
+#: src/sources/clipboard.ts
+msgid "Search clipboard history"
+msgstr "Zoek in de klembordgeschiedenis"
+
+#: src/sources/clipboard.ts
+msgid "Clipboard history is empty"
+msgstr "De klembordgeschiedenis is leeg"
+
 #: src/sources/commands.ts
 msgid "Turn on"
 msgstr "Inschakelen"
@@ -1116,6 +1124,19 @@ msgstr "Kan %s niet openen"
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
 msgstr "Op %1$s zoeken naar “%2$s”"
+
+#: src/sources/script-text.ts
+#, javascript-format
+msgid "Run %s"
+msgstr "%s uitvoeren"
+
+#: src/sources/script-text.ts
+msgid "Type the text"
+msgstr "Typ de tekst"
+
+#: src/sources/script-text.ts
+msgid "The text is longer than 4 KiB"
+msgstr "De tekst is langer dan 4 KiB"
 
 #: src/sources/scripts.ts
 msgid "Needs approval"

@@ -208,6 +208,7 @@ describe('listScripts', () => {
                 name: 'Zulu',
                 description: 'Invented',
                 keywords: ['lamp'],
+                hint: null,
             },
         ]);
     });
@@ -224,8 +225,17 @@ describe('listScripts', () => {
                 name: 'one.sh',
                 description: null,
                 keywords: [],
+                hint: null,
             },
         ]);
+    });
+
+    it('gives the hint of a script that asks, once approved', () => {
+        const asks = file('asks.sh', 'd', '# kompas.text: What to add');
+        const hints = [new Map([['asks.sh', 'd']]), new Map<string, string>()].map(
+            (approvals) => listScripts([asks], approvals)[0]?.hint,
+        );
+        expect(hints).toEqual(['What to add', null]);
     });
 
     it('names an approved script without a title by its file name', () => {
@@ -263,6 +273,7 @@ describe('rankScripts', () => {
         name: 'Zulu list',
         description: null,
         keywords: ['shopping'],
+        hint: null,
     };
     const other: ListedScript = {
         fileName: 'other-shopping.sh',
@@ -270,6 +281,7 @@ describe('rankScripts', () => {
         name: 'other-shopping.sh',
         description: null,
         keywords: [],
+        hint: null,
     };
     const found = (query: string) =>
         rankScripts(query, [approved, other]).map(({ script: { fileName } }) => fileName);
@@ -299,7 +311,7 @@ describe('a script result', () => {
     });
 
     it('offers Run, Set Alias and Set Hotkey once approved', () => {
-        expect(actionsFor({ kind: 'script', approved: true })).toEqual([
+        expect(actionsFor({ kind: 'script', approved: true, asks: false })).toEqual([
             'run-script',
             'set-alias',
             'set-hotkey',
@@ -307,7 +319,9 @@ describe('a script result', () => {
     });
 
     it('offers only Approve before that', () => {
-        expect(actionsFor({ kind: 'script', approved: false })).toEqual(['approve-script']);
+        expect(actionsFor({ kind: 'script', approved: false, asks: false })).toEqual([
+            'approve-script',
+        ]);
     });
 
     it('records no pick', () => {

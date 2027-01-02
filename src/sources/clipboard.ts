@@ -9,6 +9,7 @@ import { actionsFor, type ClipAction } from '../lib/actions.js';
 import { canSaveAsSnippet, matchesWords, searchWords, snippetName } from '../lib/clip-view.js';
 import type { ClipboardHistory, ClipItem } from '../lib/clipboard-history.js';
 import { contained } from '../lib/contain.js';
+import { History } from '../lib/history.js';
 import { error, warn } from '../lib/log.js';
 import { fold, matchRanges, type TextRange, wholeQuery } from '../lib/match.js';
 import { SETTLED } from '../lib/search-status.js';
@@ -16,6 +17,8 @@ import { SNIPPETS_KEY } from '../lib/settings.js';
 import { firstLine, parseSnippetEntries, previewText, toSnippetEntry } from '../lib/snippets.js';
 import { showOsd } from '../osd.js';
 import type { ActionContext, Answer, Picture, ResultCard, ResultItem, Source } from '../result.js';
+import { CombinedSource } from './combined.js';
+import type { OwnView } from './views.js';
 
 const NOTHING: Answer = { results: [], progress: SETTLED };
 
@@ -227,4 +230,21 @@ export class ClipboardSource implements Source {
         const clip = this.#history.use(id);
         if (clip !== null) write(clip.kind === 'text' ? clip.text : clip.png);
     }
+}
+
+/**
+ * The clipboard view (docs/architecture.md section 10.12). Its engine holds only the history
+ * and records nothing, so what you type there goes nowhere else.
+ */
+export function clipboardView(parts: ClipboardSourceParts): OwnView {
+    const engine = new CombinedSource({
+        sources: [new ClipboardSource(parts)],
+        picks: { history: new History(), record: () => undefined },
+        emptyState: () => ({ ids: [], limit: 0 }),
+    });
+    return {
+        engine,
+        hint: _('Search clipboard history'),
+        status: () => (parts.history.items.length === 0 ? _('Clipboard history is empty') : null),
+    };
 }

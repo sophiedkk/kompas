@@ -197,6 +197,7 @@ function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean):
         case 'turn-off':
             return _('Turn Off');
         case 'run-script':
+        case 'ask-script-text':
             return _('Run');
         case 'approve-script':
             return _('Approve…');

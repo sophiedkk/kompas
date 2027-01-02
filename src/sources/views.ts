@@ -1,37 +1,38 @@
 import type { Engine, ResultItem, SearchResults } from '../result.js';
 
-/** What the popup searches: everything, or the clipboard history. */
-export type View = 'results' | 'clipboard';
+/** A view of its own, which replaces the results (docs/architecture.md section 10.12). */
+export interface OwnView {
+    /** What the popup searches while it shows the view. */
+    readonly engine: Engine;
+    /** The entry's hint, which also names the entry to a screen reader. */
+    readonly hint: string;
+    /** The most characters the entry holds, when the view needs another limit. */
+    readonly entryLength?: number;
+    /** What the status line says over `query`, or null for the rules of a search. */
+    status(query: string): string | null;
+}
 
 /**
- * Two engines behind one (docs/architecture.md section 10.12): the popup searches through
- * the one of the view it shows. Only that one is open, so what you type in the clipboard view
- * reaches no source of the other.
+ * The normal engine and that of a view behind one (docs/architecture.md section 10.12): the
+ * popup searches through the one it shows. Only that one is open, so what you type in a view
+ * reaches no source of the normal search.
  */
 export class ViewSwitch implements Engine {
     readonly #results: Engine;
-    readonly #clipboard: Engine;
-    readonly #historyEmpty: () => boolean;
-    #view: View = 'results';
+    // The view shown, or null for the results.
+    #view: OwnView | null = null;
     #open = false;
 
-    constructor(results: Engine, clipboard: Engine, historyEmpty: () => boolean) {
+    constructor(results: Engine) {
         this.#results = results;
-        this.#clipboard = clipboard;
-        this.#historyEmpty = historyEmpty;
     }
 
-    get view(): View {
+    get view(): OwnView | null {
         return this.#view;
     }
 
-    /** True when the clipboard history holds nothing. */
-    get historyEmpty(): boolean {
-        return this.#historyEmpty();
-    }
-
     /** Switches the view; while open, the old engine closes before the new one opens. */
-    show(view: View): void {
+    show(view: OwnView | null): void {
         if (view === this.#view) return;
         const old = this.#current;
         this.#view = view;
@@ -54,23 +55,20 @@ export class ViewSwitch implements Engine {
         return this.#results.resolve(id);
     }
 
-    /** Both engines take the limit, so a view switched to later has it. */
+    /** The row of icons is the normal search's; a view lists no such row. */
     setRowLimit(limit: number): SearchResults | null {
-        const shown = this.#current.setRowLimit(limit);
-        const other = this.#view === 'clipboard' ? this.#results : this.#clipboard;
-        other.setRowLimit(limit);
-        return shown;
+        return this.#results.setRowLimit(limit);
     }
 
     /** Closing returns to the normal view. */
     close(): void {
         const current = this.#current;
         this.#open = false;
-        this.#view = 'results';
+        this.#view = null;
         current.close();
     }
 
     get #current(): Engine {
-        return this.#view === 'clipboard' ? this.#clipboard : this.#results;
+        return this.#view?.engine ?? this.#results;
     }
 }

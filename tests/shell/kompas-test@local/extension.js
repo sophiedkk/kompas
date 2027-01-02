@@ -47,6 +47,7 @@ import { rtlChecks } from './rtl-checks.js';
 import { scriptChecks } from './script-checks.js';
 import { scriptOutputChecks } from './script-output-checks.js';
 import { scriptRunChecks } from './script-run-checks.js';
+import { scriptTextChecks } from './script-text-checks.js';
 import { systemdThrowaway } from './fake-systemd.js';
 import { scriptPrefsChecks } from './script-prefs-checks.js';
 import { screenshotChecks } from './screenshot-checks.js';
@@ -90,6 +91,7 @@ const CHECKS = [
     ...snippetChecks,
     ...scriptChecks,
     ...scriptRunChecks,
+    ...scriptTextChecks,
     ...scriptOutputChecks,
     ...scriptPrefsChecks,
     ...clipboardChecks,

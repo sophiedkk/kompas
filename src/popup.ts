@@ -10,7 +10,7 @@ import {
     type ListMode,
     onListKey,
 } from './lib/action-list.js';
-import { type ActionId, chosenAction, chosenRow } from './lib/actions.js';
+import { type ActionId, chosenAction, chosenRow, opensView } from './lib/actions.js';
 import { Deferred } from './deferred.js';
 import type { PopupEntry } from './entry.js';
 import { ctrlHeld, listKey } from './keys.js';
@@ -19,7 +19,7 @@ import { makeFrame } from './popup-frame.js';
 import { PopupLayout } from './popup-layout.js';
 import { PopupRows, type RowClicks } from './popup-rows.js';
 import { PopupView } from './popup-view.js';
-import { PopupSession, popIfHeld, removeClip } from './popup-session.js';
+import { activateInPopup, PopupSession, popIfHeld } from './popup-session.js';
 import { watchOpenPopup } from './popup-watch.js';
 import { connectPopup, type PopupHooks } from './popup-wiring.js';
 import { PreviewPane } from './preview-pane.js';
@@ -31,7 +31,7 @@ import { moveSelection, QueryChoice, selectionIn } from './lib/selection.js';
 import type { PasteBack } from './paste-back.js';
 import { NOTHING_FOUND, type ResultItem, type SearchResults } from './result.js';
 import { SignalTracker } from './signal-tracker.js';
-import type { ViewSwitch } from './sources/views.js';
+import type { OwnView, ViewSwitch } from './sources/views.js';
 
 type State = 'closed' | 'open' | 'closing';
 
@@ -82,7 +82,9 @@ export class Popup {
             this.#view.setNarrow(narrow);
             this.#fitIcons(tiles);
         });
-        this.#views = new PopupView(source, frame);
+        this.#views = new PopupView(source, frame, () => {
+            this.#search();
+        });
         this.#rows = new PopupRows(
             {
                 signals: this.#signals,
@@ -90,7 +92,7 @@ export class Popup {
                 preview: this.#preview,
                 thumbnails: this.#views.thumbnails,
                 deferred: this.#deferred,
-                inClipboard: () => this.#views.inClipboard,
+                inView: () => this.#views.inView,
             },
             this.#clicks(),
         );
@@ -98,7 +100,7 @@ export class Popup {
         connectPopup(this.#signals, frame, {
             key: (keys) => this.#onKeyPress(keys),
             textChanged: () => {
-                // close() empties the entry of the clipboard view, which searches nothing.
+                // close() empties the entry of a view, which searches nothing.
                 if (this.#state !== 'closing') this.#search();
             },
             pressedOutside: () => {
@@ -151,9 +153,7 @@ export class Popup {
         this.#root.show();
         this.#layout.open();
         this.#source.open();
-        // set_text('') emits text-changed, which searches, only when the text changes.
-        if (this.#entry.text === '') this.#search();
-        else this.#entry.actor.set_text('');
+        this.#views.empty();
         if (!current()) return;
 
         // NOTE: docs/architecture.md section 5.5: POPUP keeps the toggle shortcut
@@ -178,23 +178,19 @@ export class Popup {
         });
     }
 
-    /** Opens the popup in the clipboard view, or switches the open one to it. */
-    openClipboard(): void {
-        if (this.#state === 'open') this.#enter('clipboard');
+    /**
+     * Opens the popup in `view`, or switches the open one to it. False when the popup can't
+     * open.
+     */
+    openView(view: OwnView): boolean {
+        if (this.#state === 'open') this.#views.enter(view);
         else if (this.#state === 'closed') {
-            this.#views.show('clipboard');
+            this.#views.show(view);
             this.open();
             // Without a monitor the popup stays closed, and so in the normal view.
-            if (!this.isOpen) this.#views.show('results');
+            if (!this.isOpen) this.#views.show(null);
         }
-    }
-
-    // NOTE: docs/architecture.md section 10.12: the view switches before the entry empties, so
-    // text typed in the clipboard view never reaches the normal search.
-    #enter(view: 'results' | 'clipboard'): void {
-        this.#views.show(view);
-        if (this.#entry.text === '') this.#search();
-        else this.#entry.actor.set_text('');
+        return this.isOpen;
     }
 
     close(): void {
@@ -206,7 +202,7 @@ export class Popup {
         this.#entry.closeMenu();
         this.#deferred.cancel();
         this.#actionItem = null;
-        const viewed = this.#views.inClipboard;
+        const viewed = this.#views.inView;
         this.#preview.close();
 
         const grab = this.#grab;
@@ -221,7 +217,7 @@ export class Popup {
     }
 
     // NOTE: docs/architecture.md section 10.12: a closed popup keeps its rows until the next
-    // search, so those of the clipboard view go at once, with what was typed in it.
+    // search, so those of a view go at once, with what was typed in it.
     #forgetView(): void {
         this.#view.clear();
         this.#found = NOTHING_FOUND;
@@ -282,7 +278,7 @@ export class Popup {
             // NOTE: docs/architecture.md section 10.12: an item that is gone leaves its action
             // list, whose rows would still show its text.
             const id = this.#actionItem?.id;
-            if (this.#views.inClipboard && !found.items.some((item) => item.id === id))
+            if (this.#views.inView && !found.items.some((item) => item.id === id))
                 this.#showResults();
             return;
         }
@@ -324,7 +320,8 @@ export class Popup {
     // The action item is set before the rows change, and with it the mode; the rows hold no key focus (section 4.4).
     #showActions(index: number): void {
         const item = this.#found.items[index];
-        if (item === undefined) return;
+        // The row of a view that has nothing to run yet has no action (section 10.13).
+        if (item === undefined || item.actions.length === 0) return;
         this.#choice.make();
         this.#icons.showingActions();
         this.#actionItem = item;
@@ -420,9 +417,9 @@ export class Popup {
     }
 
     #run(item: ResultItem, action: ActionId): void {
-        // NOTE: docs/architecture.md section 10.12: the popup runs these two itself and stays
-        // open, with its paste session.
-        if (action === 'show-history') this.#enter('clipboard');
+        // NOTE: docs/architecture.md section 10.12: the popup stays open for these, with its
+        // paste session.
+        if (opensView(action)) activateInPopup(item, action);
         else if (action === 'remove-clip') this.#removeClip(item);
         else
             this.#session.run(item, action, () => {
@@ -434,7 +431,7 @@ export class Popup {
     #removeClip(item: ResultItem): void {
         const index = this.#found.items.findIndex((other) => other.id === item.id);
         if (this.#mode === 'actions') this.#showResults();
-        removeClip(item);
+        activateInPopup(item, 'remove-clip');
         this.#choice.make();
         this.#view.select(Math.min(index, this.#view.count - 1));
     }
@@ -442,7 +439,7 @@ export class Popup {
     #onKeyPress(keys: Clutter.KeyController): boolean {
         const [, symbol] = keys.get_key();
         if (this.#mode === 'results' && this.#views.leaves(symbol, this.#entry.text)) {
-            this.#enter('results');
+            this.#views.enter(null);
             return Clutter.EVENT_STOP;
         }
         if (this.#mode === 'results' && this.#icons.onKey(symbol, this.#found))

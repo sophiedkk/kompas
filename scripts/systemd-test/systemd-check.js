@@ -84,6 +84,13 @@ async function textArrives() {
         `'a' "b" \\n ; c`,
         'one\ntwo',
         'x'.repeat(4096),
+        '${HOME}',
+        ';x',
+        '-x',
+        '--',
+        '--wait',
+        '--property=ExecStartPost=/usr/bin/false',
+        '\u{1F331}'.repeat(1024),
         '',
     ];
     for (const text of texts) {

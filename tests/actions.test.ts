@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     actionsFor,
+    opensView,
     chosenAction,
     chosenRow,
     hasOtherActions,
@@ -376,4 +377,23 @@ describe('the actions of a clipboard item', () => {
             expect(recordsPick(action)).toBe(false);
         },
     );
+});
+
+describe('the actions of a script that asks for text', () => {
+    it('asks for the text before it runs', () => {
+        expect(actionsFor({ kind: 'script', approved: true, asks: true })).toEqual([
+            'ask-script-text',
+            'set-alias',
+            'set-hotkey',
+        ]);
+    });
+
+    it('records no pick', () => {
+        expect(recordsPick('ask-script-text')).toBe(false);
+    });
+
+    it('keeps the popup open only for the actions that open a view', () => {
+        const actions = ['ask-script-text', 'show-history', 'run-script', 'open'] as const;
+        expect(actions.map(opensView)).toEqual([true, true, false, false]);
+    });
 });
