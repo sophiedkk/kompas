@@ -29,7 +29,7 @@ import {
     withSetting,
 } from './helpers.js';
 import { J, pressHotkey, withHotkeys } from './hotkey-checks.js';
-import { scriptId, text, withApproved, withScriptFolder, writeScript } from './script-checks.js';
+import { scriptId, text, withApproved, withFolderRead, withScriptFolder, writeScript } from './script-checks.js';
 
 const ICON = 'utilities-terminal-symbolic';
 const NEEDS = 'This script needs approval in Kompas Preferences';
@@ -160,21 +160,24 @@ async function scriptRunsChanged() {
     const contents = text('true');
     await withRunnable({ name, contents }, async ({ standIn }) => {
         const change = () => writeScript(name, text('echo changed'));
-        await withKeyboard(async (keyboard) => {
-            for (const query of ['zqchanged', 'zqalias']) {
-                writeScript(name, contents);
-                await withSetting(settings(), 'aliases', new GLib.Variant('a(sss)', [['zqalias', scriptId(name), name]]), () =>
-                    withOpenPopup(async (target) => {
-                        await searchFor(target, query, scriptId(name));
-                        await selectResult(keyboard, target, scriptId(name));
-                        change();
-                        await withOsd(NEEDS, ICON, () => {
-                            tapKey(keyboard, Clutter.KEY_Return);
-                        });
-                    }),
-                );
-            }
-        });
+        await withFolderRead((folderRead) =>
+            withKeyboard(async (keyboard) => {
+                for (const query of ['zqchanged', 'zqalias']) {
+                    writeScript(name, contents);
+                    await withSetting(settings(), 'aliases', new GLib.Variant('a(sss)', [['zqalias', scriptId(name), name]]), () =>
+                        withOpenPopup(async (target) => {
+                            await searchFor(target, query, scriptId(name));
+                            await selectResult(keyboard, target, scriptId(name));
+                            await folderRead();
+                            change();
+                            await withOsd(NEEDS, ICON, () => {
+                                tapKey(keyboard, Clutter.KEY_Return);
+                            });
+                        }),
+                    );
+                }
+            }),
+        );
         writeScript(name, contents);
         await withScriptHotkey(name, async (press) => {
             change();
