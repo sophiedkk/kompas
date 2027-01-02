@@ -4,7 +4,7 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 
 import { TEXT_BYTES, typedText } from '../lib/script-text.js';
 import { SETTLED } from '../lib/search-status.js';
-import { type Engine, NOTHING_FOUND, type ResultItem, type SearchResults } from '../result.js';
+import type { Engine, ResultItem, SearchResults } from '../result.js';
 import { SCRIPT_ICON } from '../script-messages.js';
 import type { OwnView } from './views.js';
 
@@ -57,11 +57,12 @@ class ScriptTextEngine implements Engine {
         const items = [textRow(this.#title, query, this.#run)];
         const card = { id: ROW_ID, heading: null };
         return {
-            ...NOTHING_FOUND,
             items,
             parts: [{ key: `card:${card.id}`, kind: 'card', card, items }],
             matched: items.length,
+            selectable: items.length,
             progress: SETTLED,
+            searches: new Map(),
         };
     }
 
