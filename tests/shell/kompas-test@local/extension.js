@@ -63,6 +63,7 @@ import { settingsChecks } from './settings-checks.js';
 import { snippetChecks } from './snippet-checks.js';
 import { styleChecks } from './style-checks.js';
 import { switchChecks } from './switch-checks.js';
+import { takeScreenshotChecks } from './take-screenshot-checks.js';
 import { tileChecks } from './tile-checks.js';
 import { useChecks } from './use-checks.js';
 import { typedChecks } from './typed-checks.js';
@@ -98,6 +99,7 @@ const CHECKS = [
     ...airplaneChecks,
     ...bluetoothChecks,
     ...powerChecks,
+    ...takeScreenshotChecks,
     ...webChecks,
     ...typedChecks,
     ...quickLinkChecks,

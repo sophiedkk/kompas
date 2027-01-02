@@ -20,6 +20,7 @@ import { DoNotDisturb } from './commands/do-not-disturb.js';
 import { NightLight } from './commands/night-light.js';
 import { powerCommands } from './commands/power.js';
 import { Preferences } from './commands/preferences.js';
+import { TakeScreenshot } from './commands/screenshot.js';
 import { Wifi } from './commands/wifi.js';
 import { GioHistoryFile } from './history-file.js';
 import { type HotkeyParts, Hotkeys } from './hotkeys.js';
@@ -226,6 +227,7 @@ export default class KompasExtension extends Extension {
                 new DarkStyle(),
                 new DoNotDisturb(),
                 new NightLight(),
+                new TakeScreenshot(),
                 new Caffeine(this.uuid),
                 new Wifi(),
                 new Bluetooth(rfkill),
