@@ -1,9 +1,13 @@
 version: 2
+# NOTE: a stolen release is most often found within days, so each update waits a week
+# (https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown-).
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       toolchain:
         patterns: ["*"]
@@ -16,7 +20,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
