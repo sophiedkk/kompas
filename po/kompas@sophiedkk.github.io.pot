@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 23:30+0100\n"
+"POT-Creation-Date: 2027-01-02 00:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -876,6 +876,26 @@ msgstr ""
 msgid "Ctrl+Enter"
 msgstr ""
 
+#: src/script-messages.ts
+msgid "This script needs approval in Kompas Preferences"
+msgstr ""
+
+#: src/script-messages.ts
+msgid "This script is still running"
+msgstr ""
+
+#: src/script-messages.ts
+msgid "Wait for another script to finish"
+msgstr ""
+
+#: src/script-messages.ts
+msgid "Running a script needs the systemd user manager"
+msgstr ""
+
+#: src/script-messages.ts src/script-runner.ts
+msgid "The script failed"
+msgstr ""
+
 #: src/sources/calculator.ts
 msgctxt "percentage of a number"
 msgid "of"
@@ -931,10 +951,6 @@ msgstr ""
 #: src/sources/quick-links.ts
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
-msgstr ""
-
-#: src/sources/scripts.ts
-msgid "This script needs approval in Kompas Preferences"
 msgstr ""
 
 #: src/sources/scripts.ts

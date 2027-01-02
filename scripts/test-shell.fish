@@ -19,6 +19,41 @@ if set -q KOMPAS_TEST_TIMEOUT
     set time_limit $KOMPAS_TEST_TIMEOUT
 end
 
+# A stand-in for systemd-run, first on the PATH of the whole session, so no check reaches a
+# real user manager. For a Kompas script it records its arguments, in one NUL-separated file
+# per call named after its process, and then does what a check put in kompas-systemd-run.sh.
+# Every other call fails. NOTE: has_systemd in agent/ptyxis-run-context.c (Ptyxis tag 50.1)
+# wraps each command in `systemd-run --user --scope` when `systemd-run --version` works, and
+# the throwaway session has no user manager, so the failure makes the agent spawn itself.
+function install_systemd_run --argument-names tree
+    mkdir -p $tree/bin; or return 1
+    printf '%s\n' '#!/bin/sh' \
+        'case "$*" in *--unit=kompas-script-*) ;; *) exit 1 ;; esac' \
+        'calls="$HOME/kompas-systemd-run"' \
+        'mkdir -p "$calls"' \
+        'printf \'%s\\0\' "$@" >"$calls/.$$" && mv "$calls/.$$" "$calls/$$"' \
+        'behaviour="$HOME/kompas-systemd-run.sh"' \
+        '[ ! -f "$behaviour" ] || . "$behaviour"' >$tree/bin/systemd-run
+    chmod +x $tree/bin/systemd-run
+end
+
+# Fails unless scripts can only reach the stand-in and the throwaway bus: a real systemd-run
+# or the host's user bus would run a check's script on the developer's own systemd.
+function require_throwaway_systemd --argument-names tree
+    if test (command -s systemd-run) != $tree/bin/systemd-run
+        echo "KOMPAS-TEST FAIL systemd-throwaway: systemd-run is not the stand-in"
+        return 1
+    end
+    if test -z "$DBUS_SESSION_BUS_ADDRESS"; or string match --quiet -- '*/run/user/*' $DBUS_SESSION_BUS_ADDRESS
+        echo "KOMPAS-TEST FAIL systemd-throwaway: the session bus is not a throwaway one"
+        return 1
+    end
+    if test "$XDG_RUNTIME_DIR" != $tree/runtime; or test -e $XDG_RUNTIME_DIR/systemd/private
+        echo "KOMPAS-TEST FAIL systemd-throwaway: the runtime folder reaches a user manager"
+        return 1
+    end
+end
+
 function install_into_tree --argument-names tree
     gnome-extensions install --force $root/$uuid.shell-extension.zip; or return 1
     cp -r $root/tests/shell/$test_uuid $tree/data/gnome-shell/extensions/; or return 1
@@ -51,12 +86,10 @@ function install_into_tree --argument-names tree
     # NOTE: has_systemd in agent/ptyxis-run-context.c (Ptyxis tag 50.1) wraps each command in
     # `systemd-run --user --scope` when `systemd-run --version` works. The throwaway session has
     # no systemd user manager, so a stub that fails makes the agent spawn the command itself.
-    mkdir -p $tree/bin; or return 1
-    printf '%s\n' '#!/bin/sh' 'exit 1' >$tree/bin/systemd-run; and chmod +x $tree/bin/systemd-run; or return 1
     # TerminalEmulator makes Kompas paste with Ctrl+Shift+V (docs/architecture.md section 7.2).
     write_desktop $tree/data/applications/local.kompas.PasteTerminal.desktop 'Kompas Paste Terminal' \
         'Categories=System;TerminalEmulator;' \
-        "Exec=env PATH=$tree/bin:"(string join : $PATH)" GSK_RENDERER=cairo GTK_A11Y=none ptyxis --standalone -- sh $tree/data/kompas-paste-terminal.sh"
+        "Exec=env PATH="(string join : $PATH)" GSK_RENDERER=cairo GTK_A11Y=none ptyxis --standalone -- sh $tree/data/kompas-paste-terminal.sh"
     # The test extension serves both providers; Kompas reads .ini files from system data dirs only.
     set -l providers $tree/system/gnome-shell/search-providers
     mkdir -p $providers; or return 1
@@ -158,6 +191,8 @@ function use_throwaway_system_bus
 end
 
 function run_inner --argument-names tree
+    install_systemd_run $tree; or return 1
+    require_throwaway_systemd $tree; or return 1
     use_throwaway_system_bus; or return 1
     scan_host_providers
     install_into_tree $tree; or return 1
@@ -344,7 +379,7 @@ env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
     XDG_CACHE_HOME=$tree/cache XDG_RUNTIME_DIR=$tree/runtime \
     SHELL_DBUS_PERSIST=1 \
     XDG_DATA_DIRS=$tree/system:/usr/local/share:/usr/share \
-    PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env $direction_env $only_env \
+    PATH=(string join : $tree/bin $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env $direction_env $only_env \
     dbus-run-session -- fish (status filename) --inner $tree >$log 2>&1 &
 set runner_pid $last_pid
 

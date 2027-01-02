@@ -30,6 +30,7 @@ import {
     withOsd,
     withSetting,
 } from './helpers.js';
+import { withStandIn } from './fake-systemd.js';
 import { snippetId, withSnippets } from './snippet-checks.js';
 
 const LIMIT_BYTES = 64 * 1024;
@@ -57,7 +58,7 @@ function setMode(path, mode) {
     Gio.File.new_for_path(path).set_attribute_uint32('unix::mode', mode, Gio.FileQueryInfoFlags.NONE, null);
 }
 
-function text(...lines) {
+export function text(...lines) {
     return ['#!/bin/sh', ...lines, ''].join('\n');
 }
 
@@ -334,38 +335,37 @@ function actionLabels() {
     return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label').text);
 }
 
-// Section 10.13, with section 10.14: no script runs yet; Enter on one that needs approval says so, and
-// an approved one offers Run, Set Alias and Set Hotkey.
-async function scriptsRunNothing() {
-    const ran = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-script-ran']);
-    const contents = text(`touch ${GLib.shell_quote(ran)}`);
+// Section 10.13, with section 10.14: Enter on a script that needs approval says so and runs
+// nothing, and an approved one offers Run, Set Alias and Set Hotkey.
+async function scriptsNeedApproval() {
+    const contents = text('true');
     await withScriptFolder(() =>
-        withApproved({ 'zqrun-yes': contents }, async () => {
-            writeScript('zqrun-yes', contents);
-            writeScript('zqrun-no', contents);
-            await withKeyboard(async (keyboard) => {
-                await withOpenPopup(async (target) => {
-                    await searchFor(target, 'zqrun-no', scriptId('zqrun-no'));
-                    await selectResult(keyboard, target, scriptId('zqrun-no'));
-                    assert(childNamed(rowFor(target, scriptId('zqrun-no')), 'kompas-row-actions') === null, 'an unapproved script has an actions button');
-                    await withOsd(NEEDS_MESSAGE, ICON, () => {
-                        tapKey(keyboard, Clutter.KEY_Return);
+        withStandIn(null, (standIn) =>
+            withApproved({ 'zqrun-yes': contents }, async () => {
+                writeScript('zqrun-yes', contents);
+                writeScript('zqrun-no', contents);
+                await withKeyboard(async (keyboard) => {
+                    await withOpenPopup(async (target) => {
+                        await searchFor(target, 'zqrun-no', scriptId('zqrun-no'));
+                        await selectResult(keyboard, target, scriptId('zqrun-no'));
+                        assert(childNamed(rowFor(target, scriptId('zqrun-no')), 'kompas-row-actions') === null, 'an unapproved script has an actions button');
+                        await withOsd(NEEDS_MESSAGE, ICON, () => {
+                            tapKey(keyboard, Clutter.KEY_Return);
+                        });
+                        await waitFor('the popup to close', () => !target.isOpen);
                     });
-                    await waitFor('the popup to close', () => !target.isOpen);
+                    await withOpenPopup(async (target) => {
+                        await searchFor(target, 'zqrun-yes', scriptId('zqrun-yes'));
+                        await selectResult(keyboard, target, scriptId('zqrun-yes'));
+                        tapKey(keyboard, Clutter.KEY_Tab);
+                        await waitFor('the action list', () => actionLabels().length > 0);
+                        assert(actionLabels().join() === 'Run,Set Alias…,Set Hotkey…', actionLabels().join());
+                        tapKey(keyboard, Clutter.KEY_Escape);
+                    });
                 });
-                await withOpenPopup(async (target) => {
-                    await searchFor(target, 'zqrun-yes', scriptId('zqrun-yes'));
-                    await selectResult(keyboard, target, scriptId('zqrun-yes'));
-                    tapKey(keyboard, Clutter.KEY_Tab);
-                    await waitFor('the action list', () => actionLabels().length > 0);
-                    assert(actionLabels().join() === 'Run,Set Alias…,Set Hotkey…', actionLabels().join());
-                    tapKey(keyboard, Clutter.KEY_Return);
-                    await waitFor('the popup to close', () => !target.isOpen);
-                });
-            });
-            await idle();
-            assert(!GLib.file_test(ran, GLib.FileTest.EXISTS), 'a script ran');
-        }),
+                assert(standIn.calls().length === 0, 'a script that needs approval started');
+            }),
+        ),
     );
 }
 
@@ -475,7 +475,7 @@ export const scriptChecks = [
     ['scripts-read-again', scriptsReadAgain],
     ['scripts-approved', scriptsApproved],
     ['scripts-card', scriptsCard],
-    ['scripts-run-nothing', scriptsRunNothing],
+    ['scripts-need-approval', scriptsNeedApproval],
     ['scripts-resolve-closed', scriptsResolveClosed],
     ['scripts-close-during-read', scriptsCloseDuringRead],
     ['scripts-disable-during-read', scriptsDisableDuringRead],

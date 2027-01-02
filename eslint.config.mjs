@@ -3,8 +3,18 @@ import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-    // NOTE: tests/shell holds plain-JS test tooling that is never shipped (docs/architecture.md 13.2).
-    { ignores: ['dist/', 'node_modules/', '*.config.mjs', 'tests/shell/', '.claude/'] },
+    // NOTE: tests/shell and scripts/systemd-test hold plain-JS test tooling that is never shipped
+    // (docs/architecture.md sections 13.2 and 13.4).
+    {
+        ignores: [
+            'dist/',
+            'node_modules/',
+            '*.config.mjs',
+            'tests/shell/',
+            'scripts/systemd-test/',
+            '.claude/',
+        ],
+    },
     eslint.configs.recommended,
     tseslint.configs.strictTypeChecked,
     tseslint.configs.stylisticTypeChecked,

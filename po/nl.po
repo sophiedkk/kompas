@@ -891,6 +891,26 @@ msgstr "Terug"
 msgid "Ctrl+Enter"
 msgstr "Ctrl+Enter"
 
+#: src/script-messages.ts
+msgid "This script needs approval in Kompas Preferences"
+msgstr "Keur dit script eerst goed in Kompas-voorkeuren"
+
+#: src/script-messages.ts
+msgid "This script is still running"
+msgstr "Dit script draait nog"
+
+#: src/script-messages.ts
+msgid "Wait for another script to finish"
+msgstr "Wacht tot een ander script klaar is"
+
+#: src/script-messages.ts
+msgid "Running a script needs the systemd user manager"
+msgstr "Voor een script is de gebruikersbeheerder van systemd nodig"
+
+#: src/script-messages.ts src/script-runner.ts
+msgid "The script failed"
+msgstr "Het script is mislukt"
+
 #: src/sources/calculator.ts
 msgctxt "percentage of a number"
 msgid "of"
@@ -947,10 +967,6 @@ msgstr "Snelkoppelingen"
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
 msgstr "Op %1$s zoeken naar “%2$s”"
-
-#: src/sources/scripts.ts
-msgid "This script needs approval in Kompas Preferences"
-msgstr "Keur dit script eerst goed in Kompas-voorkeuren"
 
 #: src/sources/scripts.ts
 msgid "Needs approval"

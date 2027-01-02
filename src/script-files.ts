@@ -11,6 +11,7 @@ import {
     readUpTo,
 } from './gio-files.js';
 import {
+    type CheckedFile,
     checkScriptFile,
     firstByName,
     isScriptName,
@@ -40,6 +41,13 @@ const STREAM_ATTRIBUTES = ['standard::type', 'unix::mode', 'unix::uid', ...STAMP
 );
 // How many entries one call to the enumerator asks for.
 const ENTRY_BATCH = 100;
+
+/** The folder of your scripts (docs/architecture.md section 10.13). */
+export function scriptsFolder(): Gio.File {
+    return Gio.File.new_for_path(
+        GLib.build_filenamev([GLib.get_user_config_dir(), 'kompas', 'scripts']),
+    );
+}
 
 /** A file that was read: its script, or null when it cannot be approved. */
 export interface ReadScript {
@@ -101,19 +109,73 @@ async function candidates(folder: Gio.File, cancellable: Gio.Cancellable): Promi
     }
 }
 
-function scriptOf(fileName: string, info: Gio.FileInfo, bytes: Uint8Array): ScriptFile | null {
+// The checks of section 10.14 on the bytes of the open file `info` answered for.
+function check(fileName: string, info: Gio.FileInfo, bytes: Uint8Array): CheckedFile {
     // NOTE: g_credentials_new (gio/gcredentials.c, GLib 2.90.2) holds the user of this process.
     const you = new Gio.Credentials().get_unix_user();
-    const checked = checkScriptFile({
+    return checkScriptFile({
         fileName,
         bytes,
         ownedByYou: info.get_attribute_uint32('unix::uid') === you,
         mode: info.get_attribute_uint32('unix::mode'),
     });
-    if ('refusal' in checked) return null;
+}
+
+function checksumOf(bytes: Uint8Array): string {
     const checksum = GLib.compute_checksum_for_data(GLib.ChecksumType.SHA256, bytes);
     if (checksum === null) throw new CodedError('no checksum');
-    return { fileName, checksum, settings: parseScriptSettings(checked.text) };
+    return checksum;
+}
+
+function scriptOf(fileName: string, info: Gio.FileInfo, bytes: Uint8Array): ScriptFile | null {
+    const checked = check(fileName, info, bytes);
+    if ('refusal' in checked) return null;
+    return { fileName, checksum: checksumOf(bytes), settings: parseScriptSettings(checked.text) };
+}
+
+// The stamp, type and size of the open file, and its bytes, or null when it is no regular
+// file or over the limit. One byte past the limit tells that the file grew over it.
+async function readFile(
+    file: Gio.File,
+    cancellable: Gio.Cancellable,
+): Promise<{ readonly info: Gio.FileInfo; readonly bytes: Uint8Array | null }> {
+    const stream = await openStream(file, cancellable);
+    try {
+        const info = await queryStreamInfo(stream, STREAM_ATTRIBUTES, cancellable);
+        if (info.get_file_type() !== Gio.FileType.REGULAR || info.get_size() > SCRIPT_BYTES)
+            return { info, bytes: null };
+        return { info, bytes: await readUpTo(stream, SCRIPT_BYTES + 1, cancellable) };
+    } finally {
+        stream.close_async(GLib.PRIORITY_DEFAULT, null, null);
+    }
+}
+
+/** The bytes of a script that can be approved, read once, and what they say. */
+export interface ScriptToRun extends ScriptFile {
+    readonly bytes: Uint8Array;
+}
+
+/**
+ * Reads the script at `fileName` of `folder` to run it (section 10.15): the checksum is that
+ * of the returned bytes. Null when it cannot be approved. Rejects when it cannot be read.
+ */
+export async function readScriptToRun(
+    folder: Gio.File,
+    fileName: string,
+    cancellable: Gio.Cancellable,
+): Promise<ScriptToRun | null> {
+    if (!(await isSafeFolder(folder, cancellable))) return null;
+    cancellable.set_error_if_cancelled();
+    const file = folder.get_child(fileName);
+    // NOTE: docs/architecture.md section 10.13: only a regular file is ever opened.
+    const type = await queryInfo(file, 'standard::type', cancellable);
+    cancellable.set_error_if_cancelled();
+    if (type.get_file_type() !== Gio.FileType.REGULAR) return null;
+    const { info, bytes } = await readFile(file, cancellable);
+    cancellable.set_error_if_cancelled();
+    if (bytes === null) return null;
+    const script = scriptOf(fileName, info, bytes);
+    return script === null ? null : { ...script, bytes };
 }
 
 /**
@@ -125,18 +187,11 @@ export async function readScript(
     fileName: string,
     cancellable: Gio.Cancellable,
 ): Promise<ReadScript> {
-    const stream = await openStream(file, cancellable);
-    try {
-        const info = await queryStreamInfo(stream, STREAM_ATTRIBUTES, cancellable);
-        const stamp = stampOf(info);
-        if (info.get_file_type() !== Gio.FileType.REGULAR || info.get_size() > SCRIPT_BYTES)
-            return { stamp, script: null };
-        // One byte past the limit tells that the file grew over it.
-        const bytes = await readUpTo(stream, SCRIPT_BYTES + 1, cancellable);
-        return { stamp, script: scriptOf(fileName, info, bytes) };
-    } finally {
-        stream.close_async(GLib.PRIORITY_DEFAULT, null, null);
-    }
+    const { info, bytes } = await readFile(file, cancellable);
+    return {
+        stamp: stampOf(info),
+        script: bytes === null ? null : scriptOf(fileName, info, bytes),
+    };
 }
 
 // False when the folder is missing, is no folder or is open to every user.

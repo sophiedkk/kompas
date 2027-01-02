@@ -1,5 +1,4 @@
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
@@ -18,26 +17,23 @@ import {
 } from '../lib/scripts.js';
 import { SETTLED } from '../lib/search-status.js';
 import { SCRIPTS_KEY } from '../lib/settings.js';
-import { showOsd } from '../osd.js';
 import type { Answer, PlacedResult, ResultCard, ResultItem, Source } from '../result.js';
-import { type ReadScripts, readScripts } from '../script-files.js';
+import { type ReadScripts, readScripts, scriptsFolder } from '../script-files.js';
+import { SCRIPT_ICON, tellScriptProblem } from '../script-messages.js';
 
 const NOTHING: Answer = { results: [], progress: SETTLED };
-// NOTE: docs/architecture.md section 10.13: every script row has this icon, which no setting
-// changes.
-const ICON = 'utilities-terminal-symbolic';
 
-function runScript(action: ScriptAction): void {
+/** Runs the approved script of a file name. */
+type RunScript = (fileName: string) => void;
+
+function runAction(action: ScriptAction, fileName: string, run: RunScript): void {
     switch (action) {
         case 'run-script':
-            // TODO(#321): run a copy of the approved bytes.
+            run(fileName);
             return;
         case 'approve-script':
             // TODO(#320): open the approval dialog.
-            showOsd(
-                Gio.ThemedIcon.new(ICON),
-                _('This script needs approval in Kompas Preferences'),
-            );
+            tellScriptProblem('needs-approval');
             return;
         case 'set-alias':
         case 'set-hotkey':
@@ -46,7 +42,11 @@ function runScript(action: ScriptAction): void {
     }
 }
 
-function createItem(script: ListedScript, highlights: readonly TextRange[]): ResultItem<'script'> {
+function createItem(
+    script: ListedScript,
+    highlights: readonly TextRange[],
+    run: RunScript,
+): ResultItem<'script'> {
     const { fileName, approved, name, description } = script;
     return {
         id: scriptResultId(fileName),
@@ -55,15 +55,22 @@ function createItem(script: ListedScript, highlights: readonly TextRange[]): Res
         highlights,
         description: approved ? description : _('Needs approval'),
         badge: null,
-        gicon: Gio.ThemedIcon.new(ICON),
+        // NOTE: docs/architecture.md section 10.13: every script row has this icon, which no
+        // setting changes.
+        gicon: Gio.ThemedIcon.new(SCRIPT_ICON),
         actions: actionsFor({ kind: 'script', approved }),
-        activate: runScript,
+        activate: (action) => {
+            runAction(action, fileName, run);
+        },
     };
 }
 
 // NOTE: docs/architecture.md section 5.10: the card of the scripts.
 function scriptsCard(): ResultCard {
-    return { id: 'scripts', heading: { name: _('Scripts'), gicon: Gio.ThemedIcon.new(ICON) } };
+    return {
+        id: 'scripts',
+        heading: { name: _('Scripts'), gicon: Gio.ThemedIcon.new(SCRIPT_ICON) },
+    };
 }
 
 function sameFiles(a: ReadScripts, b: ReadScripts): boolean {
@@ -78,9 +85,8 @@ function sameFiles(a: ReadScripts, b: ReadScripts): boolean {
 export class ScriptSource implements Source {
     readonly name = 'scripts';
     readonly #settings: Gio.Settings;
-    readonly #folder = Gio.File.new_for_path(
-        GLib.build_filenamev([GLib.get_user_config_dir(), 'kompas', 'scripts']),
-    );
+    readonly #folder = scriptsFolder();
+    readonly #run: RunScript;
     #files: ReadScripts = new Map();
     // The approvals as read on this opening, or null while the popup is closed.
     #approvals: ReadonlyMap<string, string> | null = null;
@@ -92,8 +98,9 @@ export class ScriptSource implements Source {
     // A result is the same object while what it shows stays the same (section 6.4).
     readonly #items = new Map<string, { readonly key: string; readonly item: ResultItem }>();
 
-    constructor(settings: Gio.Settings) {
+    constructor(settings: Gio.Settings, run: RunScript) {
         this.#settings = settings;
+        this.#run = run;
     }
 
     /** Test hook: settles when the last read of the folder has ended. */
@@ -137,8 +144,13 @@ export class ScriptSource implements Source {
         const fileName = scriptFileName(id);
         const approvals = this.#approvals ?? this.#readApprovals();
         if (!approvals.has(fileName)) return null;
-        const scripts = this.#approvals === null ? this.#list(approvals) : this.#scripts;
-        const script = scripts.find((candidate) => candidate.fileName === fileName) ?? {
+        // NOTE: docs/architecture.md section 10.13: while the popup is closed, what was read
+        // can be older than the approval, and the run decides on the file as it is now.
+        const closed = this.#approvals === null;
+        const listed = closed ? this.#list(approvals) : this.#scripts;
+        const script = listed.find(
+            (candidate) => candidate.fileName === fileName && (!closed || candidate.approved),
+        ) ?? {
             fileName,
             approved: true,
             name: cleanText(fileName),
@@ -195,7 +207,7 @@ export class ScriptSource implements Source {
         const key = JSON.stringify([approved, name, description, highlights]);
         const known = this.#items.get(fileName);
         if (known?.key === key) return known.item;
-        const item = createItem(script, highlights);
+        const item = createItem(script, highlights, this.#run);
         this.#items.set(fileName, { key, item });
         return item;
     }

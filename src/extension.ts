@@ -32,6 +32,7 @@ import { PasteBack } from './paste-back.js';
 import { PreferencesWindow } from './preferences-window.js';
 import { Popup } from './popup.js';
 import { Rfkill } from './rfkill.js';
+import { ScriptRunner } from './script-runner.js';
 import { AnswerSource } from './sources/answer.js';
 import { AppSource } from './sources/apps.js';
 import { ClipboardSource } from './sources/clipboard.js';
@@ -198,9 +199,16 @@ export default class KompasExtension extends Extension {
         return commands;
     }
 
-    // NOTE: docs/architecture.md section 4.2: destroying cancels a read of the folder.
+    // NOTE: docs/architecture.md section 4.2: destroying cancels a read of the folder, and
+    // stops the services whose output Kompas waits for.
     #addScripts(settings: Gio.Settings): ScriptSource {
-        const scripts = new ScriptSource(settings);
+        const runner = new ScriptRunner(settings);
+        this.#undo.add('script runs', () => {
+            runner.destroy();
+        });
+        const scripts = new ScriptSource(settings, (fileName) => {
+            runner.run(fileName, null);
+        });
         this.#undo.add('scripts', () => {
             scripts.destroy();
         });

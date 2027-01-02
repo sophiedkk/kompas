@@ -1,0 +1,10 @@
+# A Fedora with systemd as its init and gjs, for scripts/test-systemd.fish (docs/architecture.md
+# section 13.4). The release is the one CI's shell test uses. A user's slice may take 33 % of the
+# tasks (user-.slice.d/10-defaults.conf), which under the container's small limit is less than
+# a script's 4096, so the slice gets no limit of its own and the container's limit stands.
+FROM registry.fedoraproject.org/fedora:45
+RUN dnf --assumeyes --quiet --setopt=install_weak_deps=False install systemd systemd-pam dbus-broker gjs procps-ng \
+    && useradd --create-home --uid 1000 kompas \
+    && mkdir -p /etc/systemd/system/user-.slice.d \
+    && printf '[Slice]\nTasksMax=infinity\n' >/etc/systemd/system/user-.slice.d/50-kompas.conf
+CMD ["/usr/sbin/init"]
