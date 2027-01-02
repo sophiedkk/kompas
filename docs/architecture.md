@@ -1188,7 +1188,7 @@ GitHub Actions runs every fish guard of `scripts/checks/` on the runner (job `gu
 
 Ground: the `needs` context and its `result` values in <https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#needs-context>. No specification governs the job layout: our own design.
 
-### 13.4 A second monitor and the use of apps
+### 13.5 A second monitor and the use of apps
 
 `make test` runs the harness plain, with `--rtl` and with `--monitors`. `--monitors` adds a second `--virtual-monitor` of 800 by 600, to the right of the first, and runs only `monitor-checks.js`, so the other checks keep their one monitor. The checks turn the second monitor off and on with `ApplyMonitorsConfig` of `org.gnome.Mutter.DisplayConfig`. This run turns hot corners off, because a new virtual pointer's first motion lands at y 0.
 

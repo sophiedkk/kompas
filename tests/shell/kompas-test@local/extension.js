@@ -137,7 +137,7 @@ async function resetPrefs(name) {
 
 // NOTE: on_app_state_changed in src/shell-app-usage.c (tag 51.2) counts a use for every app
 // that ran, so the apps a check starts would reorder the results of later ones. Only the use
-// the harness wrote for its invented apps counts (docs/architecture.md section 13.4).
+// the harness wrote for its invented apps counts (docs/architecture.md section 13.5).
 function countInventedUseOnly() {
     const original = Shell.AppUsage.prototype.get_most_used;
     Shell.AppUsage.prototype.get_most_used = function () {
