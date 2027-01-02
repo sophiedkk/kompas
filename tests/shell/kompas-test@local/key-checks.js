@@ -273,14 +273,17 @@ async function prefsKeys() {
     assert(open === 1 && reopened === 1, `two activations show ${open} dialogs, one after closing shows ${reopened}`);
     assert(group === 'Keyboard' && row === 'Keyboard Shortcuts', `the group is ${group}, its row ${row}`);
     const expected = [
-        ['Select the previous or next result', '', 'Up Down'],
-        ['Move along the icons', 'While the text cursor is at the end', 'Left Right'],
-        ['Run the selected result or action', '', 'Return'],
-        ['Open a new window of an app', '', '<Control>Return'],
-        ['Show or hide the actions', '', 'Tab Menu <Shift>F10'],
-        ['Show or hide the preview', '', 'F9'],
-        ['Go back or close Kompas', '', 'Escape'],
-        ['Leave the clipboard history', 'While the search is empty', 'BackSpace'],
+        ['Select the Previous or Next Result', '', 'Up Down'],
+        ['Move a Page Up or Down', '', 'Page_Up Page_Down'],
+        ['Move Along the Icons', 'While the text cursor is at the end', 'Left Right'],
+        ['Run the Selected Result or Action', '', 'Return'],
+        ['Open a New Window of an App', '', '<Control>Return'],
+        ['Show or Hide the Actions', '', 'Tab Menu <Shift>F10'],
+        ['Show or Hide the Preview', '', 'F9'],
+        ['Go Back or Close Kompas', '', 'Escape'],
+        ['Leave the Clipboard History', 'While the search is empty', 'BackSpace'],
+        ['Open the Preferences', '', '<Control>comma'],
+        ['Show the Keyboard Shortcuts', '', '<Control>question'],
     ];
     const listed = new Set(keys.map((key) => JSON.stringify(key)));
     const missing = expected.filter((key) => !listed.has(JSON.stringify(key)));

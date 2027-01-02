@@ -4,6 +4,10 @@ import St from 'gi://St';
 
 import * as ShellEntry from 'resource:///org/gnome/shell/ui/shellEntry.js';
 
+// NOTE: docs/architecture.md section 5.6: every keystroke matches the whole text in the shell's
+// own thread, so a pasted page is cut. No specification governs this: our own design.
+const MAX_LENGTH = 4096;
+
 /**
  * The popup's text entry with the overview's find and clear icons and the shell's Copy and
  * Paste menu (docs/architecture.md sections 5.2 and 5.5).
@@ -23,6 +27,7 @@ export class PopupEntry {
             can_focus: true,
             x_expand: true,
         });
+        this.actor.clutter_text.max_length = MAX_LENGTH;
         // NOTE: the icons of the overview's entry (js/ui/searchController.js, tag 51.2), styled
         // in stylesheet.css because .search-entry-icon applies only under .search-entry.
         this.actor.set_primary_icon(

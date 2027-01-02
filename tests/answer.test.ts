@@ -75,6 +75,12 @@ describe('asksForAnswer', () => {
         expect(asksForAnswer(query, WORDS)).toBe(false);
     });
 
+    it('refuses a text of more than 256 characters', () => {
+        const sum = `${'1+'.repeat(127)}11`;
+        expect(asksForAnswer(sum, WORDS)).toBe(true);
+        expect(asksForAnswer(`${sum}1`, WORDS)).toBe(false);
+    });
+
     it('takes the translated word only when it is given', () => {
         expect(asksForAnswer('15% van 80', ['of'])).toBe(false);
     });

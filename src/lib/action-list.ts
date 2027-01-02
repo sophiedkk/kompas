@@ -6,9 +6,14 @@ export type ListMode = 'results' | 'actions';
 
 /**
  * The keys the list handles; the popup maps key symbols to these.
- * `menu` is the context-menu key: Menu or Shift+F10. `preview` is F9 without a modifier.
+ * `menu` is the context-menu key: Menu or Shift+F10. `preview` is F9, and `page-up` and
+ * `page-down` are Page Up and Page Down, each without a modifier. `preferences` is Ctrl+, and
+ * `shortcuts` is Ctrl+?.
  */
-export type ListKey = 'up' | 'down' | 'enter' | 'tab' | 'menu' | 'escape' | 'preview';
+export type ListKey = 'up' | 'down' | 'enter' | 'tab' | 'menu' | 'escape' | PlainKey;
+
+/** The keys whose outcome is the same in either mode and with any selection. */
+type PlainKey = 'preview' | 'page-up' | 'page-down' | 'preferences' | 'shortcuts';
 
 /** What a key press does. `selected` is a row of the list the mode shows. */
 export type KeyOutcome =
@@ -21,9 +26,25 @@ export type KeyOutcome =
     | { readonly kind: 'close' }
     /** Open or close the preview pane (docs/architecture.md section 5.9). */
     | { readonly kind: 'toggle-preview' }
+    /** Move by what the list shows at once, up (-1) or down (1). */
+    | { readonly kind: 'page'; readonly step: -1 | 1 }
+    /** Open the preferences, and on the list of keys when `keys` is true. */
+    | { readonly kind: 'preferences'; readonly keys: boolean }
     | { readonly kind: 'none' };
 
 const NONE: KeyOutcome = { kind: 'none' };
+
+const PLAIN: Readonly<Record<PlainKey, KeyOutcome>> = {
+    preview: { kind: 'toggle-preview' },
+    'page-up': { kind: 'page', step: -1 },
+    'page-down': { kind: 'page', step: 1 },
+    preferences: { kind: 'preferences', keys: false },
+    shortcuts: { kind: 'preferences', keys: true },
+};
+
+function isPlain(key: ListKey): key is PlainKey {
+    return Object.hasOwn(PLAIN, key);
+}
 
 function toggleActions(mode: ListMode, selected: number, inRange: boolean): KeyOutcome {
     if (mode === 'actions') return { kind: 'show-results' };
@@ -42,6 +63,7 @@ export function onListKey(
     selected: number,
     count: number,
 ): KeyOutcome {
+    if (isPlain(key)) return PLAIN[key];
     const inRange = selected >= 0 && selected < count;
     switch (key) {
         case 'up':
@@ -55,8 +77,6 @@ export function onListKey(
         case 'tab':
         case 'menu':
             return toggleActions(mode, selected, inRange);
-        case 'preview':
-            return { kind: 'toggle-preview' };
         case 'escape':
             return mode === 'actions' ? { kind: 'show-results' } : { kind: 'close' };
     }

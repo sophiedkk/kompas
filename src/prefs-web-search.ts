@@ -13,8 +13,8 @@ import { isSearchTemplate } from './lib/web-search.js';
  * to `handlers`, which the window disconnects when it closes.
  */
 export function webSearchGroup(settings: Gio.Settings, handlers: number[]): Adw.PreferencesGroup {
-    const hint = _('Where the “Search the web for” row looks, with %s for what you type');
-    const group = new Adw.PreferencesGroup({ title: _('Web search'), description: hint });
+    const hint = _('Where the “Search the Web for” row looks, with %s for what you type');
+    const group = new Adw.PreferencesGroup({ title: _('Web Search'), description: hint });
     // NOTE: AdwEntryRow shows its apply button only for text you edit (adw-entry-row.c,
     // libadwaita 1.10.0), and `error` is its style class for invalid input.
     const row = new Adw.EntryRow({

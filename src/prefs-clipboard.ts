@@ -65,7 +65,7 @@ function addAppDialog({ window, store }: Context): void {
         css_classes: ['boxed-list'],
     });
     list.set_placeholder(
-        new Gtk.Label({ label: _('No apps found'), margin_top: 12, margin_bottom: 12 }),
+        new Gtk.Label({ label: _('No Apps Found'), margin_top: 12, margin_bottom: 12 }),
     );
     const header = new Adw.HeaderBar();
     const box = new Gtk.Box({
@@ -123,9 +123,9 @@ function appEntry(context: Context, id: string): ListEntry {
 function historySwitch(settings: Gio.Settings, handlers: number[]): Adw.SwitchRow {
     const row = new Adw.SwitchRow({
         name: 'kompas-clipboard-switch',
-        title: _('Keep a clipboard history'),
+        title: _('Keep a Clipboard History'),
         subtitle: _(
-            'An app that does not mark a password as secret gives Kompas no way to tell, so the history keeps it.',
+            'An app that does not mark a password as secret gives Kompas no way to tell, so the history keeps it',
         ),
     });
     const show = (): void => {
@@ -152,13 +152,13 @@ export function clipboardGroup(
 ): Adw.PreferencesGroup {
     const context = { window, store: appStore(settings) };
     const description = [
-        _('The last 50 texts and images you copy, kept in memory until you log out.'),
+        _('The last 50 texts and images you copy, kept in memory until you log out'),
         _(
             'Kompas skips what you copy while an app below has the focus. This is a best guess, because the clipboard does not say which app a copy comes from.',
         ),
     ].join('\n');
     return listGroup({
-        title: _('Clipboard history'),
+        title: _('Clipboard History'),
         description,
         settings,
         keys: [CLIPBOARD_SKIP_APPS_KEY],

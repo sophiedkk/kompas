@@ -22,7 +22,7 @@ export function ctrlHeld(): boolean {
 
 // NOTE: Mutter marks an autorepeated key with CLUTTER_EVENT_FLAG_REPEATED
 // (meta_seat_impl_notify_key_in_impl, src/backends/native/meta-seat-impl.c, Mutter 51.2).
-function keyRepeated(): boolean {
+export function keyRepeated(): boolean {
     const event = currentEvent();
     return event !== null && (event.get_flags() & Clutter.EventFlags.FLAG_REPEATED) !== 0;
 }
@@ -35,6 +35,9 @@ const MODIFIERS: Clutter.ModifierType =
     Clutter.ModifierType.MOD1_MASK |
     Clutter.ModifierType.MOD4_MASK |
     Clutter.ModifierType.SUPER_MASK;
+
+const CTRL_OR_SHIFT: Clutter.ModifierType =
+    Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK;
 
 export function modifierHeld(): boolean {
     return held(MODIFIERS);
@@ -70,21 +73,38 @@ const LIST_KEYS = new Map<number, ListKey>([
     [Clutter.KEY_Escape, 'escape'],
 ]);
 
+// NOTE: docs/architecture.md section 5.6: with a modifier held these do nothing in the list.
+// Caps Lock and Num Lock don't count.
+const BARE_KEYS = new Map<number, ListKey>([
+    [Clutter.KEY_F9, 'preview'],
+    [Clutter.KEY_Page_Up, 'page-up'],
+    [Clutter.KEY_KP_Page_Up, 'page-up'],
+    [Clutter.KEY_Page_Down, 'page-down'],
+    [Clutter.KEY_KP_Page_Down, 'page-down'],
+]);
+
+// NOTE: the HIG opens preferences with Ctrl+, and the keyboard shortcuts with Ctrl+?
+// (https://developer.gnome.org/hig/reference/keyboard.html). Shift is free, as `?` needs it on
+// many layouts and the key symbol already tells which character was typed.
+const CTRL_KEYS = new Map<number, ListKey>([
+    [Clutter.KEY_comma, 'preferences'],
+    [Clutter.KEY_question, 'shortcuts'],
+]);
+
+function onlyCtrl(): boolean {
+    return ctrlHeld() && !held(MODIFIERS & ~CTRL_OR_SHIFT);
+}
+
 // NOTE: the HIG maps a context menu to Menu and Shift+F10
 // (https://developer.gnome.org/hig/guidelines/keyboard.html); F10 alone passes through.
 export function listKey(symbol: number): ListKey | undefined {
-    // NOTE: docs/architecture.md section 5.9: F9 is the HIG's key for a side pane; with a
-    // modifier held it does nothing, and Caps Lock and Num Lock don't count.
-    if (symbol === Clutter.KEY_F9) return modifierHeld() ? undefined : 'preview';
+    // NOTE: docs/architecture.md section 5.9: F9 is the HIG's key for a side pane.
+    const bare = BARE_KEYS.get(symbol);
+    if (bare !== undefined) return modifierHeld() ? undefined : bare;
+    const withCtrl = CTRL_KEYS.get(symbol);
+    if (withCtrl !== undefined) return onlyCtrl() ? withCtrl : undefined;
     if (symbol === Clutter.KEY_F10) {
         return held(Clutter.ModifierType.SHIFT_MASK) ? 'menu' : undefined;
     }
     return LIST_KEYS.get(symbol);
-}
-
-// NOTE: docs/architecture.md section 10.12: in the clipboard view, Escape in the results
-// and a new press of Backspace in an empty entry go back to the normal search.
-export function leavesView(symbol: number, entryText: string): boolean {
-    if (symbol === Clutter.KEY_Escape) return true;
-    return symbol === Clutter.KEY_BackSpace && entryText === '' && !keyRepeated();
 }

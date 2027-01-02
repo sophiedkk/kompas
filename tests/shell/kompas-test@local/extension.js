@@ -34,6 +34,7 @@ import { keyChecks } from './key-checks.js';
 import { layoutChecks } from './layout-checks.js';
 import { launchChecks } from './launch-checks.js';
 import { lifecycleChecks } from './lifecycle-checks.js';
+import { pageChecks } from './page-checks.js';
 import { pasteChecks } from './paste-checks.js';
 import { powerChecks } from './power-checks.js';
 import { describePrefsProcess, endPrefsProcess } from './prefs-process.js';
@@ -71,6 +72,7 @@ const CHECKS = [
     ...styleChecks,
     ...actionChecks,
     ...actionsButtonChecks,
+    ...pageChecks,
     ...pasteChecks,
     ...commandChecks,
     ...switchChecks,
