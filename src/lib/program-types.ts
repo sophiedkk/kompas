@@ -13,7 +13,7 @@ const PROGRAMS = `
     application/x-ms-ne-executable application/x-msi application/microsoftpatch
     application/x-ms-shortcut application/x-win-lnk application/x-bat application/bat
     application/x-msdos-program text/x-msdos-batch application/x-mswinurl
-    application/x-powershell text/vbscript text/vbs text/vbscript.encode text/jscript.encode
+    application/x-powershell application/hta text/vbscript text/vbs text/vbscript.encode text/jscript.encode
     text/scriptlet text/x-ms-regedit
     application/x-java application/java application/java-byte-code application/java-vm
     application/x-java-class application/x-java-vm application/x-java-jnlp-file
@@ -51,6 +51,7 @@ const PACKAGES = `
     application/vnd.android.package-archive application/vnd.android.app-bundle
     application/x-alpine-package-keeper-package application/appx application/appxbundle
     application/msix application/msixbundle application/appinstaller application/x-xar
+    application/vnd.ms-cab-compressed zz-application/zz-winassoc-cab
     application/vnd.symbian.install x-epoc/x-sisx-app application/x-ksysv-package
 `;
 

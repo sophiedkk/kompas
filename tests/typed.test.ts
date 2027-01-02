@@ -6,7 +6,7 @@ const HOME = '/home/invented';
 
 // The endings libsoup's list holds for these cases; `hasDomain` needs a name before one.
 const SUFFIXES = ['org', 'com', 'co.uk', 'md', 'sh', 'py', 'rs', 'pl', 'so', 'cc', 'app', 'run'];
-const MORE_SUFFIXES = ['zip', 'mov', 'io', 'xn--p1ai'];
+const MORE_SUFFIXES = ['zip', 'mov', 'ml', 'mk', 'ps', 'pm', 'io', 'xn--p1ai'];
 
 // What g_hostname_to_ascii of GLib 2.90.2 returns for these hosts.
 const ASCII_FORMS: Readonly<Record<string, string>> = {
@@ -121,6 +121,10 @@ describe('a host without a scheme', () => {
         'setup.run',
         'photos.zip',
         'clip.mov',
+        'parser.ml',
+        'rules.mk',
+        'poster.ps',
+        'Module.pm',
         'notes.MD',
         'notes.md.',
         'example.sh/install',
@@ -240,10 +244,16 @@ describe('text that gives no row', () => {
 
     // Controls and formatting characters, bidirectional ones and joiners among them.
     const marks = ['\u0000', '\u0007', '\t', '\n', '\u007f', '\u0085', '\u00ad', '\u061c'];
-    const formats = ['\u200b', '\u200d', '\u200e', '\u202a', '\u202e', '\u2066', '\u2069'];
+    const formats = ['\u200b', '\u200e', '\u202a', '\u202e', '\u2066', '\u2069'];
 
     it.each([...marks, ...formats])('refuses an address or a path that holds %j', (mark) => {
         for (const text of [`exam${mark}ple.org`, `https://example.org/${mark}x`, `/a${mark}b`])
+            expect(read(text)).toBeNull();
+    });
+
+    it.each(['\u200c', '\u200d'])('takes the joiner %j in a path, not in an address', (joiner) => {
+        expect(read(`/a${joiner}b`)).toEqual(path(`/a${joiner}b`));
+        for (const text of [`exam${joiner}ple.org`, `https://example.org/${joiner}x`])
             expect(read(text)).toBeNull();
     });
 

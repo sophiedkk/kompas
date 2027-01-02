@@ -49,9 +49,11 @@ export class TypedSystem implements HostRules {
     }
 
     // NOTE: soup_tld_get_base_domain (libsoup/soup-tld.c, libsoup 3.8.2) accepts an ending only
-    // when the public suffix list holds it, and reads that list on this computer.
+    // when the public suffix list holds it, and throws for a host that is a suffix itself, such
+    // as gov.uk.
     hasDomain(host: string): boolean {
         if (this.#soup === null) return false;
+        if (this.#soup.tld_domain_is_public_suffix(host)) return /\../.test(host);
         try {
             this.#soup.tld_get_base_domain(host);
             return true;

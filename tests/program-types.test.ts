@@ -19,6 +19,7 @@ describe('showsInFiles', () => {
         'application/x-msi',
         'application/x-ms-shortcut',
         'application/x-bat',
+        'application/hta',
         'text/x-shellscript',
         'application/x-shellscript',
         'text/x-python3',
@@ -32,6 +33,7 @@ describe('showsInFiles', () => {
         'application/x-rpm',
         'application/vnd.flatpak.ref',
         'application/vnd.snap',
+        'application/vnd.ms-cab-compressed',
         'application/x-xpinstall',
         'application/x-desktop',
     ])('shows a %s in Files', (type) => {

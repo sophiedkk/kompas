@@ -11,11 +11,13 @@ interface Request<T> {
  * Runs the checks of typed paths, at most `CHECK_LIMIT` at once, and answers only the last one
  * asked (docs/architecture.md section 10.16). A check that hangs keeps its place: cancelling
  * would not free the thread of its call (g_task_run_in_thread, gio/gfile.c, GLib 2.90.2).
+ * Typing on in a folder that hangs would fill every place, so a path that starts with one
+ * being checked, or the other way round, waits for that check.
  */
 export class LatestChecks<T> {
     readonly #check: (path: string) => Promise<T>;
     readonly #failed: (thrown: unknown) => void;
-    #running = 0;
+    readonly #running = new Set<Request<T>>();
     // The one request that waits for a free place; a newer one takes it.
     #waiting: Request<T> | null = null;
     #asked = 0;
@@ -27,9 +29,8 @@ export class LatestChecks<T> {
 
     /** Checks `path` now or when a place is free, and drops the request before it. */
     ask(path: string, answer: (result: T) => void): void {
-        const request = { path, answer, number: ++this.#asked };
-        if (this.#running < CHECK_LIMIT) this.#run(request);
-        else this.#waiting = request;
+        this.#waiting = { path, answer, number: ++this.#asked };
+        this.#runWaiting();
     }
 
     /** Drops the waiting request, and the answers of the checks that still run. */
@@ -38,8 +39,17 @@ export class LatestChecks<T> {
         this.#waiting = null;
     }
 
+    #runWaiting(): void {
+        const next = this.#waiting;
+        if (next === null || this.#running.size >= CHECK_LIMIT) return;
+        for (const { path } of this.#running)
+            if (path.startsWith(next.path) || next.path.startsWith(path)) return;
+        this.#waiting = null;
+        this.#run(next);
+    }
+
     #run(request: Request<T>): void {
-        this.#running++;
+        this.#running.add(request);
         new Promise<T>((resolve) => {
             resolve(this.#check(request.path));
         })
@@ -48,10 +58,8 @@ export class LatestChecks<T> {
             })
             .catch(this.#failed)
             .finally(() => {
-                this.#running--;
-                const next = this.#waiting;
-                this.#waiting = null;
-                if (next !== null) this.#run(next);
+                this.#running.delete(request);
+                this.#runWaiting();
             });
     }
 }

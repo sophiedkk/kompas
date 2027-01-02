@@ -20,9 +20,15 @@ const FILE_ENDINGS = new Set([
     'run',
     'zip',
     'mov',
+    'ml',
+    'mk',
+    'ps',
+    'pm',
 ]);
 
 const FORBIDDEN = /[\p{Cc}\p{Cf}]/u;
+// File names use the zero-width joiners: Persian words hold U+200C, and emoji U+200D.
+const JOINERS = /[\u200c\u200d]/g;
 const SCHEME = /^https?:\/\//i;
 const SPACE_OR_BACKSLASH = /[\s\\]/u;
 const ASCII = /^[\x21-\x7e]*$/;
@@ -34,7 +40,7 @@ const IPV4_PART = /^(?:0|[1-9]\d{0,2})$/;
 export interface HostRules {
     /** The ASCII form of a host, or null when it has none. */
     toAscii(host: string): string | null;
-    /** True when a lowercase ASCII host holds a domain under a public suffix. */
+    /** True when a lowercase ASCII host is a domain on the public suffix list or under one. */
     hasDomain(host: string): boolean;
 }
 
@@ -139,10 +145,10 @@ function withoutScheme(text: string, rules: HostRules): Typed | null {
  */
 export function readTyped(text: string, home: string, rules: HostRules): Typed | null {
     const typed = text.trim();
-    if (typed === '' || FORBIDDEN.test(typed)) return null;
+    if (typed === '' || FORBIDDEN.test(typed.replace(JOINERS, ''))) return null;
     if (typed.startsWith('/')) return { kind: 'path', typed, path: typed };
     if (typed.startsWith('~/')) return { kind: 'path', typed, path: `${home}${typed.slice(1)}` };
-    if (SPACE_OR_BACKSLASH.test(typed)) return null;
+    if (SPACE_OR_BACKSLASH.test(typed) || FORBIDDEN.test(typed)) return null;
     const scheme = SCHEME.exec(typed)?.[0];
     return scheme === undefined ? withoutScheme(typed, rules) : withScheme(typed, scheme, rules);
 }

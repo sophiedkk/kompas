@@ -47,11 +47,11 @@ describe('LatestChecks', () => {
     it('drops the answer for an older text', async () => {
         const { ask, call, answers } = fakeChecks();
         ask('/a');
-        ask('/ab');
-        call(1).resolve('AB');
+        ask('/b');
+        call(1).resolve('B');
         call(0).resolve('A');
         await settled();
-        expect(answers).toEqual(['AB']);
+        expect(answers).toEqual(['B']);
     });
 
     it('runs the next check while one hangs', async () => {
@@ -76,6 +76,31 @@ describe('LatestChecks', () => {
         call(2).resolve('4');
         await settled();
         expect(answers).toEqual(['4']);
+    });
+
+    it('keeps a place free while you type on in a folder that hangs', async () => {
+        const { ask, call, asked, answers } = fakeChecks();
+        for (const path of ['/net/a', '/net/ab', '/net/abc', '/net/']) ask(path);
+        expect(asked()).toEqual(['/net/a']);
+        ask('/etc');
+        call(1).resolve('ETC');
+        await settled();
+        expect(answers).toEqual(['ETC']);
+    });
+
+    it('checks the longer path once the shorter one is done', async () => {
+        const { ask, call, asked, answers } = fakeChecks();
+        ask('/other');
+        ask('/a');
+        ask('/ab');
+        call(0).resolve('OTHER');
+        await settled();
+        expect(asked()).toEqual(['/other', '/a']);
+        call(1).resolve('A');
+        await settled();
+        call(2).resolve('AB');
+        await settled();
+        expect(answers).toEqual(['AB']);
     });
 
     it('answers nothing and starts nothing after drop', async () => {

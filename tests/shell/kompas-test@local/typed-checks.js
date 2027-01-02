@@ -165,6 +165,15 @@ async function typedHostOffered() {
     });
 }
 
+// Section 10.16: a public suffix with a dot is a site of its own, and one without is a word.
+async function typedPublicSuffix() {
+    await withOpenPopup(async (target) => {
+        const name = await typedRow(target, 'gov.uk', ADDRESS_ID);
+        assert(name === 'https://gov.uk', `the row reads ${name}`);
+        for (const text of ['uk', 'uk.']) await assertNoTypedRow(target, text);
+    });
+}
+
 // Section 10.16: an ending that files have too waits for Down.
 async function typedFileEndingWaits() {
     await withOpenPopup(async (target) => {
@@ -483,6 +492,7 @@ async function typedWithoutSoup() {
 
 export const typedChecks = [
     ['typed-host-offered', typedHostOffered],
+    ['typed-public-suffix', typedPublicSuffix],
     ['typed-file-ending-waits', typedFileEndingWaits],
     ['typed-address-opens', typedAddressOpens],
     ['typed-scheme-first', typedSchemeFirst],
