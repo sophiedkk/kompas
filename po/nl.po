@@ -503,7 +503,7 @@ msgstr "Vorig of volgend resultaat kiezen"
 
 #: src/prefs-keyboard.ts
 msgid "Move a Page Up or Down"
-msgstr "Een pagina omhoog of omlaag"
+msgstr "Een pagina omhoog of omlaag gaan"
 
 #: src/prefs-keyboard.ts
 msgid "Move Along the Icons"
