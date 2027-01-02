@@ -66,7 +66,7 @@ function chooseActions(
         // NOTE: docs/architecture.md section 7.1: Copy Path needs a local path; get_path()
         // returns null for trash:/// and most remote URIs.
         hasPath: scheme !== null && localPath(Gio.File.new_for_uri(meta.id)) !== null,
-        hasClipboardText: clipboardText !== null,
+        clipboardText,
     });
 }
 

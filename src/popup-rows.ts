@@ -5,6 +5,8 @@ import type { HeadingView } from './cards.js';
 import type { ClipThumbnails } from './clip-thumbnails.js';
 import type { Deferred } from './deferred.js';
 import { type ActionId, chosenAction, type ForgetAction } from './lib/actions.js';
+import { droppedSecondaryClick, type ListMode } from './lib/action-list.js';
+import { logLine } from './lib/log.js';
 import { ctrlHeld } from './keys.js';
 import type { PreviewPane } from './preview-pane.js';
 import type { CardSearch, ResultItem } from './result.js';
@@ -101,4 +103,11 @@ export class PopupRows {
             this.#parts.deferred.run('running a clicked action', run);
         else run();
     }
+}
+
+/** Whether a secondary click comes too late to show the actions of row `index`; it logs why. */
+export function clickDropped(mode: ListMode, index: number): boolean {
+    const dropped = droppedSecondaryClick(mode, index);
+    if (dropped !== null) console.log(logLine(`secondary click dropped: ${dropped}`));
+    return dropped !== null;
 }

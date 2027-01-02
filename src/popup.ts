@@ -4,29 +4,22 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {
-    droppedSecondaryClick,
-    type KeyOutcome,
-    type ListMode,
-    onListKey,
-} from './lib/action-list.js';
+import { type KeyOutcome, type ListMode, onListKey } from './lib/action-list.js';
 import { type ActionId, chosenAction, chosenRow, type ForgetAction } from './lib/actions.js';
 import { Deferred } from './deferred.js';
 import type { PopupEntry } from './entry.js';
-import { ctrlHeld, leavesView, listKey } from './keys.js';
+import { ctrlHeld, listKey } from './keys.js';
 import { PopupIcons } from './popup-icons.js';
 import { makeFrame } from './popup-frame.js';
 import { PopupLayout } from './popup-layout.js';
-import { PopupRows, type RowClicks } from './popup-rows.js';
+import { clickDropped, PopupRows, type RowClicks } from './popup-rows.js';
 import { PopupView } from './popup-view.js';
-import { popIfHeld, PopupSession, removeClip } from './popup-session.js';
+import { PopupSession, popIfHeld, removeClip } from './popup-session.js';
 import { watchOpenPopup } from './popup-watch.js';
-import { connectPopup } from './popup-wiring.js';
+import { connectPopup, type PopupHooks } from './popup-wiring.js';
 import { PreviewPane } from './preview-pane.js';
 import { RowList } from './row-list.js';
-import { openSearch } from './run-action.js';
-import { logLine } from './lib/log.js';
-import type { PopupSize } from './lib/size.js';
+import { openPreferences, openSearch } from './run-action.js';
 import { searching } from './lib/search-status.js';
 import { moveSelection, QueryChoice, selectionIn } from './lib/selection.js';
 import type { PasteBack } from './paste-back.js';
@@ -60,16 +53,15 @@ export class Popup {
     // The result whose action list is shown, or null while the results are shown.
     #actionItem: ResultItem | null = null;
     readonly #session: PopupSession;
+    readonly #preferences: (keys: boolean) => void;
     #opening = 0;
     readonly #icons: PopupIcons;
 
-    /**
-     * `paster` runs paste back (section 7.2). `size` returns the popup's size from its
-     * settings, read on each open (section 9.1).
-     */
-    constructor(source: ViewSwitch, paster: PasteBack, size: () => PopupSize) {
+    /** `paster` runs paste back (section 7.2). */
+    constructor(source: ViewSwitch, paster: PasteBack, hooks: PopupHooks) {
         this.#source = source;
         this.#session = new PopupSession(paster);
+        this.#preferences = hooks.preferences;
 
         const frame = makeFrame();
         this.#root = frame.root;
@@ -80,7 +72,7 @@ export class Popup {
         });
         this.#preview = new PreviewPane(frame.content, frame.scroll);
         this.#icons = new PopupIcons(this.#view, this.#choice, frame);
-        this.#layout = new PopupLayout(frame, this.#preview, size, (narrow, tiles) => {
+        this.#layout = new PopupLayout(frame, this.#preview, hooks.size, (narrow, tiles) => {
             this.#view.setNarrow(narrow);
             this.#fitIcons(tiles);
         });
@@ -356,10 +348,7 @@ export class Popup {
             showActions: (item) => {
                 this.#deferred.run('showing actions', () => {
                     const index = this.#found.items.indexOf(item);
-                    const dropped = droppedSecondaryClick(this.#mode, index);
-                    if (dropped !== null)
-                        console.log(logLine(`secondary click dropped: ${dropped}`));
-                    else this.#showActions(index);
+                    if (!clickDropped(this.#mode, index)) this.#showActions(index);
                 });
             },
             showResults: () => {
@@ -450,8 +439,7 @@ export class Popup {
 
     #onKeyPress(keys: Clutter.KeyController): boolean {
         const [, symbol] = keys.get_key();
-        const inViewResults = this.#views.inClipboard && this.#mode === 'results';
-        if (inViewResults && leavesView(symbol, this.#entry.text)) {
+        if (this.#mode === 'results' && this.#views.leaves(symbol, this.#entry.text)) {
             this.#enter('results');
             return Clutter.EVENT_STOP;
         }
@@ -484,6 +472,12 @@ export class Popup {
                 break;
             case 'toggle-preview':
                 this.#togglePreview();
+                break;
+            case 'page':
+                this.#icons.page(outcome.step, this.#mode === 'results' ? this.#found : null);
+                break;
+            case 'preferences':
+                openPreferences(this, this.#preferences, outcome.keys);
                 break;
             case 'none':
                 break;

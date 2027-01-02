@@ -2,6 +2,7 @@ import type Clutter from 'gi://Clutter';
 import type St from 'gi://St';
 
 import { CardList, type Listed, type ListMakers } from './card-list.js';
+import { pageSelection } from './lib/selection.js';
 import { boxInList } from './row-position.js';
 import { showActionsButton } from './rows.js';
 
@@ -97,6 +98,12 @@ export class RowList {
         this.#scroll.visible = true;
         this.#scroll.vadjustment.value = 0;
         this.#selected = -1;
+    }
+
+    /** The row Page Up (-1) or Page Down (1) selects (section 5.6). */
+    pageTarget(step: -1 | 1): number {
+        const rows = this.#rows.map((row) => boxInList(row, this.#list));
+        return pageSelection(rows, this.#selected, this.#scroll.vadjustment.page_size, step);
     }
 
     /** Selects row `index`; a hover (`none`) moves neither list nor anchor. */

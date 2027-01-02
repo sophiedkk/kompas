@@ -9,6 +9,12 @@ import type { PasteBack, PasteSession } from './paste-back.js';
 import type { ResultItem } from './result.js';
 import { runAction } from './run-action.js';
 
+// NOTE: pushModal pops a grab itself when its actor is destroyed, and popModal
+// throws on a popped grab (js/ui/main.js, tag 51.2).
+export function popIfHeld(grab: Clutter.Grab): void {
+    if (Main.modalActorFocusStack.some((record) => record.grab === grab)) Main.popModal(grab);
+}
+
 /** The paste session of one opening of the popup, and the actions that can use it. */
 export class PopupSession {
     readonly #paster: PasteBack;
@@ -52,10 +58,4 @@ export function removeClip(item: ResultItem): void {
         undefined,
         error,
     );
-}
-
-// NOTE: pushModal pops a grab itself when its actor is destroyed, and popModal
-// throws on a popped grab (js/ui/main.js, tag 51.2).
-export function popIfHeld(grab: Clutter.Grab): void {
-    if (Main.modalActorFocusStack.some((record) => record.grab === grab)) Main.popModal(grab);
 }

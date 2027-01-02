@@ -102,7 +102,7 @@ async function webRowLast() {
         const gap = () => top(row) - top(above) - above.height;
         await waitFor('space between the last group and the web row', () => gap() >= 10);
         const name = childNamed(row, 'kompas-row-name').text;
-        assert(name === 'Search the web for “kompasprobe”', `the row reads ${name}`);
+        assert(name === 'Search the Web for “kompasprobe”', `the row reads ${name}`);
         const icon = childNamed(row, 'kompas-row-icon').gicon.get_names()[0];
         assert(icon === 'system-search-symbolic', `the icon is ${icon}`);
         assert(childNamed(row, 'kompas-row-description') === null, 'the row has a second line');
