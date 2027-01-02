@@ -168,6 +168,9 @@ export interface Answer {
     readonly searches?: ReadonlyMap<string, CardSearch>;
 }
 
+/** The answer of a source with nothing to show, and nothing still to come. */
+export const NO_ANSWER: Answer = { results: [], progress: SETTLED };
+
 /**
  * A source of results: apps, windows, search providers, commands (docs/architecture.md
  * section 6.4). The engine calls each member through `contained`, so one that throws adds

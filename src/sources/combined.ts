@@ -1,4 +1,4 @@
-import { type ActionId, type ForgetAction, recordsPick } from '../lib/actions.js';
+import { recordsPick, type RunnableAction } from '../lib/actions.js';
 import { type Alias, matchAlias } from '../lib/aliases.js';
 import { contained } from '../lib/contain.js';
 import { type EmptyList, resolveIds } from '../lib/empty-state.js';
@@ -6,13 +6,14 @@ import { foldQuery, type History } from '../lib/history.js';
 import { error } from '../lib/log.js';
 import { type Arranged, arrange, list } from '../lib/merge.js';
 import { MAX_TILES } from '../lib/preview.js';
-import { SETTLED, showsNoResults } from '../lib/search-status.js';
+import { showsNoResults } from '../lib/search-status.js';
 import {
+    NO_ANSWER,
+    NOTHING_FOUND,
     type ActionContext,
     type AliasHost,
     type Answer,
     type Engine,
-    NOTHING_FOUND,
     type PlacedResult,
     type ResultCard,
     type ResultItem,
@@ -37,8 +38,6 @@ export interface CombinedSources {
     /** Where aliases come from; a list without it has none (section 10.10). */
     readonly aliases?: AliasHost;
 }
-
-const NOTHING: Answer = { results: [], progress: SETTLED };
 
 /** A resolved result, with the source that placed it. */
 interface Resolved extends PlacedResult {
@@ -205,11 +204,11 @@ export class CombinedSource implements Engine {
             },
             false,
         );
-        return searched === true ? this.#ask(index) : NOTHING;
+        return searched === true ? this.#ask(index) : NO_ANSWER;
     }
 
     #ask(index: number): Answer {
-        return this.#call(index, 'answer', () => this.#at(index).answer(), NOTHING) ?? NOTHING;
+        return this.#call(index, 'answer', () => this.#at(index).answer(), NO_ANSWER) ?? NO_ANSWER;
     }
 
     #changed(generation: number, index: number): void {
@@ -357,7 +356,7 @@ export class CombinedSource implements Engine {
         const wrapper: ResultItem = {
             ...item,
             actions: forgettable ? [...item.actions, 'forget-picks'] : item.actions,
-            activate(action: Exclude<ActionId, ForgetAction>, context: ActionContext): void {
+            activate(action: RunnableAction, context: ActionContext): void {
                 if (action === 'set-alias') {
                     aliases?.setAlias(item);
                     return;

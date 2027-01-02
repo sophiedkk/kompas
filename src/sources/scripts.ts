@@ -4,6 +4,7 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 
 import { errorCode } from '../error-code.js';
 import { actionsFor, type ScriptAction } from '../lib/actions.js';
+import { ItemCache } from '../lib/item-cache.js';
 import { warn } from '../lib/log.js';
 import { matchRanges, parseQuery, type TextRange } from '../lib/match.js';
 import { CARD_ROWS } from '../lib/merge.js';
@@ -17,12 +18,17 @@ import {
 } from '../lib/scripts.js';
 import { SETTLED } from '../lib/search-status.js';
 import { SCRIPTS_KEY } from '../lib/settings.js';
-import type { Answer, PlacedResult, ResultCard, ResultItem, Source } from '../result.js';
+import {
+    NO_ANSWER,
+    type Answer,
+    type PlacedResult,
+    type ResultCard,
+    type ResultItem,
+    type Source,
+} from '../result.js';
 import { type ReadScripts, readScripts, scriptsFolder } from '../script-files.js';
 import { SCRIPT_ICON } from '../script-messages.js';
 import type { AskingScript } from './script-text.js';
-
-const NOTHING: Answer = { results: [], progress: SETTLED };
 
 /** What a script's actions call. */
 export interface ScriptHost {
@@ -99,11 +105,11 @@ export class ScriptSource implements Source {
     #approvals: ReadonlyMap<string, string> | null = null;
     #scripts: readonly ListedScript[] = [];
     #query = '';
-    #answered: Answer = NOTHING;
+    #answered: Answer = NO_ANSWER;
     #cancellable: Gio.Cancellable | null = null;
     #reading: Promise<void> = Promise.resolve();
     // A result is the same object while what it shows stays the same (section 6.4).
-    readonly #items = new Map<string, { readonly key: string; readonly item: ResultItem }>();
+    readonly #items = new ItemCache<string, ResultItem>();
 
     constructor(settings: Gio.Settings, host: ScriptHost) {
         this.#settings = settings;
@@ -178,7 +184,7 @@ export class ScriptSource implements Source {
         this.#approvals = null;
         this.#scripts = [];
         this.#query = '';
-        this.#answered = NOTHING;
+        this.#answered = NO_ANSWER;
         this.#items.clear();
     }
 
@@ -216,10 +222,6 @@ export class ScriptSource implements Source {
     #item(script: ListedScript, highlights: readonly TextRange[]): ResultItem {
         const { fileName, approved, name, description, hint } = script;
         const key = JSON.stringify([approved, name, description, hint, highlights]);
-        const known = this.#items.get(fileName);
-        if (known?.key === key) return known.item;
-        const item = createItem(script, highlights, this.#host);
-        this.#items.set(fileName, { key, item });
-        return item;
+        return this.#items.get(fileName, key, () => createItem(script, highlights, this.#host));
     }
 }

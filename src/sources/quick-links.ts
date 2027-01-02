@@ -4,6 +4,7 @@ import GLib from 'gi://GLib';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { addressParts } from '../address-parts.js';
+import { ItemCache } from '../lib/item-cache.js';
 import { warn } from '../lib/log.js';
 import { matchRanges, parseQuery, type TextRange } from '../lib/match.js';
 import { CARD_ROWS } from '../lib/merge.js';
@@ -24,9 +25,14 @@ import { LINK_SEARCH_ID, linkResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
 import { QUICK_LINKS_KEY } from '../lib/settings.js';
 import { openAddress } from '../open-address.js';
-import type { Answer, PlacedResult, ResultCard, ResultItem, Source } from '../result.js';
-
-const NOTHING: Answer = { results: [], progress: SETTLED };
+import {
+    NO_ANSWER,
+    type Answer,
+    type PlacedResult,
+    type ResultCard,
+    type ResultItem,
+    type Source,
+} from '../result.js';
 
 function idOf(link: QuickLink): string {
     const checksum = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, link.address, -1);
@@ -62,12 +68,9 @@ export class QuickLinkSource implements Source {
     // Read once per opening, so the skipped links are logged once and not on each keystroke.
     // Null while the popup is closed.
     #links: readonly QuickLink[] | null = null;
-    #answered: Answer = NOTHING;
+    #answered: Answer = NO_ANSWER;
     // A result is the same object while its highlights stay the same (section 6.4).
-    readonly #items = new Map<
-        string,
-        { readonly key: string; readonly item: ResultItem<'link'> }
-    >();
+    readonly #items = new ItemCache<string, ResultItem<'link'>>();
 
     constructor(settings: Gio.Settings) {
         this.#settings = settings;
@@ -109,7 +112,7 @@ export class QuickLinkSource implements Source {
 
     close(): void {
         this.#links = null;
-        this.#answered = NOTHING;
+        this.#answered = NO_ANSWER;
         this.#items.clear();
     }
 
@@ -130,13 +133,9 @@ export class QuickLinkSource implements Source {
     }
 
     #item(link: QuickLink, highlights: readonly TextRange[]): ResultItem<'link'> {
-        const id = idOf(link);
-        const key = JSON.stringify(highlights);
-        const known = this.#items.get(id);
-        if (known?.key === key) return known.item;
-        const item = this.#create(link, highlights);
-        this.#items.set(id, { key, item });
-        return item;
+        return this.#items.get(idOf(link), JSON.stringify(highlights), () =>
+            this.#create(link, highlights),
+        );
     }
 
     #create(link: QuickLink, highlights: readonly TextRange[]): ResultItem<'link'> {

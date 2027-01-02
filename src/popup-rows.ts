@@ -4,7 +4,7 @@ import type St from 'gi://St';
 import type { HeadingView } from './cards.js';
 import type { ClipThumbnails } from './clip-thumbnails.js';
 import type { Deferred } from './deferred.js';
-import { type ActionId, chosenAction, type ForgetAction, opensView } from './lib/actions.js';
+import { type ActionId, chosenAction, opensView, type RunnableAction } from './lib/actions.js';
 import { droppedSecondaryClick, type ListMode } from './lib/action-list.js';
 import { logLine } from './lib/log.js';
 import { ctrlHeld } from './keys.js';
@@ -16,7 +16,7 @@ import type { SignalTracker } from './signal-tracker.js';
 
 /** What a click on a row asks of the popup. */
 export interface RowClicks {
-    run(item: ResultItem, action: Exclude<ActionId, ForgetAction>): void;
+    run(item: ResultItem, action: RunnableAction): void;
     /** A secondary click, which the popup answers from an idle callback. */
     showActions(item: ResultItem): void;
     showResults(): void;

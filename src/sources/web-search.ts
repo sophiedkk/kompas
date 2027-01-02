@@ -10,9 +10,7 @@ import { SETTLED } from '../lib/search-status.js';
 import { WEB_SEARCH_URL_KEY } from '../lib/settings.js';
 import { searchAddress, searchLabel } from '../lib/web-search.js';
 import { openAddress } from '../open-address.js';
-import type { Answer, ResultItem, Source } from '../result.js';
-
-const NOTHING: Answer = { results: [], progress: SETTLED };
+import { NO_ANSWER, type Answer, type ResultItem, type Source } from '../result.js';
 
 /**
  * The "Search the web for" row (docs/architecture.md section 10.3): one result, placed last,
@@ -23,7 +21,7 @@ export class WebSearchSource implements Source {
     readonly #settings: Gio.Settings;
     // Cancelled by destroy(), so a launch still running then ends with disable().
     readonly #cancellable = new Gio.Cancellable();
-    #answered: Answer = NOTHING;
+    #answered: Answer = NO_ANSWER;
 
     constructor(settings: Gio.Settings) {
         this.#settings = settings;
@@ -36,7 +34,7 @@ export class WebSearchSource implements Source {
     search(query: string): void {
         this.#answered =
             foldQuery(query) === ''
-                ? NOTHING
+                ? NO_ANSWER
                 : {
                       results: [{ item: this.#item(query), at: { kind: 'last' } }],
                       progress: SETTLED,
@@ -53,7 +51,7 @@ export class WebSearchSource implements Source {
     }
 
     close(): void {
-        this.#answered = NOTHING;
+        this.#answered = NO_ANSWER;
     }
 
     destroy(): void {

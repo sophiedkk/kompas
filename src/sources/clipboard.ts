@@ -9,18 +9,25 @@ import { canSaveAsSnippet, matchesWords, searchWords, snippetName } from '../lib
 import type { ClipboardHistory, ClipItem } from '../lib/clipboard-history.js';
 import { contained } from '../lib/contain.js';
 import { History } from '../lib/history.js';
+import { ItemCache } from '../lib/item-cache.js';
 import { error, warn } from '../lib/log.js';
 import { fold, matchRanges, type TextRange, wholeQuery } from '../lib/match.js';
 import { SETTLED } from '../lib/search-status.js';
 import { SNIPPETS_KEY } from '../lib/settings.js';
 import { firstLine, parseSnippetEntries, previewText, toSnippetEntry } from '../lib/snippets.js';
 import { showOsd } from '../osd.js';
-import type { ActionContext, Answer, Picture, ResultCard, ResultItem, Source } from '../result.js';
+import {
+    NO_ANSWER,
+    type ActionContext,
+    type Answer,
+    type Picture,
+    type ResultCard,
+    type ResultItem,
+    type Source,
+} from '../result.js';
 import { timeSpan } from '../time-span.js';
 import { CombinedSource } from './combined.js';
 import type { OwnView } from './views.js';
-
-const NOTHING: Answer = { results: [], progress: SETTLED };
 
 /** What a row and the pane show of an item, cut once per opening. */
 interface Shown {
@@ -83,13 +90,10 @@ export class ClipboardSource implements Source {
     readonly #history: ClipboardHistory<GLib.Bytes>;
     #unsubscribe: (() => void) | null = null;
     #query = '';
-    #answered: Answer = NOTHING;
+    #answered: Answer = NO_ANSWER;
     readonly #shown = new Map<string, Shown>();
     // A result is the same object while what it shows stays the same (section 6.4).
-    readonly #items = new Map<
-        string,
-        { readonly key: string; readonly item: ResultItem<'clip'> }
-    >();
+    readonly #items = new ItemCache<string, ResultItem<'clip'>>();
 
     constructor({ settings, history }: ClipboardSourceParts) {
         this.#settings = settings;
@@ -129,7 +133,7 @@ export class ClipboardSource implements Source {
         this.#unsubscribe?.();
         this.#unsubscribe = null;
         this.#query = '';
-        this.#answered = NOTHING;
+        this.#answered = NO_ANSWER;
         this.#shown.clear();
         this.#items.clear();
     }
@@ -150,9 +154,8 @@ export class ClipboardSource implements Source {
 
     // A removed item's text is not kept here either.
     #forgetGone(ids: ReadonlySet<string>): void {
-        for (const map of [this.#shown, this.#items]) {
-            for (const id of map.keys()) if (!ids.has(id)) map.delete(id);
-        }
+        for (const id of this.#shown.keys()) if (!ids.has(id)) this.#shown.delete(id);
+        this.#items.retain(ids);
     }
 
     #item(clip: ClipItem<GLib.Bytes>): ResultItem<'clip'> {
@@ -161,11 +164,9 @@ export class ClipboardSource implements Source {
         const highlights = matchRanges(shown.name, wholeQuery(this.#query));
         const when = age(clip.copiedAt);
         const key = JSON.stringify([highlights, when, clip.copiedAt]);
-        const known = this.#items.get(clip.id);
-        if (known?.key === key) return known.item;
-        const item = this.#create(clip.id, shown, { highlights, description: when });
-        this.#items.set(clip.id, { key, item });
-        return item;
+        return this.#items.get(clip.id, key, () =>
+            this.#create(clip.id, shown, { highlights, description: when }),
+        );
     }
 
     #create(

@@ -2,7 +2,7 @@ import type Clutter from 'gi://Clutter';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import type { ActionId, ForgetAction } from './lib/actions.js';
+import type { RunnableAction } from './lib/actions.js';
 import { contained, loggableId } from './lib/contain.js';
 import { error } from './lib/log.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
@@ -35,7 +35,7 @@ export class PopupSession {
     }
 
     /** Closes the popup and runs `action`, which can paste with this session. */
-    run(item: ResultItem, action: Exclude<ActionId, ForgetAction>, close: () => void): void {
+    run(item: ResultItem, action: RunnableAction, close: () => void): void {
         // NOTE: docs/architecture.md section 7.2: taking the session keeps close() from
         // disposing the virtual keyboard a paste needs; end() disposes it when nothing pasted.
         runAction(item, action, { paster: this.#paster, session: this.#take(), close });
@@ -49,7 +49,7 @@ export class PopupSession {
 }
 
 /** Runs an action that the popup runs itself and stays open for (sections 10.12 and 10.13). */
-export function activateInPopup(item: ResultItem, action: Exclude<ActionId, ForgetAction>): void {
+export function activateInPopup(item: ResultItem, action: RunnableAction): void {
     contained(
         `activating ${loggableId(item.id)}`,
         () => {

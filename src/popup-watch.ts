@@ -15,7 +15,7 @@ export interface OpenPopup {
     readonly root: St.Widget;
     readonly entry: PopupEntry;
     readonly layout: PopupLayout;
-    readonly view: RowList;
+    readonly view: Pick<RowList, 'keepSelectionInView'>;
     readonly close: () => void;
 }
 

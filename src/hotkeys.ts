@@ -5,7 +5,7 @@ import Shell from 'gi://Shell';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { type ActionId, chosenAction, type ForgetAction } from './lib/actions.js';
+import { chosenAction, type RunnableAction } from './lib/actions.js';
 import { contained } from './lib/contain.js';
 import { type Hotkey, parseHotkeyEntries, readHotkeys } from './lib/hotkeys.js';
 import { error, warn } from './lib/log.js';
@@ -113,7 +113,7 @@ export class Hotkeys {
     }
 
     // Not recorded: the history keys a pick by its query, and a hotkey has none.
-    #activate(item: ResultItem, action: Exclude<ActionId, ForgetAction>): void {
+    #activate(item: ResultItem, action: RunnableAction): void {
         const paster = this.#paster;
         // NOTE: docs/architecture.md section 10.10: the session starts before the overview
         // hides, and only for a result that pastes.

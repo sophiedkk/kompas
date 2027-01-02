@@ -10,11 +10,19 @@ import {
 import type { ModuleCalls } from '../lib/command-modules.js';
 import { badgeOf, rankCommands, rankNearCommands, secondLineOf } from '../lib/commands.js';
 import { openModules, readState, releaseModules } from '../lib/command-modules.js';
+import { ItemCache } from '../lib/item-cache.js';
 import { error } from '../lib/log.js';
 import { matchRanges, parseQuery, type TextRange, Tier } from '../lib/match.js';
 import { commandResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
-import type { Answer, PlacedResult, ResultItem, RowBadge, Source } from '../result.js';
+import {
+    NO_ANSWER,
+    type Answer,
+    type PlacedResult,
+    type ResultItem,
+    type RowBadge,
+    type Source,
+} from '../result.js';
 
 // The line of an action whose words the module gives.
 function moduleLine(module: CommandModule, action: 'show-block' | OwnAction): string | null {
@@ -65,15 +73,12 @@ export class CommandSource implements Source {
     readonly #ran: (module: CommandModule, action: CommandAction) => void;
     #changed: (() => void) | null = null;
     #query: string | null = null;
-    #answered: Answer = { results: [], progress: SETTLED };
+    #answered: Answer = NO_ANSWER;
     // The state each module had when it was read last, so a signal without a new state is dropped.
     readonly #states = new Map<string, CommandState | null>();
     // A result is the same object while its state and highlights stay the same (section 6.4).
     // Each set of highlights has its own, so resolve() and a search do not replace each other's.
-    readonly #items = new Map<
-        string,
-        { readonly key: string; readonly item: ResultItem<'command'> }
-    >();
+    readonly #items = new ItemCache<string, ResultItem<'command'>>();
 
     /** `ran` hears of each action after its module ran it. */
     constructor(
@@ -123,7 +128,7 @@ export class CommandSource implements Source {
     close(): void {
         this.#changed = null;
         this.#query = null;
-        this.#answered = { results: [], progress: SETTLED };
+        this.#answered = NO_ANSWER;
         this.#items.clear();
         this.#states.clear();
         releaseModules(this.#modules, 'close', error);
@@ -177,25 +182,23 @@ export class CommandSource implements Source {
         const description = secondLineText(module, secondLineOf(state, module.ownAction));
         const key = JSON.stringify([state, highlights, description]);
         const slot = JSON.stringify([id, highlights]);
-        const known = this.#items.get(slot);
-        if (known?.key === key) return known.item;
-        const ran = this.#ran;
-        const item: ResultItem<'command'> = {
-            id,
-            kind: 'command',
-            name: module.name,
-            highlights,
-            description,
-            ...(module.block === undefined ? {} : { blockLabel: module.block.label }),
-            badge: badgeOfState(state),
-            gicon: module.icon,
-            actions: actionsFor({ kind: 'command', state, ownAction: module.ownAction }),
-            activate(action: CommandAction): void {
-                module.run(action);
-                ran(module, action);
-            },
-        };
-        this.#items.set(slot, { key, item });
-        return item;
+        return this.#items.get(slot, key, () => {
+            const ran = this.#ran;
+            return {
+                id,
+                kind: 'command',
+                name: module.name,
+                highlights,
+                description,
+                ...(module.block === undefined ? {} : { blockLabel: module.block.label }),
+                badge: badgeOfState(state),
+                gicon: module.icon,
+                actions: actionsFor({ kind: 'command', state, ownAction: module.ownAction }),
+                activate(action: CommandAction): void {
+                    module.run(action);
+                    ran(module, action);
+                },
+            };
+        });
     }
 }

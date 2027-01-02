@@ -8,8 +8,14 @@ import { type CalculatorAnswer, pickAnswer } from '../lib/answer.js';
 import { error, warn } from '../lib/log.js';
 import { orderMetas, type ResultMeta, searchTerms } from '../lib/providers.js';
 import { ANSWER_ID } from '../lib/result-id.js';
-import { type ProviderOutcome, SETTLED } from '../lib/search-status.js';
-import type { ActionContext, Answer, ResultItem, Source } from '../result.js';
+import type { ProviderOutcome } from '../lib/search-status.js';
+import {
+    NO_ANSWER,
+    type ActionContext,
+    type Answer,
+    type ResultItem,
+    type Source,
+} from '../result.js';
 import { asksCalculator, CALCULATOR_BUS_NAME, forCalculator } from './calculator.js';
 import {
     activateResult,
@@ -23,7 +29,6 @@ import {
 import { readIds, readMetas } from './provider-metas.js';
 import { releaseSettings } from '../release-settings.js';
 
-const NOTHING: Answer = { results: [], progress: SETTLED };
 const PENDING: Answer = { results: [], progress: { starting: false, outcomes: ['pending'] } };
 
 /** One calculation: the provider asked, the terms it got and the line you typed. */
@@ -53,7 +58,7 @@ export class AnswerSource implements Source {
     #query: Gio.Cancellable | null = null;
     // Undefined until the first calculation of an opening, null without an enabled Calculator.
     #calculator: Provider | null | undefined;
-    #answered: Answer = NOTHING;
+    #answered: Answer = NO_ANSWER;
     #changed: (() => void) | null = null;
 
     open(changed: () => void): void {
@@ -110,7 +115,7 @@ export class AnswerSource implements Source {
     #drop(): void {
         this.#query?.cancel();
         this.#query = null;
-        this.#answered = NOTHING;
+        this.#answered = NO_ANSWER;
     }
 
     #settle(cancellable: Gio.Cancellable, answer: Answer): void {
