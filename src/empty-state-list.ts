@@ -2,6 +2,7 @@ import Gio from 'gi://Gio';
 
 import { EMPTY_STATE_KEY, type EmptyList, emptyList, parseEmptyState } from './lib/empty-state.js';
 import type { History } from './lib/history.js';
+import { releaseSettings } from './release-settings.js';
 
 // NOTE: reload() in js/ui/appFavorites.js (tag 51.2) reads the dash's apps from this key of
 // global.settings, which is org.gnome.shell; that module is internal, so Kompas reads the key.
@@ -31,5 +32,9 @@ export class EmptyStateList {
             () => this.#picks.history.recent(),
             () => this.#shell.get_strv(FAVOURITES_KEY),
         );
+    }
+
+    destroy(): void {
+        releaseSettings(this.#shell);
     }
 }

@@ -21,6 +21,7 @@ import {
     SETTINGS_SCHEMA,
 } from './provider-client.js';
 import { readIds, readMetas } from './provider-metas.js';
+import { releaseSettings } from '../release-settings.js';
 
 const NOTHING: Answer = { results: [], progress: SETTLED };
 const PENDING: Answer = { results: [], progress: { starting: false, outcomes: ['pending'] } };
@@ -93,6 +94,7 @@ export class AnswerSource implements Source {
     destroy(): void {
         this.close();
         this.#lifetime.cancel();
+        releaseSettings(this.#settings);
     }
 
     // Read once per opening, a missing Calculator included (docs/architecture.md section 6.3).

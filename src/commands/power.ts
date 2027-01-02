@@ -10,6 +10,7 @@ import { warn } from '../lib/log.js';
 import { asksFirst, canIsListed, type PowerId, powerNote } from '../lib/power.js';
 import { SignalTracker } from '../signal-tracker.js';
 import type { CommandModule } from './command.js';
+import { releaseSettings } from '../release-settings.js';
 
 const SESSION_NAME = 'org.gnome.SessionManager';
 const SESSION_PATH = '/org/gnome/SessionManager';
@@ -116,11 +117,10 @@ function powerSpecs(): readonly PowerSpec[] {
 }
 
 // Null when the schema or its key is missing, such as on a system without gnome-session.
-function promptReader(): (() => boolean) | null {
+function promptSettings(): Gio.Settings | null {
     const schema = Gio.SettingsSchemaSource.get_default()?.lookup(SESSION_NAME, true) ?? null;
     if (schema?.has_key(PROMPT_KEY) !== true) return null;
-    const settings = new Gio.Settings({ settings_schema: schema });
-    return () => settings.get_boolean(PROMPT_KEY);
+    return new Gio.Settings({ settings_schema: schema });
 }
 
 /**
@@ -137,7 +137,7 @@ class PowerCommand implements CommandModule {
     readonly ownAction = 'run-power';
     readonly #call: PowerCall;
     readonly #gate: Gate;
-    readonly #readPrompt = promptReader();
+    readonly #prompt = promptSettings();
     readonly #lockdown = new Gio.Settings({ schema_id: LOCKDOWN_SCHEMA });
     readonly #tracker = new SignalTracker();
     // Cancelled by destroy() only, so a reply after close() still updates the answer.
@@ -183,7 +183,9 @@ class PowerCommand implements CommandModule {
     }
 
     note(): string {
-        switch (powerNote(this.id, asksFirst(this.#readPrompt))) {
+        const prompt = this.#prompt;
+        const readPrompt = prompt && ((): boolean => prompt.get_boolean(PROMPT_KEY));
+        switch (powerNote(this.id, asksFirst(readPrompt))) {
             case 'locks-right-away':
                 return _('Locks right away');
             case 'suspends-without-asking':
@@ -222,6 +224,7 @@ class PowerCommand implements CommandModule {
         this.close();
         this.#cancellable.cancel();
         if (this.#watch !== null) Gio.bus_unwatch_name(this.#watch);
+        releaseSettings(this.#prompt, this.#lockdown);
     }
 
     #setOwned(owned: boolean): void {

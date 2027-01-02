@@ -249,12 +249,100 @@ async function prefsClash() {
     );
 }
 
+// Runs `body` and returns the settings objects that Kompas's own code created in it, each with
+// whether it was disposed. A count per schema, for the message of a failure.
+async function watchedSettings(body) {
+    const { _init: init, run_dispose: dispose } = Gio.Settings.prototype;
+    const created = new Map();
+    Gio.Settings.prototype._init = function (...args) {
+        init.apply(this, args);
+        if (new Error().stack.includes(`${KOMPAS_UUID}/`)) created.set(this, { schema: this.schema_id, disposed: false });
+    };
+    Gio.Settings.prototype.run_dispose = function () {
+        if (created.has(this)) created.get(this).disposed = true;
+        dispose.call(this);
+    };
+    try {
+        await body();
+    } finally {
+        Gio.Settings.prototype._init = init;
+        // An own property would hide the method of GObject.Object.
+        delete Gio.Settings.prototype.run_dispose;
+    }
+    return [...created.values()];
+}
+
+function assertDisposed(created, schemas) {
+    const seen = created.map(({ schema }) => schema);
+    for (const schema of schemas) assert(seen.includes(schema), `no settings of ${schema} were created: ${seen.join(', ')}`);
+    const left = created.filter(({ disposed }) => !disposed).map(({ schema }) => schema);
+    assert(left.length === 0, `left to the garbage collector: ${left.join(', ')}`);
+}
+
+// Section 4.2: every settings object that Kompas creates while enabled is disposed once
+// disable() ran, those of custom, portal and extension shortcuts and of a file search included.
+async function settingsDisposed() {
+    await setFixtureState(KOMPAS_UUID, false);
+    const created = await watchedSettings(() =>
+        withCustomShortcut(CUSTOM_PATH, CUSTOM_NAME, '<Mod4>F11', () =>
+            withPortalShortcuts(PORTAL_APP, [['kompas-prefs', '<Super>F11']], async () => {
+                await setFixtureState(KOMPAS_UUID, true);
+                await setFixtureState(CLASH_UUID, true);
+                await setFixtureState(CLASH_UUID, false);
+                await withOpenPopup(async (target) => {
+                    target.setQuery('kompas');
+                    await waitFor('the providers to answer', () => !target.searching);
+                });
+                await setFixtureState(KOMPAS_UUID, false);
+            }),
+        ),
+    );
+    await setFixtureState(KOMPAS_UUID, true);
+    assertDisposed(created, [
+        'org.gnome.shell.extensions.kompas',
+        'org.gnome.shell',
+        'org.gnome.desktop.interface',
+        'org.gnome.desktop.lockdown',
+        'org.gnome.desktop.search-providers',
+        'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding',
+        'org.gnome.settings-daemon.global-shortcuts.application',
+        'org.freedesktop.Tracker3.Miner.Files',
+    ]);
+}
+
+// Section 4.2: the shortcut check of the preferences, which reads each source afresh.
+async function prefsCheckDisposed() {
+    const { prefsBindingSets } = await import(`${kompas().dir.get_uri()}/prefs-bindings.js`);
+    const created = await watchedSettings(() =>
+        withCustomShortcut(CUSTOM_PATH, CUSTOM_NAME, '<Mod4>F11', () =>
+            withPortalShortcuts(PORTAL_APP, [['kompas-prefs', '<Super>F11']], async () => {
+                try {
+                    await setFixtureState(CLASH_UUID, true);
+                    const sets = prefsBindingSets(KOMPAS_UUID, new Gio.Cancellable());
+                    sets.gnome();
+                    sets.portal();
+                    await sets.extensions();
+                } finally {
+                    await setFixtureState(CLASH_UUID, false);
+                }
+            }),
+        ),
+    );
+    assertDisposed(created, [
+        WM_SCHEMA,
+        'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding',
+        'org.gnome.settings-daemon.global-shortcuts.application',
+    ]);
+}
+
 export const settingsChecks = [
     ['text-scaling', textScaling],
     ['max-results', maxResults],
     ['popup-size-settings', popupSizeSettings],
     ['scrollbar-beside-rows', scrollbarBesideRows],
     ['prefs-clash', prefsClash],
+    ['settings-disposed', settingsDisposed],
+    ['prefs-check-disposed', prefsCheckDisposed],
     ['prefs-window', prefsWindow],
     ['prefs-stuck-process', prefsStuckProcess],
 ];

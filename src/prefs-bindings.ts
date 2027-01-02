@@ -15,8 +15,10 @@ import {
     openSchema,
     PORTAL_SCHEMA,
     portalAppBindings,
+    releaseOpened,
     schemaBindings,
 } from './shortcut-sources.js';
+import { releaseSettings } from './release-settings.js';
 
 const SHELL_NAME = 'org.gnome.Shell';
 const SHELL_PATH = '/org/gnome/Shell';
@@ -25,19 +27,23 @@ const EXTENSIONS_INTERFACE = 'org.gnome.Shell.Extensions';
 function gnomeBindings(): Binding[] {
     const schemas = openGnomeSchemas();
     const mediaKeys = schemas.find((opened) => opened.name === MEDIA_KEYS)?.settings;
-    return [
+    const custom = mediaKeys === undefined ? [] : openCustomShortcuts(mediaKeys);
+    const found = [
         ...schemas.flatMap((opened) => schemaBindings(opened, true)),
-        ...(mediaKeys === undefined ? [] : openCustomShortcuts(mediaKeys)).map((opened) =>
-            customBinding(opened, true),
-        ),
+        ...custom.map((opened) => customBinding(opened, true)),
     ];
+    releaseOpened([...schemas, ...custom]);
+    return found;
 }
 
 function portalBindings(): Binding[] {
     const list = openSchema(PORTAL_SCHEMA);
-    return list === null
-        ? []
-        : openPortalApps(list).flatMap((opened) => portalAppBindings(opened, true));
+    if (list === null) return [];
+    const apps = openPortalApps(list);
+    const found = apps.flatMap((opened) => portalAppBindings(opened, true));
+    releaseOpened(apps);
+    releaseSettings(list);
+    return found;
 }
 
 // NOTE: ListExtensions in data/dbus-interfaces/org.gnome.Shell.Extensions.xml (GNOME Shell
@@ -75,7 +81,9 @@ async function extensionBindings(
         } catch {
             // An extension whose schema cannot be read holds no binding Kompas can compare.
         }
-        if (settings !== null) found.push(extensionBinding(uuid, settings, entry.name));
+        if (settings === null) continue;
+        found.push(extensionBinding(uuid, settings, entry.name));
+        releaseSettings(settings);
     }
     return found;
 }
