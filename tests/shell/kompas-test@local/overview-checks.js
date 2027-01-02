@@ -16,6 +16,7 @@ import {
     windowCleanup,
     withKeyboard,
 } from './helpers.js';
+import { compose, withStandIn } from './input-method-checks.js';
 
 function settled(shown) {
     return () => Main.overview.visible === shown && !Main.overview.animationInProgress;
@@ -92,7 +93,32 @@ async function openWhileOverviewShows() {
     });
 }
 
+// Section 5.5, and section 5.14: taking the focus back also works while a word is composed.
+async function composeWhileOverviewShows() {
+    await withStandIn((inputMethod) =>
+        withAnimatedOverview(async () => {
+            const target = popup();
+            Main.overview.show();
+            await withKeyboard(async (keyboard) => {
+                pressShortcut(keyboard);
+                await waitFor('the popup to open', () => target.isOpen);
+                await compose(inputMethod, 'に');
+                assert(Main.overview.animationInProgress, 'the animation ended first, so the check saw nothing');
+                await waitFor('the animation to end', () => !Main.overview.animationInProgress);
+                assert(target.isOpen, 'the popup closed when the animation ended');
+                const text = findActor('kompas-entry').clutter_text;
+                assert(global.stage.key_focus === text, `the focus is on ${global.stage.key_focus}`);
+                inputMethod.keeps = () => false;
+                const before = text.text;
+                tapKey(keyboard, Clutter.KEY_o);
+                await waitFor('the entry to take the letter', () => text.text === `${before}o`);
+            });
+        }),
+    );
+}
+
 export const overviewChecks = [
     ['open-while-overview-hides', openWhileOverviewHides],
     ['open-while-overview-shows', openWhileOverviewShows],
+    ['compose-while-overview-shows', composeWhileOverviewShows],
 ];

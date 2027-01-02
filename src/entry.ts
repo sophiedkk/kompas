@@ -94,6 +94,14 @@ export class PopupEntry {
         global.stage.set_key_focus(focus);
     }
 
+    /**
+     * Focuses the text through the stage: after a word was composed, the same leftover flag
+     * makes the entry's grab_key_focus stop short of its text (section 5.14).
+     */
+    takeFocus(): void {
+        global.stage.set_key_focus(this.actor.clutter_text);
+    }
+
     /** Destroys the clear icon, which the entry does not hold while it is empty. */
     destroy(): void {
         this.actor.set_secondary_icon(null);

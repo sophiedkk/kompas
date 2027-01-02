@@ -59,7 +59,7 @@ const COMPOSED = 'にほ';
 
 const entryText = () => findActor('kompas-entry').clutter_text;
 
-async function compose(inputMethod, text) {
+export async function compose(inputMethod, text) {
     const length = text === null ? 0 : text.length;
     inputMethod.set_preedit_text(text, length, length, Clutter.PreeditResetMode.CLEAR);
     await waitFor(`the entry to ${text === null ? 'drop' : 'show'} the composed text`, () => entryText().has_preedit() === (text !== null));
@@ -67,7 +67,7 @@ async function compose(inputMethod, text) {
 
 // Puts the stand-in in the shell's place while `body` runs. The popup opens in `body`, so that
 // its entry takes the focus with the stand-in.
-async function withStandIn(body) {
+export async function withStandIn(body) {
     const backend = global.stage.context.get_backend();
     const inputMethod = new StandIn();
     backend.set_input_method(inputMethod);

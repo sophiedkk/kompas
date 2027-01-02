@@ -25,8 +25,7 @@ function onKeyFocusChanged({ root, entry, close }: OpenPopup): void {
     if (focus !== null && root.contains(focus)) return;
     // NOTE: docs/architecture.md section 5.5: _update in js/ui/overviewControls.js (tag 51.2)
     // grabs the focus as the overview's animation ends. The nested notify sees the entry.
-    if (focus !== null && Main.layoutManager.overviewGroup.contains(focus))
-        entry.actor.grab_key_focus();
+    if (focus !== null && Main.layoutManager.overviewGroup.contains(focus)) entry.takeFocus();
     else close();
 }
 

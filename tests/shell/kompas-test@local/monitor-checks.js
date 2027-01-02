@@ -4,6 +4,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
@@ -168,6 +169,28 @@ async function monitorOverview() {
     }
 }
 
+// Section 5.3: an overview that is closing no longer decides, so the popup opens where you work.
+async function monitorOverviewCloses() {
+    const forced = global.force_animations;
+    try {
+        await focusWindowOn(SECOND);
+        // NOTE: AnimationsSettings in js/ui/main.js (tag 51.2) turns animations off under
+        // software rendering unless this is set, and hide() then ends at once.
+        global.force_animations = true;
+        await waitFor('animations to be on', () => St.Settings.get().enable_animations);
+        Main.overview.show();
+        await waitFor('the overview to show', () => Main.overview.visible && !Main.overview.animationInProgress);
+        Main.overview.hide();
+        assert(Main.overview.visible, 'the overview hid at once, so the check saw nothing');
+        await withOpenPopup(async () => assertOnMonitor(SECOND));
+    } finally {
+        Main.overview.hide();
+        await waitFor('the overview to hide', () => !Main.overview.visible && !Main.overview.animationInProgress);
+        global.force_animations = forced;
+        await windowCleanup();
+    }
+}
+
 // Section 5.3, and section 7.2: the message of the popup's action shows on the popup's monitor.
 async function monitorPopupMessage() {
     await noFocusedWindow();
@@ -257,6 +280,7 @@ export const monitorChecks = [
     ['monitor-focused-window', monitorFocusedWindow],
     ['monitor-pointer', monitorPointer],
     ['monitor-overview', monitorOverview],
+    ['monitor-overview-closes', monitorOverviewCloses],
     ['monitor-popup-message', monitorPopupMessage],
     ['monitor-hotkey-message', monitorHotkeyMessage],
     ['monitor-unplugged', monitorUnplugged],

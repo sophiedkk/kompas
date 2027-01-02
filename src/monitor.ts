@@ -26,7 +26,8 @@ export function chooseMonitor(): boolean {
     // TODO(#26): @girs types focus_window as non-null, but it is NULL without a focus.
     const window = global.display.focus_window as typeof global.display.focus_window | null;
     kept = monitorToUse({
-        overviewOpen: Main.overview.visible,
+        // False from the start of its closing animation, unlike `visible` (section 5.3).
+        overviewOpen: Main.overview.visibleTarget,
         focused: window?.get_monitor() ?? -1,
         pointer: global.display.get_current_monitor(),
         primary: Main.layoutManager.primaryIndex,
