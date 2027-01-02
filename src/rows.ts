@@ -167,6 +167,7 @@ function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean):
         case 'open':
         case 'search-web':
         case 'search-link':
+        case 'open-typed':
             return _('Open');
         case 'new-window':
             return _('New Window');
@@ -177,7 +178,13 @@ function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean):
         case 'close':
             return _('Close');
         case 'show-in-files':
+        case 'show-typed':
             return _('Show in Files');
+        case 'copy-typed':
+            // A path's actions also show it in Files; an address has no such action.
+            return item.actions.some((other) => other === 'show-typed')
+                ? _('Copy Path')
+                : _('Copy');
         case 'copy-path':
             return _('Copy Path');
         case 'paste':

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 01:10+0100\n"
+"POT-Creation-Date: 2027-01-02 01:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -875,11 +875,11 @@ msgid "Copy Path"
 msgstr ""
 
 #: src/rows.ts
-msgid "Paste"
+msgid "Copy"
 msgstr ""
 
 #: src/rows.ts
-msgid "Copy"
+msgid "Paste"
 msgstr ""
 
 #: src/rows.ts
@@ -982,6 +982,10 @@ msgstr ""
 #: src/sources/quick-links.ts
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
+msgstr ""
+
+#: src/sources/typed.ts
+msgid "Could not open"
 msgstr ""
 
 #: src/sources/web-search.ts

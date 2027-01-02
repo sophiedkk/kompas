@@ -102,9 +102,9 @@ export class PreviewPane {
      */
     follow(item: ResultItem | null, row: St.Widget | null, searching: boolean): void {
         const listed = this.#scroll.visible;
-        // NOTE: docs/architecture.md section 5.9: the pane would repeat the web search row, so
-        // that row counts as nothing to show.
-        const shown = item?.kind === 'web' ? null : item;
+        // NOTE: docs/architecture.md section 5.9: the pane would repeat the web search row or a
+        // typed address or path, so those count as nothing to show.
+        const shown = item?.kind === 'web' || item?.kind === 'typed' ? null : item;
         // NOTE: docs/architecture.md section 5.9: with nothing to show, the pane takes no room
         // once the search settled. It keeps it until then, so typing does not flicker.
         if (this.#open && shown !== null) this.#view.actor.show();

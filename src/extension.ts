@@ -42,6 +42,7 @@ import { CommandSource } from './sources/commands.js';
 import { ProviderSource } from './sources/providers.js';
 import { QuickLinkSource } from './sources/quick-links.js';
 import { SnippetSource } from './sources/snippets.js';
+import { TypedSource } from './sources/typed.js';
 import { ViewSwitch } from './sources/views.js';
 import { WebSearchSource } from './sources/web-search.js';
 import { WindowSource } from './sources/windows.js';
@@ -109,10 +110,11 @@ export default class KompasExtension extends Extension {
             links.destroy();
         });
         const snippets = new SnippetSource(settings);
+        const typed = this.#addTypedSource();
         const emptyState = new EmptyStateList(settings, history);
         // NOTE: docs/architecture.md section 10.9: on a tie apps win, then commands, quick links, snippets.
         const engine = new CombinedSource({
-            sources: [apps, commands, links, snippets, windows, answer, providers, web],
+            sources: [apps, commands, links, snippets, windows, answer, typed, providers, web],
             picks: history,
             emptyState: () => emptyState.list(),
             aliases: aliasHost(settings, () => {
@@ -209,6 +211,14 @@ export default class KompasExtension extends Extension {
             reports.destroy();
         });
         return commands;
+    }
+
+    #addTypedSource(): TypedSource {
+        const typed = new TypedSource();
+        this.#undo.add('typed address', () => {
+            typed.destroy();
+        });
+        return typed;
     }
 
     #openHistory(): HistoryStore {

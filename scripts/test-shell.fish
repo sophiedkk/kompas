@@ -35,6 +35,7 @@ function install_into_tree --argument-names tree
     write_desktop $tree/data/applications/kompas-launch-app.desktop 'Kompas Launch App' \
         "Exec=touch $tree/home/kompas-launched"
     install_web_handler $tree; or return 1
+    install_file_handler $tree; or return 1
     # The window app runs a Gtk 4 client from the tree; cairo rendering needs no GPU.
     # SingleMainWindow=false lets the shell open a new window of the running client.
     cp $root/tests/shell/kompas-test-window.js $tree/data/; or return 1
@@ -99,6 +100,21 @@ function install_web_handler --argument-names tree
     mkdir -p $tree/config; or return 1
     printf '%s\n' '[Default Applications]' x-scheme-handler/http=kompas-web-handler.desktop \
         x-scheme-handler/https=kompas-web-handler.desktop >$tree/config/mimeapps.list
+end
+
+# The invented app that opens files and folders, as the web handler opens addresses: a typed path
+# opens with it (docs/architecture.md section 10.16), so no check starts a real app. It is the
+# default for each type a check opens.
+function install_file_handler --argument-names tree
+    set -l handler $tree/data/kompas-file-handler.sh
+    printf '%s\n' '#!/bin/sh' "printf '%s\\n' \"\$@\" >>$tree/home/kompas-file-opened" >$handler
+    chmod +x $handler; or return 1
+    set -l types inode/directory text/plain application/x-shellscript
+    write_desktop $tree/data/applications/kompas-file-handler.desktop 'Kompas File Handler' NoDisplay=true \
+        'MimeType='(string join ';' $types)';' "Exec=$handler %u"
+    for type in $types
+        echo $type=kompas-file-handler.desktop >>$tree/config/mimeapps.list
+    end
 end
 
 set -g files_id org.gnome.Nautilus.desktop
