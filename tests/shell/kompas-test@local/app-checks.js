@@ -12,6 +12,7 @@ import {
     childNamed,
     CLIENT_LIMIT_MS,
     findActors,
+    historyEntries,
     kompasLogLines,
     listed,
     rowFor,
@@ -23,7 +24,6 @@ import {
     withKeyboard,
     withOpenPopup,
 } from './helpers.js';
-import { historyEntries } from './history-checks.js';
 
 const BROWSER = 'vellichor-browser.desktop';
 const PRIVATE = `app-action:${BROWSER}:private-window`;
