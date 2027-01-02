@@ -224,6 +224,21 @@ async function scriptTextPasted() {
     });
 }
 
+// Section 10.13: a format character stands in the row as its code point, the two joiners
+// excepted, and the script gets the text as it was pasted.
+async function scriptTextFormat() {
+    const pasted = 'zq\u200Ba\u00ADb\u200Cc\u200Dd\u{E0061}';
+    const shown = 'zq⟨U+200B⟩a⟨U+00AD⟩b\u200Cc\u200Dd⟨U+E0061⟩';
+    await withView(async ({ target, keyboard, standIn }) => {
+        paste(keyboard, pasted);
+        await waitFor('the paste', () => entry().get_text() === pasted);
+        assert(rowText(target, 'kompas-row-description') === shown, JSON.stringify(rowText(target, 'kompas-row-description')));
+        tapKey(keyboard, Clutter.KEY_Return);
+        await waitFor('the start', () => standIn.calls().length === 1);
+        assert(argumentsOf(standIn.calls()[0]) === pasted, JSON.stringify(argumentsOf(standIn.calls()[0])));
+    });
+}
+
 // Section 10.13: 4 KiB is counted in UTF-8 bytes. Longer text says why Enter does nothing, also
 // a paste that the entry cut; the entry holds its usual length again outside the view.
 async function scriptTextTooLong() {
@@ -404,6 +419,7 @@ export const scriptTextChecks = [
     ['script-text-view', scriptTextView],
     ['script-text-runs', scriptTextRuns],
     ['script-text-pasted', scriptTextPasted],
+    ['script-text-format', scriptTextFormat],
     ['script-text-too-long', scriptTextTooLong],
     ['script-text-private', scriptTextPrivate],
     ['script-text-leaves', scriptTextLeaves],

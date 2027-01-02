@@ -5,6 +5,7 @@ import Pango from 'gi://Pango';
 
 import { parseScriptSettings, type ScriptSettings } from './lib/scripts.js';
 import { shownName, type ShownText, showText } from './lib/shown-text.js';
+import { numberLines } from './prefs-script-gutter.js';
 
 // The approval dialog (docs/architecture.md section 10.14). It imports nothing of the
 // preferences process and takes gettext as an argument, so the headless harness can build it
@@ -53,6 +54,32 @@ function facts(shown: ShownText, settings: ScriptSettings, texts: ScriptTexts): 
     const { ngettext } = texts;
     const count = ngettext('%d line', '%d lines', shown.lines).replace('%d', String(shown.lines));
     return `${count}\n${behaviour(settings, texts)}`;
+}
+
+// What the text can hide even with every character shown.
+function warnings({ rightToLeft, mixedScripts }: ShownText, { gettext: _ }: ScriptTexts) {
+    const warning = (name: string, text: string, visible: boolean): Gtk.Label => {
+        const shown = label(text, 'warning');
+        shown.name = name;
+        shown.visible = visible;
+        return shown;
+    };
+    return [
+        warning(
+            'kompas-script-rtl',
+            _(
+                'This script has right-to-left letters. They can show in another order than they run in',
+            ),
+            rightToLeft,
+        ),
+        warning(
+            'kompas-script-mixed',
+            _(
+                'This script mixes Latin with Cyrillic or Greek letters in one word, which can look like another word',
+            ),
+            mixedScripts,
+        ),
+    ];
 }
 
 function textView(shown: ShownText, name: string): Gtk.TextView {
@@ -199,19 +226,14 @@ export function approvalDialog(
         css_classes: ['card'],
         overflow: Gtk.Overflow.HIDDEN,
     });
-    const warning = label(
-        _('This script has right-to-left letters. They can show in another order than they run in'),
-        'warning',
-    );
-    warning.name = 'kompas-script-rtl';
-    warning.visible = shown.rightToLeft;
+    numberLines(scroller, view, shown.lines);
     const { cancel, confirm, pending, unlock } = decision(texts);
     const name = label(shownName(script.fileName), 'heading');
     name.name = 'kompas-script-name';
     const about = label(facts(shown, parseScriptSettings(script.text), texts));
     about.name = 'kompas-script-facts';
     const toolbar = new Adw.ToolbarView({
-        content: content([name, about, warning, scroller, pending]),
+        content: content([name, about, ...warnings(shown, texts), scroller, pending]),
     });
     toolbar.add_top_bar(header(cancel, confirm));
     const dialog = new Adw.Dialog({

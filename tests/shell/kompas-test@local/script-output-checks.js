@@ -99,7 +99,7 @@ async function scriptOutputShows() {
         assert(banner().titleLabel.clutter_text.get_text() === TITLE, 'the title does not show as text');
         assert(banner()._bodyLabel.clutter_text.get_text() === cleaned, `the banner shows ${banner()._bodyLabel.clutter_text.get_text()}`);
         const [{ args }] = standIn.calls();
-        const expected = ['--wait', '--pipe', '--property=KillMode=control-group', '--property=RuntimeMaxSec=30', '--'];
+        const expected = ['--wait', '--pipe', '--property=KillMode=control-group', '--property=RuntimeMaxSec=30', '--property=TimeoutStopSec=5', '--'];
         const from = args.indexOf('--wait');
         assert(args.slice(from, from + expected.length).join() === expected.join(), args.join(' '));
         assert(!args.some((arg) => arg.startsWith('--property=Standard')), args.join(' '));

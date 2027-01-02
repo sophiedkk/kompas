@@ -6,6 +6,8 @@ const NAME_DIGITS = 16;
 // A day, as the backstop of a script that only runs, and the limit of one that shows output.
 const RUN_SECONDS = 86400;
 const OUTPUT_SECONDS = 30;
+// How long a script that shows output has to end after the stop signal, before it is killed.
+const OUTPUT_STOP_SECONDS = 5;
 // How old a copy without a running unit is before it is removed.
 const STALE_SECONDS = 60;
 const RUN_ID = /^[0-9a-f]{32}$/u;
@@ -78,13 +80,15 @@ export interface Run {
 }
 
 function modeArguments(output: boolean): string[] {
-    // NOTE: docs/architecture.md section 10.15; systemd.kill(5) for KillMode=.
+    // NOTE: docs/architecture.md section 10.15; systemd.kill(5) for KillMode= and
+    // systemd.service(5) for TimeoutStopSec=, which a script that only runs leaves as it is.
     return output
         ? [
               '--wait',
               '--pipe',
               '--property=KillMode=control-group',
               `--property=RuntimeMaxSec=${String(OUTPUT_SECONDS)}`,
+              `--property=TimeoutStopSec=${String(OUTPUT_STOP_SECONDS)}`,
           ]
         : [
               '--property=StandardOutput=null',

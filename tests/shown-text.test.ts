@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { shownName, showText } from '../src/lib/shown-text.js';
+import { shownName, showText, shownTyped } from '../src/lib/shown-text.js';
 
 // The text as the dialog puts it together.
 function plain(text: string): string {
@@ -162,5 +162,83 @@ describe('shownName', () => {
 
     it('isolates a name with right-to-left letters', () => {
         expect(shownName('\u05D0.sh')).toBe('\u2068\u05D0.sh\u2069');
+    });
+});
+
+describe('showText shows the fifth and later combining mark of a run', () => {
+    const marks = (count: number): string => '\u0301'.repeat(count);
+
+    it('keeps four', () => {
+        expect(showText(`a${marks(4)}b`).pieces).toEqual([{ text: `a${marks(4)}b`, mark: false }]);
+    });
+
+    it('shows the rest as code points', () => {
+        expect(showText(`a${marks(6)}b`).pieces).toEqual([
+            { text: `a${marks(4)}`, mark: false },
+            { text: '⟨U+0301⟩⟨U+0301⟩', mark: true },
+            { text: 'b', mark: false },
+        ]);
+    });
+
+    it('counts spacing and enclosing marks with the others, and each run anew', () => {
+        expect(plain('a\u0301\u0903\u20DD\u0300\u0302 e\u0301')).toBe(
+            'a\u0301\u0903\u20DD\u0300⟨U+0302⟩ e\u0301',
+        );
+    });
+
+    it('shows them in a file name too', () => {
+        expect(shownName(`a${marks(5)}.sh`)).toBe(`a${marks(4)}⟨U+0301⟩.sh`);
+    });
+
+    it.each([
+        ['Vietnamese, composed', 'Tiếng Việt: Đường dẫn đã được lưu'],
+        ['Vietnamese, decomposed', 'Tiếng Việt: Đường dẫn đã được lưu'.normalize('NFD')],
+        ['Hebrew with points and accents', 'בְּרֵאשִׁ֖ית בָּרָ֣א אֱלֹהִ֑ים'],
+        ['Arabic with vowel marks', 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'],
+        ['Devanagari', 'हिन्दी में स्क्रिप्ट चलाएँ, क्षत्रियों'],
+        ['Thai', 'ภาษาไทย น้ำ ผู้ใหญ่ เสื้อ ที่'],
+    ])('leaves %s as it is', (_kind, text) => {
+        expect(showText(text).pieces).toEqual([{ text, mark: false }]);
+    });
+});
+
+describe('showText warns of a word that mixes Latin with Cyrillic or Greek', () => {
+    it.each([
+        ['a Cyrillic a in a Latin word', 'echo p\u0430ypal'],
+        ['a Greek omicron', 'g\u03BFogle.com'],
+        ['a Latin letter in a Cyrillic word', 'при\u0076ет'],
+        ['a digit between them', 'a1\u0431'],
+        ['an accent between them', 'a\u0301\u0431'],
+    ])('%s', (_kind, text) => {
+        expect(showText(text).mixedScripts).toBe(true);
+    });
+
+    it.each([
+        ['Latin', 'echo Zoë'],
+        ['Cyrillic and Latin words', 'echo "привет world"'],
+        ['Greek alone', 'αβγ'],
+        ['the micro sign', '5 \u00B5s'],
+        ['a path or an option', 'log/журнал --name=журнал log_журнал'],
+        ['Latin beside CJK', 'abc漢字'],
+    ])('not for %s', (_kind, text) => {
+        expect(showText(text).mixedScripts).toBe(false);
+    });
+});
+
+describe('shownTyped', () => {
+    it.each([
+        ['a zero width space', 'a\u200Bb', 'a⟨U+200B⟩b'],
+        ['a soft hyphen', 'a\u00ADb', 'a⟨U+00AD⟩b'],
+        ['a byte order mark and a word joiner', '\uFEFF\u2060', '⟨U+FEFF⟩⟨U+2060⟩'],
+        ['a tag letter', '\u{E0061}', '⟨U+E0061⟩'],
+    ])('shows %s', (_kind, text, shown) => {
+        expect(shownTyped(text)).toBe(shown);
+    });
+
+    it.each([
+        ['the two joiners', 'می\u200Cخواهم 👩\u200D🚀'],
+        ['plain text', 'echo "Zoë" $HOME'],
+    ])('keeps %s', (_kind, text) => {
+        expect(shownTyped(text)).toBe(text);
     });
 });

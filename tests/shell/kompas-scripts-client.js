@@ -47,6 +47,8 @@ app.connect('activate', () => {
         toasts.push(toast);
         overlay.add_toast(toast);
     };
+    // A right-to-left session.
+    if (GLib.getenv('ZQ_RTL')) Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL);
     // A system whose inotify instances are all in use.
     if (GLib.getenv('ZQ_NO_MONITOR')) {
         Gio._LocalFilePrototype.monitor_directory = () => {
@@ -90,6 +92,28 @@ app.connect('activate', () => {
         return { text: buffer.get_text(start, end, true), marks };
     };
 
+    // The visual lines in sight: the stored line of each, and where it starts.
+    const visualLines = (view) => {
+        const visible = view.get_visible_rect();
+        const [iter] = view.get_line_at_y(visible.y);
+        const found = [];
+        for (;;) {
+            const box = view.get_iter_location(iter);
+            if (box.y >= visible.y + visible.height) break;
+            const [, y] = view.buffer_to_window_coords(Gtk.TextWindowType.LEFT, 0, box.y);
+            found.push({ line: iter.get_line() + 1, first: iter.starts_line(), x: box.x, y });
+            if (!view.forward_display_line(iter)) break;
+        }
+        return found;
+    };
+
+    const gutter = (view) => {
+        const numbers = walk(view).find((widget) => widget.name === 'kompas-script-numbers');
+        const [, bounds] = numbers.compute_bounds(view);
+        const rtlSession = window.get_direction() === Gtk.TextDirection.RTL;
+        return { numbers: numbers.drawn, gutterX: bounds.get_x(), gutterWidth: bounds.get_width(), rtlSession };
+    };
+
     const focusName = () => {
         for (let at = window.get_focus(); at !== null; at = at.get_parent()) {
             if (at.name.startsWith('kompas-')) return at.name;
@@ -106,6 +130,9 @@ app.connect('activate', () => {
             name: named('kompas-script-name').label,
             facts: facts.label,
             rightToLeft: named('kompas-script-rtl').visible,
+            mixed: named('kompas-script-mixed').visible,
+            visual: visualLines(view),
+            ...gutter(view),
             pending: named('kompas-script-pending').opacity > 0,
             approve: named('kompas-script-approve').sensitive,
             editable: view.editable,
@@ -136,6 +163,15 @@ app.connect('activate', () => {
         // As when the window takes the focus again.
         refocus: () => window.notify('is-active'),
         activate: (title) => rowTitled(title).activate(),
+        // Makes the check of one file's type and mode fail.
+        failQuery: (fileName) => {
+            const query = Gio._LocalFilePrototype.query_info_async;
+            Gio._LocalFilePrototype.query_info_async = function (...args) {
+                if (this.get_basename() === fileName) throw new Error('an invented query failure');
+                return query.apply(this, args);
+            };
+            settings.set_value('scripts', new GLib.Variant('a(ss)', [[fileName, '0']]));
+        },
         review: (fileName) => prefs.review(fileName),
         remove: (title) => buttonIn(rowTitled(title)).emit('clicked'),
         undo: () => toasts.at(-1).emit('button-clicked'),

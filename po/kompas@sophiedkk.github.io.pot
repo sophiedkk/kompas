@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 09:57+0100\n"
+"POT-Creation-Date: 2027-01-02 10:09+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -802,6 +802,18 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/prefs-script-dialog.ts
+msgid ""
+"This script has right-to-left letters. They can show in another order than "
+"they run in"
+msgstr ""
+
+#: src/prefs-script-dialog.ts
+msgid ""
+"This script mixes Latin with Cyrillic or Greek letters in one word, which "
+"can look like another word"
+msgstr ""
+
+#: src/prefs-script-dialog.ts
 msgid "Scroll to the end of the script to approve it"
 msgstr ""
 
@@ -811,12 +823,6 @@ msgstr ""
 
 #: src/prefs-script-dialog.ts
 msgid "Text of the script"
-msgstr ""
-
-#: src/prefs-script-dialog.ts
-msgid ""
-"This script has right-to-left letters. They can show in another order than "
-"they run in"
 msgstr ""
 
 #: src/prefs-script-dialog.ts
@@ -878,6 +884,14 @@ msgstr ""
 
 #: src/prefs-scripts.ts
 msgid "Changed since you approved it"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "The file is missing"
+msgstr ""
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it is not executable"
 msgstr ""
 
 #: src/prefs-scripts.ts
@@ -1075,6 +1089,10 @@ msgstr ""
 
 #: src/script-messages.ts
 msgid "This script needs approval in Kompas Preferences"
+msgstr ""
+
+#: src/script-messages.ts
+msgid "This script is not executable"
 msgstr ""
 
 #: src/script-messages.ts

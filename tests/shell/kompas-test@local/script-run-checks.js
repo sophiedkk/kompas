@@ -187,6 +187,22 @@ async function scriptRunsChanged() {
     });
 }
 
+// Section 10.15: a script that you may no longer execute runs nothing from its hotkey, though
+// its approval still covers its bytes, and no view asks for its text.
+async function scriptRunNotExecutable() {
+    const name = `zqmode-${MARK}.sh`;
+    const contents = text('# kompas.text: Zqhint invented', 'true');
+    await withRunnable({ name, contents }, async ({ standIn }) => {
+        writeScript(name, contents, 0o644);
+        await withScriptHotkey(name, async (press) => {
+            await withOsd('This script is not executable', ICON, press);
+        });
+        assert(!popup().isOpen, 'the popup opened');
+        assert(standIn.calls().length === 0 && copyFolders().length === 0, 'the script started');
+        assert(logLines(MARK) === 0, 'a log line names the script');
+    });
+}
+
 // Section 10.15: a second start is refused while the first is starting, while systemd runs its
 // unit and after a screen lock.
 async function scriptRunsOnce() {
@@ -272,7 +288,7 @@ async function scriptRunFails() {
             }
             const path = GLib.build_filenamev([GLib.get_user_config_dir(), 'kompas', 'scripts', name]);
             const file = Gio.File.new_for_path(path);
-            file.set_attribute_uint32('unix::mode', 0o000, Gio.FileQueryInfoFlags.NONE, null);
+            file.set_attribute_uint32('unix::mode', 0o111, Gio.FileQueryInfoFlags.NONE, null);
             // Root reads every file, so CI's container skips this one.
             if (new Gio.Credentials().get_unix_user() !== 0) await withOsd(FAILED, ICON, press);
             file.delete(null);
@@ -464,6 +480,7 @@ async function scriptOldCopies() {
 export const scriptRunChecks = [
     ['script-runs', scriptRuns],
     ['script-runs-changed', scriptRunsChanged],
+    ['script-run-not-executable', scriptRunNotExecutable],
     ['script-runs-once', scriptRunsOnce],
     ['script-runs-without-manager', scriptRunsWithoutManager],
     ['script-run-fails', scriptRunFails],

@@ -9,7 +9,13 @@ import { approvalState, parseApprovals, type Refusal, withApproval } from './lib
 import { SCRIPTS_KEY } from './lib/settings.js';
 import { shownName } from './lib/shown-text.js';
 import { approvalDialog, type ScriptTexts } from './prefs-script-dialog.js';
-import { type FoundScript, type InspectedFolder, inspectScripts } from './script-files.js';
+import {
+    type FoundScript,
+    type InspectedFolder,
+    inspectScripts,
+    type LostScript,
+    lostScripts,
+} from './script-files.js';
 
 // The Scripts group (docs/architecture.md section 10.14). Like the dialog it takes gettext as
 // an argument, so the headless harness can build it in a Gtk client of its own.
@@ -148,6 +154,27 @@ function entryOf(
     }
 }
 
+function lostEntry({ fileName, problem }: LostScript, { gettext: _ }: ScriptTexts): Entry {
+    const subtitles = {
+        missing: _('The file is missing'),
+        'not-executable': _('Cannot run: it is not executable'),
+        unread: _('Kompas cannot read it'),
+    };
+    return { fileName, subtitle: subtitles[problem], offers: 'remove' };
+}
+
+// The folder, and the approvals that have no script in it.
+interface Listing extends InspectedFolder {
+    readonly lost: readonly LostScript[];
+}
+
+async function listing({ folder, settings, cancellable }: Context): Promise<Listing> {
+    const inspected = await inspectScripts(folder, cancellable);
+    const listed = new Set(inspected.scripts.map(({ fileName }) => fileName));
+    const unlisted = [...readApprovals(settings).keys()].filter((name) => !listed.has(name));
+    return { ...inspected, lost: await lostScripts(folder, unlisted, cancellable) };
+}
+
 interface Row {
     readonly row: Adw.ActionRow;
     show(entry: Entry): void;
@@ -205,9 +232,12 @@ function rowList(context: Context, group: Adw.PreferencesGroup) {
     const empty = new Adw.ActionRow({ visible: false });
     group.add(empty);
     const rows: Row[] = [];
-    return (folder: InspectedFolder): void => {
+    return (folder: Listing): void => {
         const approvals = readApprovals(context.settings);
-        const entries = folder.scripts.map((script) => entryOf(script, approvals, context.texts));
+        const entries = [
+            ...folder.scripts.map((script) => entryOf(script, approvals, context.texts)),
+            ...folder.lost.map((script) => lostEntry(script, context.texts)),
+        ];
         for (const { row } of rows.splice(entries.length)) group.remove(row);
         for (const [index, entry] of entries.entries()) {
             let row = rows[index];
@@ -224,14 +254,14 @@ function rowList(context: Context, group: Adw.PreferencesGroup) {
 }
 
 // Reads the folder when asked, and once more when asked during a read.
-function reader(context: Context, show: (folder: InspectedFolder) => void) {
+function reader(context: Context, show: (folder: Listing) => void) {
     let reading: Promise<void> | null = null;
     let asks = 0;
     const read = async (): Promise<void> => {
         let seen: number;
         do {
             seen = asks;
-            const folder = await inspectScripts(context.folder, context.cancellable);
+            const folder = await listing(context);
             if (context.cancellable.is_cancelled()) return;
             show(folder);
         } while (seen !== asks);
@@ -310,9 +340,10 @@ function watchFolder(folder: Gio.File, changed: () => void): Gio.FileMonitor | n
 }
 
 /**
- * The Scripts group: a row for each file of the folder with its state. It follows the setting
- * and the folder, and reads the folder again when the window takes the focus, which also
- * catches a change behind a link.
+ * The Scripts group: a row for each file of the folder with its state, and one for each
+ * approval whose file is missing or not executable. It follows the setting and the folder, and
+ * reads the folder again when the window takes the focus, which also catches a change behind a
+ * link.
  */
 export function scriptsPrefs(parts: ScriptsParts): ScriptsPrefs {
     const { window, settings, folder, texts } = parts;

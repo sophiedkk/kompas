@@ -752,6 +752,14 @@ msgstr ""
 "andere volgorde staan dan waarin ze draaien"
 
 #: src/prefs-script-dialog.ts
+msgid ""
+"This script mixes Latin with Cyrillic or Greek letters in one word, which can "
+"look like another word"
+msgstr ""
+"Dit script mengt Latijnse met Cyrillische of Griekse letters in één woord, "
+"wat op een ander woord kan lijken"
+
+#: src/prefs-script-dialog.ts
 msgid "Approve Script"
 msgstr "Script goedkeuren"
 
@@ -785,6 +793,14 @@ msgstr "Kan niet draaien: het is van een andere gebruiker"
 #: src/prefs-scripts.ts
 msgid "Cannot run: any user can change it"
 msgstr "Kan niet draaien: elke gebruiker kan het wijzigen"
+
+#: src/prefs-scripts.ts
+msgid "The file is missing"
+msgstr "Het bestand ontbreekt"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it is not executable"
+msgstr "Kan niet draaien: het is niet uitvoerbaar"
 
 #: src/prefs-scripts.ts
 msgid "Approval removed"
@@ -1099,6 +1115,10 @@ msgstr "Ctrl+Enter"
 #: src/script-messages.ts
 msgid "This script needs approval in Kompas Preferences"
 msgstr "Keur dit script eerst goed in Kompas-voorkeuren"
+
+#: src/script-messages.ts
+msgid "This script is not executable"
+msgstr "Dit script is niet uitvoerbaar"
 
 #: src/script-messages.ts
 msgid "This script is still running"

@@ -182,20 +182,23 @@ export interface ScriptToRun extends ScriptFile {
 
 /**
  * Reads the script at `fileName` of `folder` to run it (section 10.15): the checksum is that
- * of the returned bytes. Null when it cannot be approved. Rejects when it cannot be read.
+ * of the returned bytes. Null when it cannot be approved, and `not-executable` when you may
+ * not execute it. Rejects when it cannot be read.
  */
 export async function readScriptToRun(
     folder: Gio.File,
     fileName: string,
     cancellable: Gio.Cancellable,
-): Promise<ScriptToRun | null> {
+): Promise<ScriptToRun | 'not-executable' | null> {
     if ((await folderState(folder, cancellable)) !== 'ok') return null;
     cancellable.set_error_if_cancelled();
     const file = folder.get_child(fileName);
-    // NOTE: docs/architecture.md section 10.13: only a regular file is ever opened.
-    const type = await queryInfo(file, 'standard::type', cancellable);
+    // NOTE: docs/architecture.md section 10.13: only a regular file is ever opened, and only
+    // one you may execute runs.
+    const info = await queryInfo(file, 'standard::type,access::can-execute', cancellable);
     cancellable.set_error_if_cancelled();
-    if (type.get_file_type() !== Gio.FileType.REGULAR) return null;
+    if (info.get_file_type() !== Gio.FileType.REGULAR) return null;
+    if (!info.get_attribute_boolean('access::can-execute')) return 'not-executable';
     const { found } = await inspect(file, fileName, cancellable);
     cancellable.set_error_if_cancelled();
     if (found === null || 'refusal' in found) return null;
@@ -206,13 +209,17 @@ export async function readScriptToRun(
 /** `missing` also stands for a file in the folder's place, and `open` for one any user may write. */
 export type FolderState = 'ok' | 'missing' | 'open';
 
+function isNotFound(error: unknown): boolean {
+    const code = `${GLib.quark_to_string(Gio.io_error_quark())} ${String(Gio.IOErrorEnum.NOT_FOUND)}`;
+    return error instanceof CodedError && error.code === code;
+}
+
 async function folderState(folder: Gio.File, cancellable: Gio.Cancellable): Promise<FolderState> {
     let info: Gio.FileInfo;
     try {
         info = await queryInfo(folder, 'standard::type,unix::mode', cancellable);
     } catch (error: unknown) {
-        const missing = `${GLib.quark_to_string(Gio.io_error_quark())} ${String(Gio.IOErrorEnum.NOT_FOUND)}`;
-        if (error instanceof CodedError && error.code === missing) return 'missing';
+        if (isNotFound(error)) return 'missing';
         throw error;
     }
     if (info.get_file_type() !== Gio.FileType.DIRECTORY) return 'missing';
@@ -303,4 +310,43 @@ export async function inspectScripts(
         if (script !== null) scripts.push(script);
     }
     return { state, scripts };
+}
+
+/** An approved name without a script to list: what is wrong with its file. */
+export interface LostScript {
+    readonly fileName: string;
+    readonly problem: 'missing' | 'not-executable' | 'unread';
+}
+
+// Null for a file that is there and that you may execute.
+async function problemOf(
+    file: Gio.File,
+    cancellable: Gio.Cancellable,
+): Promise<LostScript['problem'] | null> {
+    try {
+        const info = await queryInfo(file, 'standard::type,access::can-execute', cancellable);
+        // What is no regular file is no script (section 10.13).
+        if (info.get_file_type() !== Gio.FileType.REGULAR) return 'missing';
+        return info.get_attribute_boolean('access::can-execute') ? null : 'not-executable';
+    } catch (error: unknown) {
+        if (cancellable.is_cancelled()) throw error;
+        return isNotFound(error) ? 'missing' : 'unread';
+    }
+}
+
+/**
+ * The names of `fileNames`, in their order by name, whose file in `folder` is missing, cannot
+ * be checked or may not be executed (docs/architecture.md section 10.14).
+ */
+export async function lostScripts(
+    folder: Gio.File,
+    fileNames: readonly string[],
+    cancellable: Gio.Cancellable,
+): Promise<LostScript[]> {
+    const lost: LostScript[] = [];
+    for (const fileName of fileNames.toSorted()) {
+        const problem = await problemOf(folder.get_child(fileName), cancellable);
+        if (problem !== null) lost.push({ fileName, problem });
+    }
+    return lost;
 }
