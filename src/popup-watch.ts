@@ -22,7 +22,12 @@ export interface OpenPopup {
 function onKeyFocusChanged({ root, entry, close }: OpenPopup): void {
     const focus = global.stage.key_focus;
     if (entry.menuHolds(focus)) return;
-    if (focus === null || !root.contains(focus)) close();
+    if (focus !== null && root.contains(focus)) return;
+    // NOTE: docs/architecture.md section 5.5: _update in js/ui/overviewControls.js (tag 51.2)
+    // grabs the focus as the overview's animation ends. The nested notify sees the entry.
+    if (focus !== null && Main.layoutManager.overviewGroup.contains(focus))
+        entry.actor.grab_key_focus();
+    else close();
 }
 
 function onMonitorsChanged({ layout, view, close }: OpenPopup): void {

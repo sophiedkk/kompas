@@ -11,7 +11,6 @@ import { acceleratorLabel, type Keys } from './lib/key-label.js';
 import { error } from './lib/log.js';
 import { TOGGLE_KEY, WELCOME_SHOWN_KEY } from './lib/settings.js';
 import { FirstRun, welcomeText } from './lib/welcome.js';
-import { SignalTracker } from './signal-tracker.js';
 
 const ICON_NAME = 'system-search-symbolic';
 
@@ -51,8 +50,6 @@ export class Welcome {
     readonly #parts: WelcomeParts;
     readonly #firstRun = new FirstRun();
     readonly #deferred = new Deferred();
-    // The wait for the overview to hide after a click.
-    readonly #leaving = new SignalTracker();
     #source: MessageTray.Source | null = null;
 
     constructor(parts: WelcomeParts, hadFile: Promise<boolean>) {
@@ -77,7 +74,6 @@ export class Welcome {
 
     destroy(): void {
         this.#firstRun.cancel();
-        this.#leaving.disconnectAll();
         this.#deferred.cancel();
         this.#source?.destroy(MessageTray.NotificationDestroyedReason.SOURCE_CLOSED);
     }
@@ -127,24 +123,11 @@ export class Welcome {
         source.addNotification(notification);
     }
 
-    // NOTE: docs/architecture.md section 4.8: _update in js/ui/overviewControls.js (tag 51.2)
-    // grabs the key focus as the overview finishes hiding, which would close a popup opened
-    // sooner, so `run` waits for `hidden`; the idle lets the click finish (section 4.4).
+    // NOTE: docs/architecture.md section 4.8: as the shell's own notifications do (activate in
+    // js/ui/notificationDaemon.js, tag 51.2); the idle lets the click finish (section 4.4).
     #leaveThen(label: string, run: () => void): void {
-        this.#leaving.disconnectAll();
         Main.panel.closeCalendar();
-        if (!Main.overview.visible) {
-            this.#deferred.run(label, run);
-            return;
-        }
-        this.#leaving.connectToEmitter(Main.overview, 'hidden', () => {
-            this.#leaving.disconnectAll();
-            this.#deferred.run(label, run);
-        });
-        // The overview was asked back before it hid, so the click is dropped.
-        this.#leaving.connectToEmitter(Main.overview, 'showing', () => {
-            this.#leaving.disconnectAll();
-        });
         Main.overview.hide();
+        this.#deferred.run(label, run);
     }
 }

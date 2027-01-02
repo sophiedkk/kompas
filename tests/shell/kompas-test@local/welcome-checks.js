@@ -312,7 +312,7 @@ async function welcomeClickFromOverview() {
     }
 }
 
-// Section 4.8: disable() ends the wait for the overview that a click left.
+// Section 4.8: disable() removes the idle callback that a click left.
 async function welcomeDisableWhileLeaving() {
     await withFirstInstall(async () => {
         await enable();
