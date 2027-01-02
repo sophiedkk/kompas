@@ -104,10 +104,11 @@ async function pageResults() {
             await waitForLayout(target, [...target.resultIds]);
             await withKeyboard(async (keyboard) => {
                 await pageThroughList(keyboard);
+                // A keyboard of its own for Alt, because one that sent Shift and Alt cannot settle. It
+                // goes first: it settles with Shift, which a queued Shift of the other would show early.
+                await withKeyboard(async (other) => tapWith(other, [Clutter.KEY_Alt_L], Clutter.KEY_Page_Down));
                 for (const modifier of [Clutter.KEY_Shift_L, Clutter.KEY_Control_L, Clutter.KEY_Super_L])
                     tapWith(keyboard, [modifier], Clutter.KEY_Page_Down);
-                // A keyboard of its own for Alt, because one that sent Shift and Alt cannot settle.
-                await withKeyboard(async (other) => tapWith(other, [Clutter.KEY_Alt_L], Clutter.KEY_Page_Down));
                 tapKey(keyboard, Clutter.KEY_Down);
                 await waitFor('row 1, one Down from the top', () => selectedRow() === 1);
                 assert(findActor('kompas-entry').get_text() === ';', 'a page key changed the text');
