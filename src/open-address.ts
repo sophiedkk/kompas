@@ -1,14 +1,7 @@
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 
+import { errorCode } from './error-code.js';
 import { error } from './lib/log.js';
-
-// The domain and code only: a message can hold the address, and with it what was typed.
-function domainAndCode(thrown: unknown): string {
-    if (thrown instanceof GLib.Error)
-        return `${GLib.quark_to_string(thrown.domain)} ${String(thrown.code)}`;
-    return 'unknown error';
-}
 
 /**
  * Opens `address` with the app for its scheme. A failure is logged under `label`, and nothing
@@ -28,7 +21,7 @@ export function openAddress(
             Gio.AppInfo.launch_default_for_uri_finish(result);
         } catch (thrown: unknown) {
             if (cancellable.is_cancelled()) return;
-            error(`${label}: cannot open the address (${domainAndCode(thrown)})`);
+            error(`${label}: cannot open the address (${errorCode(thrown)})`);
             failed?.();
         }
     });

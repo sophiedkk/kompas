@@ -13,10 +13,14 @@ import { TYPED_ADDRESS_ID, TYPED_PATH_ID } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
 import { readTyped, type Typed } from '../lib/typed.js';
 import { showOsd } from '../osd.js';
-import type { Answer, ResultItem, ResultPosition, Source } from '../result.js';
+import {
+    NO_ANSWER,
+    type Answer,
+    type ResultItem,
+    type ResultPosition,
+    type Source,
+} from '../result.js';
 import { type PathFacts, TypedSystem } from '../typed-system.js';
-
-const NOTHING: Answer = { results: [], progress: SETTLED };
 
 function found(item: ResultItem<'typed'>, at: ResultPosition): Answer {
     return { results: [{ item, at }], progress: SETTLED };
@@ -37,7 +41,7 @@ export class TypedSource implements Source {
             warn(`typed path: the check failed (${errorCode(thrown)})`);
         },
     );
-    #answered: Answer = NOTHING;
+    #answered: Answer = NO_ANSWER;
     #changed: (() => void) | null = null;
 
     constructor() {
@@ -84,7 +88,7 @@ export class TypedSource implements Source {
 
     #drop(): void {
         this.#checks.drop();
-        this.#answered = NOTHING;
+        this.#answered = NO_ANSWER;
     }
 
     #address(typed: Extract<Typed, { kind: 'address' }>): Answer {

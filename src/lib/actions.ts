@@ -10,6 +10,9 @@ export type EngineAction = 'set-alias' | 'set-hotkey';
  */
 export type ForgetAction = 'forget-picks';
 
+/** An action a result's `activate` takes. */
+export type RunnableAction = Exclude<ActionId, ForgetAction>;
+
 /** Show or Hide Preview, which the popup runs itself (docs/architecture.md section 7.4). */
 export type PreviewAction = 'toggle-preview';
 
@@ -346,10 +349,7 @@ export function opensView(action: ActionId): boolean {
  * offers one, and the default otherwise (docs/architecture.md section 7.1). Forget Picks is
  * never a default (section 8.5).
  */
-export function chosenAction(
-    actions: readonly ActionId[],
-    ctrl: boolean,
-): Exclude<ActionId, ForgetAction> | null {
+export function chosenAction(actions: readonly ActionId[], ctrl: boolean): RunnableAction | null {
     if (ctrl && actions.includes('new-window')) return 'new-window';
     const first = actions[0];
     return first === undefined || first === 'forget-picks' ? null : first;

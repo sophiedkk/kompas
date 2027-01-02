@@ -4,6 +4,7 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 
 import { setClipboard } from '../clipboard.js';
 import { actionsFor, type SnippetAction } from '../lib/actions.js';
+import { ItemCache } from '../lib/item-cache.js';
 import { warn } from '../lib/log.js';
 import { matchRanges, parseQuery, type TextRange } from '../lib/match.js';
 import { CARD_ROWS } from '../lib/merge.js';
@@ -20,16 +21,15 @@ import {
     type Snippet,
     snippetQuery,
 } from '../lib/snippets.js';
-import type {
-    ActionContext,
-    Answer,
-    PlacedResult,
-    ResultCard,
-    ResultItem,
-    Source,
+import {
+    NO_ANSWER,
+    type ActionContext,
+    type Answer,
+    type PlacedResult,
+    type ResultCard,
+    type ResultItem,
+    type Source,
 } from '../result.js';
-
-const NOTHING: Answer = { results: [], progress: SETTLED };
 
 /** What a row and the pane show of a snippet's text. */
 interface Shown {
@@ -87,14 +87,11 @@ export class SnippetSource implements Source {
     readonly #settings: Gio.Settings;
     // The setting as read on this opening, or null while the popup is closed.
     #snippets: readonly Snippet[] | null = null;
-    #answered: Answer = NOTHING;
+    #answered: Answer = NO_ANSWER;
     // A text is cut once per opening, not on each keystroke.
     readonly #shown = new Map<Snippet, Shown>();
     // A result is the same object while its highlights stay the same (section 6.4).
-    readonly #items = new Map<
-        Snippet,
-        { readonly key: string; readonly item: ResultItem<'snippet'> }
-    >();
+    readonly #items = new ItemCache<Snippet, ResultItem<'snippet'>>();
 
     constructor(settings: Gio.Settings) {
         this.#settings = settings;
@@ -148,7 +145,7 @@ export class SnippetSource implements Source {
 
     close(): void {
         this.#snippets = null;
-        this.#answered = NOTHING;
+        this.#answered = NO_ANSWER;
         this.#shown.clear();
         this.#items.clear();
     }
@@ -163,13 +160,10 @@ export class SnippetSource implements Source {
     }
 
     #item(snippet: Snippet, highlights: readonly TextRange[]): ResultItem<'snippet'> {
-        const key = JSON.stringify(highlights);
-        const known = this.#items.get(snippet);
-        if (known?.key === key) return known.item;
-        const shown = this.#shown.get(snippet) ?? this.#cut(snippet);
-        this.#shown.set(snippet, shown);
-        const item = createItem(snippet, shown, highlights);
-        this.#items.set(snippet, { key, item });
-        return item;
+        return this.#items.get(snippet, JSON.stringify(highlights), () => {
+            const shown = this.#shown.get(snippet) ?? this.#cut(snippet);
+            this.#shown.set(snippet, shown);
+            return createItem(snippet, shown, highlights);
+        });
     }
 }

@@ -23,7 +23,13 @@ import { rankNearApps } from '../lib/near.js';
 import { programName } from '../lib/program.js';
 import { appActionResultId, parseAppActionResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
-import type { Answer, PlacedResult, ResultItem, Source } from '../result.js';
+import {
+    NO_ANSWER,
+    type Answer,
+    type PlacedResult,
+    type ResultItem,
+    type Source,
+} from '../result.js';
 
 interface Entry {
     readonly candidate: AppCandidate;
@@ -129,7 +135,7 @@ export class AppSource implements Source {
     private entries = new Map<string, Entry>();
     // The order of use as read on this opening (section 6.6).
     private use = new Map<string, number>();
-    private answered: Answer = { results: [], progress: SETTLED };
+    private answered: Answer = NO_ANSWER;
     private query = '';
     // Resolved apps, so an app that did not change is the same object (section 6.4).
     private resolved = new Map<string, Resolved>();
@@ -245,7 +251,7 @@ export class AppSource implements Source {
     }
 
     close(): void {
-        this.answered = { results: [], progress: SETTLED };
+        this.answered = NO_ANSWER;
         this.query = '';
         this.use = new Map();
     }

@@ -5,12 +5,20 @@ import Shell from 'gi://Shell';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { actionsFor, type WindowAction } from '../lib/actions.js';
+import { ItemCache } from '../lib/item-cache.js';
 import { matchRanges, parseQuery, type TextRange } from '../lib/match.js';
 import { CARD_ROWS } from '../lib/merge.js';
 import { isWindowResultId, windowResultId } from '../lib/result-id.js';
 import { SETTLED } from '../lib/search-status.js';
 import { matchWindows, type WindowCandidate } from '../lib/windows.js';
-import type { Answer, PlacedResult, ResultCard, ResultItem, Source } from '../result.js';
+import {
+    NO_ANSWER,
+    type Answer,
+    type PlacedResult,
+    type ResultCard,
+    type ResultItem,
+    type Source,
+} from '../result.js';
 
 // NOTE: docs/architecture.md section 5.10: the card of the open windows. Its icon is
 // adwaita-icon-theme's, which the shell falls back to.
@@ -164,11 +172,8 @@ function signature(entry: Entry): string {
 /** Open windows from `Meta.Display`, listed anew on each search (docs/architecture.md section 6.2). */
 export class WindowSource implements Source {
     readonly name = 'windows';
-    #answered: Answer = { results: [], progress: SETTLED };
-    #resolved = new Map<
-        string,
-        { readonly signature: string; readonly item: ResultItem<'window'> }
-    >();
+    #answered: Answer = NO_ANSWER;
+    readonly #resolved = new ItemCache<string, ResultItem<'window'>>();
 
     open(): void {
         // A window list is read on each search and follows no live state.
@@ -201,15 +206,11 @@ export class WindowSource implements Source {
         if (!isWindowResultId(id)) return null;
         const entry = listEntries().get(id);
         if (entry === undefined) return null;
-        const known = this.#resolved.get(id);
-        if (known?.signature === signature(entry)) return known.item;
-        const item = toItem(entry, []);
-        this.#resolved.set(id, { signature: signature(entry), item });
-        return item;
+        return this.#resolved.get(id, signature(entry), () => toItem(entry, []));
     }
 
     close(): void {
-        this.#answered = { results: [], progress: SETTLED };
+        this.#answered = NO_ANSWER;
         this.#resolved.clear();
     }
 }
