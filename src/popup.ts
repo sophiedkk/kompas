@@ -13,20 +13,19 @@ import {
 import { type ActionId, chosenAction, chosenRow } from './lib/actions.js';
 import { Deferred } from './deferred.js';
 import type { PopupEntry } from './entry.js';
-import { ctrlHeld, keyRepeated, listKey } from './keys.js';
+import { ctrlHeld, listKey } from './keys.js';
 import { PopupIcons } from './popup-icons.js';
 import { makeFrame } from './popup-frame.js';
 import { PopupLayout } from './popup-layout.js';
 import { PopupRows, type RowClicks } from './popup-rows.js';
 import { PopupView } from './popup-view.js';
-import { PopupSession, removeClip } from './popup-session.js';
+import { PopupSession, popIfHeld, removeClip } from './popup-session.js';
 import { watchOpenPopup } from './popup-watch.js';
-import { connectPopup } from './popup-wiring.js';
+import { connectPopup, type PopupHooks } from './popup-wiring.js';
 import { PreviewPane } from './preview-pane.js';
 import { RowList } from './row-list.js';
-import { openSearch } from './run-action.js';
+import { openPreferences, openSearch } from './run-action.js';
 import { logLine } from './lib/log.js';
-import type { PopupSize } from './lib/size.js';
 import { searching } from './lib/search-status.js';
 import { moveSelection, QueryChoice, selectionIn } from './lib/selection.js';
 import type { PasteBack } from './paste-back.js';
@@ -60,16 +59,15 @@ export class Popup {
     // The result whose action list is shown, or null while the results are shown.
     #actionItem: ResultItem | null = null;
     readonly #session: PopupSession;
+    readonly #preferences: (keys: boolean) => void;
     #opening = 0;
     readonly #icons: PopupIcons;
 
-    /**
-     * `paster` runs paste back (section 7.2). `size` returns the popup's size from its
-     * settings, read on each open (section 9.1).
-     */
-    constructor(source: ViewSwitch, paster: PasteBack, size: () => PopupSize) {
+    /** `paster` runs paste back (section 7.2). */
+    constructor(source: ViewSwitch, paster: PasteBack, hooks: PopupHooks) {
         this.#source = source;
         this.#session = new PopupSession(paster);
+        this.#preferences = hooks.preferences;
 
         const frame = makeFrame();
         this.#root = frame.root;
@@ -80,7 +78,7 @@ export class Popup {
         });
         this.#preview = new PreviewPane(frame.content, frame.scroll);
         this.#icons = new PopupIcons(this.#view, this.#choice, frame);
-        this.#layout = new PopupLayout(frame, this.#preview, size, (narrow, tiles) => {
+        this.#layout = new PopupLayout(frame, this.#preview, hooks.size, (narrow, tiles) => {
             this.#view.setNarrow(narrow);
             this.#fitIcons(tiles);
         });
@@ -162,7 +160,7 @@ export class Popup {
         // allowed during the grab (js/ui/main.js and windowManager.js, tag 51.2).
         const grab = Main.pushModal(this.#root, { actionMode: Shell.ActionMode.POPUP });
         if (!current()) {
-            Popup.#popIfHeld(grab);
+            popIfHeld(grab);
             return;
         }
         this.#grab = grab;
@@ -199,12 +197,6 @@ export class Popup {
         else this.#entry.actor.set_text('');
     }
 
-    // NOTE: pushModal pops a grab itself when its actor is destroyed, and popModal
-    // throws on a popped grab (js/ui/main.js, tag 51.2).
-    static #popIfHeld(grab: Clutter.Grab): void {
-        if (Main.modalActorFocusStack.some((record) => record.grab === grab)) Main.popModal(grab);
-    }
-
     close(): void {
         if (this.#state !== 'open') return;
         this.#state = 'closing';
@@ -219,7 +211,7 @@ export class Popup {
 
         const grab = this.#grab;
         this.#grab = null;
-        if (grab !== null) Popup.#popIfHeld(grab);
+        if (grab !== null) popIfHeld(grab);
 
         this.#root.hide();
         this.#source.close();
@@ -447,17 +439,9 @@ export class Popup {
         this.#view.select(Math.min(index, this.#view.count - 1));
     }
 
-    // NOTE: docs/architecture.md section 10.12: in the clipboard view, Escape in the results
-    // and a new press of Backspace in an empty entry go back to the normal search.
-    #leavesView(symbol: number): boolean {
-        if (!this.#views.inClipboard || this.#mode !== 'results') return false;
-        if (symbol === Clutter.KEY_Escape) return true;
-        return symbol === Clutter.KEY_BackSpace && this.#entry.text === '' && !keyRepeated();
-    }
-
     #onKeyPress(keys: Clutter.KeyController): boolean {
         const [, symbol] = keys.get_key();
-        if (this.#leavesView(symbol)) {
+        if (this.#mode === 'results' && this.#views.leaves(symbol, this.#entry.text)) {
             this.#enter('results');
             return Clutter.EVENT_STOP;
         }
@@ -490,6 +474,12 @@ export class Popup {
                 break;
             case 'toggle-preview':
                 this.#togglePreview();
+                break;
+            case 'page':
+                this.#icons.page(outcome.step, this.#mode === 'results' ? this.#found : null);
+                break;
+            case 'preferences':
+                openPreferences(this, this.#preferences, outcome.keys);
                 break;
             case 'none':
                 break;

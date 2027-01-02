@@ -151,7 +151,17 @@ async function entryMenuDisable() {
     assert(popup(), 'popup missing after re-enable');
 }
 
+// Section 5.6: a long text, as a paste gives it, is cut at 4096 characters.
+async function entryLongText() {
+    await withOpenPopup(async (target) => {
+        target.setQuery('a'.repeat(100_000));
+        const { length } = entry().get_text();
+        assert(length === 4096, `the entry holds ${length} characters`);
+    });
+}
+
 export const entryChecks = [
+    ['entry-long-text', entryLongText],
     ['entry-icons', entryIcons],
     ['entry-clear-click', entryClearClick],
     ['entry-menu-in-grab', entryMenuInGrab],

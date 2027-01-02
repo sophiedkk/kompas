@@ -18,6 +18,7 @@ import { withMixedResults } from './card-checks.js';
 import { linkId } from './quick-link-checks.js';
 import { AIRPLANE, BLUETOOTH, run, withRadios } from './radio-helpers.js';
 import { scriptId, withApproved, withScriptFolder, writeScript } from './script-checks.js';
+import { scriptPrefsPictures } from './script-prefs-checks.js';
 import { snippetId, withSnippets } from './snippet-checks.js';
 import { WIFI_ICON, WIFI_ID, runWifi, withNetworkManager } from './wifi-checks.js';
 
@@ -1058,6 +1059,11 @@ async function scriptScreenshots() {
     }
 }
 
+// Section 10.14: the Scripts group of the preferences and its approval dialog.
+async function scriptPrefsScreenshots() {
+    await scriptPrefsPictures(saveScreenshot);
+}
+
 export const screenshotChecks = SCREENSHOT_DIR
     ? [
           ['screenshots', screenshots],
@@ -1078,6 +1084,7 @@ export const screenshotChecks = SCREENSHOT_DIR
           ['preview-screenshots', previewScreenshots],
           ['snippet-screenshots', snippetScreenshots],
           ['script-screenshots', scriptScreenshots],
+          ['script-prefs-screenshots', scriptPrefsScreenshots],
           ['preview-content-screenshots', previewContentScreenshots],
           ['heading-screenshots', headingScreenshots],
           ['layout-screenshots', layoutScreenshots],

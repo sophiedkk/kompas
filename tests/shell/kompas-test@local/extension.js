@@ -34,6 +34,7 @@ import { keyChecks } from './key-checks.js';
 import { layoutChecks } from './layout-checks.js';
 import { launchChecks } from './launch-checks.js';
 import { lifecycleChecks } from './lifecycle-checks.js';
+import { pageChecks } from './page-checks.js';
 import { pasteChecks } from './paste-checks.js';
 import { powerChecks } from './power-checks.js';
 import { describePrefsProcess, endPrefsProcess } from './prefs-process.js';
@@ -47,6 +48,7 @@ import { scriptChecks } from './script-checks.js';
 import { scriptOutputChecks } from './script-output-checks.js';
 import { scriptRunChecks } from './script-run-checks.js';
 import { systemdThrowaway } from './fake-systemd.js';
+import { scriptPrefsChecks } from './script-prefs-checks.js';
 import { screenshotChecks } from './screenshot-checks.js';
 import { selectionChecks } from './selection-checks.js';
 import { settingsChecks } from './settings-checks.js';
@@ -74,6 +76,7 @@ const CHECKS = [
     ...styleChecks,
     ...actionChecks,
     ...actionsButtonChecks,
+    ...pageChecks,
     ...pasteChecks,
     ...commandChecks,
     ...caffeineChecks,
@@ -88,6 +91,7 @@ const CHECKS = [
     ...scriptChecks,
     ...scriptRunChecks,
     ...scriptOutputChecks,
+    ...scriptPrefsChecks,
     ...clipboardChecks,
     ...clipboardViewChecks,
     ...cardChecks,

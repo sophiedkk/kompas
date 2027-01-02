@@ -51,9 +51,9 @@ function snippetStore(settings: Gio.Settings): ListStore<Snippet> {
 function nameSentence(problem: SnippetProblems['name']): string | null {
     switch (problem) {
         case 'empty':
-            return _('Enter a name.');
+            return _('Enter a name');
         case 'lines':
-            return _('A name is one line.');
+            return _('A name is one line');
         case null:
             return null;
     }
@@ -62,7 +62,7 @@ function nameSentence(problem: SnippetProblems['name']): string | null {
 function textSentence(problem: SnippetProblems['text']): string | null {
     switch (problem) {
         case 'empty':
-            return _('Enter a text.');
+            return _('Enter a text');
         case 'too-long':
             return _('The text is too long. A snippet holds at most 64 KiB.');
         case null:
@@ -123,7 +123,7 @@ function buildForm(snippet: Snippet | null): Form {
         description: [
             _('Kompas stores it as plain text. Do not save passwords here.'),
             _(
-                'A text that ends with a line break can run a command when you paste it in a terminal.',
+                'A text that ends with a line break can run a command when you paste it in a terminal',
             ),
         ].join('\n'),
     });

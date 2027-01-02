@@ -19,37 +19,27 @@ import { SETTLED } from '../lib/search-status.js';
 import { SCRIPTS_KEY } from '../lib/settings.js';
 import type { Answer, PlacedResult, ResultCard, ResultItem, Source } from '../result.js';
 import { type ReadScripts, readScripts, scriptsFolder } from '../script-files.js';
-import { SCRIPT_ICON, tellScriptProblem } from '../script-messages.js';
+import { SCRIPT_ICON } from '../script-messages.js';
 
 const NOTHING: Answer = { results: [], progress: SETTLED };
 
-/** Runs the approved script of a file name. */
-type RunScript = (fileName: string) => void;
-
-function runAction(action: ScriptAction, fileName: string, run: RunScript): void {
-    switch (action) {
-        case 'run-script':
-            run(fileName);
-            return;
-        case 'approve-script':
-            // TODO(#320): open the approval dialog.
-            tellScriptProblem('needs-approval');
-            return;
-        case 'set-alias':
-        case 'set-hotkey':
-            // The engine runs these (section 10.10).
-            return;
-    }
+/** What a script's actions call. */
+export interface ScriptHost {
+    /** Runs the approved script of a file name (section 10.15). */
+    run(fileName: string): void;
+    /** Asks the preferences for the approval dialog of a script (section 10.14). */
+    askApproval(item: { readonly id: string; readonly name: string }): void;
 }
 
 function createItem(
     script: ListedScript,
     highlights: readonly TextRange[],
-    run: RunScript,
+    host: ScriptHost,
 ): ResultItem<'script'> {
     const { fileName, approved, name, description } = script;
+    const id = scriptResultId(fileName);
     return {
-        id: scriptResultId(fileName),
+        id,
         kind: 'script',
         name,
         highlights,
@@ -59,8 +49,19 @@ function createItem(
         // setting changes.
         gicon: Gio.ThemedIcon.new(SCRIPT_ICON),
         actions: actionsFor({ kind: 'script', approved }),
-        activate: (action) => {
-            runAction(action, fileName, run);
+        activate(action: ScriptAction): void {
+            switch (action) {
+                case 'run-script':
+                    host.run(fileName);
+                    return;
+                case 'approve-script':
+                    host.askApproval({ id, name });
+                    return;
+                case 'set-alias':
+                case 'set-hotkey':
+                    // The engine runs these (section 10.10).
+                    return;
+            }
         },
     };
 }
@@ -85,8 +86,8 @@ function sameFiles(a: ReadScripts, b: ReadScripts): boolean {
 export class ScriptSource implements Source {
     readonly name = 'scripts';
     readonly #settings: Gio.Settings;
+    readonly #host: ScriptHost;
     readonly #folder = scriptsFolder();
-    readonly #run: RunScript;
     #files: ReadScripts = new Map();
     // The approvals as read on this opening, or null while the popup is closed.
     #approvals: ReadonlyMap<string, string> | null = null;
@@ -98,9 +99,9 @@ export class ScriptSource implements Source {
     // A result is the same object while what it shows stays the same (section 6.4).
     readonly #items = new Map<string, { readonly key: string; readonly item: ResultItem }>();
 
-    constructor(settings: Gio.Settings, run: RunScript) {
+    constructor(settings: Gio.Settings, host: ScriptHost) {
         this.#settings = settings;
-        this.#run = run;
+        this.#host = host;
     }
 
     /** Test hook: settles when the last read of the folder has ended. */
@@ -207,7 +208,7 @@ export class ScriptSource implements Source {
         const key = JSON.stringify([approved, name, description, highlights]);
         const known = this.#items.get(fileName);
         if (known?.key === key) return known.item;
-        const item = createItem(script, highlights, this.#run);
+        const item = createItem(script, highlights, this.#host);
         this.#items.set(fileName, { key, item });
         return item;
     }

@@ -43,6 +43,26 @@ export function runAction(item: ResultItem, action: ActionId, activation: Activa
     Main.overview.hide();
 }
 
+// NOTE: docs/architecture.md section 5.6: Ctrl+, and Ctrl+? go the way the preferences
+// command goes: the popup closes, the window is asked for and the overview hides.
+/** Closes `popup` and opens Kompas's preferences with `show`, on the list of keys when `keys`. */
+export function openPreferences(
+    popup: { close(): void },
+    show: (keys: boolean) => void,
+    keys: boolean,
+): void {
+    popup.close();
+    contained(
+        'opening the preferences',
+        () => {
+            show(keys);
+        },
+        undefined,
+        error,
+    );
+    Main.overview.hide();
+}
+
 // NOTE: docs/architecture.md section 5.11: the popup closes, the call is made and the overview
 // hides, as for an action (section 7.1). No result was picked, so nothing is recorded.
 /** Closes the popup and opens the app behind a card's heading with its search. */

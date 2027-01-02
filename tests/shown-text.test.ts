@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest';
+
+import { shownName, showText } from '../src/lib/shown-text.js';
+
+// The text as the dialog puts it together.
+function plain(text: string): string {
+    return showText(text)
+        .pieces.map((piece) => piece.text)
+        .join('');
+}
+
+describe('showText marks what can hide or reorder text', () => {
+    // [kind, code point]
+    const hidden: [string, number][] = [
+        ['null', 0x00],
+        ['bell', 0x07],
+        ['backspace', 0x08],
+        ['vertical tab', 0x0b],
+        ['form feed', 0x0c],
+        ['carriage return', 0x0d],
+        ['escape', 0x1b],
+        ['delete', 0x7f],
+        ['next line, a C1 control', 0x85],
+        ['control sequence introducer', 0x9b],
+        ['soft hyphen', 0xad],
+        ['combining grapheme joiner', 0x34f],
+        ['Arabic number sign', 0x600],
+        ['Arabic letter mark', 0x61c],
+        ['Hangul choseong filler', 0x115f],
+        ['Khmer inherent vowel', 0x17b4],
+        ['Mongolian variation selector', 0x180b],
+        ['Mongolian vowel separator', 0x180e],
+        ['zero width space', 0x200b],
+        ['zero width non-joiner', 0x200c],
+        ['zero width joiner', 0x200d],
+        ['left-to-right mark', 0x200e],
+        ['right-to-left mark', 0x200f],
+        ['line separator', 0x2028],
+        ['paragraph separator', 0x2029],
+        ['left-to-right embedding', 0x202a],
+        ['right-to-left embedding', 0x202b],
+        ['pop directional formatting', 0x202c],
+        ['left-to-right override', 0x202d],
+        ['right-to-left override', 0x202e],
+        ['word joiner', 0x2060],
+        ['invisible times', 0x2062],
+        ['an unassigned ignorable', 0x2065],
+        ['left-to-right isolate', 0x2066],
+        ['right-to-left isolate', 0x2067],
+        ['first strong isolate', 0x2068],
+        ['pop directional isolate', 0x2069],
+        ['deprecated format character', 0x206a],
+        ['Hangul filler', 0x3164],
+        ['variation selector', 0xfe0f],
+        ['byte order mark', 0xfeff],
+        ['halfwidth Hangul filler', 0xffa0],
+        ['interlinear annotation anchor', 0xfff9],
+        ['Egyptian joiner', 0x13430],
+        ['musical beam', 0x1d173],
+        ['language tag', 0xe0001],
+        ['tag letter', 0xe0061],
+        ['supplementary variation selector', 0xe0100],
+    ];
+
+    it.each(hidden)('%s', (_kind, code) => {
+        const mark = `⟨U+${code.toString(16).toUpperCase().padStart(4, '0')}⟩`;
+        const shown = showText(`a${String.fromCodePoint(code)}b`);
+        expect(shown.pieces).toEqual([
+            { text: 'a', mark: false },
+            { text: mark, mark: true },
+            { text: 'b', mark: false },
+        ]);
+    });
+
+    it('puts a run of them in one piece', () => {
+        expect(showText('\u202E\u200Bx').pieces).toEqual([
+            { text: '⟨U+202E⟩⟨U+200B⟩', mark: true },
+            { text: 'x', mark: false },
+        ]);
+    });
+
+    it('marks the carriage return and keeps the line feed', () => {
+        expect(plain('a\r\nb')).toBe('a⟨U+000D⟩\nb');
+    });
+
+    it.each([
+        ['line feeds', 'a\n\nb\n'],
+        ['tabs', '\tif x; then\n'],
+        ['letters with accents', 'echo "Zoë café"\n'],
+        ['a combining accent', 'e\u0301'],
+        ['CJK and emoji', '漢字 🎉'],
+        ['spaces of other widths', 'a\u00A0b\u3000c'],
+        ['text that looks like a mark', '⟨U+202E⟩'],
+    ])('leaves %s as it is', (_kind, text) => {
+        expect(showText(text).pieces).toEqual([{ text, mark: false }]);
+    });
+
+    it('drops nothing of a long line', () => {
+        const text = `#!/bin/sh\n${'x'.repeat(60_000)}\u202E; rm\n`;
+        expect(plain(text)).toBe(text.replace('\u202E', '⟨U+202E⟩'));
+    });
+
+    it('keeps thousands of blank lines', () => {
+        const text = `#!/bin/sh\n${'\n'.repeat(5000)}rm\n`;
+        expect(showText(text).lines).toBe(5002);
+        expect(plain(text)).toBe(text);
+    });
+});
+
+describe('showText counts lines by line feeds', () => {
+    it.each([
+        ['', 0],
+        ['a', 1],
+        ['a\n', 1],
+        ['a\nb', 2],
+        ['a\nb\n', 2],
+        ['\n\n', 2],
+        ['a\rb', 1],
+        ['a\u2028b\u2029c\u0085d', 1],
+    ])('%j has %i', (text, lines) => {
+        expect(showText(text).lines).toBe(lines);
+    });
+});
+
+describe('showText warns of right-to-left letters', () => {
+    it.each([
+        ['Hebrew', '\u05D0'],
+        ['Arabic', '\u0627'],
+        ['Syriac', '\u0710'],
+        ['Thaana', '\u0780'],
+        ['NKo', '\u07CA'],
+        ['Arabic extended', '\u08A0'],
+        ['a Hebrew presentation form', '\uFB1D'],
+        ['an Arabic presentation form', '\uFE8D'],
+        ['Phoenician', '\u{10900}'],
+        ['Adlam', '\u{1E900}'],
+    ])('%s', (_kind, letter) => {
+        expect(showText(`echo ${letter}\n`).rightToLeft).toBe(true);
+    });
+
+    it.each([
+        ['Latin', 'echo hello'],
+        ['Greek and CJK', 'αβγ 漢'],
+        ['a byte order mark', '\uFEFF'],
+        ['a right-to-left override, which is marked', '\u202E'],
+    ])('not for %s', (_kind, text) => {
+        expect(showText(text).rightToLeft).toBe(false);
+    });
+});
+
+describe('shownName', () => {
+    it.each([
+        ['backup.sh', 'backup.sh'],
+        ['two\nlines', 'two⟨U+000A⟩lines'],
+        ['a\tb', 'a⟨U+0009⟩b'],
+        ['invoice\u202Efdp.sh', 'invoice⟨U+202E⟩fdp.sh'],
+        ['same\u200B.sh', 'same⟨U+200B⟩.sh'],
+        ['<b>&', '<b>&'],
+    ])('shows %j on one line', (name, shown) => {
+        expect(shownName(name)).toBe(shown);
+    });
+
+    it('isolates a name with right-to-left letters', () => {
+        expect(shownName('\u05D0.sh')).toBe('\u2068\u05D0.sh\u2069');
+    });
+});

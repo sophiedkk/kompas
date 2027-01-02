@@ -1,7 +1,7 @@
 /** What the preferences can be asked to open (docs/architecture.md section 10.10). */
-export type RequestKind = 'alias' | 'hotkey';
+export type RequestKind = 'alias' | 'hotkey' | 'keys' | 'script';
 
-/** A request for one result, made at `time`, in milliseconds since 1970. */
+/** A request for one result, or for the list of keys, which has no id, made at `time`, in milliseconds since 1970. */
 export interface PrefsRequest {
     readonly kind: RequestKind;
     readonly id: string;
@@ -42,13 +42,13 @@ export function toRequestEntry({ kind, id, name, time }: PrefsRequest): RequestE
 }
 
 function isKind(kind: string): kind is RequestKind {
-    return kind === 'alias' || kind === 'hotkey';
+    return kind === 'alias' || kind === 'hotkey' || kind === 'keys' || kind === 'script';
 }
 
 /** The request to act on at `now`, or null when it is empty, unknown or too old. */
 export function readRequest(entry: RequestEntry, now: number): PrefsRequest | null {
     const [kind, id, name, time] = entry;
-    if (!isKind(kind) || id === '') return null;
+    if (!isKind(kind) || (id === '' && kind !== 'keys')) return null;
     const age = now - time;
     if (age > AGE_LIMIT_MS || age < -AHEAD_LIMIT_MS) return null;
     return { kind, id, name, time };

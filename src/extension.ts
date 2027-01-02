@@ -6,7 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type Gio from 'gi://Gio';
 
-import { aliasHost } from './aliases.js';
+import { aliasHost, prefsAsk } from './aliases.js';
 import { ClashLog } from './clash-log.js';
 import { ClipboardKeeper } from './clipboard-keeper.js';
 import { EmptyStateList } from './empty-state-list.js';
@@ -29,7 +29,7 @@ import { SwitchReports } from './lib/switch-report.js';
 import { UndoList } from './lib/undo.js';
 import { showOsd } from './osd.js';
 import { PasteBack } from './paste-back.js';
-import { PreferencesWindow } from './preferences-window.js';
+import { PreferencesWindow, writeRequest } from './preferences-window.js';
 import { Popup } from './popup.js';
 import { Rfkill } from './rfkill.js';
 import { ScriptRunner } from './script-runner.js';
@@ -120,19 +120,28 @@ export default class KompasExtension extends Extension {
                 this.#showPreferences();
             }),
         });
-        const popup = new Popup(this.#views(engine, settings), paster, () =>
-            popupSize(settings.get_uint(POPUP_WIDTH_KEY), settings.get_uint(LIST_ROWS_KEY)),
-        );
-        this.#popup = popup;
-        undo.add('popup', () => {
-            this.#popup = null;
-            popup.destroy();
-        });
+        this.#addPopup(this.#views(engine, settings), paster, settings);
         this.#addHotkeys({ settings, engine, paster });
         this.#addShortcut(settings);
         const clashes = new ClashLog(settings, this.uuid);
         undo.add('clash log', () => {
             clashes.destroy();
+        });
+    }
+
+    #addPopup(views: ViewSwitch, paster: PasteBack, settings: Gio.Settings): void {
+        const popup = new Popup(views, paster, {
+            size: () =>
+                popupSize(settings.get_uint(POPUP_WIDTH_KEY), settings.get_uint(LIST_ROWS_KEY)),
+            preferences: (keys) => {
+                if (keys) writeRequest(settings, 'keys', { id: '', name: '' });
+                this.#showPreferences();
+            },
+        });
+        this.#popup = popup;
+        this.#undo.add('popup', () => {
+            this.#popup = null;
+            popup.destroy();
         });
     }
 
@@ -206,8 +215,16 @@ export default class KompasExtension extends Extension {
         this.#undo.add('script runs', () => {
             runner.destroy();
         });
-        const scripts = new ScriptSource(settings, (fileName) => {
-            runner.run(fileName, null);
+        const ask = prefsAsk(settings, () => {
+            this.#showPreferences();
+        });
+        const scripts = new ScriptSource(settings, {
+            run: (fileName) => {
+                runner.run(fileName, null);
+            },
+            askApproval: (item) => {
+                ask('script', item);
+            },
         });
         this.#undo.add('scripts', () => {
             scripts.destroy();

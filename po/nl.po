@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kompas\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 20:52+0100\n"
+"POT-Creation-Date: 2027-01-01 23:30+0100\n"
 "PO-Revision-Date: 2026-12-24 17:00+0100\n"
 "Last-Translator: Kompas contributors\n"
 "Language-Team: Dutch\n"
@@ -161,7 +161,7 @@ msgstr "De klembordgeschiedenis pauzeren is niet gelukt"
 msgid "Could not resume Clipboard History"
 msgstr "De klembordgeschiedenis hervatten is niet gelukt"
 
-#: src/commands/clipboard.ts
+#: src/commands/clipboard.ts src/prefs-clipboard.ts
 msgid "Clipboard History"
 msgstr "Klembordgeschiedenis"
 
@@ -279,6 +279,10 @@ msgstr "Wi-Fi is uitgezet met een hardwareschakelaar"
 msgid "This shortcut's result is no longer available"
 msgstr "Het resultaat van deze sneltoets is er niet meer"
 
+#: src/hotkeys.ts
+msgid "This script needs approval in Kompas Preferences"
+msgstr "Keur dit script eerst goed in Kompas-voorkeuren"
+
 #: src/paste-back.ts
 msgid "Copied to clipboard"
 msgstr "Gekopieerd naar klembord"
@@ -292,6 +296,10 @@ msgid "Search clipboard history"
 msgstr "Zoek in de klembordgeschiedenis"
 
 #: src/popup-view.ts
+msgid "Search"
+msgstr "Zoeken"
+
+#: src/popup-view.ts
 msgid "Clipboard history is empty"
 msgstr "De klembordgeschiedenis is leeg"
 
@@ -300,33 +308,33 @@ msgid "This result has a new alias, which stays"
 msgstr "Dit resultaat heeft al een nieuwe alias. Die blijft staan."
 
 #: src/prefs-aliases.ts
-msgid "Enter an alias."
-msgstr "Voer een alias in."
-
-#: src/prefs-aliases.ts
-msgid "An alias has at most 32 characters."
-msgstr "Een alias heeft hoogstens 32 tekens."
-
-#: src/prefs-aliases.ts
-msgid "An alias has no space at the start or the end."
-msgstr "Een alias begint en eindigt niet met een spatie."
-
-#: src/prefs-aliases.ts
-msgid "An alias starts with a letter."
-msgstr "Een alias begint met een letter."
-
-#: src/prefs-aliases.ts
 #, javascript-format
-msgid "This is already the alias of %s."
-msgstr "Dit is al de alias van %s."
+msgid "This is already the alias of %s"
+msgstr "Dit is al de alias van %s"
+
+#: src/prefs-aliases.ts
+msgid "Enter an alias"
+msgstr "Voer een alias in"
+
+#: src/prefs-aliases.ts
+msgid "An alias has at most 32 characters"
+msgstr "Een alias heeft hoogstens 32 tekens"
+
+#: src/prefs-aliases.ts
+msgid "An alias has no space at the start or the end"
+msgstr "Een alias begint en eindigt niet met een spatie"
+
+#: src/prefs-aliases.ts
+msgid "An alias starts with a letter"
+msgstr "Een alias begint met een letter"
 
 #: src/prefs-aliases.ts
 msgid "Alias"
 msgstr "Alias"
 
 #: src/prefs-aliases.ts
-msgid "Type the alias in Kompas to list this result first."
-msgstr "Typ de alias in Kompas om dit resultaat bovenaan te zetten."
+msgid "Type the alias in Kompas to list this result first"
+msgstr "Typ de alias in Kompas om dit resultaat bovenaan te zetten"
 
 #: src/prefs-aliases.ts src/prefs-hotkeys.ts
 msgid "Set"
@@ -359,12 +367,12 @@ msgid "Alias: %s"
 msgstr "Alias: %s"
 
 #: src/prefs-capture.ts
-msgid "This key cannot be a shortcut."
-msgstr "Deze toets kan geen sneltoets zijn."
+msgid "This key cannot be a shortcut"
+msgstr "Deze toets kan geen sneltoets zijn"
 
 #: src/prefs-capture.ts
-msgid "Add Super, Ctrl or Alt to this key."
-msgstr "Gebruik deze toets samen met Super, Ctrl of Alt."
+msgid "Add Super, Ctrl or Alt to this key"
+msgstr "Gebruik deze toets samen met Super, Ctrl of Alt"
 
 #: src/prefs-capture.ts
 msgid "Press the new shortcut. Escape cancels; Backspace removes the shortcut."
@@ -373,20 +381,20 @@ msgstr ""
 "sneltoets."
 
 #: src/prefs-capture.ts
-msgid "Set shortcut"
+msgid "Set Shortcut"
 msgstr "Sneltoets instellen"
 
 #: src/prefs-capture.ts src/prefs-hotkeys.ts
 #, javascript-format
-msgid "These keys are already the hotkey of %s."
-msgstr "Deze toetsen zijn al de sneltoets van %s."
+msgid "These keys are already the hotkey of %s"
+msgstr "Deze toetsen zijn al de sneltoets van %s"
 
 #: src/prefs-clipboard.ts
 msgid "Search apps"
 msgstr "Apps zoeken"
 
 #: src/prefs-clipboard.ts
-msgid "No apps found"
+msgid "No Apps Found"
 msgstr "Geen apps gevonden"
 
 #: src/prefs-clipboard.ts
@@ -402,23 +410,22 @@ msgid "App removed"
 msgstr "App verwijderd"
 
 #: src/prefs-clipboard.ts
-msgid "Keep a clipboard history"
+msgid "Keep a Clipboard History"
 msgstr "Klembordgeschiedenis bijhouden"
 
 #: src/prefs-clipboard.ts
 msgid ""
 "An app that does not mark a password as secret gives Kompas no way to tell, "
-"so the history keeps it."
+"so the history keeps it"
 msgstr ""
 "Als een app een wachtwoord niet als geheim markeert, kan Kompas dat niet "
-"zien en komt het in de geschiedenis."
+"zien en komt het in de geschiedenis"
 
 #: src/prefs-clipboard.ts
-msgid ""
-"The last 50 texts and images you copy, kept in memory until you log out."
+msgid "The last 50 texts and images you copy, kept in memory until you log out"
 msgstr ""
 "De laatste 50 teksten en afbeeldingen die je kopieert, in het geheugen "
-"bewaard tot je uitlogt."
+"bewaard tot je uitlogt"
 
 #: src/prefs-clipboard.ts
 msgid ""
@@ -428,10 +435,6 @@ msgstr ""
 "Kompas slaat over wat je kopieert terwijl een van de apps hieronder de focus "
 "heeft. Dit is een schatting, want het klembord zegt niet uit welke app iets "
 "komt."
-
-#: src/prefs-clipboard.ts
-msgid "Clipboard history"
-msgstr "Klembordgeschiedenis"
 
 #: src/prefs-hotkeys.ts
 msgid "None"
@@ -450,8 +453,8 @@ msgid "All ten hotkeys are in use. Remove one first."
 msgstr "Alle tien sneltoetsen zijn in gebruik. Verwijder er eerst een."
 
 #: src/prefs-hotkeys.ts
-msgid "These keys open Kompas."
-msgstr "Deze toetsen openen Kompas."
+msgid "These keys open Kompas"
+msgstr "Deze toetsen openen Kompas"
 
 #: src/prefs-hotkeys.ts
 msgid "Set Hotkey"
@@ -485,7 +488,7 @@ msgstr "De toetsen zijn nu in gebruik, dus de sneltoets heeft er geen"
 msgid "Hotkey removed"
 msgstr "Sneltoets verwijderd"
 
-#: src/prefs-hotkeys.ts src/prefs-list.ts
+#: src/prefs-hotkeys.ts src/prefs-list.ts src/prefs-scripts.ts
 msgid "Undo"
 msgstr "Ongedaan maken"
 
@@ -499,11 +502,15 @@ msgid "Results"
 msgstr "Resultaten"
 
 #: src/prefs-keyboard.ts
-msgid "Select the previous or next result"
+msgid "Select the Previous or Next Result"
 msgstr "Vorig of volgend resultaat kiezen"
 
 #: src/prefs-keyboard.ts
-msgid "Move along the icons"
+msgid "Move a Page Up or Down"
+msgstr "Een pagina omhoog of omlaag"
+
+#: src/prefs-keyboard.ts
+msgid "Move Along the Icons"
 msgstr "Langs de pictogrammen gaan"
 
 #: src/prefs-keyboard.ts
@@ -511,11 +518,11 @@ msgid "While the text cursor is at the end"
 msgstr "Als de tekstcursor aan het einde staat"
 
 #: src/prefs-keyboard.ts
-msgid "Run the selected result or action"
+msgid "Run the Selected Result or Action"
 msgstr "Het gekozen resultaat of de gekozen actie uitvoeren"
 
 #: src/prefs-keyboard.ts
-msgid "Open a new window of an app"
+msgid "Open a New Window of an App"
 msgstr "Een nieuw venster van een app openen"
 
 #: src/prefs-keyboard.ts
@@ -523,24 +530,32 @@ msgid "Popup"
 msgstr "Pop-up"
 
 #: src/prefs-keyboard.ts
-msgid "Show or hide the actions"
+msgid "Show or Hide the Actions"
 msgstr "Acties tonen of verbergen"
 
 #: src/prefs-keyboard.ts
-msgid "Show or hide the preview"
+msgid "Show or Hide the Preview"
 msgstr "Voorbeeld tonen of verbergen"
 
 #: src/prefs-keyboard.ts
-msgid "Go back or close Kompas"
+msgid "Go Back or Close Kompas"
 msgstr "Teruggaan of Kompas sluiten"
 
 #: src/prefs-keyboard.ts
-msgid "Leave the clipboard history"
+msgid "Leave the Clipboard History"
 msgstr "De klembordgeschiedenis verlaten"
 
 #: src/prefs-keyboard.ts
 msgid "While the search is empty"
 msgstr "Als de zoekbalk leeg is"
+
+#: src/prefs-keyboard.ts
+msgid "Open the Preferences"
+msgstr "De voorkeuren openen"
+
+#: src/prefs-keyboard.ts
+msgid "Show the Keyboard Shortcuts"
+msgstr "De sneltoetsen tonen"
 
 #: src/prefs-keyboard.ts
 msgid "Keyboard Shortcuts"
@@ -554,7 +569,7 @@ msgstr "De toetsen van de pop-up"
 msgid "Keyboard"
 msgstr "Toetsenbord"
 
-#: src/prefs-list.ts
+#: src/prefs-list.ts src/prefs-script-dialog.ts
 msgid "Cancel"
 msgstr "Annuleren"
 
@@ -567,7 +582,7 @@ msgid "Add"
 msgstr "Toevoegen"
 
 #: src/prefs-named-results.ts
-msgid "Aliases and hotkeys"
+msgid "Aliases and Hotkeys"
 msgstr "Aliassen en sneltoetsen"
 
 #: src/prefs-named-results.ts
@@ -583,35 +598,35 @@ msgstr ""
 msgid "The keyword is in use now, so the quick link has none"
 msgstr "Het trefwoord is nu in gebruik, dus de snelkoppeling heeft er geen"
 
+#: src/prefs-quick-links.ts
+msgid "Another quick link has this address"
+msgstr "Een andere snelkoppeling heeft dit adres al"
+
 #: src/prefs-quick-links.ts src/prefs-snippets.ts
-msgid "Enter a name."
-msgstr "Voer een naam in."
+msgid "Enter a name"
+msgstr "Voer een naam in"
 
 #: src/prefs-quick-links.ts
-msgid "A keyword is one word, without spaces or “!”."
-msgstr "Een trefwoord is één woord, zonder spaties of “!”."
+msgid "A keyword is one word, without spaces or “!”"
+msgstr "Een trefwoord is één woord, zonder spaties of “!”"
 
 #: src/prefs-quick-links.ts
-msgid "Another quick link has this keyword."
-msgstr "Een andere snelkoppeling heeft dit trefwoord al."
-
-#: src/prefs-quick-links.ts
-#, javascript-format
-msgid "Use %s at most once in the address."
-msgstr "Gebruik %s hoogstens één keer in het adres."
+msgid "Another quick link has this keyword"
+msgstr "Een andere snelkoppeling heeft dit trefwoord al"
 
 #: src/prefs-quick-links.ts
 #, javascript-format
-msgid "An address with %s must be an http or https address."
-msgstr "Een adres met %s moet een http- of https-adres zijn."
+msgid "Use %s at most once in the address"
+msgstr "Gebruik %s hoogstens één keer in het adres"
+
+#: src/prefs-quick-links.ts
+#, javascript-format
+msgid "An address with %s must be an http or https address"
+msgstr "Een adres met %s moet een http- of https-adres zijn"
 
 #: src/prefs-quick-links.ts
 msgid "Enter a complete address. A web address starts with https."
 msgstr "Voer een volledig adres in. Een webadres begint met https."
-
-#: src/prefs-quick-links.ts
-msgid "Another quick link has this address."
-msgstr "Een andere snelkoppeling heeft dit adres al."
 
 #: src/prefs-quick-links.ts src/prefs-snippets.ts
 msgid "Name"
@@ -627,8 +642,8 @@ msgstr "Adres"
 
 #: src/prefs-quick-links.ts
 #, javascript-format
-msgid "In the address, %s stands for the text you type after the keyword."
-msgstr "In het adres staat %s voor de tekst die je na het trefwoord typt."
+msgid "In the address, %s stands for the text you type after the keyword"
+msgstr "In het adres staat %s voor de tekst die je na het trefwoord typt"
 
 #: src/prefs-quick-links.ts
 msgid "Add Quick Link"
@@ -646,23 +661,165 @@ msgstr "Snelkoppeling verwijderen"
 msgid "Quick link removed"
 msgstr "Snelkoppeling verwijderd"
 
-#: src/prefs-quick-links.ts
-msgid "Quick links"
+#: src/prefs-quick-links.ts src/sources/quick-links.ts
+msgid "Quick Links"
 msgstr "Snelkoppelingen"
 
 #: src/prefs-quick-links.ts
 msgid ""
-"Find a link by its name, or type “!”, its keyword and what to search for."
+"Find a link by its name, or type “!”, its keyword and what to search for"
 msgstr ""
-"Vind een snelkoppeling op naam, of typ “!”, het trefwoord en wat je zoekt."
+"Vind een snelkoppeling op naam, of typ “!”, het trefwoord en wat je zoekt"
+
+#: src/prefs-script-dialog.ts
+msgid "Asks you for text"
+msgstr "Vraagt je om tekst"
+
+#: src/prefs-script-dialog.ts
+#, javascript-format
+msgid "Asks you for text: %s"
+msgstr "Vraagt je om tekst: %s"
+
+#: src/prefs-script-dialog.ts
+msgid "Shows one line of its output"
+msgstr "Toont één regel van de uitvoer"
+
+#: src/prefs-script-dialog.ts
+msgid "Asks for no text and shows no output"
+msgstr "Vraagt geen tekst en toont geen uitvoer"
+
+#: src/prefs-script-dialog.ts
+#, javascript-format
+msgid "%d line"
+msgid_plural "%d lines"
+msgstr[0] "%d regel"
+msgstr[1] "%d regels"
+
+#: src/prefs-script-dialog.ts
+msgid "Scroll to the end of the script to approve it"
+msgstr "Scrol naar het einde van het script om het goed te keuren"
+
+#: src/prefs-script-dialog.ts
+msgid "Approve"
+msgstr "Goedkeuren"
+
+#: src/prefs-script-dialog.ts
+msgid "Text of the script"
+msgstr "Tekst van het script"
+
+#: src/prefs-script-dialog.ts
+msgid ""
+"This script has right-to-left letters. They can show in another order than "
+"they run in"
+msgstr "Dit script heeft letters die van rechts naar links lopen. Ze kunnen in een andere volgorde staan dan waarin ze draaien"
+
+#: src/prefs-script-dialog.ts
+msgid "Approve Script"
+msgstr "Script goedkeuren"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it is larger than 64 KiB"
+msgstr "Kan niet draaien: het is groter dan 64 KiB"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it is not UTF-8 text"
+msgstr "Kan niet draaien: het is geen UTF-8-tekst"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it holds a NUL character"
+msgstr "Kan niet draaien: er staat een NUL-teken in"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: it does not start with #!"
+msgstr "Kan niet draaien: het begint niet met #!"
+
+#: src/prefs-scripts.ts
+msgid ""
+"Cannot run: its name has a control or direction character, or is not UTF-8"
+msgstr "Kan niet draaien: de naam heeft een stuur- of richtingsteken, of is geen UTF-8"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: another user owns it"
+msgstr "Kan niet draaien: het is van een andere gebruiker"
+
+#: src/prefs-scripts.ts
+msgid "Cannot run: any user can change it"
+msgstr "Kan niet draaien: elke gebruiker kan het wijzigen"
+
+#: src/prefs-scripts.ts
+msgid "Approval removed"
+msgstr "Goedkeuring ingetrokken"
+
+#: src/prefs-scripts.ts
+msgid "This script is not in the folder"
+msgstr "Dit script staat niet in de map"
+
+#: src/prefs-scripts.ts
+msgid "Kompas cannot read this script"
+msgstr "Kompas kan dit script niet lezen"
+
+#: src/prefs-scripts.ts
+msgid "Kompas cannot read it"
+msgstr "Kompas kan het niet lezen"
+
+#: src/prefs-scripts.ts
+msgid "Approved"
+msgstr "Goedgekeurd"
+
+#: src/prefs-scripts.ts
+msgid "New, needs approval"
+msgstr "Nieuw, goedkeuring nodig"
+
+#: src/prefs-scripts.ts
+msgid "Changed since you approved it"
+msgstr "Gewijzigd sinds je het goedkeurde"
+
+#: src/prefs-scripts.ts
+msgid "Remove Approval"
+msgstr "Goedkeuring intrekken"
+
+#: src/prefs-scripts.ts
+msgid "Any user can change the folder"
+msgstr "Elke gebruiker kan de map wijzigen"
+
+#: src/prefs-scripts.ts
+msgid "Kompas Runs Nothing From This Folder"
+msgstr "Kompas draait niets uit deze map"
+
+#: src/prefs-scripts.ts
+msgid "Add a script to the folder and make it executable"
+msgstr "Zet een script in de map en maak het uitvoerbaar"
+
+#: src/prefs-scripts.ts
+msgid "No Scripts"
+msgstr "Geen scripts"
+
+#: src/prefs-scripts.ts
+msgid "Open Folder"
+msgstr "Map openen"
+
+#: src/prefs-scripts.ts
+msgid "The folder cannot be opened"
+msgstr "De map kan niet worden geopend"
+
+#: src/prefs-scripts.ts src/sources/scripts.ts
+msgid "Scripts"
+msgstr "Scripts"
+
+#: src/prefs-scripts.ts
+msgid ""
+"Kompas runs a script only after you approve it, and asks again when the file "
+"changes. Approval does not stop a program that already runs as you. It "
+"covers the script file, not the programs it calls or the files it reads."
+msgstr "Kompas draait een script pas na je goedkeuring en vraagt opnieuw als het bestand wijzigt. Goedkeuring houdt geen programma tegen dat al onder jouw account draait. Ze geldt voor het scriptbestand, niet voor de programma’s die het aanroept of de bestanden die het leest."
 
 #: src/prefs-snippets.ts
-msgid "A name is one line."
-msgstr "Een naam staat op één regel."
+msgid "A name is one line"
+msgstr "Een naam staat op één regel"
 
 #: src/prefs-snippets.ts
-msgid "Enter a text."
-msgstr "Voer een tekst in."
+msgid "Enter a text"
+msgstr "Voer een tekst in"
 
 #: src/prefs-snippets.ts
 msgid "The text is too long. A snippet holds at most 64 KiB."
@@ -679,10 +836,10 @@ msgstr "Kompas bewaart dit als gewone tekst. Sla hier geen wachtwoorden op."
 #: src/prefs-snippets.ts
 msgid ""
 "A text that ends with a line break can run a command when you paste it in a "
-"terminal."
+"terminal"
 msgstr ""
 "Een tekst die op een regeleinde eindigt, kan een opdracht uitvoeren als je "
-"die in een terminal plakt."
+"die in een terminal plakt"
 
 #: src/prefs-snippets.ts
 msgid "Add Snippet"
@@ -711,11 +868,11 @@ msgstr ""
 
 #: src/prefs-web-search.ts
 #, javascript-format
-msgid "Where the “Search the web for” row looks, with %s for what you type"
+msgid "Where the “Search the Web for” row looks, with %s for what you type"
 msgstr "Waar de rij “Op het web zoeken naar” zoekt, met %s voor wat je typt"
 
 #: src/prefs-web-search.ts
-msgid "Web search"
+msgid "Web Search"
 msgstr "Zoeken op het web"
 
 #: src/prefs-web-search.ts
@@ -725,7 +882,7 @@ msgstr ""
 "Niet opgeslagen: gebruik een http- of https-adres waar %s één keer in staat"
 
 #: src/prefs.ts
-msgid "Recent results"
+msgid "Recent Results"
 msgstr "Recente resultaten"
 
 #: src/prefs.ts
@@ -733,7 +890,7 @@ msgid "Nothing"
 msgstr "Niets"
 
 #: src/prefs.ts
-msgid "Favourite apps"
+msgid "Favorite Apps"
 msgstr "Favoriete apps"
 
 #: src/prefs.ts
@@ -753,7 +910,7 @@ msgid "Open Kompas"
 msgstr "Kompas openen"
 
 #: src/prefs.ts
-msgid "Before you type"
+msgid "Before You Type"
 msgstr "Voordat je typt"
 
 #: src/prefs.ts
@@ -761,7 +918,7 @@ msgid "What Kompas lists while the search is empty"
 msgstr "Wat Kompas toont zolang de zoekbalk leeg is"
 
 #: src/prefs.ts
-msgid "Popup width"
+msgid "Popup Width"
 msgstr "Breedte van de pop-up"
 
 #: src/prefs.ts
@@ -769,7 +926,7 @@ msgid "In units of the text size"
 msgstr "In eenheden van de tekstgrootte"
 
 #: src/prefs.ts
-msgid "Height of the list"
+msgid "Height of the List"
 msgstr "Hoogte van de lijst"
 
 #: src/prefs.ts
@@ -892,10 +1049,6 @@ msgid "Ctrl+Enter"
 msgstr "Ctrl+Enter"
 
 #: src/script-messages.ts
-msgid "This script needs approval in Kompas Preferences"
-msgstr "Keur dit script eerst goed in Kompas-voorkeuren"
-
-#: src/script-messages.ts
 msgid "This script is still running"
 msgstr "Dit script draait nog"
 
@@ -960,10 +1113,6 @@ msgid "Could not open %s"
 msgstr "Kan %s niet openen"
 
 #: src/sources/quick-links.ts
-msgid "Quick Links"
-msgstr "Snelkoppelingen"
-
-#: src/sources/quick-links.ts
 #, javascript-format
 msgid "Search %1$s for “%2$s”"
 msgstr "Op %1$s zoeken naar “%2$s”"
@@ -972,13 +1121,9 @@ msgstr "Op %1$s zoeken naar “%2$s”"
 msgid "Needs approval"
 msgstr "Goedkeuring nodig"
 
-#: src/sources/scripts.ts
-msgid "Scripts"
-msgstr "Scripts"
-
 #: src/sources/web-search.ts
 #, javascript-format
-msgid "Search the web for “%s”"
+msgid "Search the Web for “%s”"
 msgstr "Op het web zoeken naar “%s”"
 
 #: src/sources/windows.ts
