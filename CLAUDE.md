@@ -22,6 +22,11 @@ controller, and no overrides of `Main.overview` methods or
 
 ## Repo map
 
+- `src/`: the extension. `lib/` holds the code with no GNOME imports,
+  `sources/` the result sources and `commands/` the command modules.
+- `schemas/`: the GSettings schema.
+- `tests/`: Vitest unit tests, and in `tests/shell/` the checks the headless
+  shell harness runs.
 - `scripts/checks/`: the guards CI runs (fish syntax, JSON, the hook
   and harness log self-tests), each a fish script you can run locally.
 - `.github/workflows/ci.yml`: CI. Its `conclusion` job is the one required
