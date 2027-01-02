@@ -9,6 +9,7 @@ import { contained } from './lib/contain.js';
 import { type Hotkey, parseHotkeyEntries, readHotkeys } from './lib/hotkeys.js';
 import { error, warn } from './lib/log.js';
 import { HOTKEY_SLOTS, HOTKEYS_KEY } from './lib/settings.js';
+import { chooseMonitor } from './monitor.js';
 import { UndoList } from './lib/undo.js';
 import { showOsd } from './osd.js';
 import type { PasteBack } from './paste-back.js';
@@ -89,6 +90,8 @@ export class Hotkeys {
 
     #run(slot: string): void {
         this.#paster.cancelHeld();
+        // NOTE: docs/architecture.md section 5.3: a hotkey's messages follow the rule too.
+        chooseMonitor();
         const hotkey = this.#hotkeyOfSlot(slot);
         const item = hotkey === undefined ? null : this.#engine.resolve(hotkey.id);
         const action = item?.actions[0];

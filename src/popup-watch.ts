@@ -5,6 +5,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type { PopupEntry } from './entry.js';
+import { chooseMonitor } from './monitor.js';
 import type { PopupLayout } from './popup-layout.js';
 import type { RowList } from './row-list.js';
 import type { SignalTracker } from './signal-tracker.js';
@@ -25,7 +26,8 @@ function onKeyFocusChanged({ root, entry, close }: OpenPopup): void {
 }
 
 function onMonitorsChanged({ layout, view, close }: OpenPopup): void {
-    if (Main.layoutManager.primaryMonitor === null) close();
+    // The monitors' numbers can change, so the rule chooses again (section 5.3).
+    if (!chooseMonitor()) close();
     else {
         layout.resize();
         layout.place();

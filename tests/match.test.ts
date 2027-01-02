@@ -452,3 +452,24 @@ describe('matchRanges word by word', () => {
         ]);
     });
 });
+
+describe('rankApps by use', () => {
+    const apps = [app('Note Amber'), app('Note Birch'), app('Note Cedar'), app('A Note')];
+    const used = (query: string, order: readonly string[]): string[] => {
+        const use = new Map(order.map((name, place) => [app(name).id, place]));
+        return rankApps(query, apps, 8, use).map(({ app: found }) => found.name);
+    };
+
+    it('puts the apps of one tier in the order of use, then the ones without by name', () => {
+        expect(used('note', ['Note Cedar', 'Note Birch'])).toEqual([
+            'Note Cedar',
+            'Note Birch',
+            'Note Amber',
+            'A Note',
+        ]);
+    });
+
+    it('never lifts an app above a better tier', () => {
+        expect(used('note', ['A Note'])[0]).toBe('Note Amber');
+    });
+});

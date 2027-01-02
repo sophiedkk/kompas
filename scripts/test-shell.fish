@@ -1,10 +1,11 @@
 #!/usr/bin/env fish
 # Runs Kompas inside a headless GNOME Shell with a throwaway home folder
 # (docs/architecture.md section 13.2).
-# Usage: scripts/test-shell.fish [--keep] [--no-build] [--screenshots <dir>] [--rtl] [--self-test-cleanup]
+# Usage: scripts/test-shell.fish [--keep] [--no-build] [--screenshots <dir>] [--rtl] [--monitors] [--self-test-cleanup]
 # --no-build packs an existing dist/ instead of building it, for CI's Fedora container.
 # --screenshots saves popup-dark.png and popup-light.png in <dir> after the checks.
 # --rtl starts the session right to left and runs only the checks for that.
+# --monitors gives the session a second monitor and runs only the checks for that.
 # KOMPAS_TEST_ONLY=<name> runs only the check of that name.
 #
 # The script calls itself twice: the outer run builds the tree and watches the
@@ -34,6 +35,7 @@ function install_into_tree --argument-names tree
     # The launch app's Exec line needs the tree's absolute path, so it is written here.
     write_desktop $tree/data/applications/kompas-launch-app.desktop 'Kompas Launch App' \
         "Exec=touch $tree/home/kompas-launched"
+    install_apps_by_use $tree; or return 1
     install_web_handler $tree; or return 1
     # The window app runs a Gtk 4 client from the tree; cairo rendering needs no GPU.
     # SingleMainWindow=false lets the shell open a new window of the running client.
@@ -84,6 +86,20 @@ function install_into_tree --argument-names tree
     write_desktop $tree/data/applications/$calculator_id 'Invented Tally' Icon=accessories-calculator Exec=true
     write_provider $providers/kompas-calculator-provider.ini $calculator_id $calculator_object_path \
         org.gnome.Calculator.SearchProvider
+end
+
+# Three invented apps for the order by use, with a use counted for two of them.
+# NOTE: restore_from_file in src/shell-app-usage.c (GNOME Shell tag 51.2) reads this file when
+# the shell starts, and idle_clean_usage keeps a score of 3214 or more however old it is.
+function install_apps_by_use --argument-names tree
+    for name in Amber Birch Cedar
+        write_desktop $tree/data/applications/quillfern-(string lower $name).desktop "Quillfern $name" Exec=true
+    end
+    mkdir -p $tree/data/gnome-shell; or return 1
+    printf '%s\n' '<application-state>' '<context id="">' \
+        '<application id="quillfern-birch.desktop" score="6000" last-seen="0"/>' \
+        '<application id="quillfern-cedar.desktop" score="9000" last-seen="0"/>' \
+        '</context>' '</application-state>' >$tree/data/gnome-shell/application_state
 end
 
 # The invented app the web search opens (docs/architecture.md section 13.2). It adds each
@@ -164,9 +180,20 @@ function run_inner --argument-names tree
     # Kompas comes first, so disabling it re-enables the test extension afterwards.
     gsettings set org.gnome.shell enabled-extensions "['$uuid', '$test_uuid']"; or return 1
     disable_host_providers; or return 1
+    if set -q KOMPAS_TEST_MONITORS
+        # A new virtual pointer's first motion lands at y 0, where a hot corner would open the
+        # overview (docs/architecture.md section 13.2).
+        gsettings set org.gnome.desktop.interface enable-hot-corners false; or return 1
+    end
     # In the foreground, because fish's `wait` returns 0 for a job a signal killed.
+    # NOTE: add_virtual_monitor_cb in src/core/meta-context-main.c (Mutter tag 51.2) adds one
+    # monitor for each --virtual-monitor, to the right of the one before.
+    set -l second_monitor
+    if set -q KOMPAS_TEST_MONITORS
+        set second_monitor --virtual-monitor 800x600
+    end
     fish --no-config -c 'echo $fish_pid >$argv[1]
-        exec gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800' $tree/shell.pid
+        exec gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 $argv[2..]' $tree/shell.pid $second_monitor
     echo $status >$tree/shell.status
 end
 
@@ -286,7 +313,7 @@ if test "$argv[1]" = --inner
     exit
 end
 
-argparse keep no-build rtl screenshots= self-test-cleanup -- $argv; or exit 2
+argparse keep no-build rtl monitors screenshots= self-test-cleanup -- $argv; or exit 2
 set -g keep_tree (set -q _flag_keep; and echo 1)
 set -g self_test_cleanup (set -q _flag_self_test_cleanup; and echo 1)
 set -g no_build (set -q _flag_no_build; and echo 1)
@@ -301,6 +328,10 @@ set -g direction_env
 if set -q _flag_rtl
     # The second one picks the checks, so they fail when the first one has no effect.
     set direction_env CLUTTER_TEXT_DIRECTION=rtl KOMPAS_TEST_RTL=1
+end
+set -g monitor_env
+if set -q _flag_monitors
+    set monitor_env KOMPAS_TEST_MONITORS=1
 end
 set -g only_env
 if set -q KOMPAS_TEST_ONLY
@@ -344,7 +375,7 @@ env -i HOME=$tree/home XDG_CONFIG_HOME=$tree/config XDG_DATA_HOME=$tree/data \
     XDG_CACHE_HOME=$tree/cache XDG_RUNTIME_DIR=$tree/runtime \
     SHELL_DBUS_PERSIST=1 \
     XDG_DATA_DIRS=$tree/system:/usr/local/share:/usr/share \
-    PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env $direction_env $only_env \
+    PATH=(string join : $PATH) LANG=C.UTF-8 KOMPAS_TEST_LOG=$log $screenshot_env $direction_env $monitor_env $only_env \
     dbus-run-session -- fish (status filename) --inner $tree >$log 2>&1 &
 set runner_pid $last_pid
 

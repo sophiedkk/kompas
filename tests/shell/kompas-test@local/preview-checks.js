@@ -666,12 +666,12 @@ async function previewWidthLimit() {
         const wide = boxOuterWidth();
         const real = Main.layoutManager.primaryMonitor;
         try {
-            Main.layoutManager.primaryMonitor = { x: real.x, y: real.y, width: 700, height: real.height, index: real.index };
+            Main.layoutManager.monitors[real.index] = { x: real.x, y: real.y, width: 700, height: real.height, index: real.index };
             Main.layoutManager.emit('monitors-changed');
             await waitFor('the popup within a small monitor', fits(700));
             assert(boxOuterWidth() < wide, 'the box did not shrink');
         } finally {
-            Main.layoutManager.primaryMonitor = real;
+            Main.layoutManager.monitors[real.index] = real;
             Main.layoutManager.emit('monitors-changed');
         }
         await waitFor('the width to return', () => Math.abs(boxOuterWidth() - wide) <= 1);

@@ -29,6 +29,7 @@ interface Ranked {
     readonly app: AppCandidate;
     readonly tier: Tier;
     readonly foldedName: string;
+    readonly used: number;
 }
 
 /** An app that matched, with the tier of its best match. */
@@ -175,6 +176,9 @@ function compare(a: Ranked, b: Ranked): number {
     if (a.tier !== b.tier) {
         return a.tier - b.tier;
     }
+    if (a.used !== b.used) {
+        return a.used < b.used ? -1 : 1;
+    }
     if (a.foldedName !== b.foldedName) {
         return a.foldedName < b.foldedName ? -1 : 1;
     }
@@ -184,8 +188,19 @@ function compare(a: Ranked, b: Ranked): number {
     return a.app.id < b.app.id ? -1 : 1;
 }
 
-/** Returns the apps that match `query` with their tiers, best first, at most `limit` of them. */
-export function rankApps(query: string, apps: readonly AppCandidate[], limit: number): RankedApp[] {
+/**
+ * The place of each app in the order of use, the most used first, by id. An app it does not
+ * hold has no use counted (docs/architecture.md section 6.6).
+ */
+export type AppUse = ReadonlyMap<string, number>;
+
+/** The apps that match `query` with their tiers, best first, at most `limit` of them. */
+export function rankApps(
+    query: string,
+    apps: readonly AppCandidate[],
+    limit: number,
+    use: AppUse = new Map(),
+): RankedApp[] {
     const parsed = parseQuery(query);
     if (parsed.whole === '') {
         return [];
@@ -195,7 +210,8 @@ export function rankApps(query: string, apps: readonly AppCandidate[], limit: nu
         const foldedName = fold(app.name);
         const tier = tierOf(parsed, foldedName, app);
         if (tier !== null) {
-            ranked.push({ app, tier, foldedName });
+            const used = use.get(app.id) ?? Infinity;
+            ranked.push({ app, tier, foldedName, used });
         }
     }
     ranked.sort(compare);

@@ -350,14 +350,14 @@ async function tilesMonitorRefit() {
         });
         const real = Main.layoutManager.primaryMonitor;
         try {
-            Main.layoutManager.primaryMonitor = { x: real.x, y: real.y, width: 400, height: real.height, index: real.index };
+            Main.layoutManager.monitors[real.index] = { x: real.x, y: real.y, width: 400, height: real.height, index: real.index };
             Main.layoutManager.emit('monitors-changed');
             await waitFor('fewer tiles on a small monitor', () => tiles().length < 6);
             await selects(tiles().length - 1, target);
             await waitForLayout(target, [...target.resultIds]);
             assertOneLine(tiles().length);
         } finally {
-            Main.layoutManager.primaryMonitor = real;
+            Main.layoutManager.monitors[real.index] = real;
             Main.layoutManager.emit('monitors-changed');
         }
         await waitFor('six tiles again', () => tiles().length === 6);

@@ -26,6 +26,7 @@ import { PreviewPane } from './preview-pane.js';
 import { RowList } from './row-list.js';
 import { openSearch } from './run-action.js';
 import { logLine } from './lib/log.js';
+import { chooseMonitor } from './monitor.js';
 import type { PopupSize } from './lib/size.js';
 import { searching } from './lib/search-status.js';
 import { moveSelection, QueryChoice, selectionIn } from './lib/selection.js';
@@ -135,8 +136,8 @@ export class Popup {
 
     open(): void {
         if (this.#state !== 'closed') return;
-        const monitor = Main.layoutManager.primaryMonitor;
-        if (monitor === null) return;
+        // NOTE: docs/architecture.md section 5.3: chosen before the grab, by the focus as it is.
+        if (!chooseMonitor()) return;
 
         this.#state = 'open';
         const opening = ++this.#opening;

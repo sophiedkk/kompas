@@ -3,6 +3,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { boxWidthEm, isNarrow, tilesThatFit } from './lib/preview.js';
+import { keptMonitor } from './monitor.js';
 import type { PopupSize } from './lib/size.js';
 import { type PopupFrame, setBoxWidth } from './popup-frame.js';
 import type { PreviewPane } from './preview-pane.js';
@@ -38,7 +39,7 @@ export class PopupLayout {
         this.#resized = resized;
     }
 
-    /** Reads the size settings, sizes the popup and puts it on the primary monitor. */
+    /** Reads the size settings, sizes the popup and puts it on the kept monitor. */
     open(): void {
         this.#size = this.#readSize();
         this.resize();
@@ -48,7 +49,7 @@ export class PopupLayout {
     /** Applies the width, which the preview pane adds to, and the list's height. */
     resize(): void {
         const size = this.#size;
-        const monitor = Main.layoutManager.primaryMonitor;
+        const monitor = keptMonitor();
         if (size === null || monitor === null) return;
         const width = boxWidthEm(size.widthEm, this.#preview.isOpen);
         const { contentPx, emPx } = setBoxWidth(this.#frame.box, width, monitor.width);
@@ -58,7 +59,7 @@ export class PopupLayout {
     }
 
     place(): void {
-        const monitor = Main.layoutManager.primaryMonitor;
+        const monitor = keptMonitor();
         if (monitor === null) return;
         const { root, box } = this.#frame;
         root.set_position(monitor.x, monitor.y);

@@ -5,6 +5,7 @@
 // Each topic file exports its checks as [name, function] pairs; no check relies on another.
 
 import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -34,6 +35,7 @@ import { keyChecks } from './key-checks.js';
 import { layoutChecks } from './layout-checks.js';
 import { launchChecks } from './launch-checks.js';
 import { lifecycleChecks } from './lifecycle-checks.js';
+import { monitorChecks } from './monitor-checks.js';
 import { pasteChecks } from './paste-checks.js';
 import { powerChecks } from './power-checks.js';
 import { describePrefsProcess, endPrefsProcess } from './prefs-process.js';
@@ -49,6 +51,7 @@ import { settingsChecks } from './settings-checks.js';
 import { snippetChecks } from './snippet-checks.js';
 import { styleChecks } from './style-checks.js';
 import { tileChecks } from './tile-checks.js';
+import { useChecks } from './use-checks.js';
 import { systemBusThrowaway, wifiChecks } from './wifi-checks.js';
 import { webChecks } from './web-checks.js';
 import { windowChecks } from './window-checks.js';
@@ -90,12 +93,15 @@ const CHECKS = [
     ...aliasChecks,
     ...hotkeyChecks,
     ...previewContentChecks,
+    ...useChecks,
     ...screenshotChecks,
 ];
 
 // KOMPAS_TEST_ONLY=<name> runs that one check; a name no check has fails the run.
 function selectedChecks() {
-    const checks = GLib.getenv('KOMPAS_TEST_RTL') ? rtlChecks : CHECKS;
+    let checks = CHECKS;
+    if (GLib.getenv('KOMPAS_TEST_RTL')) checks = rtlChecks;
+    else if (GLib.getenv('KOMPAS_TEST_MONITORS')) checks = monitorChecks;
     const only = GLib.getenv('KOMPAS_TEST_ONLY');
     if (!only) return checks;
     const selected = checks.filter(([name]) => name === only);
@@ -127,8 +133,19 @@ async function resetPrefs(name) {
     }
 }
 
+// NOTE: on_app_state_changed in src/shell-app-usage.c (tag 51.2) counts a use for every app
+// that ran, so the apps a check starts would reorder the results of later ones. Only the use
+// the harness wrote for its invented apps counts (docs/architecture.md section 13.4).
+function countInventedUseOnly() {
+    const original = Shell.AppUsage.prototype.get_most_used;
+    Shell.AppUsage.prototype.get_most_used = function () {
+        return original.call(this).filter((app) => app.get_id().startsWith('quillfern-'));
+    };
+}
+
 async function runChecks() {
     const checks = selectedChecks();
+    countInventedUseOnly();
     if (Main.layoutManager._startingUp) {
         await new Promise((resolve) => {
             const id = Main.layoutManager.connect('startup-complete', () => {

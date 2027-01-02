@@ -440,7 +440,7 @@ async function cardsResizeKeepsSelected() {
     const narrowed = () => !childNamed(findActors('kompas-group-header')[0], 'kompas-group-icon').visible;
     const real = Main.layoutManager.primaryMonitor;
     const resize = (width) => {
-        Main.layoutManager.primaryMonitor = width === null ? real : { x: real.x, y: real.y, width, height: real.height, index: real.index };
+        Main.layoutManager.monitors[real.index] = width === null ? real : { x: real.x, y: real.y, width, height: real.height, index: real.index };
         Main.layoutManager.emit('monitors-changed');
     };
     await withSetting(settings(), 'popup-width', new GLib.Variant('u', 37), () =>

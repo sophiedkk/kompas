@@ -82,6 +82,8 @@ export class AppSource implements Source {
     // A plain object is the signal tracker (docs/architecture.md section 4.3).
     private readonly tracker = {};
     private entries = new Map<string, Entry>();
+    // The order of use as read on this opening (section 6.6).
+    private use = new Map<string, number>();
     private answered: Answer = { results: [], progress: SETTLED };
     // Resolved apps, so an app that did not change is the same object (section 6.4).
     private resolved = new Map<string, Resolved>();
@@ -97,15 +99,18 @@ export class AppSource implements Source {
         );
     }
 
+    // NOTE: docs/architecture.md section 6.6: read once per opening. shell_app_usage_get_most_used
+    // (src/shell-app-usage.c, tag 51.2) gives the apps with a counted use, the most used first.
     open(): void {
-        // An app list follows no live state while the popup is open.
+        const used = Shell.AppUsage.get_default().get_most_used();
+        this.use = new Map(used.map((app, place) => [app.get_id(), place]));
     }
 
     search(query: string): void {
         const candidates = Array.from(this.entries.values(), (entry) => entry.candidate);
         const parsed = parseQuery(query);
         this.answered = {
-            results: rankApps(query, candidates, Infinity).map(({ app, tier }) => ({
+            results: rankApps(query, candidates, Infinity, this.use).map(({ app, tier }) => ({
                 item: this.toItem(app, matchRanges(app.name, parsed)),
                 at: { kind: 'row', tier },
             })),
@@ -140,6 +145,7 @@ export class AppSource implements Source {
 
     close(): void {
         this.answered = { results: [], progress: SETTLED };
+        this.use = new Map();
     }
 
     destroy(): void {
