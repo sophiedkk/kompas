@@ -18,6 +18,7 @@ import {
     clipboardHolds,
     findActor,
     findActors,
+    historyEntries,
     idle,
     kompas,
     kompasLogLines,
@@ -34,7 +35,6 @@ import {
     withOpenPopup,
     withOsd,
 } from './helpers.js';
-import { historyEntries } from './history-checks.js';
 import { assertInventedHandler, forgetOpened, opened } from './web-checks.js';
 
 const ADDRESS_ID = 'typed-address';
