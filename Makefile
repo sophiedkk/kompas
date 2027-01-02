@@ -64,6 +64,7 @@ pot:
 # pack zips an existing dist/ without rebuilding it, for CI's shell test. The tool
 # resolves --podir against dist/, so the path is absolute.
 pack:
+	fish scripts/check-dist.fish dist
 	gnome-extensions pack dist --force --out-dir=. --podir=$(CURDIR)/po --schema=schemas/org.gnome.shell.extensions.kompas.gschema.xml $(foreach f,$(filter-out extension.js prefs.js metadata.json stylesheet.css schemas,$(notdir $(wildcard dist/*))),--extra-source=$(f))
 
 zip: build pack
