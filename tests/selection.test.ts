@@ -82,6 +82,19 @@ describe('selectionIn', () => {
     });
 });
 
+// Section 10.16: a typed host that waits for Down is a result that Kompas does not select.
+describe('selectionIn with selectable', () => {
+    const listed = { items: [{ id: 'host' }, { id: 'web' }], matched: 1, selectable: 0 };
+
+    it('selects nothing by itself', () => {
+        expect(selectionIn(null, listed)).toBe(-1);
+    });
+
+    it('keeps the waiting row you selected', () => {
+        expect(selectionIn('host', listed)).toBe(0);
+    });
+});
+
 // Section 8.1: what a list change selects, before and after you move the selection.
 describe('QueryChoice', () => {
     const found = (...ids: string[]) => ({

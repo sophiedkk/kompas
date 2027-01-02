@@ -77,6 +77,12 @@ export type SnippetAction = 'paste' | 'copy' | EngineAction | PreviewAction;
  */
 export type AnswerAction = 'paste-answer' | 'copy-answer' | 'open-calculator';
 
+/**
+ * The actions of a typed address or path (docs/architecture.md section 10.16), which their own
+ * names keep out of the history.
+ */
+export type TypedAction = 'open-typed' | 'copy-typed' | 'show-typed';
+
 /** An action any result offers, for code that handles every kind. */
 export type ActionId =
     | AppAction
@@ -87,7 +93,8 @@ export type ActionId =
     | LinkAction
     | SnippetAction
     | AnswerAction
-    | ClipAction;
+    | ClipAction
+    | TypedAction;
 
 /**
  * What a command is now: a switch that is `on` or `off`, `blocked` when a hardware switch
@@ -141,9 +148,23 @@ interface ClipFacts {
     readonly savable: boolean;
 }
 
+interface TypedFacts {
+    readonly kind: 'typed';
+    readonly target: 'address' | 'path';
+    /** True for a path that Enter shows in Files and does not open (section 10.16). */
+    readonly showsFirst: boolean;
+}
+
 /** What decides the actions of a result; the adapters read each fact from the shell. */
 export type ResultFacts =
-    AppFacts | WindowFacts | ProviderFacts | CommandFacts | SnippetFacts | AnswerFacts | ClipFacts;
+    | AppFacts
+    | WindowFacts
+    | ProviderFacts
+    | CommandFacts
+    | SnippetFacts
+    | AnswerFacts
+    | ClipFacts
+    | TypedFacts;
 
 // NOTE: docs/architecture.md section 7.1: Nautilus 51.2 uses the hit's URI as the result id
 // (src/nautilus-shell-search-provider.c), and Files results are this provider's.
@@ -212,6 +233,13 @@ function clipActions(facts: ClipFacts): readonly ClipAction[] {
     return actions;
 }
 
+function typedActions({ target, showsFirst }: TypedFacts): readonly TypedAction[] {
+    if (target === 'address') return ['open-typed', 'copy-typed'];
+    return showsFirst
+        ? ['show-typed', 'open-typed', 'copy-typed']
+        : ['open-typed', 'show-typed', 'copy-typed'];
+}
+
 /**
  * The actions of a result, the default first. An app offers Quit only while it runs, as the
  * dash's menu shows it, and a window offers Close only when it can be closed. A command that
@@ -226,6 +254,7 @@ export function actionsFor(facts: CommandFacts): readonly CommandAction[];
 export function actionsFor(facts: SnippetFacts): readonly SnippetAction[];
 export function actionsFor(facts: AnswerFacts): readonly AnswerAction[];
 export function actionsFor(facts: ClipFacts): readonly ClipAction[];
+export function actionsFor(facts: TypedFacts): readonly TypedAction[];
 export function actionsFor(facts: ResultFacts): readonly ActionId[] {
     switch (facts.kind) {
         case 'app':
@@ -242,6 +271,8 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
             return answerActions(facts);
         case 'clip':
             return clipActions(facts);
+        case 'typed':
+            return typedActions(facts);
     }
 }
 
@@ -275,7 +306,8 @@ export function hasOtherActions(actions: readonly ActionId[]): boolean {
  * search through a quick link and an answer are never recorded, and nor are a power command and
  * Clear Clipboard History, which the recent list would then run on Enter (sections 10.8 and
  * 10.12). Nothing of the clipboard view is recorded, and nor is opening it (section 10.12).
- * Search in opens an app on the terms and picks no result (section 5.11).
+ * Search in opens an app on the terms and picks no result (section 5.11). A typed address or path
+ * is never recorded (section 10.16).
  */
 // eslint-disable-next-line complexity -- one case per action, so a new action must choose
 export function recordsPick(action: ActionId): boolean {
@@ -299,6 +331,9 @@ export function recordsPick(action: ActionId): boolean {
         case 'launch-search':
         case 'set-alias':
         case 'set-hotkey':
+        case 'open-typed':
+        case 'copy-typed':
+        case 'show-typed':
             return false;
         case 'open':
         case 'new-window':

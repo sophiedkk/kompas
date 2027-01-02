@@ -23,15 +23,22 @@ export function keepSelection(
     return selectable > 0 && ids.length > 0 ? 0 : -1;
 }
 
-/** `keepSelection` for a list whose first `matched` items are the results of the query. */
+/**
+ * `keepSelection` for a list whose first `matched` items are the results of the query, and
+ * whose first `selectable` items Kompas may select, which are all results when not given.
+ */
 export function selectionIn(
     selectedId: string | null,
-    found: { readonly items: readonly { readonly id: string }[]; readonly matched: number },
+    found: {
+        readonly items: readonly { readonly id: string }[];
+        readonly matched: number;
+        readonly selectable?: number;
+    },
 ): number {
     return keepSelection(
         selectedId,
         found.items.map((item) => item.id),
-        found.matched,
+        found.selectable ?? found.matched,
     );
 }
 

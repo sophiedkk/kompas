@@ -49,6 +49,7 @@ import { settingsChecks } from './settings-checks.js';
 import { snippetChecks } from './snippet-checks.js';
 import { styleChecks } from './style-checks.js';
 import { tileChecks } from './tile-checks.js';
+import { typedChecks } from './typed-checks.js';
 import { systemBusThrowaway, wifiChecks } from './wifi-checks.js';
 import { webChecks } from './web-checks.js';
 import { windowChecks } from './window-checks.js';
@@ -78,6 +79,7 @@ const CHECKS = [
     ...bluetoothChecks,
     ...powerChecks,
     ...webChecks,
+    ...typedChecks,
     ...quickLinkChecks,
     ...previewChecks,
     ...snippetChecks,

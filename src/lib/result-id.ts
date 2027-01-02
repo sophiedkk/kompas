@@ -15,6 +15,10 @@ export const ANSWER_ID = 'answer';
 /** The id of the row that searches through a quick link: fixed, as `WEB_SEARCH_ID` is (10.7). */
 export const LINK_SEARCH_ID = 'link-search';
 
+/** The ids of a typed address and path: fixed, so neither reaches a log (section 10.16). */
+export const TYPED_ADDRESS_ID = 'typed-address';
+export const TYPED_PATH_ID = 'typed-path';
+
 /**
  * The id of a quick link: `link:` and the start of its address's checksum, so it keeps its
  * history under a new name and holds neither (section 10.7).

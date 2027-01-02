@@ -370,3 +370,28 @@ describe('the actions of a clipboard item', () => {
         },
     );
 });
+
+// Section 10.16: an address has Open and Copy; a path also Show in Files, first for a program.
+describe('the actions of a typed address or path', () => {
+    const typed = (target: 'address' | 'path', showsFirst: boolean) =>
+        actionsFor({ kind: 'typed', target, showsFirst });
+
+    it('opens or copies an address', () => {
+        expect(typed('address', false)).toEqual(['open-typed', 'copy-typed']);
+    });
+
+    it('opens a path first', () => {
+        expect(typed('path', false)).toEqual(['open-typed', 'show-typed', 'copy-typed']);
+    });
+
+    it('shows a program in Files first, and opens it second', () => {
+        expect(typed('path', true)).toEqual(['show-typed', 'open-typed', 'copy-typed']);
+    });
+
+    it.each(['open-typed', 'show-typed', 'copy-typed'] as const)(
+        'records no pick: %s',
+        (action) => {
+            expect(recordsPick(action)).toBe(false);
+        },
+    );
+});

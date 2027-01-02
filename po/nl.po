@@ -940,6 +940,10 @@ msgstr "Snelkoppelingen"
 msgid "Search %1$s for “%2$s”"
 msgstr "Op %1$s zoeken naar “%2$s”"
 
+#: src/sources/typed.ts
+msgid "Could not open"
+msgstr "Openen is niet gelukt"
+
 #: src/sources/web-search.ts
 #, javascript-format
 msgid "Search the web for “%s”"

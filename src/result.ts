@@ -9,6 +9,7 @@ import type {
     LinkAction,
     ProviderAction,
     SnippetAction,
+    TypedAction,
     WebAction,
     WindowAction,
 } from './lib/actions.js';
@@ -27,7 +28,16 @@ export interface ActionContext {
 
 /** What a result stands for, which the rows and the preview pane read. */
 export type ResultKind =
-    'app' | 'window' | 'provider' | 'command' | 'web' | 'link' | 'snippet' | 'answer' | 'clip';
+    | 'app'
+    | 'window'
+    | 'provider'
+    | 'command'
+    | 'web'
+    | 'link'
+    | 'snippet'
+    | 'answer'
+    | 'clip'
+    | 'typed';
 
 /** The actions each kind of result offers; a result of kind `K` takes only these. */
 interface ActionsByKind {
@@ -40,6 +50,7 @@ interface ActionsByKind {
     readonly snippet: SnippetAction;
     readonly answer: AnswerAction;
     readonly clip: ClipAction;
+    readonly typed: TypedAction;
 }
 
 /**
@@ -124,6 +135,8 @@ export interface SearchResults {
     readonly parts: readonly ResultPart[];
     /** How many leading items are results of the query; the rest are only offered (section 10.3). */
     readonly matched: number;
+    /** How many leading items Kompas may select itself (sections 10.3 and 10.16). */
+    readonly selectable: number;
     readonly progress: ProviderProgress;
     /** By card id, for the cards whose heading opens an app (section 5.11). */
     readonly searches: ReadonlyMap<string, CardSearch>;
@@ -134,6 +147,7 @@ export const NOTHING_FOUND: SearchResults = {
     items: [],
     parts: [],
     matched: 0,
+    selectable: 0,
     progress: SETTLED,
     searches: new Map(),
 };
