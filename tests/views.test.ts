@@ -18,6 +18,10 @@ function fake(name: string, calls: string[]): Engine {
             calls.push(`${name} limit ${String(limit)}`);
             return name === 'results' ? NOTHING_FOUND : null;
         },
+        forget: (id) => {
+            calls.push(`${name} forget ${id}`);
+            return name === 'results' ? NOTHING_FOUND : null;
+        },
         close: () => {
             calls.push(`${name} close`);
         },
@@ -99,6 +103,20 @@ describe('ViewSwitch', () => {
         expect([switched(true), switched()].map(({ views }) => views.historyEmpty)).toEqual([
             true,
             false,
+        ]);
+    });
+});
+
+describe('ViewSwitch forget', () => {
+    it('forgets in the engine of the view shown', () => {
+        const { views, calls } = switched();
+        views.open();
+        expect(views.forget('invented')).toBe(NOTHING_FOUND);
+        views.show('clipboard');
+        expect(views.forget('invented')).toBeNull();
+        expect(calls.filter((call) => call.includes('forget'))).toEqual([
+            'results forget invented',
+            'clipboard forget invented',
         ]);
     });
 });

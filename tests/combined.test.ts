@@ -180,6 +180,9 @@ function build(parts: Parts = {}): Wiring {
             record(query: string, id: string): void {
                 recorded.push([query, id]);
             },
+            forget(id: string): void {
+                history.forget(id);
+            },
         },
         emptyState: () => ({ ids: emptyItems().map((item) => item.id), limit: Infinity }),
     });
@@ -196,7 +199,11 @@ function pick(history: History, query: string, id: string, times = 1): void {
     for (let i = 0; i < times; i++) history.record(query, id, Date.now());
 }
 
-function activate(results: SearchResults, id: string, action: ActionId): void {
+function activate(
+    results: SearchResults,
+    id: string,
+    action: Exclude<ActionId, 'forget-picks'>,
+): void {
     const item = results.items.find((candidate) => candidate.id === id);
     if (item === undefined) throw new Error(`no result ${id}`);
     item.activate(action, CONTEXT);
@@ -354,7 +361,7 @@ describe('CombinedSource promotion', () => {
         };
         const source = new CombinedSource({
             sources: [apps],
-            picks: { history: new History(), record: () => undefined },
+            picks: { history: new History(), record: () => undefined, forget: () => undefined },
             emptyState: () => ({ ids: [], limit: 0 }),
         });
         source.open();
@@ -767,6 +774,7 @@ function buildAliased(
             record(query: string, id: string): void {
                 recorded.push([query, id]);
             },
+            forget: () => undefined,
         },
         emptyState: () => ({ ids: [], limit: 0 }),
         aliases: {
@@ -977,7 +985,7 @@ describe('CombinedSource card searches', () => {
         };
         const source = new CombinedSource({
             sources: [plain, searching],
-            picks: { history: new History(), record: () => undefined },
+            picks: { history: new History(), record: () => undefined, forget: () => undefined },
             emptyState: () => ({ ids: [], limit: 0 }),
         });
         source.open();

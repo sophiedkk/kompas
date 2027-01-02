@@ -5,6 +5,7 @@ import Shell from 'gi://Shell';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import { type ActionId, chosenAction, type ForgetAction } from './lib/actions.js';
 import { contained } from './lib/contain.js';
 import { type Hotkey, parseHotkeyEntries, readHotkeys } from './lib/hotkeys.js';
 import { error, warn } from './lib/log.js';
@@ -91,8 +92,8 @@ export class Hotkeys {
         this.#paster.cancelHeld();
         const hotkey = this.#hotkeyOfSlot(slot);
         const item = hotkey === undefined ? null : this.#engine.resolve(hotkey.id);
-        const action = item?.actions[0];
-        if (item === null || action === undefined) {
+        const action = item === null ? null : chosenAction(item.actions, false);
+        if (item === null || action === null) {
             showOsd(
                 new Gio.ThemedIcon({ name: 'input-keyboard-symbolic' }),
                 _("This shortcut's result is no longer available"),
@@ -103,7 +104,7 @@ export class Hotkeys {
     }
 
     // Not recorded: the history keys a pick by its query, and a hotkey has none.
-    #activate(item: ResultItem, action: ResultItem['actions'][number]): void {
+    #activate(item: ResultItem, action: Exclude<ActionId, ForgetAction>): void {
         const paster = this.#paster;
         // NOTE: docs/architecture.md section 10.10: the session starts before the overview
         // hides, and only for a result that pastes.

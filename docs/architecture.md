@@ -679,7 +679,7 @@ Ground: No specification governs this: our own design.
 
 A result that the history moved up for the query you typed has the action Forget Picks, last in its list, also after Search in (issue #313). The engine adds it, because a source knows neither the history nor the query. It is there when an entry of the history for that result applies (section 8.1), and for no other result. In the empty state every pick applies, so there it takes a result out of the recent ones.
 
-The popup runs the action itself and stays open, as it does for the preview (section 5.9). It removes every entry with that result's id, under every text, and not the alias or hotkey you gave it. Then the engine puts its list together again from the answers it has, without asking the sources, and the popup returns to the results with the same query and that result still selected when it is listed. The file is written at once by the rules of section 8.2. A pick made before the file was read is dropped as well, and the file's entries for that id are left out when the read ends, so a forgotten pick does not come back. Two limits follow from section 8.2: a `disable()` during the write leaves the old file, and a file that Kompas could not read is never written. There is no Undo, because picking the result again teaches Kompas the same.
+The popup runs the action itself and stays open, as it does for the preview (section 5.9). It removes every entry with that result's id, under every text, and not the alias or hotkey you gave it. Then the engine puts its list together again from the answers it has, without searching again (the empty state reads its ids and resolves them anew), and the popup returns to the results with the same query and that result still selected when it is listed. The file is written at once by the rules of section 8.2. A pick made before the file was read is dropped as well, and the file's entries for that id are left out when the read ends, so a forgotten pick does not come back. Two limits follow from section 8.2: a `disable()` during the write leaves the old file, and a file that Kompas could not read is never written. There is no Undo, because picking the result again teaches Kompas the same.
 
 Ground: No specification governs this: our own design.
 
@@ -1098,7 +1098,9 @@ Two commands with a state (section 10.1), each the twin of a tile in the quick s
 
 Kompas writes that one key, as the tiles do, and shows the OSD of section 10.1. Night Light can be on without a warmer screen: by day, or while Settings shows it as disabled until tomorrow. The badge then says On, as the tile does. A key that an administrator locked (`is_writable()` is false) leaves the command out, and so does a schema that is not installed: `Gio.SettingsSchemaSource` is asked first, because opening a missing schema throws.
 
-Ground: `js/ui/status/doNotDisturb.js` and `js/ui/status/nightLight.js` (tag 51.2); `src/backends/meta-monitor-manager.c` (Mutter 51.2). Leaving out a locked key is our own design.
+The names are those of the tiles. Do Not Disturb has the keywords "notifications", "banners", "silence", "mute", "focus" and "dnd", and Night Light "blue light", "warm colors", "color temperature" and "eyes". The open list follows both keys, their locks and `night-light-supported`.
+
+Ground: `js/ui/status/doNotDisturb.js` and `js/ui/status/nightLight.js` (tag 51.2); `src/backends/meta-monitor-manager.c` (Mutter 51.2). Leaving out a locked key is our own design. No specification governs the keywords: our own design.
 
 ## 11. Language mode
 

@@ -1,4 +1,8 @@
-import type { ActionId } from './lib/actions.js';
+import type Clutter from 'gi://Clutter';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import type { ActionId, ForgetAction } from './lib/actions.js';
 import { contained } from './lib/contain.js';
 import { error } from './lib/log.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
@@ -25,7 +29,7 @@ export class PopupSession {
     }
 
     /** Closes the popup and runs `action`, which can paste with this session. */
-    run(item: ResultItem, action: ActionId, close: () => void): void {
+    run(item: ResultItem, action: Exclude<ActionId, ForgetAction>, close: () => void): void {
         // NOTE: docs/architecture.md section 7.2: taking the session keeps close() from
         // disposing the virtual keyboard a paste needs; end() disposes it when nothing pasted.
         runAction(item, action, { paster: this.#paster, session: this.#take(), close });
@@ -48,4 +52,10 @@ export function removeClip(item: ResultItem): void {
         undefined,
         error,
     );
+}
+
+// NOTE: pushModal pops a grab itself when its actor is destroyed, and popModal
+// throws on a popped grab (js/ui/main.js, tag 51.2).
+export function popIfHeld(grab: Clutter.Grab): void {
+    if (Main.modalActorFocusStack.some((record) => record.grab === grab)) Main.popModal(grab);
 }

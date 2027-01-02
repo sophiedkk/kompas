@@ -31,6 +31,7 @@ import {
     withOpenPopup,
     withOsd,
     withoutOsd,
+    actionsBeforeForget,
 } from './helpers.js';
 
 export const WIFI_ID = 'command:wifi';
@@ -180,7 +181,7 @@ async function wifiBlocked() {
                 tapKey(keyboard, Clutter.KEY_Tab);
                 await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
                 const labels = findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label').text);
-                assert(labels.join(', ') === `${BLOCK_LABEL}, Set Alias…, Set Hotkey…, Show Preview`, `the action list shows [${labels.join(', ')}]`);
+                assert(actionsBeforeForget(labels, WIFI_ID, 'wi-fi').join(', ') === `${BLOCK_LABEL}, Set Alias…, Set Hotkey…, Show Preview`, `the action list shows [${labels.join(', ')}]`);
             });
         });
         await withOsd(BLOCK_MESSAGE, WIFI_ICON, runWifi);

@@ -1,6 +1,6 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import type { ActionId } from './lib/actions.js';
+import type { ActionId, ForgetAction } from './lib/actions.js';
 import { contained, loggableId } from './lib/contain.js';
 import { error } from './lib/log.js';
 import type { PasteBack, PasteSession } from './paste-back.js';
@@ -14,7 +14,11 @@ export interface Activation {
 }
 
 /** Closes the popup and runs `action` of `item` (docs/architecture.md sections 5.5 and 7.2). */
-export function runAction(item: ResultItem, action: ActionId, activation: Activation): void {
+export function runAction(
+    item: ResultItem,
+    action: Exclude<ActionId, ForgetAction>,
+    activation: Activation,
+): void {
     const { paster, session, close } = activation;
     // NOTE: docs/architecture.md section 5.5: closing first lets the activated
     // window keep the focus that popModal would otherwise restore.

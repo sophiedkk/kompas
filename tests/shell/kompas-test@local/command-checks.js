@@ -47,6 +47,7 @@ import {
     withKeyboard,
     withOpenPopup,
     withSetting,
+    actionsBeforeForget,
 } from './helpers.js';
 
 const COMMAND_ID = 'command:dark-style';
@@ -299,10 +300,10 @@ async function commandActions() {
                 await selectResult(keyboard, target, COMMAND_ID);
                 tapKey(keyboard, Clutter.KEY_Tab);
                 await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
-                assert(actionLabels().join(', ') === 'Turn On, Set Alias…, Set Hotkey…, Show Preview', `the action list shows [${actionLabels().join(', ')}]`);
+                assert(actionsBeforeForget(actionLabels(), COMMAND_ID, 'dark').join(', ') === 'Turn On, Set Alias…, Set Hotkey…, Show Preview', `the action list shows [${actionLabels().join(', ')}]`);
                 settings.set_string(KEY, 'prefer-dark');
                 await idle();
-                assert(actionLabels().join(', ') === 'Turn On, Set Alias…, Set Hotkey…, Show Preview', 'the action list changed under the pointer or the keys');
+                assert(actionsBeforeForget(actionLabels(), COMMAND_ID, 'dark').join(', ') === 'Turn On, Set Alias…, Set Hotkey…, Show Preview', 'the action list changed under the pointer or the keys');
                 tapKey(keyboard, Clutter.KEY_Return);
                 await waitFor('the popup to close', () => !target.isOpen);
             });
@@ -384,7 +385,7 @@ async function preferencesRow() {
             await selectResult(keyboard, target, PREFS_ID);
             tapKey(keyboard, Clutter.KEY_Tab);
             await waitFor('the action list', () => findActors('kompas-action-row').length > 0);
-            assert(actionLabels().join(', ') === 'Open, Set Alias…, Set Hotkey…, Show Preview', `the action list shows [${actionLabels().join(', ')}]`);
+            assert(actionsBeforeForget(actionLabels(), PREFS_ID, 'preferences').join(', ') === 'Open, Set Alias…, Set Hotkey…, Show Preview', `the action list shows [${actionLabels().join(', ')}]`);
         });
     });
 }

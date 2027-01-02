@@ -50,8 +50,8 @@ import {
     withPointer,
     withSetting,
     withoutOsd,
+    historyEntries,
 } from './helpers.js';
-import { historyEntries } from './history-checks.js';
 import { PASTE_ENTRY_APP, PASTE_ENTRY_FILE, arrives, clearPasteEntryFile, hasSeatKeyboard, withPasteTarget } from './paste-checks.js';
 import { COMMANDS, withPower } from './power-checks.js';
 import { linkId } from './quick-link-checks.js';

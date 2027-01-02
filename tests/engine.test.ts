@@ -121,6 +121,9 @@ function wire(sources: readonly Source[], rowLimit = 100): Wiring {
             record(query: string, id: string): void {
                 recorded.push([query, id]);
             },
+            forget(id: string): void {
+                history.forget(id);
+            },
         },
         emptyState: () => empty,
     });
@@ -813,7 +816,7 @@ describe('a first result', () => {
         ];
         const engine = new CombinedSource({
             sources: [source],
-            picks: { history: new History(), record: () => undefined },
+            picks: { history: new History(), record: () => undefined, forget: () => undefined },
             emptyState: () => ({ ids: [], limit: 0 }),
         });
         engine.open();
@@ -929,5 +932,75 @@ describe('engine offered results', () => {
     it('selects what stands above one that waits', () => {
         const { found } = search(typedHost(true), byMatch('app'));
         expect([ids(found), found.matched, found.selectable]).toEqual([['app', 'host'], 2, 1]);
+    });
+});
+
+describe('engine forget picks', () => {
+    function picked(): Wiring & { readonly source: Fake; readonly listed: () => SearchResults } {
+        const source = new Fake('a');
+        source.results = [byMatch('tea'), byMatch('text')].map(({ item: made, at: position }) => ({
+            item: { ...made, actions: ['open'] },
+            at: position,
+        }));
+        const wiring = wire([source]);
+        wiring.history.record('te', 'text', Date.now());
+        wiring.engine.open();
+        return { ...wiring, source, listed: () => wiring.engine.search('te', wiring.update) };
+    }
+
+    it('ends the actions of a result that an entry applies to, and of no other', () => {
+        const { listed } = picked();
+        expect(listed().items.map(({ id, actions }) => [id, ...actions])).toEqual([
+            ['text', 'open', 'forget-picks'],
+            ['tea', 'open'],
+        ]);
+    });
+
+    it('offers nothing when the stored prefix does not apply to the query', () => {
+        const { engine, update } = picked();
+        const results = engine.search('tex', update);
+        expect(results.items.flatMap(({ actions }) => actions)).toEqual(['open', 'open']);
+    });
+
+    it('lists the new order at once, without asking the sources', () => {
+        const { engine, listed, source } = picked();
+        listed();
+        const calls = [...source.calls];
+        const results = engine.forget('text');
+        expect(results?.items.map(({ id, actions }) => [id, ...actions])).toEqual([
+            ['tea', 'open'],
+            ['text', 'open'],
+        ]);
+        expect(source.calls).toEqual(calls);
+    });
+
+    it('reads the recent picks again in the empty state', () => {
+        const a = new Fake('a');
+        a.resolvable.set('tea', item('tea'));
+        a.resolvable.set('text', item('text'));
+        const history = new History();
+        history.record('te', 'tea', 1);
+        history.record('te', 'text', 2);
+        const engine = new CombinedSource({
+            sources: [a],
+            picks: {
+                history,
+                record: () => undefined,
+                forget: (id) => {
+                    history.forget(id);
+                },
+            },
+            emptyState: () => ({ ids: history.recent(), limit: Infinity }),
+        });
+        engine.open();
+        expect(ids(engine.search('', () => undefined))).toEqual(['text', 'tea']);
+        expect(engine.forget('text')?.items.map(({ id }) => id)).toEqual(['tea']);
+    });
+
+    it('returns nothing while closed or before a search', () => {
+        const { engine } = picked();
+        expect(engine.forget('text')).toBeNull();
+        engine.close();
+        expect(engine.forget('text')).toBeNull();
     });
 });

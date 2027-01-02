@@ -130,8 +130,18 @@ describe('chosenAction', () => {
         expect(chosenAction(['switch', 'close'], true)).toBe('switch');
     });
 
+    it('never runs Forget Picks as the default', () => {
+        expect(chosenAction(['forget-picks'], false)).toBeNull();
+    });
+
     it('runs nothing for a result without actions', () => {
         expect(chosenAction([], false)).toBeNull();
+    });
+});
+
+describe('recordsPick for Forget Picks', () => {
+    it('records nothing', () => {
+        expect(recordsPick('forget-picks')).toBe(false);
     });
 });
 

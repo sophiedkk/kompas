@@ -55,6 +55,7 @@ import {
     withOpenPopup,
     withPointer,
     withoutOsd,
+    actionsBeforeForget,
 } from './helpers.js';
 
 function actionHeaderName() {
@@ -103,7 +104,7 @@ async function actionListTab() {
             const index = await selectResult(keyboard, target, APP_ID);
             const results = target.resultIds.length;
             await showActions(keyboard, 'Kompas Test App');
-            const labels = actionLabels().join(', ');
+            const labels = actionsBeforeForget(actionLabels(), APP_ID, 'Kompas').join(', ');
             assert(labels === 'Open, New Window, Set Alias…, Set Hotkey…, Show Preview', `the action list shows [${labels}]`);
             assert(selectedAction() === 0, `action ${selectedAction()} is selected, expected the default`);
             assert(findActors('kompas-row').length === 0, 'result rows show beside the action list');
@@ -136,9 +137,9 @@ async function actionListAccessibleNames() {
             const comment = 'Invented application for the headless shell test';
             assert(header.describedBy === `Kompas Test App, ${comment}`, `action header described by [${header.describedBy}]`);
             const rows = findActors('kompas-action-row').map((row) => accessibleParts(row));
-            const labels = rows.map((row) => row.labelledBy).join('; ');
+            const labels = actionsBeforeForget(rows.map((row) => row.labelledBy), APP_ID, 'Kompas').join('; ');
             assert(labels === 'Open; New Window; Set Alias…; Set Hotkey…; Show Preview', `action rows labelled by [${labels}]`);
-            const keys = rows.map((row) => row.describedBy).join('; ');
+            const keys = rows.slice(0, labels.split('; ').length).map((row) => row.describedBy).join('; ');
             assert(keys === '; Ctrl+Enter; ; ; F9', `action rows described by [${keys}]`);
         });
     });
@@ -242,7 +243,7 @@ async function actionAppNewWindow() {
     try {
         await withOpenPopup((target) =>
             withActionList(target, 'Kompas Window App', WINDOW_APP_ID, 'Kompas Window App', async (keyboard) => {
-                const labels = actionLabels().join(', ');
+                const labels = actionsBeforeForget(actionLabels(), WINDOW_APP_ID, 'Kompas Window App').join(', ');
                 assert(labels === 'Open, New Window, Quit, Set Alias…, Set Hotkey…, Show Preview', `the running app's action list shows [${labels}]`);
                 await runAction(keyboard, 'New Window');
                 await waitFor('New Window to close the popup', () => !target.isOpen);
@@ -302,7 +303,7 @@ async function providerCopy() {
 async function runFilesAction(uri, expectedLabels, label, after) {
     await withProviderQuery(FILES_TERM, async (target) => {
         await withActionList(target, FILES_TERM, providerResultId(FILES_PROVIDER, uri), `Probe ${uri}`, async (keyboard) => {
-            const labels = actionLabels().join(', ');
+            const labels = actionsBeforeForget(actionLabels(), providerResultId(FILES_PROVIDER, uri), FILES_TERM).join(', ');
             assert(labels === expectedLabels, `the action list of ${uri} shows [${labels}]`);
             await runAction(keyboard, label);
             await waitFor(`${label} to close the popup`, () => !target.isOpen);

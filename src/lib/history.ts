@@ -91,6 +91,11 @@ export class History {
         this.#cap(now);
     }
 
+    /** Removes every entry of the result `id`, under every prefix (section 8.5). */
+    forget(id: string): void {
+        for (const [key, entry] of this.#entries) if (entry.id === id) this.#entries.delete(key);
+    }
+
     /**
      * The sum of the scores of the entries for `id` whose prefix starts with the folded
      * `query`, or 0 when none applies (docs/architecture.md section 8.1).
@@ -201,6 +206,8 @@ export class HistoryStore {
     #state: StoreState = 'loading';
     #saving: Promise<void> | null = null;
     #dirty = false;
+    // The ids forgotten while the file was being read, whose entries in it are left out.
+    readonly #forgotten = new Set<string>();
 
     constructor(file: HistoryFile, log: HistoryLog, now: () => number = Date.now) {
         this.#file = file;
@@ -231,6 +238,8 @@ export class HistoryStore {
             await this.#setAside();
             return;
         }
+        // NOTE: docs/architecture.md section 8.5: before the merge, so a later pick stays.
+        for (const id of this.#forgotten) loaded.forget(id);
         loaded.merge(this.#history, this.#now());
         this.#history = loaded;
         this.#state = 'writable';
@@ -241,6 +250,15 @@ export class HistoryStore {
     record(query: string, id: string): void {
         if (this.#state === 'closed') return;
         this.#history.record(query, id, this.#now());
+        this.#dirty = true;
+        if (this.#state === 'writable') this.#save();
+    }
+
+    /** Forgets every pick of `id` and saves the file when it may be written (section 8.5). */
+    forget(id: string): void {
+        if (this.#state === 'closed') return;
+        if (this.#state === 'loading') this.#forgotten.add(id);
+        this.#history.forget(id);
         this.#dirty = true;
         if (this.#state === 'writable') this.#save();
     }

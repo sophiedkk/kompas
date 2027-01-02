@@ -185,6 +185,54 @@ msgstr ""
 msgid "dark mode;night;theme;appearance;color scheme;light mode;"
 msgstr ""
 
+#: src/commands/do-not-disturb.ts
+msgid "Do Not Disturb"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "notifications;banners;silence;mute;focus;dnd;"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Do Not Disturb on"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Do Not Disturb off"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Could not turn on Do Not Disturb"
+msgstr ""
+
+#: src/commands/do-not-disturb.ts
+msgid "Could not turn off Do Not Disturb"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Night Light"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "blue light;warm colors;color temperature;eyes;"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Night Light on"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Night Light off"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Could not turn on Night Light"
+msgstr ""
+
+#: src/commands/night-light.ts
+msgid "Could not turn off Night Light"
+msgstr ""
+
 #: src/commands/power.ts
 msgid "Lock Screen"
 msgstr ""
@@ -846,6 +894,10 @@ msgstr ""
 #: src/rows.ts
 #, javascript-format
 msgid "Search in %s"
+msgstr ""
+
+#: src/rows.ts
+msgid "Forget Picks"
 msgstr ""
 
 #: src/rows.ts

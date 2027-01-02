@@ -29,8 +29,8 @@ import {
     withOpenPopup,
     withPointer,
     withSetting,
+    historyEntries,
 } from './helpers.js';
-import { historyEntries } from './history-checks.js';
 
 const HANDLER_ID = 'kompas-web-handler.desktop';
 const OPENED_PATH = GLib.build_filenamev([GLib.get_home_dir(), 'kompas-web-opened']);

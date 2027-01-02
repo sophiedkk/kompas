@@ -1,6 +1,7 @@
 // Checks for the pick history and the empty state (docs/architecture.md sections 5.7 and 8).
 // Each empty state check sets the setting it tests and restores the old value.
 
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
@@ -8,39 +9,40 @@ import { FAST_PROVIDER, providerResultId, resetTestProviders } from './fake-prov
 import {
     APP_ID,
     HIDDEN_ID,
-    HISTORY_PATH,
     LAUNCH_ID,
     LAUNCH_MARKER,
     THROW_MARKER,
     assert,
+    childNamed,
     findActor,
     findActors,
+    historyEntries,
     kompas,
     kompasLogLines,
     requireTestWindows,
     rowFor,
     searchFor,
+    selectResult,
+    selectedRow,
     settings,
+    tapKey,
     waitFor,
     windowCleanup,
     windowResultId,
     withEmptyState,
+    withKeyboard,
     withOpenPopup,
     withSetting,
 } from './helpers.js';
 
 const HISTORY_QUERY = 'Kompas';
+// The Forget Picks checks forget every pick of their app, so they take one that no other check
+// counts on, under a query whose results all fit the row of icons.
+const FORGET_QUERY = 'Kompas P';
+const FORGET_ID = 'kompas-provider-app.desktop';
 const SHELL_SCHEMA = 'org.gnome.shell';
 const FAVOURITES_KEY = 'favorite-apps';
 const UNKNOWN_APP_ID = 'kompas-unknown-app.desktop';
-
-export function historyEntries() {
-    if (!GLib.file_test(HISTORY_PATH, GLib.FileTest.EXISTS)) return [];
-    const [, bytes] = GLib.file_get_contents(HISTORY_PATH);
-    // NOTE: _g_local_file_output_stream_replace (gio/glocalfileoutputstream.c, GLib 2.90.2)
-    // writes a file that did not exist in place, so the first save leaves it empty for a moment.
-    return bytes.length === 0 ? [] : JSON.parse(new TextDecoder().decode(bytes)).entries;
-}
 
 function pickBySearch(query, id) {
     return withOpenPopup(async (target) => {
@@ -167,7 +169,104 @@ async function emptyStateThrows() {
     }
 }
 
+const FORGET = 'Forget Picks';
+
+function actionLabels() {
+    return findActors('kompas-action-row').map((row) => childNamed(row, 'kompas-action-label')?.text ?? null);
+}
+
+// Selects the result `id` and shows its action list.
+async function showActionsOf(keyboard, target, id) {
+    await selectResult(keyboard, target, id);
+    tapKey(keyboard, Clutter.KEY_Tab);
+    await waitFor(`the action list of ${id}`, () => actionLabels().length > 0);
+}
+
+// Moves to the last action, which Forget Picks is, and runs it with Enter.
+async function runLastAction(keyboard) {
+    const rows = findActors('kompas-action-row');
+    for (let step = 1; step < rows.length; step++) tapKey(keyboard, Clutter.KEY_Down);
+    await waitFor('the last action to be selected', () => rows.at(-1).has_style_pseudo_class('selected'));
+    tapKey(keyboard, Clutter.KEY_Return);
+    await waitFor('the results to show again', () => actionLabels().length === 0);
+}
+
+// Forgets what an earlier check picked for `id`, so a check starts from no pick.
+async function forgetEarlierPicks(id) {
+    await withOpenPopup(async (target) => {
+        await searchFor(target, FORGET_QUERY, id);
+        await withKeyboard(async (keyboard) => {
+            await showActionsOf(keyboard, target, id);
+            if (actionLabels().includes(FORGET)) await runLastAction(keyboard);
+        });
+    });
+}
+
+function holdsPick(id) {
+    return historyEntries().some((entry) => entry.id === id);
+}
+
+// Picks the app often enough to outrank what other checks picked.
+async function pickOften() {
+    for (let i = 0; i < 6; i++) await pickBySearch(FORGET_QUERY, FORGET_ID);
+    await waitFor('the history file to hold the picks', () => holdsPick(FORGET_ID));
+}
+
+// Section 8.5: a result that the history moved up ends its actions with Forget Picks, and one
+// it does not know has none. The popup stays open, lists the old order for the same query with
+// the result still selected, and the file no longer holds the result.
+async function forgetPicksRestoresOrder() {
+    await forgetEarlierPicks(FORGET_ID);
+    let unpicked;
+    await withOpenPopup(async (target) => {
+        await searchFor(target, FORGET_QUERY, FORGET_ID);
+        unpicked = [...target.resultIds];
+        await withKeyboard(async (keyboard) => {
+            await showActionsOf(keyboard, target, FORGET_ID);
+            assert(!actionLabels().includes(FORGET), `a result without a pick offers [${actionLabels().join(', ')}]`);
+        });
+    });
+    await pickOften();
+    await withOpenPopup(async (target) => {
+        await searchFor(target, FORGET_QUERY, FORGET_ID);
+        const picked = [...target.resultIds];
+        assert(picked.indexOf(FORGET_ID) < unpicked.indexOf(FORGET_ID), `the picks did not move ${FORGET_ID} up: [${picked.join(', ')}]`);
+        await withKeyboard(async (keyboard) => {
+            await showActionsOf(keyboard, target, FORGET_ID);
+            assert(actionLabels().at(-1) === FORGET, `the actions are [${actionLabels().join(', ')}]`);
+            await runLastAction(keyboard);
+            assert(target.isOpen, 'Forget Picks closed the popup');
+            const ids = [...target.resultIds];
+            assert(ids.join() === unpicked.join(), `the results are [${ids.join(', ')}], expected [${unpicked.join(', ')}]`);
+            assert(selectedRow() === ids.indexOf(FORGET_ID), `row ${selectedRow()} is selected, expected ${ids.indexOf(FORGET_ID)}`);
+            await showActionsOf(keyboard, target, FORGET_ID);
+            assert(!actionLabels().includes(FORGET), `the forgotten result still offers [${actionLabels().join(', ')}]`);
+        });
+    });
+    await waitFor('the history file to drop the result', () => !holdsPick(FORGET_ID));
+}
+
+// Section 8.5: in the empty state `recent`, Forget Picks takes the result out of the list, also
+// with a click, and the popup stays open.
+async function forgetPicksInEmptyState() {
+    await pickBySearch(FORGET_QUERY, FORGET_ID);
+    await withEmptyState('recent', () =>
+        withOpenPopup(async (target) => {
+            assert(target.resultIds.includes(FORGET_ID), `the empty state lists [${[...target.resultIds].join(', ')}]`);
+            await withKeyboard((keyboard) => showActionsOf(keyboard, target, FORGET_ID));
+            const row = findActors('kompas-action-row')[actionLabels().indexOf(FORGET)];
+            assert(row, `no ${FORGET} in [${actionLabels().join(', ')}]`);
+            row.emit('clicked', 1);
+            await waitFor('the recent picks to lose the result', () => actionLabels().length === 0 && !target.resultIds.includes(FORGET_ID));
+            assert(target.isOpen, 'Forget Picks closed the popup');
+        }),
+    );
+    await waitFor('the history file to drop the result', () => !holdsPick(FORGET_ID));
+}
+
 export const historyChecks = [
+    ['forget-picks-order', forgetPicksRestoresOrder],
+    ['forget-picks-empty-state', forgetPicksInEmptyState],
     ['pick-history', pickHistory],
     ['empty-state-recent', emptyStateRecent],
     ['empty-state-nothing', emptyStateNothing],
