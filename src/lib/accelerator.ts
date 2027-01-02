@@ -40,12 +40,12 @@ export function normalizeAccelerator(text: string): string | null {
 
 /** A set of accelerators that some schema key or custom shortcut holds. */
 export interface Binding {
-    /** Names the holder for the log, such as `org.gnome.shell.keybindings toggle-overview`. */
+    /** Tells the holders apart, such as `org.gnome.shell.keybindings toggle-overview`. */
     readonly source: string;
     readonly accelerators: readonly string[];
     /**
-     * Names the holder for the preferences window, such as a schema key's summary. The shell
-     * leaves it out, because a label can carry the user's own text.
+     * Names the holder for the preferences window, such as a schema key's summary. It can
+     * carry the user's own text, so it never goes to the log.
      */
     readonly label?: string;
 }

@@ -22,7 +22,14 @@ export interface FirstRunHost {
     ownShortcut(): boolean;
     /** Sets `welcome-shown`, and returns false when the key cannot be written. */
     remember(): boolean;
-    show(reader: Reader): void;
+    /** Whether another shortcut uses the same keys. */
+    shared(): Promise<boolean>;
+    show(reader: Reader, shared: boolean): void;
+}
+
+function readerOf(returning: boolean, ownShortcut: boolean): Reader | null {
+    if (!returning) return 'new';
+    return ownShortcut ? null : 'returning';
 }
 
 /** Decides once whether to show the notification; `cancel()` stops a pending decision. */
@@ -33,20 +40,27 @@ export class FirstRun {
         this.#cancelled = true;
     }
 
+    // A method, because the compiler takes a field it saw as false to stay false over an await.
+    #stopped(): boolean {
+        return this.#cancelled;
+    }
+
     /** `hadFile` settles when the read of the pick history ends. Never rejects. */
     async decide(hadFile: Promise<boolean>, host: FirstRunHost, report: Report): Promise<void> {
         try {
             const existed = await hadFile;
-            if (this.#cancelled || host.shown()) return;
+            if (this.#stopped() || host.shown()) return;
             // Read first: remember() gives a key a value of its own.
             const returning = existed || host.changed();
+            const reader = readerOf(returning, host.ownShortcut());
+            const shared = reader !== null && (await host.shared());
+            if (this.#stopped()) return;
             // The key is set before the notification shows, so it never shows twice.
             if (!host.remember()) {
                 report('first run: cannot record it, so no notification');
                 return;
             }
-            if (!returning) host.show('new');
-            else if (!host.ownShortcut()) host.show('returning');
+            if (reader !== null) host.show(reader, shared);
         } catch (error: unknown) {
             report(`first run failed: ${describeThrown(error)}`);
         }

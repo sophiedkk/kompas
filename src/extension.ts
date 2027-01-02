@@ -7,7 +7,6 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import type Gio from 'gi://Gio';
 
 import { aliasHost, prefsAsk } from './aliases.js';
-import { ClashLog } from './clash-log.js';
 import { ClipboardKeeper } from './clipboard-keeper.js';
 import { EmptyStateList } from './empty-state-list.js';
 import { AirplaneMode } from './commands/airplane-mode.js';
@@ -151,17 +150,13 @@ export default class KompasExtension extends Extension {
         this.#addWelcome(settings, bound, hadFile);
     }
 
-    // Added last, so it goes first, before the popup it opens and the clash log it reads.
+    // Added last, so it goes first, before the popup it opens.
     #addWelcome(settings: Gio.Settings, bound: boolean, hadFile: Promise<boolean>): void {
-        const clashes = new ClashLog(settings, this.uuid);
-        this.#undo.add('clash log', () => {
-            clashes.destroy();
-        });
         const welcome = new Welcome(
             {
                 settings,
                 bound,
-                shared: () => clashes.shared(TOGGLE_KEY),
+                uuid: this.uuid,
                 open: () => {
                     this.#popup?.open();
                 },

@@ -515,18 +515,6 @@ async function hotkeySlotTaken() {
     }
 }
 
-// Section 5.4: the log names a key that a hotkey and the toggle both hold.
-async function hotkeyClashLog() {
-    const line = `of ${slotKey(3)} is also bound by kompas-toggle`;
-    const before = kompasLogLines(line);
-    try {
-        settings().set_strv(slotKey(3), settings().get_strv('kompas-toggle'));
-        await waitFor('a log line for the clash', () => kompasLogLines(line) > before);
-    } finally {
-        clearSlots();
-    }
-}
-
 // The request that opens the hotkey dialog for the result `id`.
 function requestHotkey(id, name) {
     settings().set_value('prefs-request', new GLib.Variant('(sssx)', ['hotkey', id, name, Date.now()]));
@@ -874,7 +862,6 @@ export const hotkeyChecks = [
     ['hotkey-paste-wrong-mode', hotkeyPasteWrongMode],
     ['hotkey-changes-apply', hotkeyChangesApply],
     ['hotkey-disable-releases', hotkeyDisableReleases],
-    ['hotkey-clash-log', hotkeyClashLog],
     ['hotkey-action-throws', hotkeyActionThrows],
     ['hotkey-slot-taken', hotkeySlotTaken],
     ['hotkey-set-from-popup', hotkeySetFromPopup],

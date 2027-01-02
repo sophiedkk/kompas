@@ -24,18 +24,20 @@ import {
     popup,
     settings,
     sendButton,
+    setFixtureState,
     waitFor,
     withPointer,
 } from './helpers.js';
 import { PREFS_LIMIT_MS, closePrefsWindows, passDisplay, prefsWindows } from './prefs-helpers.js';
 import { saveScreenshot, setAnimations } from './screenshot-helpers.js';
-import { withCustomShortcut } from './shortcut-helpers.js';
+import { withCustomShortcut, withPortalShortcuts } from './shortcut-helpers.js';
 import { requireTestWindows, windowCleanup } from './window-helpers.js';
 
 const SHOWN_KEY = 'welcome-shown';
 const TITLE = 'Kompas Is Ready';
 const NEW_SHORTCUT = 'Kompas Has a New Shortcut';
 const OPEN = 'Press Super+K to open it';
+const SHARED = 'Another shortcut also uses Super+K. Choose a different one in the settings';
 const CHOOSE = 'Choose a shortcut in the settings to open it';
 
 function source() {
@@ -183,9 +185,59 @@ async function welcomeSharedShortcut() {
             '<Super>k',
             async () => {
                 await enable();
-                await expectBody('Another shortcut also uses Super+K. Choose a different one in the settings');
+                await expectBody(SHARED);
             },
         );
+    });
+}
+
+// Section 5.4: an extension that holds the keystroke in its settings counts, and one whose
+// schema cannot be read changes nothing.
+async function welcomeSharedWithExtension() {
+    const fixtures = ['kompas-unreadable@local', 'kompas-clash@local'];
+    await withFirstInstall(async () => {
+        try {
+            for (const uuid of fixtures) await setFixtureState(uuid, true);
+            await enable();
+            await expectBody(SHARED);
+        } finally {
+            for (const uuid of fixtures)
+                if (Main.extensionManager.lookup(uuid)?.state === ExtensionState.ACTIVE) await setFixtureState(uuid, false);
+        }
+    });
+}
+
+// Section 5.4: so does a shortcut that the user approved for an app.
+async function welcomeSharedWithApp() {
+    await withFirstInstall(() =>
+        withPortalShortcuts('local.kompas.WelcomeApp', [['kompas-welcome', '<Mod4>k']], async () => {
+            await enable();
+            await expectBody(SHARED);
+        }),
+    );
+}
+
+// Section 4.8: disable() during the check ends it, before the key is set. It runs right after
+// the call, because the answer can come before a wait looks again.
+async function welcomeDisableDuringCheck() {
+    await withFirstInstall(async (target) => {
+        const call = Gio.DBus.session.constructor.prototype.call;
+        let disabled = false;
+        Gio.DBus.session.call = function (...args) {
+            call.apply(this, args);
+            if (args[3] !== 'ListExtensions') return;
+            kompas().stateObj.disable();
+            disabled = true;
+        };
+        try {
+            kompas().stateObj.enable();
+            await waitFor('the check to ask for the extensions', () => disabled);
+        } finally {
+            delete Gio.DBus.session.call;
+        }
+        await afterRead();
+        assert(!target.get_boolean(SHOWN_KEY), `${SHOWN_KEY} is set after disable`);
+        assert(source() === null, 'a notification after disable');
     });
 }
 
@@ -440,6 +492,9 @@ export const welcomeChecks = [
     ['welcome-new-default-with-setting', welcomeNewDefaultWithSetting],
     ['welcome-not-with-own-shortcut', welcomeNotWithOwnShortcut],
     ['welcome-shared-shortcut', welcomeSharedShortcut],
+    ['welcome-shared-with-extension', welcomeSharedWithExtension],
+    ['welcome-shared-with-app', welcomeSharedWithApp],
+    ['welcome-disable-during-check', welcomeDisableDuringCheck],
     ['welcome-names-set-shortcut', welcomeNamesSetShortcut],
     ['welcome-no-shortcut', welcomeNoShortcut],
     ['welcome-refused-shortcut', welcomeRefusedShortcut],

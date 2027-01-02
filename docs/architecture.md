@@ -179,7 +179,7 @@ Kompas builds the shortcut's name from the accelerator text: the names of the mo
 
 The button Settings opens the preferences, and a click on the notification opens the popup, both after the calendar and overview close. It has normal urgency, so Do Not Disturb keeps it in the list without a banner.
 
-Kompas decides once the read of the pick history ends (section 8.2), because that read tells whether there was a file. It sets the key `welcome-shown` (section 9.1) before it shows the notification, so it never shows twice. Someone who updates has no such key yet. Kompas counts somebody as returning when the history file exists or any key of its schema has a value of its own.
+Kompas decides once the read of the pick history ends (section 8.2), because that read tells whether there was a file. Then it checks for a clash (section 5.4). It sets the key `welcome-shown` (section 9.1) before it shows the notification, so it never shows twice. Someone who updates has no such key yet. Kompas counts somebody as returning when the history file exists or any key of its schema has a value of its own.
 
 Earlier releases opened with Super+/. The default is now a letter, because `/` needs Shift on layouts such as the German one. A new default also reaches everyone who never chose a shortcut. So a returning user without a shortcut of their own gets the same notification with the title "Kompas Has a New Shortcut" (issue #334). One who chose a shortcut gets none.
 
@@ -282,15 +282,9 @@ The binding name is global to the compositor, so it carries the `kompas-` prefix
 - gnome-settings-daemon grabs its media keys and custom shortcuts through the shell's `GrabAccelerators`, which ends in `meta_display_grab_accelerator`. That function refuses a keystroke that a keybinding holds, so a custom shortcut set after Kompas has its key never fires.
 - When the grab came first, or between two keybindings, both sit in Mutter's binding table. `reload_combos` indexes them in hash order, and `index_binding` lets the one indexed last take the keystroke. So which one wins is not defined and can change at any rebuild.
 
-Kompas checks three sets:
+The preferences window compares Kompas's keys with the other shortcuts whenever it shows them (section 9.2). The shell makes the same comparison once, with the same code: just before the notification of the first run shows (section 4.8), so that text can say that the keys are shared. Kompas watches no other shortcuts while it runs, and it logs no clash. An extension that the shell enables after that moment is not seen, and the preferences window shows it later.
 
-1. **GNOME's own shortcuts**, the schemas and custom shortcuts of section 9.2, compared with its normalising rules (`src/lib/accelerator.ts`). Kompas opens each installed schema once in `enable()`. It checks again on the `changed` signal of each schema, of each custom shortcut and of its own keys, `kompas-toggle` and the hotkey slots (section 10.10). A change of `custom-keybindings` reopens the custom shortcuts. Each of its keys is also compared with its earlier ones.
-2. **Extensions.** On `enable()` and on each `extension-state-changed` signal of `Main.extensionManager`, Kompas reads the keybindings of every active extension (`ExtensionShortcuts` in `src/shortcuts.ts`, picked by `src/lib/extensions.ts`).
-3. **Apps' portal shortcuts** (`PortalShortcuts` in `src/shortcuts.ts`, read by `src/lib/portal.ts`), which section 9.2 describes.
-
-Each clash is logged once per `enable()`: the accelerator, Kompas's key and the holder. The holder is a schema id and key, `custom shortcut` and the last part of its path, `extension <uuid>` or `app <app id> shortcut <shortcut id>`. An extension is logged once per uuid, and two of its keys on the same keystroke give one line. A custom shortcut's name and command, and a portal shortcut's description, are never logged, because a person or an app wrote them. The shell shows no notification; the preferences window shows the clash.
-
-**Reading.** `src/shortcut-sources.ts` opens the schemas and imports only Gio and GLib, so the preferences window reads the same bindings with the same code. For an extension, Kompas keeps each `ACTIVE` one with a `settings-schema`, opens that schema as `getSettings()` does and reads all its `as` and `s` keys. A schema that cannot be opened is logged once as `cannot read the settings schema of extension <uuid>`, without the GLib message, which carries the extension's path. For a portal shortcut, an app id whose path GSettings would refuse is skipped, because the app wrote it.
+`ListExtensions()` is a call to the shell's own bus name, so it must be asynchronous. `disable()` cancels it.
 
 The portal clash goes both ways. When Kompas binds first, xdg-desktop-portal-gnome still answers the app with success, and the app's shortcut never fires. When the app binds first, either may win.
 
@@ -845,10 +839,10 @@ Preferences run in a separate process without the shell's code and must not impo
 **The conflict check** compares the chosen key with three read-only sets:
 
 1. **GNOME:** the keys of `org.gnome.desktop.wm.keybindings`, `org.gnome.mutter.keybindings`, `org.gnome.mutter.wayland.keybindings`, `org.gnome.shell.keybindings` and `org.gnome.settings-daemon.plugins.media-keys`, plus the custom shortcuts at the paths in `custom-keybindings` (relocatable schema `org.gnome.settings-daemon.plugins.media-keys.custom-keybinding`, key `binding`). A schema is opened only when the default source finds it, because settings-daemon may be missing.
-2. **Other extensions:** each active extension other than Kompas, from `ListExtensions()` on `org.gnome.Shell.Extensions`. The window reads the `as` and `s` keys of the entry's `settings-schema`, as the shell does (section 5.4). This is a heuristic, because a key that holds an accelerator is not always a keybinding.
+2. **Other extensions:** each active extension other than Kompas, from `ListExtensions()` on `org.gnome.Shell.Extensions`. Kompas opens the entry's `settings-schema` as `getSettings()` does and reads its `as` and `s` keys; a schema that cannot be read is skipped. This is a heuristic, because a key that holds an accelerator is not always a keybinding.
 3. **Apps' portal shortcuts:** those you approved for an app through the `org.freedesktop.portal.GlobalShortcuts` portal. gnome-control-center stores them in the schema `org.gnome.settings-daemon.global-shortcuts` and a relocatable schema per app (`src/lib/portal.ts`). These are the approved shortcuts, not the live grabs, because the portal lists them to the owning app only. The schemas are undocumented, so a later GNOME may move them.
 
-Both sides are normalised in one plain module, which the shell's log check (section 5.4) shares: modifier aliases merge (`<Super>` and `<Mod4>`; `<Primary>`, `<Control>` and `<Ctrl>`), modifiers compare as a set, and a single letter compares in lowercase. On a clash the shortcut row shows `Also used by:` and the binding's schema summary, the name you gave a custom shortcut, the extension's name or the app id of a portal shortcut, whose description stays out. A key without a summary shows its schema id and key.
+Both sides are normalised in one plain module: modifier aliases merge (`<Super>` and `<Mod4>`; `<Primary>`, `<Control>` and `<Ctrl>`), modifiers compare as a set, and a single letter compares in lowercase. On a clash the shortcut row shows `Also used by:` and the binding's schema summary, the name you gave a custom shortcut, the extension's name or the app id of a portal shortcut, whose description stays out. A key without a summary shows its schema id and key.
 
 The window runs the check when it opens and on each `changed::kompas-toggle`; a newer check discards an older result. `findClashLabels` in `src/lib/shortcut-check.ts` reads the three sets. A set that fails, such as a `ListExtensions()` call not answered within 5 seconds, is logged as `<set> failed` and counts as empty, so the other two still show.
 
@@ -1042,7 +1036,7 @@ The modes are `NORMAL` and `OVERVIEW`, so a hotkey does nothing while the popup 
 
 **A hotkey that pastes.** Kompas begins the paste session, hides the overview and sets the clipboard. The hotkey's keys are still down, and a held Super would join the Ctrl+V. So Kompas waits until the seat state shows no Ctrl, Shift, Alt or Super, at most 1 second, and then runs section 7.2 from step 4. It also waits for the overview to close, whose grab keeps the keys from the window. Right before each key press, `Main.actionMode` must be `NORMAL`; releases are always sent. When the wait runs out or the mode differs, it ends the session and shows the fallback message. Opening the popup, another hotkey and `disable()` cancel the wait.
 
-**Clashes.** The conflict check of section 9.2 runs in the hotkey dialog, which shows a clash and saves only when you press Save. This dialog and the toggle's refuse a combination that the toggle or another slot holds. The log check of section 5.4 covers the slots too.
+**Clashes.** The conflict check of section 9.2 runs in the hotkey dialog, which shows a clash and saves only when you press Save. This dialog and the toggle's refuse a combination that the toggle or another slot holds.
 
 Ground: `js/ui/windowManager.js`, `js/extensions/extension.js`, `js/dbusServices/extensions/extensionsService.js`, `js/ui/overview.js` and `src/shell-global.c` (GNOME Shell 51.2); `src/core/prefs.c`, `src/core/keybindings.c`, `src/core/events.c` and `src/backends/native/meta-seat-impl.c` (Mutter 51.2).
 

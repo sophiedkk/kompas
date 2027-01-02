@@ -26,22 +26,19 @@ export async function withCustomShortcut(path, name, accelerator, body) {
 
 const PORTAL_SCHEMA = 'org.gnome.settings-daemon.global-shortcuts';
 
-export const PORTAL_DESCRIPTION = 'Invented portal description';
-
 // The `shortcuts` value of an invented portal app; `entries` are [id, accelerator] pairs.
-export function portalShortcuts(entries) {
+function portalShortcuts(entries) {
     return new GLib.Variant(
         'a(sa{sv})',
         entries.map(([id, accelerator]) => [
             id,
-            { description: new GLib.Variant('s', PORTAL_DESCRIPTION), shortcuts: new GLib.Variant('as', [accelerator]) },
+            { description: new GLib.Variant('s', 'Invented portal description'), shortcuts: new GLib.Variant('as', [accelerator]) },
         ]),
     );
 }
 
 // Writes an invented app's portal shortcuts where gnome-control-center stores the ones the
 // user approved (docs/architecture.md section 9.2) while `body` runs, then removes them.
-// `body` gets the app's settings, to change the shortcuts mid-check.
 export async function withPortalShortcuts(appId, entries, body) {
     const list = new Gio.Settings({ schema_id: PORTAL_SCHEMA });
     const app = new Gio.Settings({ schema_id: `${PORTAL_SCHEMA}.application`, path: `/org/gnome/settings-daemon/global-shortcuts/${appId}/` });
@@ -49,7 +46,7 @@ export async function withPortalShortcuts(appId, entries, body) {
     try {
         app.set_value('shortcuts', portalShortcuts(entries));
         list.set_strv('applications', [...apps, appId]);
-        await body(app);
+        await body();
     } finally {
         list.set_strv('applications', apps);
         app.reset('shortcuts');

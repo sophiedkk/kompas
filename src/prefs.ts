@@ -19,7 +19,7 @@ import { isScriptResultId, scriptFileName } from './lib/result-id.js';
 import { integerRange, LIST_ROWS_KEY, POPUP_WIDTH_KEY, TOGGLE_KEY } from './lib/settings.js';
 import { findClashLabels } from './lib/shortcut-check.js';
 import { aliasDialog } from './prefs-aliases.js';
-import { prefsBindingSets } from './prefs-bindings.js';
+import { bindingSets } from './shortcut-bindings.js';
 import { captureShortcut } from './prefs-capture.js';
 import { clipboardGroup } from './prefs-clipboard.js';
 import { hotkeyDialog } from './prefs-hotkeys.js';
@@ -83,7 +83,7 @@ export default class KompasPreferences extends ExtensionPreferences {
         // tracker, so each handler is connected with connect() and dropped on close-request.
         const handlers: number[] = [];
         const cancellable = new Gio.Cancellable();
-        const sets = prefsBindingSets(this.uuid, cancellable);
+        const sets = bindingSets(this.uuid, cancellable);
 
         const page = new Adw.PreferencesPage({
             title: _('General'),

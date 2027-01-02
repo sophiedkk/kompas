@@ -8,6 +8,7 @@ class FakeHost implements FirstRunHost {
     hasOwnShortcut = false;
     writable = true;
     failing = false;
+    answer = Promise.resolve(false);
     readonly calls: string[] = [];
 
     shown(): boolean {
@@ -28,9 +29,14 @@ class FakeHost implements FirstRunHost {
         return this.writable;
     }
 
-    show(reader: Reader): void {
+    shared(): Promise<boolean> {
+        this.calls.push('check');
+        return this.answer;
+    }
+
+    show(reader: Reader, shared: boolean): void {
         if (this.failing) throw new RangeError('invented failure');
-        this.calls.push(`show ${reader}`);
+        this.calls.push(`show ${reader}${shared ? ' shared' : ''}`);
     }
 }
 
@@ -58,7 +64,7 @@ describe('FirstRun', () => {
     it('records the first run before it shows the notification', async () => {
         const host = new FakeHost();
         await decide(host);
-        expect(host.calls).toEqual(['remember', 'show new']);
+        expect(host.calls).toEqual(['check', 'remember', 'show new']);
     });
 
     it('does nothing once it was shown', async () => {
@@ -71,14 +77,14 @@ describe('FirstRun', () => {
     it('tells of the new default when there was a pick history', async () => {
         const host = new FakeHost();
         await decide(host, Promise.resolve(true));
-        expect(host.calls).toEqual(['remember', 'show returning']);
+        expect(host.calls).toEqual(['check', 'remember', 'show returning']);
     });
 
     it('tells of the new default when a setting has a value of its own', async () => {
         const host = new FakeHost();
         host.isChanged = true;
         await decide(host);
-        expect(host.calls).toEqual(['remember', 'show returning']);
+        expect(host.calls).toEqual(['check', 'remember', 'show returning']);
     });
 
     it('only records it when the user chose a shortcut', async () => {
@@ -103,11 +109,37 @@ describe('FirstRun', () => {
         expect(host.calls).toEqual([]);
     });
 
+    it('passes on that another shortcut uses the keys', async () => {
+        const host = new FakeHost();
+        host.answer = Promise.resolve(true);
+        await decide(host);
+        expect(host.calls).toEqual(['check', 'remember', 'show new shared']);
+    });
+
+    it('records nothing when cancelled during the check of the shortcuts', async () => {
+        const host = new FakeHost();
+        const firstRun = new FirstRun();
+        host.shared = () => {
+            firstRun.cancel();
+            return Promise.resolve(true);
+        };
+        await firstRun.decide(Promise.resolve(false), host, () => undefined);
+        expect(host.calls).toEqual([]);
+    });
+
+    it('records nothing and reports it when the check of the shortcuts fails', async () => {
+        const host = new FakeHost();
+        host.answer = Promise.reject(new TypeError('invented'));
+        const reports = await decide(host);
+        expect(host.calls).toEqual(['check']);
+        expect(reports[0]).toMatch(/^first run failed: TypeError/);
+    });
+
     it('shows nothing and reports it when the key cannot be written', async () => {
         const host = new FakeHost();
         host.writable = false;
         const reports = await decide(host);
-        expect(host.calls).toEqual(['remember']);
+        expect(host.calls).toEqual(['check', 'remember']);
         expect(reports).toEqual(['first run: cannot record it, so no notification']);
     });
 

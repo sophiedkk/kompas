@@ -117,7 +117,7 @@ function entryText() {
 async function openWith(prefix, clipboard = false) {
     const target = requirePopup();
     let frame = painted('the popup to show', () => target.isOpen);
-    if (clipboard) target.openClipboard();
+    if (clipboard) kompas().stateObj.openClipboard();
     else target.open();
     assert(target.isOpen, 'the popup did not open');
     await frame;

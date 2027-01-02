@@ -132,9 +132,7 @@ Open Kompas's settings in the Extensions app (the gear next to Kompas), or run
 - **Keyboard:** the Keyboard Shortcuts row, or Ctrl+?, lists the popup's keys.
 - **Aliases and hotkeys:** change or remove an alias or a hotkey, with Undo after a removal. You set a new one from the result's actions in Kompas. An alias is 1 to 32 characters, starts with a letter, has no space at either end and belongs to one result only. A hotkey can't use the keys that open Kompas or the keys of another hotkey, and the dialog names other shortcuts that use them.
 
-Each change applies the next time you open the popup. Kompas also writes a
-warning that names a clashing shortcut to the journal
-(`journalctl --user -b | grep Kompas`).
+Each change applies the next time you open the popup.
 
 You can also change a setting with `gsettings`, for example:
 

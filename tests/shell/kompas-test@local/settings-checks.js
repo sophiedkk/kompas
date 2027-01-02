@@ -169,7 +169,7 @@ const WM_KEY = 'close';
 async function prefsClash() {
     const kompasDir = kompas().dir.get_uri();
     const uuid = KOMPAS_UUID;
-    const { prefsBindingSets } = await import(`${kompasDir}/prefs-bindings.js`);
+    const { bindingSets } = await import(`${kompasDir}/shortcut-bindings.js`);
     const { findClashLabels } = await import(`${kompasDir}/lib/shortcut-check.js`);
     const wm = new Gio.Settings({ schema_id: WM_SCHEMA });
     const wmAccelerator = wm.get_strv(WM_KEY)[0];
@@ -182,13 +182,13 @@ async function prefsClash() {
                 const reports = [];
                 const labels = await findClashLabels(
                     ['<Super>k', wmAccelerator],
-                    prefsBindingSets(uuid, new Gio.Cancellable()),
+                    bindingSets(uuid, new Gio.Cancellable()),
                     (line) => reports.push(line),
                 );
                 assert(reports.length === 0, `the check reported: ${reports.join('; ')}`);
                 for (const expected of [wmSummary, CUSTOM_NAME, CLASH_NAME, PORTAL_APP])
                     assert(labels.includes(expected), `"${expected}" is missing from [${labels.join(', ')}]`);
-                const free = await findClashLabels(['<Control><Alt><Super>F12'], prefsBindingSets(uuid, new Gio.Cancellable()), () => {});
+                const free = await findClashLabels(['<Control><Alt><Super>F12'], bindingSets(uuid, new Gio.Cancellable()), () => {});
                 assert(free.length === 0, `a free keystroke clashes with [${free.join(', ')}]`);
             } finally {
                 await setFixtureState(CLASH_UUID, false);
@@ -228,23 +228,17 @@ function assertDisposed(created, schemas) {
 }
 
 // Section 4.2: every settings object that Kompas creates while enabled is disposed once
-// disable() ran, those of custom, portal and extension shortcuts and of a file search included.
+// disable() ran, those of a file search included.
 async function settingsDisposed() {
     await setFixtureState(KOMPAS_UUID, false);
-    const created = await watchedSettings(() =>
-        withCustomShortcut(CUSTOM_PATH, CUSTOM_NAME, '<Mod4>F11', () =>
-            withPortalShortcuts(PORTAL_APP, [['kompas-prefs', '<Super>F11']], async () => {
-                await setFixtureState(KOMPAS_UUID, true);
-                await setFixtureState(CLASH_UUID, true);
-                await setFixtureState(CLASH_UUID, false);
-                await withOpenPopup(async (target) => {
-                    target.setQuery('kompas');
-                    await waitFor('the providers to answer', () => !target.searching);
-                });
-                await setFixtureState(KOMPAS_UUID, false);
-            }),
-        ),
-    );
+    const created = await watchedSettings(async () => {
+        await setFixtureState(KOMPAS_UUID, true);
+        await withOpenPopup(async (target) => {
+            target.setQuery('kompas');
+            await waitFor('the providers to answer', () => !target.searching);
+        });
+        await setFixtureState(KOMPAS_UUID, false);
+    });
     await setFixtureState(KOMPAS_UUID, true);
     assertDisposed(created, [
         'org.gnome.shell.extensions.kompas',
@@ -252,21 +246,19 @@ async function settingsDisposed() {
         'org.gnome.desktop.interface',
         'org.gnome.desktop.lockdown',
         'org.gnome.desktop.search-providers',
-        'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding',
-        'org.gnome.settings-daemon.global-shortcuts.application',
         'org.freedesktop.Tracker3.Miner.Files',
     ]);
 }
 
 // Section 4.2: the shortcut check of the preferences, which reads each source afresh.
 async function prefsCheckDisposed() {
-    const { prefsBindingSets } = await import(`${kompas().dir.get_uri()}/prefs-bindings.js`);
+    const { bindingSets } = await import(`${kompas().dir.get_uri()}/shortcut-bindings.js`);
     const created = await watchedSettings(() =>
         withCustomShortcut(CUSTOM_PATH, CUSTOM_NAME, '<Mod4>F11', () =>
             withPortalShortcuts(PORTAL_APP, [['kompas-prefs', '<Super>F11']], async () => {
                 try {
                     await setFixtureState(CLASH_UUID, true);
-                    const sets = prefsBindingSets(KOMPAS_UUID, new Gio.Cancellable());
+                    const sets = bindingSets(KOMPAS_UUID, new Gio.Cancellable());
                     sets.gnome();
                     sets.portal();
                     await sets.extensions();
