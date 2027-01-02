@@ -38,6 +38,7 @@ import {
     withKeyboard,
     withOpenPopup,
     withPointer,
+    actionsBeforeForget,
 } from './helpers.js';
 import { closeAfterDialog, dialogDrawn, focusedPrefsWindow, windowUndimmed, withStandInKeyboard } from './alias-checks.js';
 import { actionLabels, details, openPane, pane, paneName } from './preview-checks.js';
@@ -111,18 +112,19 @@ async function actionKeys() {
                 await withKeyboard(async (keyboard) => {
                     await showActions(keyboard, target, APP_ID);
                     const expected = 'Open, New Window [Ctrl+Enter], Set Alias…, Set Hotkey…, Show Preview [F9]';
-                    assert(shownKeys().join(', ') === expected, shownKeys().join(', '));
+                    assert(actionsBeforeForget(shownKeys(), APP_ID, 'Kompas Test').join(', ') === expected, shownKeys().join(', '));
                     assertKeysRead();
+                    const own = (labels) => actionsBeforeForget(labels, APP_ID, 'Kompas Test');
                     await waitFor('the rows to be laid out', () => findActors('kompas-action-row').every((row) => row.has_allocation()));
                     assertKeysAtEnd(rtl);
                     tapKey(keyboard, Clutter.KEY_F9);
-                    await waitFor('F9 to relabel the row', () => actionLabels().at(-1) === 'Hide Preview');
-                    assert(shownKeys().at(-1) === 'Hide Preview [F9]', shownKeys().at(-1));
+                    await waitFor('F9 to relabel the row', () => own(actionLabels()).at(-1) === 'Hide Preview');
+                    assert(own(shownKeys()).at(-1) === 'Hide Preview [F9]', shownKeys().join(', '));
                     // The open pane describes the selected row as well (section 5.9).
-                    const hide = accessibleParts(findActors('kompas-action-row').at(-1));
+                    const hide = accessibleParts(findActors('kompas-action-row')[actionLabels().indexOf('Hide Preview')]);
                     assert(hide.labelledBy === 'Hide Preview' && hide.describedBy.split(', ').includes('F9'), JSON.stringify(hide));
                     tapKey(keyboard, Clutter.KEY_F9);
-                    await waitFor('F9 to close the pane', () => actionLabels().at(-1) === 'Show Preview');
+                    await waitFor('F9 to close the pane', () => own(actionLabels()).at(-1) === 'Show Preview');
                 });
             });
         }
@@ -131,8 +133,8 @@ async function actionKeys() {
     }
 }
 
-async function runShowPreview(keyboard) {
-    assert(actionLabels().at(-1) === 'Show Preview', actionLabels().join(', '));
+async function runShowPreview(keyboard, id, query) {
+    assert(actionsBeforeForget(actionLabels(), id, query).at(-1) === 'Show Preview', actionLabels().join(', '));
     await selectAction(keyboard, 'Show Preview');
     tapKey(keyboard, Clutter.KEY_Return);
     await waitFor('the pane to open', () => actionLabels().length === 0 && pane().visible);
@@ -145,7 +147,7 @@ async function previewOffered() {
         await searchFor(target, 'dark', DARK_ID);
         await withKeyboard(async (keyboard) => {
             await showActions(keyboard, target, DARK_ID);
-            await runShowPreview(keyboard);
+            await runShowPreview(keyboard, DARK_ID, 'dark');
             await waitFor('the command in the pane', () => paneName() === 'Dark Style' && details() !== '');
         });
     });
@@ -155,7 +157,7 @@ async function previewOffered() {
             await searchFor(target, 'keys note', id);
             await withKeyboard(async (keyboard) => {
                 await showActions(keyboard, target, id);
-                await runShowPreview(keyboard);
+                await runShowPreview(keyboard, id, 'keys note');
                 await waitFor('the whole text in the pane', () => details().includes('Second invented line'));
             });
         }),
@@ -208,7 +210,7 @@ async function ctrlEnterActions() {
                 withPointer(async (pointer) => {
                     await searchFor(target, 'Kompas Window App', WINDOW_APP_ID);
                     await showActions(keyboard, target, WINDOW_APP_ID);
-                    await moveToCentre(pointer, findActors('kompas-action-row').at(-1));
+                    await moveToCentre(pointer, findActors('kompas-action-row')[actionLabels().indexOf('Show Preview')]);
                     sendKey(keyboard, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
                     click(pointer);
                     await waitFor('the clicked Show Preview to open the pane', () => actionLabels().length === 0 && pane().visible);

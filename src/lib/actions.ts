@@ -4,6 +4,12 @@
  */
 export type EngineAction = 'set-alias' | 'set-hotkey';
 
+/**
+ * Forget Picks, which the engine adds to a result the pick history knows and the popup runs
+ * itself (docs/architecture.md section 8.5), so no result's `activate` takes it.
+ */
+export type ForgetAction = 'forget-picks';
+
 /** Show or Hide Preview, which the popup runs itself (docs/architecture.md section 7.4). */
 export type PreviewAction = 'toggle-preview';
 
@@ -87,7 +93,8 @@ export type ActionId =
     | LinkAction
     | SnippetAction
     | AnswerAction
-    | ClipAction;
+    | ClipAction
+    | ForgetAction;
 
 /**
  * What a command is now: a switch that is `on` or `off`, `blocked` when a hardware switch
@@ -246,12 +253,17 @@ export function actionsFor(facts: ResultFacts): readonly ActionId[] {
 }
 
 /**
- * The action Enter or a click runs. With Ctrl held it is New Window where the result offers
- * one, and the default otherwise (docs/architecture.md section 7.1).
+ * The action Enter, a click or a hotkey runs. With Ctrl held it is New Window where the result
+ * offers one, and the default otherwise (docs/architecture.md section 7.1). Forget Picks is
+ * never a default (section 8.5).
  */
-export function chosenAction(actions: readonly ActionId[], ctrl: boolean): ActionId | null {
+export function chosenAction(
+    actions: readonly ActionId[],
+    ctrl: boolean,
+): Exclude<ActionId, ForgetAction> | null {
     if (ctrl && actions.includes('new-window')) return 'new-window';
-    return actions[0] ?? null;
+    const first = actions[0];
+    return first === undefined || first === 'forget-picks' ? null : first;
 }
 
 /**
@@ -299,6 +311,7 @@ export function recordsPick(action: ActionId): boolean {
         case 'launch-search':
         case 'set-alias':
         case 'set-hotkey':
+        case 'forget-picks':
             return false;
         case 'open':
         case 'new-window':

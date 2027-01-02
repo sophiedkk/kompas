@@ -1,4 +1,4 @@
-import { type ActionId, recordsPick } from '../lib/actions.js';
+import { type ActionId, type ForgetAction, recordsPick } from '../lib/actions.js';
 import { type Alias, matchAlias } from '../lib/aliases.js';
 import { contained } from '../lib/contain.js';
 import { type EmptyList, resolveIds } from '../lib/empty-state.js';
@@ -23,6 +23,7 @@ import {
 export interface PickRecorder {
     readonly history: History;
     record(query: string, id: string): void;
+    forget(id: string): void;
 }
 
 /** What a `CombinedSource` merges. */
@@ -132,6 +133,16 @@ export class CombinedSource implements Engine {
         if (limit === this.#limit) return null;
         this.#limit = limit;
         return this.#query === null ? null : this.#compose(this.#query);
+    }
+
+    // NOTE: docs/architecture.md section 8.5: the answers stay as they are, so no source
+    // searches; the empty state reads its ids again, because the picks are what it lists.
+    forget(id: string): SearchResults | null {
+        const query = this.#query;
+        if (!this.#open || query === null) return null;
+        this.#picks.forget(id);
+        if (this.#fixed !== null) this.#fixed = this.#resolveEmptyState();
+        return this.#compose(query);
     }
 
     close(): void {
@@ -285,7 +296,11 @@ export class CombinedSource implements Engine {
             aliased,
         }).map((part) => ({
             ...part,
-            items: part.items.map((item) => this.#recording(recorded, item)),
+            // NOTE: docs/architecture.md section 8.5: offered where an entry applies to the
+            // typed query, which in the empty state is every entry.
+            items: part.items.map((item) =>
+                this.#recording(recorded, item, history.score(query, item.id, now) > 0),
+            ),
         }));
         const items = parts.flatMap((part) => part.items);
         const matched = items.length - arranged.last.length;
@@ -300,16 +315,18 @@ export class CombinedSource implements Engine {
         };
     }
 
-    // Wraps activate so a pick is recorded under the query that listed the result, and runs
-    // Set Alias and Set Hotkey, which no source does.
-    #recording(query: string, item: ResultItem): ResultItem {
+    // Wraps activate so a pick is recorded under the query that listed the result, runs Set
+    // Alias and Set Hotkey, which no source does, and adds Forget Picks when `forgettable`.
+    #recording(query: string, item: ResultItem, forgettable: boolean): ResultItem {
         const known = this.#wrapped.get(item);
-        if (known !== undefined) return known;
+        // A result that gains or loses the action is another object, so its row is made anew.
+        if (known?.actions.includes('forget-picks') === forgettable) return known;
         const picks = this.#picks;
         const aliases = this.#aliasHost;
         const wrapper: ResultItem = {
             ...item,
-            activate(action: ActionId, context: ActionContext): void {
+            actions: forgettable ? [...item.actions, 'forget-picks'] : item.actions,
+            activate(action: Exclude<ActionId, ForgetAction>, context: ActionContext): void {
                 if (action === 'set-alias') {
                     aliases?.setAlias(item);
                     return;

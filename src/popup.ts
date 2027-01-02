@@ -10,16 +10,16 @@ import {
     type ListMode,
     onListKey,
 } from './lib/action-list.js';
-import { type ActionId, chosenAction, chosenRow } from './lib/actions.js';
+import { type ActionId, chosenAction, chosenRow, type ForgetAction } from './lib/actions.js';
 import { Deferred } from './deferred.js';
 import type { PopupEntry } from './entry.js';
-import { ctrlHeld, keyRepeated, listKey } from './keys.js';
+import { ctrlHeld, leavesView, listKey } from './keys.js';
 import { PopupIcons } from './popup-icons.js';
 import { makeFrame } from './popup-frame.js';
 import { PopupLayout } from './popup-layout.js';
 import { PopupRows, type RowClicks } from './popup-rows.js';
 import { PopupView } from './popup-view.js';
-import { PopupSession, removeClip } from './popup-session.js';
+import { popIfHeld, PopupSession, removeClip } from './popup-session.js';
 import { watchOpenPopup } from './popup-watch.js';
 import { connectPopup } from './popup-wiring.js';
 import { PreviewPane } from './preview-pane.js';
@@ -162,7 +162,7 @@ export class Popup {
         // allowed during the grab (js/ui/main.js and windowManager.js, tag 51.2).
         const grab = Main.pushModal(this.#root, { actionMode: Shell.ActionMode.POPUP });
         if (!current()) {
-            Popup.#popIfHeld(grab);
+            popIfHeld(grab);
             return;
         }
         this.#grab = grab;
@@ -199,12 +199,6 @@ export class Popup {
         else this.#entry.actor.set_text('');
     }
 
-    // NOTE: pushModal pops a grab itself when its actor is destroyed, and popModal
-    // throws on a popped grab (js/ui/main.js, tag 51.2).
-    static #popIfHeld(grab: Clutter.Grab): void {
-        if (Main.modalActorFocusStack.some((record) => record.grab === grab)) Main.popModal(grab);
-    }
-
     close(): void {
         if (this.#state !== 'open') return;
         this.#state = 'closing';
@@ -219,7 +213,7 @@ export class Popup {
 
         const grab = this.#grab;
         this.#grab = null;
-        if (grab !== null) Popup.#popIfHeld(grab);
+        if (grab !== null) popIfHeld(grab);
 
         this.#root.hide();
         this.#source.close();
@@ -396,7 +390,14 @@ export class Popup {
         const item = this.#actionItem;
         const action = item?.actions[index];
         if (item === null || action === undefined) return;
-        if (action !== 'toggle-preview') this.#run(item, action);
+        if (action === 'forget-picks')
+            // NOTE: docs/architecture.md section 8.5: the popup stays open and shows the new
+            // order for the same query, with the same result selected when it is listed.
+            this.#deferred.run('forgetting picks', () => {
+                this.#found = this.#source.forget(item.id) ?? this.#found;
+                this.#showResults();
+            });
+        else if (action !== 'toggle-preview') this.#run(item, action);
         // NOTE: docs/architecture.md section 5.9: the popup runs this one itself, from the
         // idle callback of section 7.1: no activate(), paste session, overview or pick.
         else
@@ -427,7 +428,7 @@ export class Popup {
         this.#preview.follow(item, this.#view.selectedRow, this.searching);
     }
 
-    #run(item: ResultItem, action: ActionId): void {
+    #run(item: ResultItem, action: Exclude<ActionId, ForgetAction>): void {
         // NOTE: docs/architecture.md section 10.12: the popup runs these two itself and stays
         // open, with its paste session.
         if (action === 'show-history') this.#enter('clipboard');
@@ -447,17 +448,10 @@ export class Popup {
         this.#view.select(Math.min(index, this.#view.count - 1));
     }
 
-    // NOTE: docs/architecture.md section 10.12: in the clipboard view, Escape in the results
-    // and a new press of Backspace in an empty entry go back to the normal search.
-    #leavesView(symbol: number): boolean {
-        if (!this.#views.inClipboard || this.#mode !== 'results') return false;
-        if (symbol === Clutter.KEY_Escape) return true;
-        return symbol === Clutter.KEY_BackSpace && this.#entry.text === '' && !keyRepeated();
-    }
-
     #onKeyPress(keys: Clutter.KeyController): boolean {
         const [, symbol] = keys.get_key();
-        if (this.#leavesView(symbol)) {
+        const inViewResults = this.#views.inClipboard && this.#mode === 'results';
+        if (inViewResults && leavesView(symbol, this.#entry.text)) {
             this.#enter('results');
             return Clutter.EVENT_STOP;
         }

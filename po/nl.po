@@ -912,6 +912,10 @@ msgid "Search in %s"
 msgstr "Zoeken in %s"
 
 #: src/rows.ts
+msgid "Forget Picks"
+msgstr "Keuzes vergeten"
+
+#: src/rows.ts
 msgid "Hide Preview"
 msgstr "Voorbeeld verbergen"
 

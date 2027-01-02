@@ -33,8 +33,8 @@ import {
     withKeyboard,
     withOpenPopup,
     withSetting,
+    historyEntries,
 } from './helpers.js';
-import { historyEntries } from './history-checks.js';
 import { PASTE_ENTRY_APP, PASTE_ENTRY_FILE, arrives, clearPasteEntryFile, enterPastes, withPasteTarget } from './paste-checks.js';
 import { linkId } from './quick-link-checks.js';
 import { withPrefsWindow } from './settings-checks.js';

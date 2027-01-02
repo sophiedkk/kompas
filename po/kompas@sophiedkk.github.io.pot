@@ -897,6 +897,10 @@ msgid "Search in %s"
 msgstr ""
 
 #: src/rows.ts
+msgid "Forget Picks"
+msgstr ""
+
+#: src/rows.ts
 msgid "Hide Preview"
 msgstr ""
 

@@ -6,6 +6,7 @@ import type {
     AppAction,
     ClipAction,
     CommandAction,
+    ForgetAction,
     LinkAction,
     ProviderAction,
     SnippetAction,
@@ -64,7 +65,7 @@ export interface ResultItem<K extends ResultKind = ResultKind> {
     readonly badge: RowBadge | null;
     readonly gicon: Gio.Icon | null;
     /** The actions the result offers, the default first (docs/architecture.md section 7.1). */
-    readonly actions: readonly ActionsByKind[K][];
+    readonly actions: readonly (ActionsByKind[K] | ForgetAction)[];
     /** The label of `show-block`, for a command that a hardware switch can block (section 10.1). */
     readonly blockLabel?: string;
     /** The app `launch-search` opens, which its label names (section 5.11). */
@@ -199,6 +200,11 @@ export interface Engine {
      * when the limit changed and a query is listed, else null. It searches nothing.
      */
     setRowLimit(limit: number): SearchResults | null;
+    /**
+     * Forgets the picks of the result `id` and returns the list anew, or null when no query is
+     * listed. It searches nothing (section 8.5).
+     */
+    forget(id: string): SearchResults | null;
     /** The popup closed: drop pending work. */
     close(): void;
 }

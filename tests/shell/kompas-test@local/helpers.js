@@ -534,6 +534,25 @@ export async function withSetting(settings, key, value, body) {
 
 export const HISTORY_PATH = GLib.build_filenamev([GLib.get_user_data_dir(), 'kompas', 'history.json']);
 
+export function historyEntries() {
+    if (!GLib.file_test(HISTORY_PATH, GLib.FileTest.EXISTS)) return [];
+    const [, bytes] = GLib.file_get_contents(HISTORY_PATH);
+    // NOTE: _g_local_file_output_stream_replace (gio/glocalfileoutputstream.c, GLib 2.90.2)
+    // writes a file that did not exist in place, so the first save leaves it empty for a moment.
+    return bytes.length === 0 ? [] : JSON.parse(new TextDecoder().decode(bytes)).entries;
+}
+
+// Section 8.5: earlier checks pick results, so an action list ends with Forget Picks exactly
+// where the history file holds an entry for the result that applies to the query. This asserts
+// that and returns the other labels.
+export function actionsBeforeForget(labels, id, query) {
+    const prefix = query.toLowerCase();
+    const picked = historyEntries().some((entry) => entry.id === id && entry.prefix.startsWith(prefix));
+    const at = picked ? labels.length - 1 : -1;
+    assert(labels.indexOf('Forget Picks') === at, `${id} ${picked ? 'has' : 'has no'} picks for "${query}", and the actions are [${labels.join(', ')}]`);
+    return picked ? labels.slice(0, -1) : labels;
+}
+
 export async function setHighContrast(enabled) {
     const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
     settings.set_boolean('high-contrast', enabled);

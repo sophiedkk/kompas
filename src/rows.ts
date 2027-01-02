@@ -203,6 +203,8 @@ function actionLabel(action: ActionId, item: ResultItem, previewShown: boolean):
         case 'launch-search':
             // A function, so a `$` in the app's name is not read as a replacement pattern.
             return _('Search in %s').replace('%s', () => item.appName ?? '');
+        case 'forget-picks':
+            return _('Forget Picks');
         case 'toggle-preview':
             return previewShown ? _('Hide Preview') : _('Show Preview');
     }

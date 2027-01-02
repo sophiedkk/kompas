@@ -141,7 +141,7 @@ export default class KompasExtension extends Extension {
         const { history } = this.#clipboard;
         const clipboard = new CombinedSource({
             sources: [new ClipboardSource({ settings, history })],
-            picks: { history: new History(), record: () => undefined },
+            picks: { history: new History(), record: () => undefined, forget: () => undefined },
             emptyState: () => ({ ids: [], limit: 0 }),
         });
         return new ViewSwitch(results, clipboard, () => history.items.length === 0);
