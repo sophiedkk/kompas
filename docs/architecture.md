@@ -425,6 +425,14 @@ The factory reads the thumbnailer files when it is made and watches their folder
 
 **Failure.** A failed read of any of these keeps what the pane shows already and logs the GLib error domain and code only.
 
+### 5.14 Composing text
+
+An input method shows the word you compose in the entry before the entry holds it. While `clutter_text.has_preedit()` is true, the popup passes every key on, so the input method gets it (issue #262). The popup reads its keys in the capture phase, ahead of the entry's own controller, which filters them through the input method (`clutter_key_controller_handle_event` in `clutter-key-controller.c`, Mutter 51.2). A key the input method does not want comes back with `FLAG_INPUT_METHOD` (`clutter_input_method_notify_key_event`), and the popup acts on that one. The overview asks `has_preedit()` too (`js/ui/searchController.js`, tag 51.2). Two cases stay uncovered: an input method with a candidate window and no text in the entry, and a key pressed before the input method has answered the one before it. In both, the popup acts on its own keys.
+
+Closing the popup while you compose needs one step more. As the entry loses the focus, its reset of the word grabs the focus back (`clutter_text_input_focus_set_preedit_text` in `clutter-text.c`, Mutter 51.2). That leaves the text marked as focused, so the next opening cannot focus it and typing does nothing. `close()` therefore focuses the text once more and then moves the focus back.
+
+Ground: Mutter 51.2 and GNOME Shell 51.2 as cited above. No specification governs what the popup does with the keys: our own design.
+
 ## 6. Query engine and result sources
 
 ### 6.1 Apps

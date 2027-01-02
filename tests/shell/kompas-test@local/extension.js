@@ -30,6 +30,7 @@ import { highlightChecks } from './highlight-checks.js';
 import { historyChecks } from './history-checks.js';
 import { hotkeyChecks } from './hotkey-checks.js';
 import { inputChecks } from './input-checks.js';
+import { inputMethodChecks } from './input-method-checks.js';
 import { keyChecks } from './key-checks.js';
 import { layoutChecks } from './layout-checks.js';
 import { launchChecks } from './launch-checks.js';
@@ -93,6 +94,7 @@ const CHECKS = [
     ...layoutChecks,
     ...keyChecks,
     ...letterKeyChecks,
+    ...inputMethodChecks,
     ...aliasChecks,
     ...hotkeyChecks,
     ...previewContentChecks,
