@@ -10,7 +10,7 @@ import { Deferred } from './deferred.js';
 import { acceleratorLabel, type Keys } from './lib/key-label.js';
 import { error } from './lib/log.js';
 import { TOGGLE_KEY, WELCOME_SHOWN_KEY } from './lib/settings.js';
-import { FirstRun, welcomeText } from './lib/welcome.js';
+import { FirstRun, type Reader, welcomeText } from './lib/welcome.js';
 
 const ICON_NAME = 'system-search-symbolic';
 
@@ -43,7 +43,8 @@ export interface WelcomeParts {
 }
 
 /**
- * Says once, after the first install, how to open Kompas (docs/architecture.md section 4.8).
+ * Says once, after the first install or a change of the default, how to open Kompas
+ * (docs/architecture.md section 4.8).
  * `destroy()` takes the notification away and ends a pending decision or click.
  */
 export class Welcome {
@@ -61,9 +62,10 @@ export class Welcome {
                 settings.settings_schema
                     .list_keys()
                     .some((key) => settings.get_user_value(key) !== null),
+            ownShortcut: () => settings.get_user_value(TOGGLE_KEY) !== null,
             remember: () => settings.set_boolean(WELCOME_SHOWN_KEY, true),
-            show: () => {
-                this.#show();
+            show: (reader: Reader) => {
+                this.#show(reader);
             },
         };
         // decide() handles its own failures; this catch only keeps the promise handled.
@@ -92,7 +94,7 @@ export class Welcome {
         return shortcut === null ? text : text.replace('%s', () => shortcut);
     }
 
-    #show(): void {
+    #show(reader: Reader): void {
         const source = new MessageTray.Source({ title: 'Kompas', iconName: ICON_NAME });
         // The source destroys itself once its notification goes.
         source.connectObject(
@@ -104,7 +106,7 @@ export class Welcome {
         );
         const notification = new MessageTray.Notification({
             source,
-            title: _('Kompas Is Ready'),
+            title: reader === 'new' ? _('Kompas Is Ready') : _('Kompas Has a New Shortcut'),
             body: this.#body(),
             urgency: MessageTray.Urgency.NORMAL,
         });

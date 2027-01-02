@@ -4,7 +4,7 @@
 <schemalist>
   <schema id="org.gnome.shell.extensions.kompas-clash" path="/org/gnome/shell/extensions/kompas-clash/">
     <key name="open-menu" type="as">
-      <default><![CDATA[['<Super>slash']]]></default>
+      <default><![CDATA[['<Super>k']]]></default>
     </key>
     <key name="menu-key" type="s">
       <default><![CDATA['<Mod4>slash']]></default>

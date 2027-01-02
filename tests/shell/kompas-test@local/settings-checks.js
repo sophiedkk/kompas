@@ -224,13 +224,13 @@ async function prefsClash() {
     const wmAccelerator = wm.get_strv(WM_KEY)[0];
     const wmSummary = wm.settings_schema.get_key(WM_KEY).get_summary();
     assert(wmAccelerator && wmSummary, `${WM_SCHEMA} ${WM_KEY} has no accelerator or summary`);
-    await withCustomShortcut(CUSTOM_PATH, CUSTOM_NAME, '<Mod4>slash', () =>
-        withPortalShortcuts(PORTAL_APP, [['kompas-prefs', '<Super>slash']], async () => {
+    await withCustomShortcut(CUSTOM_PATH, CUSTOM_NAME, '<Mod4>k', () =>
+        withPortalShortcuts(PORTAL_APP, [['kompas-prefs', '<Super>k']], async () => {
             try {
                 await setFixtureState(CLASH_UUID, true);
                 const reports = [];
                 const labels = await findClashLabels(
-                    ['<Super>slash', wmAccelerator],
+                    ['<Super>k', wmAccelerator],
                     prefsBindingSets(uuid, new Gio.Cancellable()),
                     (line) => reports.push(line),
                 );

@@ -320,10 +320,10 @@ export function tapKey(keyboard, keyval) {
     sendKey(keyboard, keyval, Clutter.KeyState.RELEASED);
 }
 
-// Super+slash is the schema default of kompas-toggle.
+// Super+K is the schema default of kompas-toggle.
 export function pressShortcut(keyboard) {
     sendKey(keyboard, Clutter.KEY_Super_L, Clutter.KeyState.PRESSED);
-    tapKey(keyboard, Clutter.KEY_slash);
+    tapKey(keyboard, Clutter.KEY_k);
     sendKey(keyboard, Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
 }
 

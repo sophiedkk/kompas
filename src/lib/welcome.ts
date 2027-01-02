@@ -1,6 +1,9 @@
 // Who gets the notification of the first run, and which text (docs/architecture.md section 4.8).
 import { describeThrown, type Report } from './contain.js';
 
+/** Who reads the notification: somebody new, or somebody who used the old default shortcut. */
+export type Reader = 'new' | 'returning';
+
 /** The three texts of the notification. */
 export type WelcomeText = 'open' | 'shared' | 'choose';
 
@@ -15,9 +18,11 @@ export interface FirstRunHost {
     shown(): boolean;
     /** Whether any key of the schema has a value of its own. */
     changed(): boolean;
+    /** Whether the user chose a shortcut, so the default does not count. */
+    ownShortcut(): boolean;
     /** Sets `welcome-shown`, and returns false when the key cannot be written. */
     remember(): boolean;
-    show(): void;
+    show(reader: Reader): void;
 }
 
 /** Decides once whether to show the notification; `cancel()` stops a pending decision. */
@@ -40,7 +45,8 @@ export class FirstRun {
                 report('first run: cannot record it, so no notification');
                 return;
             }
-            if (!returning) host.show();
+            if (!returning) host.show('new');
+            else if (!host.ownShortcut()) host.show('returning');
         } catch (error: unknown) {
             report(`first run failed: ${describeThrown(error)}`);
         }

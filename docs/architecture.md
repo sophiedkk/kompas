@@ -172,13 +172,13 @@ Ground: no specification governs this: our own design. Result identifiers "may b
 
 ### 4.8 The first run
 
-Nothing on the screen tells you how to open Kompas, so the first time it runs it says so once, in a notification (issue #312). The title is "Kompas Is Ready" and the text names the shortcut: "Press Super+/ to open it". Kompas builds that name from the accelerator text: the names of the modifiers, then the character the key gives, or the key's own name when it gives none. When the check of section 5.4 finds another shortcut with the same keys, the text is "Another shortcut also uses Super+/. Choose a different one in the settings". When no shortcut is set, or Mutter refused it, the text is "Choose a shortcut in the settings to open it". The button Settings opens the preferences, and a click on the notification opens the popup. Both first close the calendar and hide the overview, as the shell's own notifications do, and then open from an idle callback, which `disable()` removes (section 4.4). The popup stays open as the overview finishes hiding (section 5.5). It has normal urgency, so Do Not Disturb keeps it in the list without a banner.
+Nothing on the screen tells you how to open Kompas, so the first time it runs it says so once, in a notification (issue #312). The title is "Kompas Is Ready" and the text names the shortcut: "Press Super+K to open it". Kompas builds that name from the accelerator text: the names of the modifiers, then the character the key gives, or the key's own name when it gives none. When the check of section 5.4 finds another shortcut with the same keys, the text is "Another shortcut also uses Super+K. Choose a different one in the settings". When no shortcut is set, or Mutter refused it, the text is "Choose a shortcut in the settings to open it". The button Settings opens the preferences, and a click on the notification opens the popup. Both first close the calendar and hide the overview, as the shell's own notifications do, and then open from an idle callback, which `disable()` removes (section 4.4). The popup stays open as the overview finishes hiding (section 5.5). It has normal urgency, so Do Not Disturb keeps it in the list without a banner.
 
-Kompas decides once the read of the pick history ends (section 8.2), because that read tells whether there was a file. `disable()` before that changes nothing. The key `welcome-shown` (section 9.1) records it. Kompas sets the key before it shows the notification, so a crash or a second `enable()` never shows it twice, and a screen lock or an update does not either. Someone who updates has no such key yet. So Kompas sets the key and shows nothing when the history file exists or when any key of its schema has a value of its own (`get_user_value`). Somebody who used an earlier release, never picked a result and never changed a setting gets the notification once. The headless harness (section 13.2) sets the key before it starts the shell, and the checks of this section make a first install of their own.
+Kompas decides once the read of the pick history ends (section 8.2), because that read tells whether there was a file. `disable()` before that changes nothing. The key `welcome-shown` (section 9.1) records it. Kompas sets the key before it shows the notification, so a crash or a second `enable()` never shows it twice, and a screen lock or an update does not either. Someone who updates has no such key yet. Kompas counts somebody as returning when the history file exists or when any key of its schema has a value of its own (`get_user_value`). The default is a letter because `/` needs Shift on layouts such as the German one. Earlier releases opened with Super+/, and a new default also reaches everyone who never chose a shortcut. So a returning user without a shortcut of their own gets the same notification with the title "Kompas Has a New Shortcut" (issue #334), and one who chose a shortcut gets none. Somebody who used an earlier release, never picked a result and never changed a setting counts as new. The headless harness (section 13.2) sets the key before it starts the shell, and the checks of this section make a first install of their own.
 
 `disable()` destroys the notification's source, and with it the notification. The source destroys itself when its notification goes, so Kompas drops its reference on the source's `destroy` signal.
 
-Ground: `Source`, `Notification` and `MessageTray.add` in `js/ui/messageTray.js`, and `activate` in `js/ui/notificationDaemon.js` (tag 51.2); `g_settings_get_user_value` in `gio/gsettings.c` (GLib 2.90.2). No specification governs the text or who counts as new: our own design.
+Ground: `Source`, `Notification` and `MessageTray.add` in `js/ui/messageTray.js`, and `activate` in `js/ui/notificationDaemon.js` (tag 51.2); `g_settings_get_user_value` in `gio/gsettings.c` (GLib 2.90.2). No default in the schema files of GNOME Shell and Mutter 51.2, gnome-settings-daemon 51.1 and gsettings-desktop-schemas 51.0 uses Super+K. No specification governs the text or who counts as new: our own design.
 
 ## 5. Popup and keyboard
 
@@ -228,7 +228,7 @@ Ground: `_monitorsChanged` in `js/ui/layout.js` and `OsdWindowManager.showOne` i
 
 ### 5.4 Shortcut
 
-The shortcut is the GSettings key `kompas-toggle` with the default `['<Super>slash']`. Kompas registers it with `Main.wm.addKeybinding(name, settings, flags, modes, handler)` and the flag `Meta.KeyBindingFlags.IGNORE_AUTOREPEAT`, so holding the key toggles the popup once.
+The shortcut is the GSettings key `kompas-toggle` with the default `['<Super>k']` (owner decision 2027-01-02). No schema default of GNOME uses it. Kompas registers it with `Main.wm.addKeybinding(name, settings, flags, modes, handler)` and the flag `Meta.KeyBindingFlags.IGNORE_AUTOREPEAT`, so holding the key toggles the popup once.
 
 `modes` is `Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP`. The shell blocks a binding unless its modes include the current `Main.actionMode`, so a mode missing from this list blocks the shortcut in that state. `POPUP` is the mode the open popup sets (section 5.5), which lets the same shortcut close it.
 
@@ -717,7 +717,7 @@ The schema `org.gnome.shell.extensions.kompas` has the path `/org/gnome/shell/ex
 
 | Key | Type | Default | Values |
 | --- | --- | --- | --- |
-| `kompas-toggle` | `as` | `['<Super>slash']` | one accelerator |
+| `kompas-toggle` | `as` | `['<Super>k']` | one accelerator |
 | `empty-state` | enum | `'recent'` | `recent`, `nothing`, `favourites` (section 5.7) |
 | `popup-width` | `u` | `48` | 30 to 80, in em |
 | `list-rows` | `u` | `8` | 4 to 20 |

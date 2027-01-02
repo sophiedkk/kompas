@@ -40,8 +40,8 @@ const WARM_UP = 50;
 const BLOCKS = 5;
 const BLOCK = 100;
 const WINDOWS = 10;
-// As lifecycle-checks.js: KEY_SLASH in linux/input-event-codes.h plus 8.
-const SLASH_KEYCODE = 53 + 8;
+// As lifecycle-checks.js: KEY_K in linux/input-event-codes.h plus 8.
+const K_KEYCODE = 37 + 8;
 const PROVIDER_RESULT = 'measure-one';
 const PROVIDER_QUERY = 'kompas test app';
 const PROVIDER_DELAY_MS = 150;
@@ -153,9 +153,9 @@ async function openByShortcut(keyboard) {
     const target = requirePopup();
     const frame = painted('the popup to show', () => target.isOpen);
     const start = now();
-    sendKey(keyboard, Clutter.KEY_slash, Clutter.KeyState.PRESSED);
+    sendKey(keyboard, Clutter.KEY_k, Clutter.KeyState.PRESSED);
     const end = await frame;
-    sendKey(keyboard, Clutter.KEY_slash, Clutter.KeyState.RELEASED);
+    sendKey(keyboard, Clutter.KEY_k, Clutter.KeyState.RELEASED);
     sendKey(keyboard, Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
     await waitFor('Super to be up', () => !(modifiers() & Clutter.ModifierType.MOD4_MASK));
     return toMs(end - start);
@@ -231,7 +231,7 @@ async function reenable() {
     const start = now();
     extension.enable();
     const end = now();
-    const resolved = () => global.display.get_keybinding_action(SLASH_KEYCODE, Clutter.ModifierType.MOD4_MASK);
+    const resolved = () => global.display.get_keybinding_action(K_KEYCODE, Clutter.ModifierType.MOD4_MASK);
     await waitFor('Mutter to bind the shortcut', () => resolved() !== Meta.KeyBindingAction.NONE);
     await settle();
     return toMs(end - start);
